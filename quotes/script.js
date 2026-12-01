@@ -35,16 +35,16 @@ let webgl = {};
 let tail = {};
 
 function getMaxGridDim() {
-  return window.innerWidth <= 815 ? 170 : 250;
+  return 250;
 }
 
-function configureTexture(tex) {
+function configureTexture(tex, markNeedsUpdate = true) {
   tex.minFilter = THREE.LinearFilter;
   tex.magFilter = THREE.LinearFilter;
   tex.generateMipmaps = false;
   tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.needsUpdate = true;
+  if (markNeedsUpdate) tex.needsUpdate = true;
   return tex;
 }
 
@@ -73,7 +73,7 @@ function initVideoElement() {
   document.body.appendChild(video);
 
   webgl.videoEl = video;
-  webgl.videoTexture = configureTexture(new THREE.VideoTexture(video));
+  webgl.videoTexture = configureTexture(new THREE.VideoTexture(video), false);
 }
 
 function loadImageTexture(url) {
@@ -229,6 +229,28 @@ function setup() {
 }
 
 
+function createBaseParticleGeometry() {
+  const geom = new THREE.InstancedBufferGeometry();
+
+  const positions = new THREE.BufferAttribute(new Float32Array(4 * 3), 3);
+  positions.setXYZ(0, -0.5, 0.5, 0.0);
+  positions.setXYZ(1, 0.5, 0.5, 0.0);
+  positions.setXYZ(2, -0.5, -0.5, 0.0);
+  positions.setXYZ(3, 0.5, -0.5, 0.0);
+  geom.setAttribute("position", positions);
+
+  const uvs = new THREE.BufferAttribute(new Float32Array(4 * 2), 2);
+  uvs.setXY(0, 0.0, 0.0);
+  uvs.setXY(1, 1.0, 0.0);
+  uvs.setXY(2, 0.0, 1.0);
+  uvs.setXY(3, 1.0, 1.0);
+  geom.setAttribute("uv", uvs);
+
+  geom.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 2, 1, 2, 3, 1]), 1));
+  return geom;
+}
+
+
 function setParticleBuffers(gridW, gridH, filterFn) {
   const total = gridW * gridH;
   const visibleIndices = [];
@@ -263,17 +285,18 @@ function setParticleBuffers(gridW, gridH, filterFn) {
   webgl.totalPoints = total;
   webgl.visiblePoints = count;
 
-  const offsetAttr = new THREE.InstancedBufferAttribute(offsets, 3, false);
-  const angleAttr = new THREE.InstancedBufferAttribute(angles, 1, false);
-  const indexAttr = new THREE.InstancedBufferAttribute(indices, 1, false);
-  offsetAttr.needsUpdate = true;
-  angleAttr.needsUpdate = true;
-  indexAttr.needsUpdate = true;
+  // Cria uma nova InstancedBufferGeometry a cada troca para evitar que o Three.js r128
+  // limite o render ao _maxInstanceCount do primeiro slide (que cortava metade da imagem/vídeo).
+  const newGeometry = createBaseParticleGeometry();
+  newGeometry.setAttribute("offset", new THREE.InstancedBufferAttribute(offsets, 3, false));
+  newGeometry.setAttribute("angle", new THREE.InstancedBufferAttribute(angles, 1, false));
+  newGeometry.setAttribute("pindex", new THREE.InstancedBufferAttribute(indices, 1, false));
+  newGeometry.instanceCount = count;
 
-  webgl.geometryParticles.setAttribute("offset", offsetAttr);
-  webgl.geometryParticles.setAttribute("angle", angleAttr);
-  webgl.geometryParticles.setAttribute("pindex", indexAttr);
-  webgl.geometryParticles.instanceCount = count;
+  const oldGeometry = webgl.geometryParticles;
+  webgl.geometryParticles = newGeometry;
+  webgl.particlesMesh.geometry = newGeometry;
+  if (oldGeometry) oldGeometry.dispose();
 
   webgl.particlesMesh.material.uniforms.uTextureSize.value.set(gridW, gridH);
   updateMeshScale();
@@ -327,28 +350,15 @@ function applyVideoParticles(videoW, videoH) {
 
   webgl.texture = webgl.videoTexture;
   webgl.particlesMesh.material.uniforms.uTexture.value = webgl.videoTexture;
+  if (webgl.videoEl && webgl.videoEl.readyState >= webgl.videoEl.HAVE_CURRENT_DATA) {
+    webgl.videoTexture.needsUpdate = true;
+  }
   setParticleBuffers(gridW, gridH, null);
 }
 
 
 function initParticles() {
-  webgl.geometryParticles = new THREE.InstancedBufferGeometry();
-
-  const positions = new THREE.BufferAttribute(new Float32Array(4 * 3), 3);
-  positions.setXYZ(0, -0.5, 0.5, 0.0);
-  positions.setXYZ(1, 0.5, 0.5, 0.0);
-  positions.setXYZ(2, -0.5, -0.5, 0.0);
-  positions.setXYZ(3, 0.5, -0.5, 0.0);
-  webgl.geometryParticles.setAttribute("position", positions);
-
-  const uvs = new THREE.BufferAttribute(new Float32Array(4 * 2), 2);
-  uvs.setXYZ(0, 0.0, 0.0);
-  uvs.setXYZ(1, 1.0, 0.0);
-  uvs.setXYZ(2, 0.0, 1.0);
-  uvs.setXYZ(3, 1.0, 1.0);
-  webgl.geometryParticles.setAttribute("uv", uvs);
-
-  webgl.geometryParticles.setIndex(new THREE.BufferAttribute(new Uint16Array([0, 2, 1, 2, 3, 1]), 1));
+  webgl.geometryParticles = createBaseParticleGeometry();
 
   const uniforms = {
     uTime: { value: 0 },
@@ -371,6 +381,7 @@ function initParticles() {
     transparent: true,
   });
   webgl.particlesMesh = new THREE.Mesh(webgl.geometryParticles, materialParticles);
+  webgl.particlesMesh.frustumCulled = false;
 }
 
 
@@ -493,15 +504,11 @@ function changeTexture(e) {
     video.muted = true;
     video.playsInline = true;
 
-    applyVideoParticles(250, 145);
-
     webgl.onVideoReady = () => {
       video.removeEventListener("loadeddata", webgl.onVideoReady);
       video.removeEventListener("canplay", webgl.onVideoReady);
       if (webgl.transitionId !== transitionId) return;
-      if (video.videoWidth > 0 && video.videoHeight > 0) {
-        applyVideoParticles(video.videoWidth, video.videoHeight);
-      }
+      applyVideoParticles(video.videoWidth, video.videoHeight);
       if (video.paused) {
         const p = video.play();
         if (p && typeof p.catch === "function") p.catch(() => {});
@@ -509,18 +516,23 @@ function changeTexture(e) {
       webgl.videoTexture.needsUpdate = true;
     };
 
-    video.addEventListener("loadeddata", webgl.onVideoReady, { once: true });
-    video.addEventListener("canplay", webgl.onVideoReady, { once: true });
-
     if (video.getAttribute("data-src") !== opt.url) {
+      // Limpa o frame anterior sem enviar vídeo vazio para texImage2D antes do primeiro frame decodificar.
+      if (!webgl.blankTexture) {
+        webgl.blankTexture = configureTexture(new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1, THREE.RGBAFormat));
+      }
+      uniforms.uTexture.value = webgl.blankTexture;
+      video.addEventListener("loadeddata", webgl.onVideoReady, { once: true });
+      video.addEventListener("canplay", webgl.onVideoReady, { once: true });
       video.setAttribute("data-src", opt.url);
       video.src = opt.url;
       video.load();
-    } else if (video.readyState >= 1) {
+    } else if (video.readyState >= video.HAVE_CURRENT_DATA) {
       try { video.currentTime = 0; } catch (_) {}
-      if (video.videoWidth > 0 && video.videoHeight > 0) {
-        applyVideoParticles(video.videoWidth, video.videoHeight);
-      }
+      applyVideoParticles(video.videoWidth, video.videoHeight);
+    } else {
+      video.addEventListener("loadeddata", webgl.onVideoReady, { once: true });
+      video.addEventListener("canplay", webgl.onVideoReady, { once: true });
     }
 
     // Chamado sincronamente dentro do evento de clique para o Safari/mobile liberar autoplay inline.
@@ -669,8 +681,9 @@ const easeOutSine = (t, b, c, d) => {
 
 
 function getAdjustedParticleSize(baseSize) {
-  const scale = webgl.currentScale || 1;
-  const factor = Math.max(0.65, Math.min(1.25, scale * 1.15));
+  const scale = webgl.currentScale || 1.15;
+  // Mantém o tamanho das partículas proporcional ao espaçamento da grade em qualquer tela.
+  const factor = Math.max(0.75, Math.min(2.2, scale / 1.15));
   return baseSize * factor;
 }
 
@@ -680,10 +693,9 @@ function updateMeshScale() {
   const fovHeight = 2 * Math.tan(vFov / 2) * webgl.camera.position.z;
   const fovWidth = fovHeight * webgl.camera.aspect;
 
-  const isPortrait = fovWidth < fovHeight;
-  const scale = isPortrait
-    ? Math.min((fovWidth * 0.96) / webgl.width, (fovHeight * 0.78) / webgl.height)
-    : Math.min((fovHeight * 0.92) / webgl.height, (fovWidth * 0.96) / webgl.width);
+  // Modo cover: preenche 100% da tela (largura e altura) tanto no PC quanto no celular,
+  // mantendo a proporção original sem distorcer nem deixar faixas pretas.
+  const scale = Math.max(fovWidth / webgl.width, fovHeight / webgl.height);
 
   const safeScale = Math.max(0.05, scale);
   webgl.currentScale = safeScale;
