@@ -10,8 +10,11 @@ body {
 #wrapper {
   position: relative;
   height: 100vh;
+  height: 100dvh;
   background: #000;
   font-family: 'Comfortaa', cursive;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 #canvas_container {
@@ -19,7 +22,7 @@ body {
   left: 0;
   top: 0;
   width: 100%;
-  height: 100vh;
+  height: 100%;
   z-index: 0;
 }
 
@@ -29,7 +32,10 @@ canvas {
 
 .text {
   width: 100%;
-  height: 100px;
+  min-height: 100px;
+  height: auto;
+  padding: 18px 20px;
+  box-sizing: border-box;
   text-align: center;
   position: absolute;
   left: 50%;
@@ -39,25 +45,32 @@ canvas {
   cursor: pointer;
   color: rgb(255, 255, 255);
   background-color: rgba(0, 0, 0, 0.81);
-  font-size: 1.6rem;
+  font-size: clamp(1rem, 2.2vw, 1.6rem);
   line-height: 1.5;
   user-select: none;
+  -webkit-user-select: none;
   overflow: hidden;
   display: flex;
-  align-items:center;
-}
-
-.text span {
-  color: #e7aa27;
+  align-items: center;
+  justify-content: center;
 }
 
 .text .quoteText {
-  width: 85%;
+  width: min(90%, 960px);
   margin: 0 auto;
+  word-break: normal;
+  overflow-wrap: break-word;
+  text-wrap: balance;
 }
 
 .text .quoteText span {
   font-weight: 700;
+}
+
+.text .quoteText .palavra-animada {
+  display: inline-block;
+  color: inherit;
+  font-weight: inherit;
 }
 
 .clickInfo {
@@ -70,7 +83,8 @@ canvas {
   cursor: pointer;
   color: #F9B31C;
   background-color: rgba(23, 23, 23, 0.9);
-  padding: 10px 0;
+  padding: 10px 14px;
+  box-sizing: border-box;
   font-size: 20px;
 }
 
@@ -102,15 +116,18 @@ canvas {
 
 @media only screen and (max-width:815px) {
   .text {
-    font-size: 1.2rem;
+    min-height: 84px;
+    padding: 16px 14px;
+    font-size: clamp(0.95rem, 3.8vw, 1.15rem);
+    line-height: 1.45;
   }
 
-  .text span {
-    afont-size: 0.8rem !important;
+  .text .quoteText {
+    width: 100%;
   }
 
   .clickInfo {
-    font-size: 1rem;
+    font-size: 0.95rem;
   }
   .btn { right: 14px; bottom: calc(18px + env(safe-area-inset-bottom)); }
 }
