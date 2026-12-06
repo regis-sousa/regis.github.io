@@ -3,216 +3,1380 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#100d1d">
-<meta name="description" content="Instagram Follow Tracker: compare seguidores sem informar sua senha. Usa a sessão já aberta no site oficial do Instagram.">
+<meta name="theme-color" content="#7565d9">
+<meta name="description" content="Instagram Follow Tracker: analise seguidores e seguindo sem informar sua senha, com histórico local, gráfico de evolução, detecção de mudança de @ e relatório PDF.">
 <title>Instagram Follow Tracker</title>
+<script>
+// Evita flash visual aplicando tema salvo/sistema antes da pintura
+(function(){
+  try{
+    var p=localStorage.getItem("ft_site_theme")||"auto";
+    var d=(p==="dark"||p==="light")?p:(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");
+    document.documentElement.dataset.theme=d;
+  }catch(e){}
+})();
+</script>
 <style>
-:root{color-scheme:dark;--bg:#0d0a16;--panel:rgba(27,22,43,.86);--purple:#9b87ff;--purple2:#7565d9;--lavender:#d9d0ff;--text:#f5f2ff;--muted:#b6afca;--line:rgba(190,174,255,.17)}
+:root{
+  color-scheme:light;
+  --bg:#f7f7fb;
+  --surface:#ffffff;
+  --surface-2:#f5f2ff;
+  --surface-3:#faf9fe;
+  --text:#202033;
+  --text-soft:#4a4663;
+  --muted:#77718b;
+  --line:#e6e6ef;
+  --line-purple:#ded7ff;
+  --purple:#7565d9;
+  --purple-dark:#5b4bc4;
+  --purple-soft:#f0edff;
+  --green-bg:#e4f7ec;
+  --green-fg:#16794b;
+  --red-bg:#fdecec;
+  --red-fg:#b42318;
+  --blue-bg:#eef6ff;
+  --blue-fg:#1d4d8f;
+  --blue-line:#c6defc;
+  --shadow:0 12px 34px rgba(45,31,107,.07);
+  --shadow-sm:0 3px 12px rgba(45,31,107,.05);
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0f0f17;
+  --surface:#181825;
+  --surface-2:#1f1c35;
+  --surface-3:#151521;
+  --text:#eeeef7;
+  --text-soft:#cfcbe3;
+  --muted:#9c98b8;
+  --line:#2b2a40;
+  --line-purple:#39345c;
+  --purple:#8473ef;
+  --purple-dark:#a99bff;
+  --purple-soft:#252042;
+  --green-bg:#143625;
+  --green-fg:#5ce09b;
+  --red-bg:#3b191d;
+  --red-fg:#ff8c8c;
+  --blue-bg:#172740;
+  --blue-fg:#9ec8ff;
+  --blue-line:#294670;
+  --shadow:0 16px 44px rgba(0,0,0,.35);
+  --shadow-sm:0 4px 16px rgba(0,0,0,.22);
+}
+
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:100px}
-body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--text);background:radial-gradient(ellipse at 12% 0%,rgba(117,101,217,.24),transparent 38rem),radial-gradient(ellipse at 95% 30%,rgba(155,135,255,.10),transparent 34rem),var(--bg);line-height:1.7}
-a{color:var(--lavender);text-underline-offset:4px}a:hover{color:#fff}
-.topbar{position:sticky;top:0;z-index:10;backdrop-filter:blur(18px);background:rgba(13,10,22,.9);border-bottom:1px solid var(--line)}
-.topbar-inner{max-width:1120px;margin:auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:18px}
-.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:-.025em;white-space:nowrap;color:inherit;text-decoration:none}
-.brand-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#a394ff,#6652c9);box-shadow:0 8px 30px rgba(117,101,217,.3);font-size:21px}
-.brand small{display:block;color:var(--muted);font-weight:500;letter-spacing:0;font-size:12px}
-.nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.nav a{color:#d0c9e3;text-decoration:none;font-size:13px;font-weight:700;padding:10px 14px;border:1px solid transparent;border-radius:12px}
-.nav a:hover,.nav a.active{color:#fff;background:rgba(155,135,255,.13);border-color:var(--line)}
-main{max-width:1120px;margin:0 auto;padding:60px 24px 80px}
-.page{display:none}.page.active{display:block;animation:fade .18s ease-out}
-@keyframes fade{from{opacity:.4;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-.hero{max-width:820px;margin:0 auto 38px;text-align:center}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;color:var(--lavender);border:1px solid var(--line);background:rgba(117,101,217,.10);border-radius:999px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.11em}
-h1{font-size:clamp(2.2rem,5vw,4rem);line-height:1.08;letter-spacing:-.055em;margin:22px 0 18px}
-h1 span{color:var(--purple)}
-.hero-title .hero-fixed{display:block;color:var(--text)}
-.hero-title .rotating-phrase{display:block;color:var(--purple);white-space:nowrap}
-#rotating-phrase-text{display:inline-block;border-right:2px solid var(--purple);padding-right:3px;animation:caret-blink .8s steps(1,end) infinite}
-@keyframes caret-blink{50%{border-color:transparent}}
-@media(max-width:480px){.hero-title .rotating-phrase{white-space:nowrap}}
-.hero p{color:var(--muted);font-size:17px;max-width:690px;margin:auto}
-.updated{margin-top:18px;color:var(--muted);font-size:13px}
-.content{border:1px solid var(--line);background:var(--panel);backdrop-filter:blur(14px);border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.13);padding:clamp(22px,4vw,42px)}
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:28px 0}
-.card{border:1px solid var(--line);border-radius:18px;padding:22px;background:rgba(117,101,217,.08)}
-.card .symbol{font-size:24px;margin-bottom:8px}.card strong{display:block;font-size:15px;margin-bottom:6px}.card p{font-size:13px;color:var(--muted);margin:0}
-h2{font-size:23px;letter-spacing:-.025em;margin:28px 0 10px}h2:first-child{margin-top:0}
-p{margin:10px 0;color:#d5d0e2}ul{padding-left:22px;color:#d5d0e2}li{margin:7px 0;padding-left:3px}strong{color:#fff}
-.section-title{display:flex;align-items:center;gap:11px;margin:30px 0 12px}
-.num{display:inline-grid;place-items:center;flex:0 0 34px;height:34px;border-radius:11px;background:rgba(155,135,255,.14);color:var(--purple);font-size:13px;font-weight:800}
-.callout{margin:22px 0;padding:17px 18px;border:1px solid rgba(155,135,255,.2);background:rgba(117,101,217,.08);border-radius:15px;color:#ded7ff}
+html{scroll-behavior:smooth;scroll-padding-top:86px}
+body{
+  margin:0;
+  font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  line-height:1.6;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:var(--purple-dark);text-underline-offset:3px}
+a:hover{color:var(--purple)}
+button{font-family:inherit;cursor:pointer}
 [hidden]{display:none !important}
-.contact{border:1px solid rgba(155,135,255,.25);border-radius:16px;padding:20px;background:linear-gradient(135deg,rgba(117,101,217,.13),rgba(155,135,255,.04))}
-.button-link{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:8px 8px 0 0;padding:12px 17px;border-radius:13px;background:linear-gradient(135deg,#8c78ef,#6652c9);color:white;text-decoration:none;font-weight:750;box-shadow:0 10px 28px rgba(117,101,217,.22)}
-.hero-actions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:14px}.hero-actions .button-link{margin:0}
-footer{max-width:1120px;margin:auto;padding:0 24px 34px;color:var(--muted);font-size:12px}
-.footer-inner{border-top:1px solid var(--line);padding-top:22px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}.heart{color:var(--purple)}
-@media(max-width:760px){.topbar-inner{align-items:flex-start;flex-direction:column}.nav{justify-content:flex-start;width:100%}.nav a{padding:8px 10px}main{padding-top:38px}.grid{grid-template-columns:1fr}.hero p{font-size:15px}}
-@media(max-width:480px){.topbar-inner{padding:12px 15px}.brand{font-size:14px}.brand-icon{width:38px;height:38px}main{padding:30px 14px 50px}.content{padding:20px 17px;border-radius:18px}h2{font-size:20px}footer{padding-left:16px;padding-right:16px}}
+
+/* Topbar estilo extensão */
+.topbar{
+  position:sticky;top:0;z-index:40;
+  background:color-mix(in srgb,var(--surface) 88%,transparent);
+  backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.topbar-inner{
+  max-width:1080px;margin:0 auto;padding:12px 20px;
+  display:flex;align-items:center;justify-content:space-between;gap:14px;
+}
+.brand{
+  display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);
+  font-weight:800;letter-spacing:-.02em;white-space:nowrap;
+}
+.brand-logo{
+  width:38px;height:38px;border-radius:12px;background:var(--purple);color:#fff;
+  display:grid;place-items:center;font-size:25px;font-weight:700;flex:0 0 38px;
+}
+.brand-text strong{display:block;font-size:15px;line-height:1.15}
+.brand-text small{display:block;font-size:11px;font-weight:500;color:var(--muted)}
+
+.nav{display:flex;align-items:center;gap:4px}
+.nav a{
+  text-decoration:none;color:var(--text-soft);font-size:13px;font-weight:650;
+  padding:8px 12px;border-radius:10px;border:1px solid transparent;transition:all .14s ease;
+}
+.nav a:hover{background:var(--purple-soft);color:var(--purple-dark)}
+.nav a.active{background:var(--purple-soft);color:var(--purple-dark);border-color:var(--line-purple)}
+
+.top-controls{display:flex;align-items:center;gap:6px}
+.icon-btn{
+  width:34px;height:34px;padding:0;display:grid;place-items:center;
+  border-radius:10px;border:1px solid var(--line-purple);background:var(--surface-2);color:var(--purple-dark);
+  transition:background .14s ease,transform .1s ease;
+}
+.icon-btn:hover{background:var(--purple-soft)}
+.icon-btn:active{transform:scale(.95)}
+.icon-btn svg{width:16px;height:16px;display:block}
+.icon-btn .icon-sun{display:none}
+:root[data-theme="dark"] .icon-btn .icon-sun{display:block}
+:root[data-theme="dark"] .icon-btn .icon-moon{display:none}
+
+.lang-picker{position:relative}
+.lang-toggle{
+  display:flex;align-items:center;gap:6px;height:34px;padding:0 10px;
+  border-radius:10px;border:1px solid var(--line-purple);background:var(--surface-2);color:var(--purple-dark);
+  font-size:12px;font-weight:700;white-space:nowrap;
+}
+.lang-toggle:hover{background:var(--purple-soft)}
+.lang-menu{
+  position:absolute;right:0;top:calc(100% + 6px);min-width:146px;padding:4px;z-index:60;
+  background:var(--surface);border:1px solid var(--line-purple);border-radius:11px;box-shadow:var(--shadow);
+}
+.lang-option{
+  display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border:0;border-radius:8px;
+  background:transparent;color:var(--text);font-size:12px;font-weight:600;text-align:left;
+}
+.lang-option:hover,.lang-option[aria-selected="true"]{background:var(--purple-soft);color:var(--purple-dark)}
+.flag{
+  display:inline-block;width:19px;height:14px;flex:0 0 19px;border-radius:2px;
+  background-size:100% 100%;box-shadow:0 0 0 1px rgba(0,0,0,.12);
+}
+.flag-br{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Crect width='28' height='20' fill='%23009639'/%3E%3Cpath d='M14 2 26 10 14 18 2 10Z' fill='%23ffdf00'/%3E%3Ccircle cx='14' cy='10' r='5.2' fill='%23002776'/%3E%3Cpath d='M9.2 8.8a7 7 0 0 1 9.4 2.1' fill='none' stroke='%23fff' stroke-width='.8'/%3E%3C/svg%3E")}
+.flag-us{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Crect width='28' height='20' fill='%23fff'/%3E%3Cpath d='M0 0h28v1.54H0zm0 3.08h28v1.54H0zm0 3.08h28v1.54H0zm0 3.08h28v1.54H0zm0 3.08h28v1.54H0zm0 3.08h28v1.54H0zm0 3.08h28v1.54H0z' fill='%23b22234'/%3E%3Crect width='12' height='10.8' fill='%233c3b6e'/%3E%3Cg fill='%23fff'%3E%3Ccircle cx='2' cy='2' r='.55'/%3E%3Ccircle cx='5' cy='2' r='.55'/%3E%3Ccircle cx='8' cy='2' r='.55'/%3E%3Ccircle cx='11' cy='2' r='.55'/%3E%3Ccircle cx='3.5' cy='4.5' r='.55'/%3E%3Ccircle cx='6.5' cy='4.5' r='.55'/%3E%3Ccircle cx='9.5' cy='4.5' r='.55'/%3E%3Ccircle cx='2' cy='7' r='.55'/%3E%3Ccircle cx='5' cy='7' r='.55'/%3E%3Ccircle cx='8' cy='7' r='.55'/%3E%3Ccircle cx='11' cy='7' r='.55'/%3E%3Ccircle cx='3.5' cy='9.5' r='.55'/%3E%3Ccircle cx='6.5' cy='9.5' r='.55'/%3E%3Ccircle cx='9.5' cy='9.5' r='.55'/%3E%3C/g%3E%3C/svg%3E")}
+.flag-ro{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 20'%3E%3Crect width='9.34' height='20' fill='%23002B7F'/%3E%3Crect x='9.33' width='9.34' height='20' fill='%23FCD116'/%3E%3Crect x='18.66' width='9.34' height='20' fill='%23CE1126'/%3E%3C/svg%3E")}
+
+main{max-width:1080px;margin:0 auto;padding:34px 20px 64px}
+.page{display:none}.page.active{display:block;animation:fadeUp .2s ease-out}
+@keyframes fadeUp{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+
+/* Hero 2 colunas */
+.hero-grid{
+  display:grid;grid-template-columns:minmax(0,1.08fr) minmax(320px,390px);
+  gap:32px;align-items:start;margin-bottom:44px;
+}
+.hero-copy{padding-top:14px}
+.pill{
+  display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;
+  background:var(--purple-soft);border:1px solid var(--line-purple);color:var(--purple-dark);
+  font-size:11.5px;font-weight:750;letter-spacing:.02em;
+}
+.hero-copy h1{
+  font-size:clamp(2.1rem,4.4vw,3.35rem);line-height:1.08;letter-spacing:-.045em;
+  margin:18px 0 14px;color:var(--text);
+}
+.hero-fixed{display:block}
+.rotating-phrase{display:block;color:var(--purple)}
+#rotating-phrase-text{display:inline-block;border-right:2px solid var(--purple);padding-right:3px;animation:blink .8s steps(1,end) infinite}
+@keyframes blink{50%{border-color:transparent}}
+.hero-lead{font-size:15.5px;color:var(--muted);max-width:520px;margin:0 0 22px;line-height:1.65}
+
+.cta-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn-primary{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 20px;border-radius:11px;border:1px solid var(--purple);
+  background:var(--purple);color:#fff;text-decoration:none;font-size:13.5px;font-weight:750;
+  box-shadow:0 8px 24px rgba(117,101,217,.26);transition:background .14s ease,transform .12s ease;
+}
+.btn-primary:hover{background:#5b4bc4;color:#fff;transform:translateY(-1px)}
+.btn-secondary{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 17px;border-radius:11px;border:1px solid var(--line-purple);
+  background:var(--surface);color:var(--purple-dark);text-decoration:none;font-size:13px;font-weight:700;
+  transition:background .14s ease;
+}
+.btn-secondary:hover{background:var(--purple-soft);color:var(--purple-dark)}
+
+.trust-row{display:flex;flex-wrap:wrap;gap:14px;margin-top:20px;font-size:12px;color:var(--muted);font-weight:600}
+.trust-item{display:inline-flex;align-items:center;gap:6px}
+.trust-dot{width:7px;height:7px;border-radius:50%;background:var(--purple)}
+
+/* ===== SIMULADOR DA EXTENSÃO NO HERO ===== */
+.ext-frame{
+  background:var(--bg);
+  border:1px solid var(--line-purple);
+  border-radius:18px;
+  box-shadow:var(--shadow);
+  overflow:hidden;
+}
+.ext-chrome-bar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 13px;background:var(--surface);border-bottom:1px solid var(--line);
+  font-size:11px;font-weight:700;color:var(--muted);
+}
+.ext-dots{display:flex;gap:5px}
+.ext-dots i{width:8px;height:8px;border-radius:50%;background:var(--line-purple);display:block}
+.ext-live-tag{
+  font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px;
+  background:var(--green-bg);color:var(--green-fg);
+}
+.ext-body{padding:13px;display:flex;flex-direction:column;gap:9px}
+.ext-head{display:flex;align-items:center;gap:9px}
+.ext-logo{
+  width:34px;height:34px;border-radius:10px;background:var(--purple);color:#fff;
+  display:grid;place-items:center;font-size:22px;font-weight:700;flex:0 0 34px;
+}
+.ext-head-copy{min-width:0;flex:1}
+.ext-head-copy strong{display:block;font-size:14px;line-height:1.15}
+.ext-head-copy span{display:block;font-size:10.5px;color:var(--muted)}
+.ext-mini-btn{
+  width:28px;height:28px;border-radius:8px;border:1px solid var(--line-purple);
+  background:var(--surface-2);color:var(--purple-dark);display:grid;place-items:center;padding:0;
+}
+.ext-mini-btn svg{width:14px;height:14px}
+.ext-mini-btn.active{background:var(--purple);border-color:var(--purple);color:#fff}
+
+.ext-preview-card{
+  display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:11px;
+  background:var(--surface);border:1px solid var(--line-purple);
+}
+.ext-av{
+  width:36px;height:36px;border-radius:50%;flex:0 0 36px;overflow:hidden;
+  border:2px solid var(--line-purple);background:var(--purple-soft);display:grid;place-items:center;
+}
+.ext-av img{width:100%;height:100%;object-fit:cover;display:block}
+.ext-prev-meta{min-width:0;flex:1}
+.ext-prev-meta strong{font-size:12px;display:inline-block}
+.ext-prev-badge{
+  font-size:9px;font-weight:800;padding:1px 6px;border-radius:999px;margin-left:5px;
+  background:var(--purple-soft);color:var(--purple-dark);
+}
+.ext-prev-counts{font-size:10.5px;color:var(--text-soft);font-weight:600}
+.ext-prev-eta{font-size:10px;color:var(--purple);font-weight:700}
+
+.ext-analyze-btn{
+  width:100%;padding:9px 12px;border-radius:9px;border:0;background:var(--purple);color:#fff;
+  font-size:12px;font-weight:750;transition:background .14s ease;
+}
+.ext-analyze-btn:hover{background:#5b4bc4}
+.ext-analyze-btn:disabled{opacity:.7;cursor:wait}
+
+.ext-prog{
+  padding:9px 10px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line-purple);
+}
+.ext-prog-top{display:flex;justify-content:space-between;font-size:10.5px;font-weight:700;color:var(--purple-dark);margin-bottom:6px}
+.ext-track{height:6px;border-radius:999px;background:var(--line-purple);overflow:hidden}
+.ext-bar{height:100%;width:0;background:var(--purple);border-radius:999px;transition:width .18s ease}
+.ext-prog-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:7px}
+.ext-prog-cell{background:var(--surface);border:1px solid var(--line);border-radius:7px;padding:4px 5px;text-align:center}
+.ext-prog-cell span{display:block;font-size:9px;color:var(--muted)}
+.ext-prog-cell b{font-size:11px}
+
+.ext-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px}
+.ext-wc{
+  margin-bottom:8px;padding:8px 9px;border-radius:9px;
+  background:var(--surface-2);border:1px solid var(--line-purple);font-size:10.5px;
+}
+.ext-wc-head{display:flex;justify-content:space-between;align-items:center;font-weight:800;color:var(--purple-dark);margin-bottom:5px}
+.ext-wc-chips{display:flex;flex-wrap:wrap;gap:4px}
+.ext-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;
+  background:var(--surface);border:1px solid var(--line-purple);font-size:10px;font-weight:650;color:var(--text);
+}
+.ext-chip.gain{color:var(--green-fg)}
+.ext-chip.loss{color:var(--red-fg)}
+.ext-chip.ren{color:var(--blue-fg)}
+
+.ext-rename-pill{
+  width:100%;padding:6px 8px;margin-bottom:7px;border-radius:8px;border:1px solid var(--blue-line);
+  background:var(--blue-bg);color:var(--blue-fg);font-size:10.5px;font-weight:700;text-align:left;
+}
+.ext-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:8px}
+.ext-stat{
+  background:var(--bg);border:1px solid transparent;border-radius:8px;padding:6px 5px;text-align:left;
+}
+.ext-stat span{display:block;font-size:9px;color:var(--muted)}
+.ext-stat b{font-size:14px;color:var(--text)}
+
+.ext-tabs{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:7px}
+.ext-tab{
+  padding:6px 7px;border-radius:8px;border:1px solid var(--line);background:var(--surface);
+  color:var(--text-soft);font-size:10px;font-weight:700;
+}
+.ext-tab.active,.ext-tab:hover{background:var(--purple-soft);border-color:var(--line-purple);color:var(--purple-dark)}
+
+.ext-toolbar{display:flex;align-items:center;justify-content:space-between;gap:5px;margin-bottom:6px;font-size:10px;color:var(--muted)}
+.ext-mini-pill{
+  padding:3px 7px;border-radius:6px;border:1px solid var(--line-purple);background:var(--surface-2);
+  color:var(--purple-dark);font-size:9.5px;font-weight:700;
+}
+.ext-mini-pill.active{background:var(--purple);border-color:var(--purple);color:#fff}
+
+.ext-list{display:flex;flex-direction:column;gap:5px;max-height:178px;overflow:auto}
+.ext-row{
+  display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;
+  border:1px solid var(--line);background:var(--surface);font-size:11.5px;
+}
+.ext-row-av{width:24px;height:24px;border-radius:50%;overflow:hidden;flex:0 0 24px;border:1px solid var(--line-purple)}
+.ext-row-av img{width:100%;height:100%;display:block}
+.ext-row-info{min-width:0;flex:1}
+.ext-row-top{display:flex;align-items:center;gap:4px}
+.ext-row-u{font-weight:700;color:var(--purple-dark);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ext-row-fn{display:block;font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ext-new{font-size:8.5px;font-weight:800;padding:1px 5px;border-radius:999px;background:var(--purple-soft);color:var(--purple-dark)}
+.ext-ver{width:13px;height:13px;flex:0 0 13px}
+.ext-ign{
+  border:1px solid var(--line);background:var(--bg);color:var(--muted);border-radius:6px;
+  width:22px;height:22px;font-size:10px;display:grid;place-items:center;padding:0;flex:0 0 22px;
+}
+.ext-ign:hover{border-color:var(--line-purple);color:var(--purple-dark);background:var(--purple-soft)}
+
+/* Blur interativo no preview */
+.ext-frame[data-blur="on"] .blur-me{filter:blur(4.5px);user-select:none}
+
+/* Seções gerais */
+.sec{margin-bottom:42px}
+.sec-head{margin-bottom:18px}
+.sec-head h2{font-size:clamp(1.35rem,2.5vw,1.8rem);letter-spacing:-.03em;margin:0 0 6px}
+.sec-head p{margin:0;color:var(--muted);font-size:14px;max-width:640px}
+
+.bento{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.card{
+  background:var(--surface);border:1px solid var(--line);border-radius:15px;
+  padding:18px;box-shadow:var(--shadow-sm);
+}
+.card-ico{
+  width:34px;height:34px;border-radius:10px;background:var(--purple-soft);color:var(--purple-dark);
+  display:grid;place-items:center;margin-bottom:11px;
+}
+.card-ico svg{width:17px;height:17px}
+.card h3{margin:0 0 5px;font-size:14.5px;letter-spacing:-.01em}
+.card p{margin:0;font-size:13px;color:var(--muted);line-height:1.55}
+
+/* Simulador de previsão */
+.eta-box{
+  display:grid;grid-template-columns:1fr auto;gap:20px;align-items:center;
+  background:var(--surface);border:1px solid var(--line-purple);border-radius:16px;padding:20px 22px;
+  box-shadow:var(--shadow-sm);
+}
+.eta-slider-row{display:flex;align-items:center;gap:12px;margin-top:12px}
+.eta-slider-row input[type="range"]{flex:1;accent-color:var(--purple);cursor:pointer}
+.eta-count-badge{
+  min-width:110px;text-align:center;padding:6px 10px;border-radius:9px;
+  background:var(--surface-2);border:1px solid var(--line-purple);font-size:12px;font-weight:750;color:var(--purple-dark);
+}
+.eta-results{display:flex;gap:10px}
+.eta-tile{
+  min-width:128px;padding:12px 14px;border-radius:12px;background:var(--bg);
+  border:1px solid var(--line);text-align:center;
+}
+.eta-tile.highlight{background:var(--surface-2);border-color:var(--line-purple)}
+.eta-tile span{display:block;font-size:10.5px;color:var(--muted);font-weight:700;margin-bottom:3px}
+.eta-tile b{display:block;font-size:19px;color:var(--text)}
+.eta-tile small{display:block;font-size:10px;color:var(--muted);margin-top:2px}
+
+/* Changelog + FAQ */
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.faq-list{display:flex;flex-direction:column;gap:8px}
+.faq-item{
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden;
+}
+.faq-item summary{
+  cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:13px 15px;font-size:13.5px;font-weight:700;color:var(--text);
+}
+.faq-item summary::-webkit-details-marker{display:none}
+.faq-item summary::after{content:"＋";color:var(--purple);font-weight:800;font-size:16px}
+.faq-item[open] summary::after{content:"−"}
+.faq-item p{margin:0;padding:0 15px 14px;font-size:13px;color:var(--muted);line-height:1.6}
+
+.changelog-list{display:flex;flex-direction:column;gap:10px}
+.cl-entry{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.cl-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.cl-ver{padding:2px 8px;border-radius:999px;background:var(--purple);color:#fff;font-size:10.5px;font-weight:800}
+.cl-ver.old{background:var(--purple-soft);color:var(--purple-dark)}
+.cl-entry ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--text-soft)}
+.cl-entry li{margin:4px 0}
+
+/* Apoio & Feedback */
+.support-strip{
+  display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;
+  padding:20px 22px;border-radius:16px;background:var(--surface-2);border:1px solid var(--line-purple);
+}
+.support-strip h3{margin:0 0 4px;font-size:15.5px}
+.support-strip p{margin:0;font-size:13px;color:var(--muted)}
+.support-btns{display:flex;flex-wrap:wrap;gap:8px}
+
+/* Tutorial */
+.steps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:24px}
+.step-num{
+  display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;
+  background:var(--purple);color:#fff;font-size:13px;font-weight:800;margin-bottom:10px;
+}
+.video-box{
+  background:var(--surface);border:1px solid var(--line-purple);border-radius:16px;
+  padding:26px;text-align:center;box-shadow:var(--shadow-sm);margin-bottom:24px;
+}
+.video-embed{position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:12px}
+.video-embed iframe,.video-embed video{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:12px}
+
+/* Privacidade */
+.article-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:18px;
+  padding:clamp(20px,4vw,38px);box-shadow:var(--shadow-sm);
+}
+.policy-sec{margin-top:26px}
+.policy-sec:first-of-type{margin-top:16px}
+.policy-title{display:flex;align-items:center;gap:10px;font-size:18px;margin:0 0 8px}
+.policy-num{
+  display:inline-grid;place-items:center;width:30px;height:30px;border-radius:9px;flex:0 0 30px;
+  background:var(--purple-soft);color:var(--purple-dark);font-size:12px;font-weight:800;
+}
+.article-card p,.article-card li{font-size:14px;color:var(--text-soft)}
+.article-card ul{padding-left:20px}
+.contact-box{
+  padding:16px 18px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line-purple);
+}
+.contact-box p{margin:5px 0}
+.updated-tag{display:inline-block;margin-top:10px;font-size:12px;color:var(--muted);font-weight:600}
+
+footer{
+  max-width:1080px;margin:0 auto;padding:0 20px 36px;color:var(--muted);font-size:12px;
+}
+.footer-inner{
+  border-top:1px solid var(--line);padding-top:20px;
+  display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;
+}
+.footer-disclaimer{margin:10px 0 0;font-size:11px;line-height:1.5;color:var(--muted)}
+
+@media(max-width:900px){
+  .hero-grid{grid-template-columns:1fr;gap:24px}
+  .ext-frame{max-width:420px;margin:0 auto;width:100%}
+  .bento,.steps-grid{grid-template-columns:1fr 1fr}
+  .eta-box,.two-col{grid-template-columns:1fr}
+  .eta-results{justify-content:stretch}
+  .eta-tile{flex:1}
+}
+@media(max-width:620px){
+  .topbar-inner{flex-wrap:wrap;padding:10px 14px}
+  .nav{order:3;width:100%;justify-content:flex-start;padding-top:4px}
+  .bento,.steps-grid{grid-template-columns:1fr}
+  main{padding:24px 14px 48px}
+}
 </style>
 </head>
 <body>
+
 <header class="topbar">
- <div class="topbar-inner">
-  <a class="brand" href="#inicio" aria-label="Instagram Follow Tracker - Início">
-   <span class="brand-icon" aria-hidden="true">↗</span>
-   <span>Instagram Follow Tracker<small>Informações, tutorial e privacidade</small></span>
-  </a>
-  <nav class="nav" aria-label="Navegação principal">
-   <a href="#inicio" data-page="inicio">Início</a>
-   <a href="#tutorial" data-page="tutorial">Tutorial</a>
-   <a href="#privacidade" data-page="privacidade">Política de Privacidade</a>
-  </nav>
- </div>
+  <div class="topbar-inner">
+    <a class="brand" href="#inicio" aria-label="Instagram Follow Tracker">
+      <span class="brand-logo" aria-hidden="true">◎</span>
+      <span class="brand-text">
+        <strong>Follow Tracker</strong>
+        <small data-i18n="brandSub">Histórico local do Instagram</small>
+      </span>
+    </a>
+
+    <nav class="nav" aria-label="Navegação">
+      <a href="#inicio" data-page="inicio" data-i18n="navHome">Início</a>
+      <a href="#tutorial" data-page="tutorial" data-i18n="navTutorial">Tutorial</a>
+      <a href="#privacidade" data-page="privacidade" data-i18n="navPrivacy">Privacidade</a>
+    </nav>
+
+    <div class="top-controls">
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="Alternar tema">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22"/><line x1="4.93" y1="4.93" x2="6.7" y2="6.7"/><line x1="17.3" y1="17.3" x2="19.07" y2="19.07"/><line x1="2" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22" y2="12"/><line x1="4.93" y1="19.07" x2="6.7" y2="17.3"/><line x1="17.3" y1="6.7" x2="19.07" y2="4.93"/></svg>
+      </button>
+
+      <div class="lang-picker" id="langPicker">
+        <button id="langToggle" class="lang-toggle" type="button" aria-haspopup="listbox" aria-expanded="false">
+          <span id="langFlag" class="flag flag-br" aria-hidden="true"></span>
+          <span id="langName">Português</span>
+        </button>
+        <div id="langMenu" class="lang-menu" role="listbox" hidden>
+          <button type="button" class="lang-option" data-lang="pt-BR" role="option"><span class="flag flag-br"></span> Português</button>
+          <button type="button" class="lang-option" data-lang="en" role="option"><span class="flag flag-us"></span> English</button>
+          <button type="button" class="lang-option" data-lang="ro" role="option"><span class="flag flag-ro"></span> Română</button>
+        </div>
+      </div>
+    </div>
+  </div>
 </header>
+
 <main>
-<section class="page" id="page-inicio">
- <div class="hero">
-  <div class="eyebrow">✦ Conheça a extensão</div>
-  <h1 class="hero-title"><span class="hero-fixed">Suas conexões.</span> <span class="rotating-phrase" aria-live="polite"><span id="rotating-phrase-text">Mais organizadas.</span></span></h1>
-  <p>O Instagram Follow Tracker ajuda você a coletar e comparar listas de seguidores e de pessoas que segue no Instagram, visualizar diferenças e manter um histórico das coletas realizadas.</p>
-  <div class="hero-actions">
-    <a class="button-link" id="top-download" href="https://chromewebstore.google.com/detail/instagram-follow-tracker/gnbdjdlmibddhghhmojjanajcobjhiik?authuser=0&hl=pt-BR" target="_blank" rel="noopener noreferrer" title="Abrir Instagram Follow Tracker na Chrome Web Store">↓ Baixar extensão <span aria-hidden="true">↗</span></a>
-   </div>
- </div>
- <div class="content">
-  <h2>O que é o Instagram Follow Tracker?</h2>
-  <p>O Instagram Follow Tracker é uma extensão para navegadores compatíveis com Chrome, criada para facilitar a consulta e a comparação das listas de seguidores e de pessoas que você segue no Instagram.</p>
-  <div class="grid">
-   <div class="card"><div class="symbol" aria-hidden="true">↔</div><strong>Compare listas</strong><p>Veja diferenças entre seguidores e seguindo, incluindo novos seguidores e perfis que deixaram de aparecer nas comparações.</p></div>
-   <div class="card"><div class="symbol" aria-hidden="true">◷</div><strong>Acompanhe o histórico</strong><p>Salve suas coletas e consulte os resultados anteriores para entender o que mudou entre uma comparação e outra.</p></div>
-   <div class="card"><div class="symbol" aria-hidden="true">▤</div><strong>Seus dados no navegador</strong><p>As coletas e o histórico ficam armazenados localmente na extensão. Você também pode exportar e importar backups.</p></div>
-  </div>
-  <h2>O que você pode fazer?</h2>
-  <ul>
-   <li>Coletar a lista de seguidores e a lista de pessoas que você segue, quando estiverem disponíveis no Instagram.</li>
-   <li>Comparar as listas para identificar diferenças entre as coletas salvas.</li>
-   <li>Consultar categorias como “Não me seguem”, “Não sigo de volta”, “Novos seguidores” e “Deixaram de seguir”.</li>
-   <li>Salvar comparações no histórico e criar backups dos dados locais.</li>
-  </ul>
-  <div class="callout">A extensão é uma ferramenta independente. Os resultados dependem das informações que o Instagram disponibiliza e da conclusão bem-sucedida de cada coleta.</div>
-  <h2>Não precisa informar sua senha</h2>
-  <p><strong>Você não precisa digitar nem entregar sua senha ao Instagram Follow Tracker.</strong> Abra o site oficial do Instagram, entre na sua própria conta normalmente e use a extensão nessa sessão já autenticada. A extensão lê e captura as informações exibidas/disponibilizadas pelo site oficial no navegador para realizar as comparações.</p>
-  <p>O Instagram Follow Tracker não tem um campo para receber sua senha e não foi desenvolvido para armazenar senhas. Ele usa a sessão que você já abriu no navegador; nunca envie sua senha por e-mail nem pelo formulário de teste.</p>
-  <a class="button-link" href="#privacidade">Ler a Política de Privacidade <span aria-hidden="true">→</span></a>
-  <!-- O botão do topo direciona diretamente para a página da extensão na Chrome Web Store. -->
- </div>
-</section>
+  <!-- ==================== PÁGINA INÍCIO ==================== -->
+  <section class="page" id="page-inicio">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <span class="pill" data-i18n="heroPill">v2.4.1 · 100% local · Sem senha</span>
+        <h1>
+          <span class="hero-fixed" data-i18n="heroFixed">Suas conexões.</span>
+          <span class="rotating-phrase" aria-live="polite"><span id="rotating-phrase-text">Mais organizadas.</span></span>
+        </h1>
+        <p class="hero-lead" data-i18n="heroLead">
+          Acompanhe quem não te segue de volta, novos seguidores, quem deixou de seguir e até quem mudou de @ — direto no painel lateral do navegador, sem entregar sua senha.
+        </p>
+        <div class="cta-row">
+          <a id="topDownload" class="btn-primary" href="https://chromewebstore.google.com/detail/instagram-follow-tracker/gnbdjdlmibddhghhmojjanajcobjhiik" target="_blank" rel="noopener noreferrer" data-i18n="ctaInstall">Adicionar ao Chrome / Brave ↗</a>
+          <a class="btn-secondary" href="#tutorial" data-i18n="ctaTutorial">Como funciona →</a>
+        </div>
+        <div class="trust-row">
+          <span class="trust-item"><span class="trust-dot"></span><span data-i18n="trust1">Sem senha do Instagram</span></span>
+          <span class="trust-item"><span class="trust-dot"></span><span data-i18n="trust2">Dados 100% locais</span></span>
+          <span class="trust-item"><span class="trust-dot"></span><span>PT · EN · RO</span></span>
+        </div>
+      </div>
 
-<section class="page" id="page-tutorial">
- <div class="hero">
-  <div class="eyebrow">✦ Guia de utilização</div>
-  <h1>Aprenda a usar o <span>Tracker.</span></h1>
-  <p>Estamos preparando um tutorial com o passo a passo para instalar a extensão, realizar coletas e comparar seus resultados.</p>
- </div>
- <div class="content">
-  <div class="card" style="text-align:center;padding:clamp(28px,6vw,60px)">
-   <div class="symbol" aria-hidden="true" style="font-size:42px">📘</div>
-   <h2 style="margin-top:8px">Tutorial em breve</h2>
-   <p>Em breve, esta página terá as instruções e exemplos para você aproveitar todos os recursos do Instagram Follow Tracker.</p>
-   <p>Enquanto isso, siga as orientações exibidas dentro da extensão durante a coleta.</p>
-   <a class="button-link" href="#inicio">Voltar ao início</a>
-  </div>
- </div>
-</section>
+      <!-- PREVIEW INTERATIVO VIVO DA EXTENSÃO -->
+      <aside class="ext-frame" id="demoFrame" data-blur="off" aria-label="Demonstração interativa da extensão">
+        <div class="ext-chrome-bar">
+          <div class="ext-dots"><i></i><i></i><i></i></div>
+          <span data-i18n="demoBar">Painel lateral · Teste ao vivo</span>
+          <span class="ext-live-tag" data-i18n="demoInteractive">Interativo</span>
+        </div>
+        <div class="ext-body">
+          <div class="ext-head">
+            <div class="ext-logo">◎</div>
+            <div class="ext-head-copy">
+              <strong>Follow Tracker</strong>
+              <span data-i18n="demoVer">Histórico local · v2.4.1</span>
+            </div>
+            <button id="demoBlurBtn" class="ext-mini-btn" type="button" title="Testar Modo Privacidade (Blur)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+          </div>
 
-<section class="page" id="page-privacidade">
- <div class="hero">
-  <div class="eyebrow">✦ Política de privacidade</div>
-  <h1>Seus dados. <span>Sua privacidade.</span></h1>
-  <p>Entenda quais informações o Instagram Follow Tracker utiliza, como são armazenadas e quais escolhas você tem ao usar a extensão.</p>
-  <div class="updated">Última atualização: 24 de outubro de 2026</div>
- </div>
- <article class="content">
-  <div class="grid">
-   <div class="card"><div class="symbol" aria-hidden="true">⌂</div><strong>Armazenamento local</strong><p>As coletas e o histórico ficam no armazenamento do navegador.</p></div>
-   <div class="card"><div class="symbol" aria-hidden="true">♧</div><strong>Sem senha do Instagram</strong><p>A extensão usa a sessão já aberta no navegador.</p></div>
-   <div class="card"><div class="symbol" aria-hidden="true">◇</div><strong>Sem venda de dados</strong><p>As listas não são vendidas nem usadas para publicidade personalizada.</p></div>
-  </div>
-  <section id="sobre"><h2 class="section-title"><span class="num">01</span> Sobre a extensão</h2><p>O Instagram Follow Tracker é uma extensão independente para navegadores compatíveis com Chrome. Ela permite coletar, organizar e comparar listas de seguidores e de pessoas que o usuário segue no Instagram, além de manter um histórico das coletas realizadas.</p></section>
-  <section id="informacoes"><h2 class="section-title"><span class="num">02</span> Informações utilizadas</h2><p>Para oferecer suas funcionalidades, a extensão pode processar:</p><ul><li><strong>Nomes de usuário e informações das listas:</strong> dados exibidos nas listas de seguidores e de pessoas que o usuário segue, necessários para realizar comparações.</li><li><strong>Histórico de coletas:</strong> registros salvos pelo usuário para consultar e comparar resultados ao longo do tempo.</li><li><strong>Dados de backup:</strong> informações incluídas nos arquivos que o usuário escolhe exportar ou importar.</li><li><strong>Feedback voluntário:</strong> informações que o usuário decide inserir no formulário de feedback para relatar um erro ou enviar uma sugestão.</li></ul><p>A extensão utiliza a sessão do Instagram já aberta no navegador e não solicita a senha do Instagram.</p></section>
-  <section id="uso"><h2 class="section-title"><span class="num">03</span> Como usamos as informações</h2><p>As informações são utilizadas para disponibilizar as funções principais da extensão, incluindo:</p><ul><li>comparar as listas de seguidores e seguindo;</li><li>identificar diferenças entre as listas;</li><li>apresentar resultados das comparações;</li><li>salvar e consultar o histórico de coletas;</li><li>permitir a exportação e a importação de backups.</li></ul><p>As informações não são utilizadas para publicidade personalizada, criação de perfis publicitários ou venda de dados.</p></section>
-  <section id="armazenamento"><h2 class="section-title"><span class="num">04</span> Armazenamento e compartilhamento</h2><p>As listas coletadas e o histórico são armazenados localmente no navegador, por meio do armazenamento da extensão. A extensão não envia essas listas a um servidor próprio.</p><p>As listas coletadas não são vendidas nem compartilhadas com terceiros para fins publicitários.</p><p>Se o usuário optar por preencher o formulário de feedback, as informações inseridas serão enviadas ao serviço responsável pelo formulário e estarão sujeitas às políticas de privacidade desse serviço. O envio é voluntário e não é necessário para utilizar as funções principais da extensão.</p><p>Esta política não substitui as políticas de privacidade do Instagram, do Google Chrome ou do serviço utilizado no formulário de feedback.</p></section>
-  <section id="permissoes"><h2 class="section-title"><span class="num">05</span> Permissões do navegador</h2><p>A extensão solicita permissões técnicas para disponibilizar o painel lateral, executar a coleta solicitada pelo usuário na página do Instagram e armazenar os dados e as preferências da extensão.</p><p>O acesso ao conteúdo do Instagram é utilizado para a finalidade descrita nesta política, e não para monitorar a navegação geral do usuário.</p></section>
-  <section id="seguranca"><h2 class="section-title"><span class="num">06</span> Segurança</h2><p>Como os dados das coletas ficam armazenados localmente, o usuário deve proteger seu dispositivo e sua conta de navegador. A exportação de um backup pode criar um arquivo contendo nomes de usuário e histórico; esse arquivo deve ser guardado em local seguro e compartilhado somente com pessoas de confiança.</p></section>
-  <section id="retencao"><h2 class="section-title"><span class="num">07</span> Retenção e exclusão dos dados</h2><p>Os dados locais permanecem no navegador até que o usuário os exclua, remova os dados da extensão ou desinstale a extensão, observadas as características do armazenamento do navegador.</p><p>O usuário pode exportar os dados para manter uma cópia. Arquivos de backup exportados ficam sob seu controle e devem ser excluídos separadamente quando não forem mais necessários.</p><p>As informações enviadas voluntariamente pelo formulário de feedback são mantidas conforme as práticas e opções de exclusão oferecidas pelo serviço responsável pelo formulário.</p></section>
-  <section id="criancas"><h2 class="section-title"><span class="num">08</span> Privacidade de crianças</h2><p>A extensão não é direcionada especificamente a crianças e não foi desenvolvida para coletar intencionalmente dados pessoais de crianças.</p></section>
-  <section id="alteracoes"><h2 class="section-title"><span class="num">09</span> Alterações nesta política</h2><p>Esta política poderá ser atualizada para refletir mudanças na extensão, nas funcionalidades ou nos requisitos aplicáveis. A versão atualizada será publicada nesta mesma página, com a data da última atualização.</p></section>
-  <section id="contato"><h2 class="section-title"><span class="num">10</span> Contato</h2><div class="contact"><p>Para dúvidas sobre esta política ou sobre a privacidade da extensão, entre em contato com o desenvolvedor.</p><p><strong>Desenvolvedor:</strong> @regiss.me</p><p><strong>E-mail:</strong> contato@regiss.me</p></div></section>
-  <section id="uso-limitado"><h2 class="section-title"><span class="num">11</span> Uso limitado</h2><p>O uso das informações obtidas por meio da extensão está limitado às funcionalidades descritas nesta política e na página da extensão na Chrome Web Store. Os dados não são vendidos nem utilizados para publicidade personalizada. O acesso às informações é restrito ao necessário para oferecer as funcionalidades solicitadas pelo usuário.</p></section>
- </article>
-</section>
+          <div class="ext-preview-card">
+            <div class="ext-av blur-me" id="demoMainAv"></div>
+            <div class="ext-prev-meta">
+              <div><strong class="blur-me">@studio.luna</strong><span class="ext-prev-badge" data-i18n="demoOnPage">Na página</span></div>
+              <div class="ext-prev-counts" id="demoPrevCounts">314 seguidores · 235 seguindo</div>
+              <div class="ext-prev-eta" id="demoPrevEta">Total: 549 perfis · Previsão: ~6 s</div>
+            </div>
+          </div>
+
+          <button id="demoAnalyzeBtn" class="ext-analyze-btn" type="button" data-i18n="demoAnalyze">Analisar agora</button>
+
+          <div id="demoProg" class="ext-prog" hidden>
+            <div class="ext-prog-top"><span id="demoProgLabel">Etapa 1/2...</span><span id="demoProgPct">0%</span></div>
+            <div class="ext-track"><div id="demoProgBar" class="ext-bar"></div></div>
+            <div class="ext-prog-grid">
+              <div class="ext-prog-cell"><span data-i18n="lblDone">Analisados</span><b id="demoProgDone">0</b></div>
+              <div class="ext-prog-cell"><span data-i18n="lblRem">Faltam</span><b id="demoProgRem">549</b></div>
+              <div class="ext-prog-cell"><span data-i18n="lblEta">Restante</span><b id="demoProgEta">~3 s</b></div>
+            </div>
+          </div>
+
+          <div class="ext-card">
+            <div id="demoWc" class="ext-wc" hidden>
+              <div class="ext-wc-head"><span data-i18n="wcTitle">O que mudou agora</span><button id="demoWcClose" type="button" style="border:0;background:transparent;color:inherit;font-size:14px;padding:0">×</button></div>
+              <div class="ext-wc-chips" id="demoWcChips"></div>
+            </div>
+
+            <button id="demoRenameBtn" class="ext-rename-pill" type="button" data-i18n="demoRenamePill">🔄 2 seguidores mudaram o @ · clique para ver</button>
+
+            <div class="ext-stats">
+              <div class="ext-stat"><span data-i18n="stFollowers">Seguidores</span><b id="demoFCount">314</b></div>
+              <div class="ext-stat"><span data-i18n="stFollowing">Seguindo</span><b id="demoGCount">235</b></div>
+              <div class="ext-stat"><span data-i18n="stNew">Novo</span><b id="demoNCount">7</b></div>
+              <div class="ext-stat"><span data-i18n="stLost">Saíram</span><b id="demoLCount">3</b></div>
+            </div>
+
+            <div class="ext-tabs" id="demoTabs">
+              <button class="ext-tab active" type="button" data-tab="nfb">Não me seguem (6)</button>
+              <button class="ext-tab" type="button" data-tab="new">Novos (3)</button>
+              <button class="ext-tab" type="button" data-tab="lost">Saíram (2)</button>
+              <button class="ext-tab" type="button" data-tab="ren">Mudaram @ (2)</button>
+            </div>
+
+            <div class="ext-toolbar">
+              <span id="demoListInfo">Teste clicar nos filtros →</span>
+              <button id="demoHideVerBtn" class="ext-mini-pill" type="button" data-i18n="btnHideVer">Ocultar verificados</button>
+            </div>
+
+            <div class="ext-list" id="demoList"></div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- BENTO DE RECURSOS -->
+    <section class="sec">
+      <div class="sec-head">
+        <h2 data-i18n="featTitle">Tudo o que você precisa, sem complicação</h2>
+        <p data-i18n="featSub">Pensado para ser rápido, transparente e respeitar o limite da sua conta no Instagram.</p>
+      </div>
+      <div class="bento">
+        <article class="card">
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+          <h3 data-i18n="f1Title">Análise em 1 clique</h3>
+          <p data-i18n="f1Desc">Reconhece seu perfil e totais automaticamente ao abrir o Instagram e analisa seguidores e seguindo sem abrir janelas — com modo manual como alternativa.</p>
+        </article>
+        <article class="card">
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></div>
+          <h3 data-i18n="f2Title">Detecta mudança de @</h3>
+          <p data-i18n="f2Desc">Usa o ID permanente de cada conta para identificar quem apenas mudou o nome de usuário, evitando falsos alertas de "deixou de seguir".</p>
+        </article>
+        <article class="card">
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg></div>
+          <h3 data-i18n="f3Title">Verificados & Ignorados</h3>
+          <p data-i18n="f3Desc">Mostra o selo azul de verificado, oferece filtro "Ocultar verificados" e permite criar sua lista de Ignorados (whitelist) para famosos e marcas.</p>
+        </article>
+        <article class="card">
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg></div>
+          <h3 data-i18n="f4Title">Gráfico & Comparar datas</h3>
+          <p data-i18n="f4Desc">Visualize a evolução de seguidores em gráfico SVG, clique em coletas antigas, compare duas datas específicas e gerencie múltiplos perfis.</p>
+        </article>
+        <article class="card">
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg></div>
+          <h3 data-i18n="f5Title">PDF, Backup & Modo Blur</h3>
+          <p data-i18n="f5Desc">Exporte relatórios em PDF completos, faça backup JSON com sua whitelist, alterne Tema Escuro e ative o Modo Privacidade para gravar ou tirar prints.</p>
+        </article>
+        <article class="card">
+          <div class="card-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></div>
+          <h3 data-i18n="f6Title">100% local e sem senha</h3>
+          <p data-i18n="f6Desc">Funciona usando sua sessão já aberta no navegador. Nenhuma senha é pedida e seus dados nunca são enviados a servidores externos.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- SIMULADOR DE PREVISÃO DE TEMPO -->
+    <section class="sec">
+      <div class="eta-box">
+        <div>
+          <h3 style="margin:0 0 4px;font-size:16px" data-i18n="etaTitle">Simulador de previsão de análise</h3>
+          <p style="margin:0;font-size:13px;color:var(--muted)" data-i18n="etaSub">Arraste para ver o tempo estimado conforme o tamanho do seu perfil (seguidores + seguindo).</p>
+          <div class="eta-slider-row">
+            <input id="etaSlider" type="range" min="100" max="8000" step="100" value="1000" aria-label="Total de perfis">
+            <span id="etaTotalLabel" class="eta-count-badge">1.000 perfis</span>
+          </div>
+        </div>
+        <div class="eta-results">
+          <div class="eta-tile highlight">
+            <span data-i18n="speedStd">Padrão</span>
+            <b id="etaStdVal">~38 s</b>
+            <small data-i18n="speedStdHint">Mais rápido</small>
+          </div>
+          <div class="eta-tile">
+            <span data-i18n="speedCaut">Cauteloso</span>
+            <b id="etaCautVal">~1 min 23 s</b>
+            <small data-i18n="speedCautHint">Contas grandes</small>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHANGELOG & FAQ -->
+    <section class="sec two-col">
+      <div>
+        <div class="sec-head">
+          <h2 data-i18n="faqTitle">Perguntas frequentes</h2>
+        </div>
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="q1">Preciso informar minha senha do Instagram?</summary>
+            <p data-i18n="a1">Não. O Follow Tracker nunca pede nem armazena sua senha. Ele funciona usando a sessão que você já abriu no site oficial do Instagram no Chrome ou Brave.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q2">Meus dados são enviados para algum servidor?</summary>
+            <p data-i18n="a2">Não. Todo o histórico, fotos em cache, lista de ignorados e preferências ficam apenas no armazenamento local do seu navegador (chrome.storage.local).</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q3">A extensão faz unfollow automático?</summary>
+            <p data-i18n="a3">Não. Para proteger sua conta contra bloqueios do Instagram, a extensão apenas analisa e compara listas — qualquer ação de seguir ou deixar de seguir é sempre feita por você.</p>
+          </details>
+          <details class="faq-item">
+            <summary data-i18n="q4">Por que às vezes há diferença de contagem?</summary>
+            <p data-i18n="a4">Contas recentemente desativadas, suspensas ou atualizações temporárias do próprio Instagram podem gerar pequenas diferenças entre o número exibido no topo e os itens listados.</p>
+          </details>
+        </div>
+      </div>
+
+      <div>
+        <div class="sec-head">
+          <h2 data-i18n="clTitle">Últimas atualizações</h2>
+        </div>
+        <div class="changelog-list">
+          <div class="cl-entry">
+            <div class="cl-head"><span class="cl-ver">v2.4.1</span><strong data-i18n="cl241">Atual</strong></div>
+            <ul>
+              <li data-i18n="cl241a">Novo idioma Romeno (Română) + suporte nativo ao Instagram em romeno.</li>
+              <li data-i18n="cl241b">Selo azul de Verificado, filtro Ocultar verificados e Modo Privacidade (Blur).</li>
+              <li data-i18n="cl241c">Card "O que mudou agora", velocidade Padrão/Cauteloso e cache deduplicado.</li>
+            </ul>
+          </div>
+          <div class="cl-entry">
+            <div class="cl-head"><span class="cl-ver old">v2.3.0</span></div>
+            <ul>
+              <li data-i18n="cl230a">Detecção de mudança de @ pelo ID permanente, Modo Escuro e Whitelist.</li>
+              <li data-i18n="cl230b">Gráfico SVG de evolução, comparador de duas datas, multi-perfil e PDF completo.</li>
+            </ul>
+          </div>
+          <div class="cl-entry">
+            <div class="cl-head"><span class="cl-ver old">v2.2.0</span></div>
+            <ul>
+              <li data-i18n="cl220a">Análise automática em 1 clique, avatares circulares e previsão em tempo real.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- APOIO & FEEDBACK -->
+    <section class="support-strip">
+      <div>
+        <h3 data-i18n="supTitle">Gratuito, independente e em constante evolução</h3>
+        <p data-i18n="supSub">Encontrou um bug, tem uma sugestão ou quer apoiar o desenvolvimento?</p>
+      </div>
+      <div class="support-btns">
+        <a class="btn-secondary" href="https://docs.google.com/forms/d/e/1FAIpQLScEYG1Srcz47WnVNxsUpyFFwQLr8m9ZzbXOXYFBkikQJg4Yvw/viewform?usp=publish-editor" target="_blank" rel="noopener noreferrer" data-i18n="btnFeedback">Reportar bug / Sugestão ↗</a>
+        <a class="btn-primary" href="https://linknabio.gg/regiss_sousa" target="_blank" rel="noopener noreferrer" data-i18n="btnSupport">💜 Apoiar o projeto</a>
+      </div>
+    </section>
+  </section>
+
+  <!-- ==================== PÁGINA TUTORIAL ==================== -->
+  <section class="page" id="page-tutorial">
+    <div class="sec-head" style="margin-bottom:26px">
+      <span class="pill" data-i18n="tutPill">Guia rápido</span>
+      <h1 style="font-size:clamp(1.9rem,3.6vw,2.7rem);letter-spacing:-.04em;margin:12px 0 8px" data-i18n="tutTitle">Como usar o Follow Tracker</h1>
+      <p data-i18n="tutSub">Em menos de 1 minuto você faz sua primeira análise e acompanha todas as mudanças.</p>
+    </div>
+
+    <div class="steps-grid">
+      <div class="card">
+        <span class="step-num">1</span>
+        <h3 data-i18n="s1Title">Instale no navegador</h3>
+        <p data-i18n="s1Desc">Adicione a extensão pela Chrome Web Store no Chrome, Brave ou Edge e fixe o ícone ◎ na barra superior para abrir o painel lateral quando quiser.</p>
+      </div>
+      <div class="card">
+        <span class="step-num">2</span>
+        <h3 data-i18n="s2Title">Abra o Instagram</h3>
+        <p data-i18n="s2Desc">Entre normalmente na sua conta em instagram.com. Ao abrir o painel lateral, a extensão reconhece automaticamente seu @, foto, totais e tempo estimado.</p>
+      </div>
+      <div class="card">
+        <span class="step-num">3</span>
+        <h3 data-i18n="s3Title">Clique em Analisar agora</h3>
+        <p data-i18n="s3Desc">Acompanhe o progresso em tempo real sem precisar abrir listas manualmente. Ao finalizar, o histórico é salvo e comparado automaticamente.</p>
+      </div>
+    </div>
+
+    <div class="video-box" id="videoContainer">
+      <h3 style="margin:0 0 6px;font-size:17px" data-i18n="vidTitle">Veja a extensão em ação</h3>
+      <p style="margin:0 auto 16px;max-width:520px;font-size:13.5px;color:var(--muted)" data-i18n="vidSub">
+        Você pode testar o funcionamento agora mesmo no painel interativo da página inicial ou baixar direto na Chrome Web Store.
+      </p>
+      <div class="cta-row" style="justify-content:center">
+        <a class="btn-primary" href="#inicio" data-i18n="vidTryBtn">Testar painel interativo →</a>
+        <a class="btn-secondary" href="https://chromewebstore.google.com/detail/instagram-follow-tracker/gnbdjdlmibddhghhmojjanajcobjhiik" target="_blank" rel="noopener noreferrer" data-i18n="ctaInstall">Adicionar ao Chrome / Brave ↗</a>
+      </div>
+    </div>
+
+    <div class="sec-head"><h2 data-i18n="tipsTitle">Dicas úteis</h2></div>
+    <div class="faq-list">
+      <details class="faq-item" open>
+        <summary data-i18n="t1">Contas grandes (+2.000 seguidores): use o modo Cauteloso</summary>
+        <p data-i18n="t1d">Antes de clicar em Analisar agora, selecione a velocidade "Cauteloso". As pausas mais suaves entre páginas reduzem bastante a chance de limite temporário (erro 429) do Instagram.</p>
+      </details>
+      <details class="faq-item">
+        <summary data-i18n="t2">E se a análise automática estiver temporariamente indisponível?</summary>
+        <p data-i18n="t2d">A extensão abre automaticamente o Modo Manual alternativo com o passo a passo: basta clicar em Seguidores no Instagram e em "Coletar seguidores", repetir com Seguindo e clicar em "Salvar coleta e comparar".</p>
+      </details>
+      <details class="faq-item">
+        <summary data-i18n="t3">Mantenha um backup periódico</summary>
+        <p data-i18n="t3d">Como tudo fica salvo localmente, remover a extensão apaga o histórico do navegador. Use "Exportar backup" no card de Histórico para guardar um arquivo JSON completo (incluindo sua lista de Ignorados).</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- ==================== PÁGINA PRIVACIDADE ==================== -->
+  <section class="page" id="page-privacidade">
+    <div class="sec-head" style="margin-bottom:22px">
+      <span class="pill" data-i18n="privPill">Política de Privacidade</span>
+      <h1 style="font-size:clamp(1.9rem,3.6vw,2.7rem);letter-spacing:-.04em;margin:12px 0 8px" data-i18n="privTitle">Seus dados. Sua privacidade.</h1>
+      <p data-i18n="privSub">Entenda quais informações o Instagram Follow Tracker utiliza, como são armazenadas localmente e o controle que você tem sobre elas.</p>
+      <span class="updated-tag" data-i18n="privUpdated">Última atualização: 6 de dezembro de 2026</span>
+    </div>
+
+    <div class="bento" style="margin-bottom:20px">
+      <div class="card"><h3 data-i18n="pCard1T">Armazenamento local</h3><p data-i18n="pCard1D">Coletas, histórico e whitelist ficam apenas no navegador.</p></div>
+      <div class="card"><h3 data-i18n="pCard2T">Sem senha do Instagram</h3><p data-i18n="pCard2D">Usa a sessão já aberta no site oficial do Instagram.</p></div>
+      <div class="card"><h3 data-i18n="pCard3T">Sem venda de dados</h3><p data-i18n="pCard3D">Nenhuma lista é enviada a servidores ou usada para anúncios.</p></div>
+    </div>
+
+    <article class="article-card" id="policyArticle"></article>
+  </section>
 </main>
+
 <footer>
- <div class="footer-inner"><span>Instagram Follow Tracker</span><span>Feito com <span class="heart">♥</span> por <a href="https://www.instagram.com/regiss.me/" target="_blank" rel="noopener noreferrer">@regiss.me</a></span></div>
- <p>Instagram é uma marca de terceiros. Esta extensão é independente e não é afiliada, patrocinada nem oficialmente endossada pelo Instagram ou pela Meta.</p>
+  <div class="footer-inner">
+    <span><strong>Follow Tracker</strong> · v2.4.1</span>
+    <span><span data-i18n="madeWith">Desenvolvido com</span> 💜 <span data-i18n="madeBy">por</span> <a href="https://www.instagram.com/regiss.me/" target="_blank" rel="noopener noreferrer">@regiss.me</a></span>
+  </div>
+  <p class="footer-disclaimer" data-i18n="metaDisclaimer">Instagram é uma marca de terceiros. Esta extensão é independente e não é afiliada, patrocinada nem oficialmente endossada pelo Instagram ou pela Meta.</p>
 </footer>
+
 <script>
 (function(){
- /* ================================================================
-    CONFIGURAÇÃO RÁPIDA DO SITE — EDITE ESTES VALORES ANTES DE PUBLICAR
-    1) STORE_URL: cole o link da Chrome Web Store quando a extensão for publicada.
-    2) CONTACT_EMAIL: e-mail que receberá as solicitações de demonstração.
-    Os avisos de teste aparecem somente quando os botões do topo são clicados.
-    ================================================================ */
- const STORE_URL = "https://chromewebstore.google.com/detail/instagram-follow-tracker/gnbdjdlmibddhghhmojjanajcobjhiik?authuser=0&hl=pt-BR";
- const topDownload = document.getElementById("top-download");
- if (topDownload) topDownload.href = STORE_URL;
+  /* =====================================================================
+     CONFIGURAÇÃO RÁPIDA — EDITE AQUI QUANDO PRECISAR
+     1) STORE_URL: link oficial da extensão na Chrome Web Store
+     2) VIDEO_EMBED_URL: cole a URL de embed do YouTube (ex.:
+        "https://www.youtube.com/embed/SEU_ID") quando publicar o vídeo demo
+     ===================================================================== */
+  const STORE_URL = "https://chromewebstore.google.com/detail/instagram-follow-tracker/gnbdjdlmibddhghhmojjanajcobjhiik";
+  const VIDEO_EMBED_URL = "";
 
- // Animação de lema: mantém "Suas conexões." fixo e alterna as frases.
- const phraseNode = document.getElementById("rotating-phrase-text");
- if (phraseNode) {
-  const phrases = ["Mais organizadas.", "No seu controle.", "Sem mistério.", "Veja o que mudou 👀"];
-  let phraseIndex = 0;
-  let charIndex = phrases[0].length;
-  let deleting = true;
-  const typeSpeed = 75, deleteSpeed = 38, pauseAfterTyping = 1450, pauseAfterDeleting = 300;
-  function animatePhrase() {
-   if (deleting) {
-    charIndex--;
-    phraseNode.textContent = phrases[phraseIndex].slice(0, Math.max(0, charIndex));
-    if (charIndex <= 0) {
-     deleting = false;
-     phraseIndex = (phraseIndex + 1) % phrases.length;
-     window.setTimeout(animatePhrase, pauseAfterDeleting);
-     return;
+  if (VIDEO_EMBED_URL) {
+    const vc = document.getElementById("videoContainer");
+    if (vc) {
+      vc.innerHTML = '<div class="video-embed"><iframe src="' + VIDEO_EMBED_URL + '" title="Follow Tracker Demo" allowfullscreen loading="lazy"></iframe></div>';
     }
-    window.setTimeout(animatePhrase, deleteSpeed);
-   } else {
-    charIndex++;
-    phraseNode.textContent = phrases[phraseIndex].slice(0, charIndex);
-    if (charIndex >= phrases[phraseIndex].length) {
-     deleting = true;
-     window.setTimeout(animatePhrase, pauseAfterTyping);
-     return;
-    }
-    window.setTimeout(animatePhrase, typeSpeed);
-   }
   }
-  window.setTimeout(animatePhrase, pauseAfterTyping);
- }
+  document.querySelectorAll('a[href*="chromewebstore.google.com"]').forEach(a => { a.href = STORE_URL; });
 
- const pages=["inicio","tutorial","privacidade"];
- function showPage(){
-  let page=location.hash.replace("#","").split("?")[0];
-  if(!pages.includes(page)) page="inicio";
-  pages.forEach(name=>{
-   const section=document.getElementById("page-"+name);
-   if(section) section.classList.toggle("active",name===page);
+  // ===== TEMA CLARO / ESCURO =====
+  const themeBtn = document.getElementById("themeToggle");
+  function getTheme() { return document.documentElement.dataset.theme === "dark" ? "dark" : "light"; }
+  themeBtn.addEventListener("click", () => {
+    const next = getTheme() === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("ft_site_theme", next); } catch {}
   });
-  document.querySelectorAll(".nav a[data-page]").forEach(link=>{
-   const active=link.dataset.page===page;
-   link.classList.toggle("active",active);
-   if(active) link.setAttribute("aria-current","page"); else link.removeAttribute("aria-current");
+
+  // ===== TRADUÇÕES (PT-BR, EN, RO) =====
+  const I18N = {
+    "pt-BR": {
+      label: "Português", flag: "flag-br", locale: "pt-BR",
+      brandSub: "Histórico local do Instagram",
+      navHome: "Início", navTutorial: "Tutorial", navPrivacy: "Privacidade",
+      heroPill: "v2.4.1 · 100% local · Sem senha",
+      heroFixed: "Suas conexões.",
+      phrases: ["Mais organizadas.", "No seu controle.", "Sem mistério.", "Veja o que mudou."],
+      heroLead: "Acompanhe quem não te segue de volta, novos seguidores, quem deixou de seguir e até quem mudou de @ — direto no painel lateral do navegador, sem entregar sua senha.",
+      ctaInstall: "Adicionar ao Chrome / Brave ↗",
+      ctaTutorial: "Como funciona →",
+      trust1: "Sem senha do Instagram", trust2: "Dados 100% locais",
+      demoBar: "Painel lateral · Teste ao vivo", demoInteractive: "Interativo",
+      demoVer: "Histórico local · v2.4.1", demoOnPage: "Na página",
+      demoAnalyze: "Analisar agora", demoAnalyzing: "Analisando…",
+      lblDone: "Analisados", lblRem: "Faltam", lblEta: "Restante",
+      wcTitle: "O que mudou agora",
+      demoRenamePill: "🔄 2 seguidores mudaram o @ · clique para ver",
+      stFollowers: "Seguidores", stFollowing: "Seguindo", stNew: "Novo", stLost: "Saíram",
+      tabNfb: "Não me seguem", tabNew: "Novos", tabLost: "Saíram", tabRen: "Mudaram @",
+      btnHideVer: "Ocultar verificados", btnVerHidden: "Verificados ocultos",
+      demoTip: "Clique em Analisar ou nos filtros",
+      featTitle: "Tudo o que você precisa, sem complicação",
+      featSub: "Pensado para ser rápido, transparente e respeitar o limite da sua conta no Instagram.",
+      f1Title: "Análise em 1 clique", f1Desc: "Reconhece seu perfil e totais automaticamente ao abrir o Instagram e analisa seguidores e seguindo sem abrir janelas — com modo manual como alternativa.",
+      f2Title: "Detecta mudança de @", f2Desc: "Usa o ID permanente de cada conta para identificar quem apenas mudou o nome de usuário, evitando falsos alertas de \"deixou de seguir\".",
+      f3Title: "Verificados & Ignorados", f3Desc: "Mostra o selo azul de verificado, oferece filtro \"Ocultar verificados\" e permite criar sua lista de Ignorados (whitelist) para famosos e marcas.",
+      f4Title: "Gráfico & Comparar datas", f4Desc: "Visualize a evolução de seguidores em gráfico SVG, clique em coletas antigas, compare duas datas específicas e gerencie múltiplos perfis.",
+      f5Title: "PDF, Backup & Modo Blur", f5Desc: "Exporte relatórios em PDF completos, faça backup JSON com sua whitelist, alterne Tema Escuro e ative o Modo Privacidade para gravar ou tirar prints.",
+      f6Title: "100% local e sem senha", f6Desc: "Funciona usando sua sessão já aberta no navegador. Nenhuma senha é pedida e seus dados nunca são enviados a servidores externos.",
+      etaTitle: "Simulador de previsão de análise",
+      etaSub: "Arraste para ver o tempo estimado conforme o tamanho do seu perfil (seguidores + seguindo).",
+      profilesWord: "perfis", speedStd: "Padrão", speedStdHint: "Mais rápido", speedCaut: "Cauteloso", speedCautHint: "Contas grandes",
+      faqTitle: "Perguntas frequentes",
+      q1: "Preciso informar minha senha do Instagram?", a1: "Não. O Follow Tracker nunca pede nem armazena sua senha. Ele funciona usando a sessão que você já abriu no site oficial do Instagram no Chrome ou Brave.",
+      q2: "Meus dados são enviados para algum servidor?", a2: "Não. Todo o histórico, fotos em cache, lista de ignorados e preferências ficam apenas no armazenamento local do seu navegador (chrome.storage.local).",
+      q3: "A extensão faz unfollow automático?", a3: "Não. Para proteger sua conta contra bloqueios do Instagram, a extensão apenas analisa e compara listas — qualquer ação de seguir ou deixar de seguir é sempre feita por você.",
+      q4: "Por que às vezes há diferença de contagem?", a4: "Contas recentemente desativadas, suspensas ou atualizações temporárias do próprio Instagram podem gerar pequenas diferenças entre o número exibido no topo e os itens listados.",
+      clTitle: "Últimas atualizações", cl241: "Atual",
+      cl241a: "Novo idioma Romeno (Română) + suporte nativo ao Instagram em romeno.",
+      cl241b: "Selo azul de Verificado, filtro Ocultar verificados e Modo Privacidade (Blur).",
+      cl241c: "Card \"O que mudou agora\", velocidade Padrão/Cauteloso e cache deduplicado.",
+      cl230a: "Detecção de mudança de @ pelo ID permanente, Modo Escuro e Whitelist.",
+      cl230b: "Gráfico SVG de evolução, comparador de duas datas, multi-perfil e PDF completo.",
+      cl220a: "Análise automática em 1 clique, avatares circulares e previsão em tempo real.",
+      supTitle: "Gratuito, independente e em constante evolução",
+      supSub: "Encontrou um bug, tem uma sugestão ou quer apoiar o desenvolvimento?",
+      btnFeedback: "Reportar bug / Sugestão ↗", btnSupport: "💜 Apoiar o projeto",
+      tutPill: "Guia rápido", tutTitle: "Como usar o Follow Tracker", tutSub: "Em menos de 1 minuto você faz sua primeira análise e acompanha todas as mudanças.",
+      s1Title: "Instale no navegador", s1Desc: "Adicione a extensão pela Chrome Web Store no Chrome, Brave ou Edge e fixe o ícone ◎ na barra superior para abrir o painel lateral quando quiser.",
+      s2Title: "Abra o Instagram", s2Desc: "Entre normalmente na sua conta em instagram.com. Ao abrir o painel lateral, a extensão reconhece automaticamente seu @, foto, totais e tempo estimado.",
+      s3Title: "Clique em Analisar agora", s3Desc: "Acompanhe o progresso em tempo real sem precisar abrir listas manualmente. Ao finalizar, o histórico é salvo e comparado automaticamente.",
+      vidTitle: "Veja a extensão em ação", vidSub: "Você pode testar o funcionamento agora mesmo no painel interativo da página inicial ou baixar direto na Chrome Web Store.", vidTryBtn: "Testar painel interativo →",
+      tipsTitle: "Dicas úteis",
+      t1: "Contas grandes (+2.000 seguidores): use o modo Cauteloso", t1d: "Antes de clicar em Analisar agora, selecione a velocidade \"Cauteloso\". As pausas mais suaves entre páginas reduzem bastante a chance de limite temporário (erro 429) do Instagram.",
+      t2: "E se a análise automática estiver temporariamente indisponível?", t2d: "A extensão abre automaticamente o Modo Manual alternativo com o passo a passo: basta clicar em Seguidores no Instagram e em \"Coletar seguidores\", repetir com Seguindo e clicar em \"Salvar coleta e comparar\".",
+      t3: "Mantenha um backup periódico", t3d: "Como tudo fica salvo localmente, remover a extensão apaga o histórico do navegador. Use \"Exportar backup\" no card de Histórico para guardar um arquivo JSON completo (incluindo sua lista de Ignorados).",
+      privPill: "Política de Privacidade", privTitle: "Seus dados. Sua privacidade.", privSub: "Entenda quais informações o Instagram Follow Tracker utiliza, como são armazenadas localmente e o controle que você tem sobre elas.",
+      privUpdated: "Última atualização: 6 de dezembro de 2026",
+      pCard1T: "Armazenamento local", pCard1D: "Coletas, histórico e whitelist ficam apenas no navegador.",
+      pCard2T: "Sem senha do Instagram", pCard2D: "Usa a sessão já aberta no site oficial do Instagram.",
+      pCard3T: "Sem venda de dados", pCard3D: "Nenhuma lista é enviada a servidores ou usada para anúncios.",
+      madeWith: "Desenvolvido com", madeBy: "por",
+      metaDisclaimer: "Instagram é uma marca de terceiros. Esta extensão é independente e não é afiliada, patrocinada nem oficialmente endossada pelo Instagram ou pela Meta.",
+      followersW: "seguidores", followingW: "seguindo", etaWord: "Previsão:", wasWord: "antes:", newBadge: "Novo",
+      step1: "Etapa 1/2 · Seguidores...", step2: "Etapa 2/2 · Seguindo...", doneMsg: "Concluído!",
+      titles: { inicio: "Instagram Follow Tracker", tutorial: "Tutorial — Follow Tracker", privacidade: "Política de Privacidade — Follow Tracker" }
+    },
+    "en": {
+      label: "English", flag: "flag-us", locale: "en-US",
+      brandSub: "Instagram local history",
+      navHome: "Home", navTutorial: "Tutorial", navPrivacy: "Privacy",
+      heroPill: "v2.4.1 · 100% local · No password",
+      heroFixed: "Your connections.",
+      phrases: ["Better organized.", "In your control.", "No guesswork.", "See what changed."],
+      heroLead: "Track who doesn't follow you back, new followers, unfollowers, and even @username changes — right from your browser side panel, without sharing your password.",
+      ctaInstall: "Add to Chrome / Brave ↗",
+      ctaTutorial: "How it works →",
+      trust1: "No Instagram password", trust2: "100% local storage",
+      demoBar: "Side panel · Live preview", demoInteractive: "Interactive",
+      demoVer: "Local history · v2.4.1", demoOnPage: "On page",
+      demoAnalyze: "Analyze now", demoAnalyzing: "Analyzing…",
+      lblDone: "Analyzed", lblRem: "Remaining", lblEta: "Time left",
+      wcTitle: "What changed now",
+      demoRenamePill: "🔄 2 followers changed their @ · click to view",
+      stFollowers: "Followers", stFollowing: "Following", stNew: "New", stLost: "Left",
+      tabNfb: "Don't follow back", tabNew: "New", tabLost: "Unfollowed", tabRen: "Renamed",
+      btnHideVer: "Hide verified", btnVerHidden: "Verified hidden",
+      demoTip: "Try clicking Analyze or filters",
+      featTitle: "Everything you need, kept simple",
+      featSub: "Built to be fast, transparent, and respectful of your Instagram account limits.",
+      f1Title: "1-click analysis", f1Desc: "Automatically detects your profile counts on Instagram and analyzes followers and following without opening modals — with a manual fallback included.",
+      f2Title: "Detects @ changes", f2Desc: "Tracks each account's permanent ID to spot username changes, preventing false unfollow alerts.",
+      f3Title: "Verified & Whitelist", f3Desc: "Displays authentic blue verified badges, a quick \"Hide verified\" filter, and a personal Ignored list for brands and celebrities.",
+      f4Title: "Chart & Date Compare", f4Desc: "Track follower growth on an SVG chart, click past collections, compare any two dates, and manage multiple accounts.",
+      f5Title: "PDF, Backup & Blur Mode", f5Desc: "Export clean PDF reports, create JSON backups with your whitelist, switch Dark Mode, and toggle Privacy Blur for screenshots or videos.",
+      f6Title: "100% local & no password", f6Desc: "Uses your active browser session on Instagram. No password is ever requested and no list is sent to external servers.",
+      etaTitle: "Analysis time estimator",
+      etaSub: "Slide to see the estimated duration based on your profile size (followers + following).",
+      profilesWord: "profiles", speedStd: "Standard", speedStdHint: "Faster", speedCaut: "Cautious", speedCautHint: "Large accounts",
+      faqTitle: "Frequently asked questions",
+      q1: "Do I need to enter my Instagram password?", a1: "No. Follow Tracker never asks for or stores your password. It works with your already logged-in Instagram session in Chrome or Brave.",
+      q2: "Is my data sent to any server?", a2: "Never. All history, cached avatars, whitelist, and preferences stay strictly in your browser's local storage (chrome.storage.local).",
+      q3: "Does the extension auto-unfollow accounts?", a3: "No. To protect your account from Instagram restrictions, the extension only reads and compares lists — any follow/unfollow action is always up to you.",
+      q4: "Why can counts differ slightly from Instagram?", a4: "Recently deactivated or suspended accounts and temporary Instagram caching can cause minor differences between the header total and returned items.",
+      clTitle: "Latest updates", cl241: "Latest",
+      cl241a: "New Romanian (Română) language + native Romanian Instagram support.",
+      cl241b: "Blue Verified badge, Hide verified filter, and Privacy Blur mode.",
+      cl241c: "\"What changed now\" summary card, Standard/Cautious speed, and deduplicated cache.",
+      cl230a: "Permanent ID @rename detection, Dark Mode, and Ignored whitelist.",
+      cl230b: "SVG evolution chart, two-date comparator, multi-account, and full PDF report.",
+      cl220a: "1-click automatic analysis, circular avatars, and live time estimation.",
+      supTitle: "Free, independent, and constantly improving",
+      supSub: "Found a bug, have an idea, or want to support the project?",
+      btnFeedback: "Report bug / Suggestion ↗", btnSupport: "💜 Support project",
+      tutPill: "Quick guide", tutTitle: "How to use Follow Tracker", tutSub: "Run your first analysis and start tracking changes in under a minute.",
+      s1Title: "Install in your browser", s1Desc: "Add the extension from the Chrome Web Store on Chrome, Brave, or Edge and pin the ◎ icon to open the side panel anytime.",
+      s2Title: "Open Instagram", s2Desc: "Log in normally at instagram.com. When you open the side panel, it automatically reads your @, avatar, counts, and time estimate.",
+      s3Title: "Click Analyze now", s3Desc: "Watch live progress without opening Instagram modals manually. When finished, your history is saved and compared automatically.",
+      vidTitle: "See the extension in action", vidSub: "Try it live right now in the interactive preview on the Home tab or install directly from the Chrome Web Store.", vidTryBtn: "Try interactive preview →",
+      tipsTitle: "Helpful tips",
+      t1: "Large accounts (2,000+ followers): use Cautious speed", t1d: "Select \"Cautious\" before clicking Analyze now. Longer pauses between pages reduce the chance of temporary Instagram rate limits (HTTP 429).",
+      t2: "What if automatic analysis is temporarily unavailable?", t2d: "The extension automatically opens the Manual Mode fallback with step-by-step instructions to capture Followers and Following directly from the profile modals.",
+      t3: "Keep a periodic backup", t3d: "Because everything is stored locally, uninstalling removes browser data. Use \"Export backup\" in History to save a full JSON copy (including your Ignored list).",
+      privPill: "Privacy Policy", privTitle: "Your data. Your privacy.", privSub: "Learn what information Instagram Follow Tracker uses, how it is stored locally, and the control you have over it.",
+      privUpdated: "Last updated: December 6, 2026",
+      pCard1T: "Local storage", pCard1D: "Collections, history, and whitelist stay only in your browser.",
+      pCard2T: "No Instagram password", pCard2D: "Uses your existing logged-in Instagram browser session.",
+      pCard3T: "No data selling", pCard3D: "No lists are sent to servers or used for advertising.",
+      madeWith: "Made with", madeBy: "by",
+      metaDisclaimer: "Instagram is a third-party trademark. This extension is independent and is not affiliated with, sponsored, or endorsed by Instagram or Meta.",
+      followersW: "followers", followingW: "following", etaWord: "Estimate:", wasWord: "was:", newBadge: "New",
+      step1: "Step 1/2 · Followers...", step2: "Step 2/2 · Following...", doneMsg: "Completed!",
+      titles: { inicio: "Instagram Follow Tracker", tutorial: "Tutorial — Follow Tracker", privacidade: "Privacy Policy — Follow Tracker" }
+    },
+    "ro": {
+      label: "Română", flag: "flag-ro", locale: "ro-RO",
+      brandSub: "Istoric local Instagram",
+      navHome: "Acasă", navTutorial: "Tutorial", navPrivacy: "Confidențialitate",
+      heroPill: "v2.4.1 · 100% local · Fără parolă",
+      heroFixed: "Conexiunile tale.",
+      phrases: ["Mai organizate.", "Sub controlul tău.", "Fără mister.", "Vezi ce s-a schimbat."],
+      heroLead: "Vezi cine nu te urmărește înapoi, urmăritorii noi, cine a dat unfollow și chiar cine și-a schimbat @ — direct în panoul lateral al browserului, fără parolă.",
+      ctaInstall: "Adaugă în Chrome / Brave ↗",
+      ctaTutorial: "Cum funcționează →",
+      trust1: "Fără parola Instagram", trust2: "Date 100% locale",
+      demoBar: "Panou lateral · Test live", demoInteractive: "Interactiv",
+      demoVer: "Istoric local · v2.4.1", demoOnPage: "Pe pagină",
+      demoAnalyze: "Analizează acum", demoAnalyzing: "Se analizează…",
+      lblDone: "Analizate", lblRem: "Rămase", lblEta: "Timp rămas",
+      wcTitle: "Ce s-a schimbat acum",
+      demoRenamePill: "🔄 2 urmăritori și-au schimbat @ · apasă",
+      stFollowers: "Urmăritori", stFollowing: "Urmărești", stNew: "Noi", stLost: "Plecați",
+      tabNfb: "Nu mă urmăresc", tabNew: "Noi", tabLost: "Plecați", tabRen: "Schimbat @",
+      btnHideVer: "Ascunde verificați", btnVerHidden: "Verificați ascunși",
+      demoTip: "Încearcă Analizează sau filtrele",
+      featTitle: "Tot ce ai nevoie, simplu și clar",
+      featSub: "Conceput să fie rapid, transparent și sigur pentru contul tău de Instagram.",
+      f1Title: "Analiză cu 1 clic", f1Desc: "Detectează automat profilul și cifrele pe Instagram și analizează listele fără a deschide ferestre — cu mod manual alternativ inclus.",
+      f2Title: "Detectează schimbarea @", f2Desc: "Folosește ID-ul permanent al fiecărui cont pentru a recunoaște schimbările de nume, eliminând alertele false de unfollow.",
+      f3Title: "Verificați & Ignorați", f3Desc: "Afișează insigna albastră de verificat, filtrul \"Ascunde verificați\" și o listă personală de Ignorați pentru branduri și vedete.",
+      f4Title: "Grafic & Comparare date", f4Desc: "Urmărește evoluția urmăritorilor pe un grafic SVG, consultă colectări vechi, compară două date și gestionează mai multe conturi.",
+      f5Title: "PDF, Backup & Mod Blur", f5Desc: "Exportă rapoarte PDF complete, salvează backup JSON cu lista de ignorați, activează Modul Întunecat și Modul Confidențialitate pentru capturi.",
+      f6Title: "100% local și fără parolă", f6Desc: "Funcționează cu sesiunea ta deja deschisă în browser. Nu cere parola și nu trimite nicio listă către servere externe.",
+      etaTitle: "Simulator estimare timp",
+      etaSub: "Glisează pentru a vedea durata estimată în funcție de mărimea contului (urmăritori + urmăriți).",
+      profilesWord: "profiluri", speedStd: "Standard", speedStdHint: "Mai rapid", speedCaut: "Prudent", speedCautHint: "Conturi mari",
+      faqTitle: "Întrebări frecvente",
+      q1: "Trebuie să introduc parola mea de Instagram?", a1: "Nu. Follow Tracker nu cere și nu stochează niciodată parola. Folosește sesiunea pe care o ai deja deschisă pe instagram.com în Chrome sau Brave.",
+      q2: "Sunt trimise datele mele pe un server?", a2: "Niciodată. Tot istoricul, avatarele în cache, lista de ignorați și preferințele rămân doar în stocarea locală a browserului (chrome.storage.local).",
+      q3: "Extensia dă unfollow automat?", a3: "Nu. Pentru a-ți proteja contul împotriva restricțiilor Instagram, extensia doar analizează și compară listele — orice acțiune rămâne decizia ta.",
+      q4: "De ce pot exista mici diferențe de număr?", a4: "Conturile dezactivate recent sau întârzierile temporare de actualizare ale Instagram pot genera mici diferențe între totalul afișat și lista returnată.",
+      clTitle: "Ultimele actualizări", cl241: "Actual",
+      cl241a: "Limbă nouă Română + suport nativ pentru interfața Instagram în română.",
+      cl241b: "Insignă albastră Verificat, filtru Ascunde verificați și Mod Confidențialitate (Blur).",
+      cl241c: "Card \"Ce s-a schimbat acum\", viteză Standard/Prudent și cache optimizat.",
+      cl230a: "Detectare schimbare @ prin ID permanent, Mod Întunecat și listă Ignorați.",
+      cl230b: "Grafic SVG de evoluție, comparare între date, multi-profil și raport PDF complet.",
+      cl220a: "Analiză automată cu 1 clic, avatare circulare și estimare în timp real.",
+      supTitle: "Gratuit, independent și în continuă evoluție",
+      supSub: "Ai găsit o eroare, ai o idee sau vrei să susții dezvoltarea?",
+      btnFeedback: "Raportează eroare / Sugestie ↗", btnSupport: "💜 Susține proiectul",
+      tutPill: "Ghid rapid", tutTitle: "Cum folosești Follow Tracker", tutSub: "În mai puțin de 1 minut faci prima analiză și urmărești toate schimbările.",
+      s1Title: "Instalează în browser", s1Desc: "Adaugă extensia din Chrome Web Store în Chrome, Brave sau Edge și fixează pictograma ◎ pentru a deschide panoul lateral oricând.",
+      s2Title: "Deschide Instagram", s2Desc: "Conectează-te normal pe instagram.com. Când deschizi panoul lateral, extensia citește automat @, poza, cifrele și estimarea de timp.",
+      s3Title: "Apasă Analizează acum", s3Desc: "Urmărește progresul în timp real fără să deschizi manual listele din Instagram. La final, istoricul este salvat și comparat automat.",
+      vidTitle: "Vezi extensia în acțiune", vidSub: "Poți testa funcționarea chiar acum în panoul interactiv din pagina Acasă sau o poți instala direct din Chrome Web Store.", vidTryBtn: "Testează panoul interactiv →",
+      tipsTitle: "Sfaturi utile",
+      t1: "Conturi mari (+2.000 urmăritori): folosește modul Prudent", t1d: "Selectează viteza \"Prudent\" înainte de a apăsa Analizează acum. Pauzele mai blânde reduc riscul de limitare temporară (eroare 429) de la Instagram.",
+      t2: "Ce fac dacă analiza automată nu este disponibilă temporar?", t2d: "Extensia deschide automat Modul Manual alternativ cu pașii exacti: apasă pe Urmăritori în Instagram și pe \"Colectează urmăritorii\", repetă cu Urmărești și salvează.",
+      t3: "Păstrează un backup periodic", t3d: "Deoarece datele sunt salvate local, dezinstalarea extensiei șterge istoricul din browser. Folosește \"Exportă backup\" pentru a salva un fișier JSON complet.",
+      privPill: "Politica de Confidențialitate", privTitle: "Datele tale. Confidențialitatea ta.", privSub: "Află ce informații folosește Instagram Follow Tracker, cum sunt stocate local și ce control ai asupra lor.",
+      privUpdated: "Ultima actualizare: 6 decembrie 2026",
+      pCard1T: "Stocare locală", pCard1D: "Colectările, istoricul și lista de ignorați rămân doar în browser.",
+      pCard2T: "Fără parola Instagram", pCard2D: "Folosește sesiunea deja deschisă pe site-ul oficial Instagram.",
+      pCard3T: "Fără vânzare de date", pCard3D: "Nicio listă nu este trimisă la servere sau folosită pentru reclame.",
+      madeWith: "Dezvoltat cu", madeBy: "de",
+      metaDisclaimer: "Instagram este o marcă a unei terțe părți. Această extensie este independentă și nu este afiliată, sponsorizată sau aprobată de Instagram sau Meta.",
+      followersW: "urmăritori", followingW: "urmăriți", etaWord: "Estimare:", wasWord: "înainte:", newBadge: "Nou",
+      step1: "Pasul 1/2 · Urmăritori...", step2: "Pasul 2/2 · Urmăriți...", doneMsg: "Finalizat!",
+      titles: { inicio: "Instagram Follow Tracker", tutorial: "Tutorial — Follow Tracker", privacidade: "Politica de Confidențialitate — Follow Tracker" }
+    }
+  };
+
+  const POLICIES = {
+    "pt-BR": [
+      ["01", "Sobre a extensão", "<p>O Instagram Follow Tracker é uma extensão independente para navegadores compatíveis com Chrome. Ela permite coletar, organizar e comparar listas de seguidores e de pessoas que o usuário segue no Instagram, além de manter um histórico local das coletas realizadas.</p>"],
+      ["02", "Informações utilizadas", "<p>Para oferecer suas funcionalidades, a extensão pode processar localmente:</p><ul><li><strong>Nomes de usuário, nomes públicos, IDs e avatares das listas:</strong> dados exibidos nas listas de seguidores e seguindo, necessários para comparações, detecção de mudança de @ e exibição visual.</li><li><strong>Histórico de coletas e preferências:</strong> registros salvos pelo usuário, lista de ignorados (whitelist), tema, idioma e lembretes.</li><li><strong>Dados de backup:</strong> informações incluídas nos arquivos JSON que o usuário escolhe exportar ou importar.</li><li><strong>Feedback voluntário:</strong> informações que o usuário decide enviar no formulário de feedback para relatar erros ou enviar sugestões.</li></ul><p>A extensão utiliza a sessão do Instagram já aberta no navegador e não solicita nem armazena sua senha.</p>"],
+      ["03", "Como usamos as informações", "<p>As informações são utilizadas exclusivamente para disponibilizar as funções da extensão: comparar listas de seguidores e seguindo, identificar diferenças e mudanças de @, exibir gráficos e histórico local, exportar relatórios em PDF e gerar backups locais. Os dados nunca são usados para publicidade ou venda.</p>"],
+      ["04", "Armazenamento e compartilhamento", "<p>Todas as listas coletadas, cache de perfis e histórico ficam armazenados localmente no navegador (<code>chrome.storage.local</code>). A extensão não envia essas listas a nenhum servidor próprio nem as compartilha com terceiros.</p><p>O envio de feedback pelo formulário externo é totalmente opcional e regido pela política do serviço de formulários.</p>"],
+      ["05", "Permissões do navegador", "<p>A extensão solicita permissões técnicas apenas para exibir o painel lateral, ler as listas solicitadas pelo usuário na aba do Instagram, exibir fotos de perfil servidas pelo CDN do Instagram no painel e salvar preferências/histórico localmente. O acesso nunca é usado para monitorar a navegação geral.</p>"],
+      ["06", "Segurança", "<p>Como os dados ficam no dispositivo do usuário, recomendamos manter seu navegador protegido e guardar arquivos de backup JSON exportados em local seguro.</p>"],
+      ["07", "Retenção e exclusão dos dados", "<p>Os dados permanecem no navegador até que o usuário clique em \"Apagar histórico local\", limpe os dados da extensão ou a desinstale. Arquivos de backup ou PDFs salvos no dispositivo ficam sob controle exclusivo do usuário.</p>"],
+      ["08", "Privacidade de crianças", "<p>A extensão não é direcionada a crianças e não foi desenvolvida para coletar intencionalmente dados pessoais de menores.</p>"],
+      ["09", "Alterações nesta política", "<p>Esta política pode ser atualizada para refletir melhorias na extensão ou requisitos da Chrome Web Store, sempre com a data atualizada no topo desta página.</p>"],
+      ["10", "Contato", "<div class='contact-box'><p>Para dúvidas sobre esta política ou sobre a privacidade da extensão, entre em contato:</p><p><strong>Desenvolvedor:</strong> @regiss.me</p><p><strong>E-mail:</strong> contato@regiss.me</p></div>"],
+      ["11", "Uso limitado", "<p>O uso das informações obtidas pela extensão é estritamente limitado às funcionalidades descritas nesta política e na página da Chrome Web Store. Os dados não são vendidos nem utilizados para publicidade personalizada.</p>"]
+    ],
+    "en": [
+      ["01", "About the extension", "<p>Instagram Follow Tracker is an independent extension for Chrome-compatible browsers. It lets users collect, organize, and compare Instagram followers and following lists while keeping a local history in the browser.</p>"],
+      ["02", "Information processed", "<p>To deliver its features, the extension processes locally:</p><ul><li><strong>Usernames, display names, IDs, and profile pictures:</strong> list data needed to run comparisons, detect @username renames, and display results.</li><li><strong>Collection history & preferences:</strong> snapshots saved by the user, ignored whitelist, theme, language, and reminder settings.</li><li><strong>Backup files:</strong> data contained in JSON files that the user explicitly exports or imports.</li><li><strong>Voluntary feedback:</strong> details optionally submitted through the feedback form.</li></ul><p>The extension uses your existing browser session on Instagram and never asks for or stores your password.</p>"],
+      ["03", "How information is used", "<p>Information is used exclusively to provide core extension features: comparing followers/following lists, detecting changes and @ renames, rendering local history and charts, exporting PDF reports, and backing up local data. Data is never sold or used for ads.</p>"],
+      ["04", "Storage and sharing", "<p>All lists, profile cache, and history stay strictly in your browser's local storage (<code>chrome.storage.local</code>). Nothing is transmitted to any developer server or shared with third parties.</p>"],
+      ["05", "Browser permissions", "<p>Permissions are requested solely to display the side panel, read lists requested by the user on Instagram, display Instagram CDN profile avatars inside the panel, and store local history/preferences. General browsing is never tracked.</p>"],
+      ["06", "Security", "<p>Because data is stored locally on your device, keep your browser profile secure and store any exported JSON backup files safely.</p>"],
+      ["07", "Retention and deletion", "<p>Local data remains in your browser until you clear local history inside the extension or uninstall it. Exported backup files or PDFs remain under your sole control.</p>"],
+      ["08", "Children's privacy", "<p>The extension is not directed at children and is not designed to knowingly collect personal data from minors.</p>"],
+      ["09", "Changes to this policy", "<p>This policy may be updated to reflect new features or Chrome Web Store requirements, always with the updated date shown at the top of this page.</p>"],
+      ["10", "Contact", "<div class='contact-box'><p>For privacy questions regarding the extension, contact the developer:</p><p><strong>Developer:</strong> @regiss.me</p><p><strong>Email:</strong> contato@regiss.me</p></div>"],
+      ["11", "Limited use", "<p>Use of information obtained through the extension is strictly limited to the user-facing features described in this policy and on the Chrome Web Store listing. Data is never sold or used for personalized advertising.</p>"]
+    ],
+    "ro": [
+      ["01", "Despre extensie", "<p>Instagram Follow Tracker este o extensie independentă pentru browsere compatibile cu Chrome. Permite colectarea, organizarea și compararea listelor de urmăritori și conturi urmărite pe Instagram, păstrând un istoric local în browser.</p>"],
+      ["02", "Informații utilizate", "<p>Pentru funcționare, extensia procesează local:</p><ul><li><strong>Nume de utilizator, nume afișate, ID-uri și poze de profil:</strong> date necesare pentru comparații, detectarea schimbărilor de @ și afișarea rezultatelor.</li><li><strong>Istoric de colectări și preferințe:</strong> înregistrările salvate, lista de ignorați, tema, limba și setările de memento.</li><li><strong>Fișiere de backup:</strong> datele incluse în fișierele JSON pe care alegi să le exporți sau imporți.</li><li><strong>Feedback voluntar:</strong> mesajele trimise opțional prin formularul de feedback.</li></ul><p>Extensia folosește sesiunea ta deja activă pe Instagram și nu cere și nu stochează parola ta.</p>"],
+      ["03", "Cum folosim informațiile", "<p>Informațiile sunt folosite exclusiv pentru funcțiile extensiei: compararea listelor, identificarea diferențelor și a schimbărilor de @, afișarea graficelor și a istoricului local, exportul PDF și backup-ul local. Datele nu sunt vândute sau folosite pentru reclame.</p>"],
+      ["04", "Stocare și partajare", "<p>Toate listele colectate, cache-ul de profiluri și istoricul rămân stocate exclusiv local în browser (<code>chrome.storage.local</code>). Extensia nu trimite aceste date pe niciun server extern.</p>"],
+      ["05", "Permisiunile browserului", "<p>Permisiunile tehnice sunt solicitate doar pentru a afișa panoul lateral, a citi listele cerute de utilizator pe Instagram, a afișa avatarele din CDN-ul Instagram în panou și a salva istoricul local. Navigarea generală nu este monitorizată.</p>"],
+      ["06", "Securitate", "<p>Deoarece datele rămân pe dispozitivul tău, protejează-ți browserul și păstrează în siguranță fișierele JSON de backup exportate.</p>"],
+      ["07", "Păstrarea și ștergerea datelor", "<p>Datele locale rămân în browser până când apeși „Șterge istoricul local” sau dezinstalezi extensia. Fișierele exportate rămân sub controlul tău exclusiv.</p>"],
+      ["08", "Confidențialitatea copiilor", "<p>Extensia nu este destinată copiilor și nu colectează intenționat date personale ale minorilor.</p>"],
+      ["09", "Modificări ale politicii", "<p>Această politică poate fi actualizată pentru a reflecta noile funcții sau cerințele Chrome Web Store, afișând mereu data ultimei actualizări.</p>"],
+      ["10", "Contact", "<div class='contact-box'><p>Pentru întrebări legate de confidențialitate, contactează dezvoltatorul:</p><p><strong>Dezvoltator:</strong> @regiss.me</p><p><strong>E-mail:</strong> contato@regiss.me</p></div>"],
+      ["11", "Utilizare limitată", "<p>Utilizarea informațiilor obținute prin extensie este strict limitată la funcționalitățile descrise în această politică și pe pagina Chrome Web Store. Datele nu sunt vândute și nu sunt folosite pentru publicitate personalizată.</p>"]
+    ]
+  };
+
+  function detectInitialLang() {
+    try {
+      const saved = localStorage.getItem("ft_site_lang");
+      if (saved && I18N[saved]) return saved;
+    } catch {}
+    const nav = (navigator.language || "pt-BR").toLowerCase();
+    if (nav.startsWith("ro")) return "ro";
+    if (nav.startsWith("pt")) return "pt-BR";
+    return "en";
+  }
+
+  let lang = detectInitialLang();
+  let phraseTimer = null;
+
+  function t(key) { return (I18N[lang] && I18N[lang][key]) || I18N["pt-BR"][key] || key; }
+
+  function renderPolicy() {
+    const root = document.getElementById("policyArticle");
+    const items = POLICIES[lang] || POLICIES["pt-BR"];
+    root.innerHTML = items.map(([num, title, body]) =>
+      `<section class="policy-sec"><h2 class="policy-title"><span class="policy-num">${num}</span>${title}</h2>${body}</section>`
+    ).join("");
+  }
+
+  function startPhraseRotator() {
+    if (phraseTimer) clearTimeout(phraseTimer);
+    const node = document.getElementById("rotating-phrase-text");
+    const phrases = I18N[lang].phrases;
+    let idx = 0, ch = phrases[0].length, del = true;
+    node.textContent = phrases[0];
+    function tick() {
+      if (del) {
+        ch--;
+        node.textContent = phrases[idx].slice(0, Math.max(0, ch));
+        if (ch <= 0) { del = false; idx = (idx + 1) % phrases.length; phraseTimer = setTimeout(tick, 280); return; }
+        phraseTimer = setTimeout(tick, 36);
+      } else {
+        ch++;
+        node.textContent = phrases[idx].slice(0, ch);
+        if (ch >= phrases[idx].length) { del = true; phraseTimer = setTimeout(tick, 1500); return; }
+        phraseTimer = setTimeout(tick, 72);
+      }
+    }
+    phraseTimer = setTimeout(tick, 1500);
+  }
+
+  function applyLang(nextLang) {
+    lang = I18N[nextLang] ? nextLang : "pt-BR";
+    document.documentElement.lang = lang;
+    try { localStorage.setItem("ft_site_lang", lang); } catch {}
+    document.getElementById("langFlag").className = "flag " + I18N[lang].flag;
+    document.getElementById("langName").textContent = I18N[lang].label;
+    document.querySelectorAll(".lang-option").forEach(b => b.setAttribute("aria-selected", String(b.dataset.lang === lang)));
+    document.querySelectorAll("[data-i18n]").forEach(el => {
+      const k = el.getAttribute("data-i18n");
+      if (I18N[lang][k] !== undefined) el.textContent = I18N[lang][k];
+    });
+    renderPolicy();
+    updateEtaSimulator();
+    renderDemo();
+    updatePageTitle();
+    startPhraseRotator();
+  }
+
+  // Dropdown de idioma
+  const langPicker = document.getElementById("langPicker");
+  const langToggle = document.getElementById("langToggle");
+  const langMenu = document.getElementById("langMenu");
+  langToggle.addEventListener("click", () => {
+    const open = langMenu.hidden;
+    langMenu.hidden = !open;
+    langToggle.setAttribute("aria-expanded", String(open));
   });
-  const titles={inicio:"Instagram Follow Tracker",tutorial:"Tutorial — Instagram Follow Tracker",privacidade:"Política de Privacidade — Instagram Follow Tracker"};
-  document.title=titles[page];
-  window.scrollTo({top:0,behavior:"auto"});
- }
- window.addEventListener("hashchange",showPage);
- showPage();
+  document.querySelectorAll(".lang-option").forEach(btn => {
+    btn.addEventListener("click", () => {
+      langMenu.hidden = true;
+      langToggle.setAttribute("aria-expanded", "false");
+      applyLang(btn.dataset.lang);
+    });
+  });
+  document.addEventListener("click", e => {
+    if (!langPicker.contains(e.target)) {
+      langMenu.hidden = true;
+      langToggle.setAttribute("aria-expanded", "false");
+    }
+  });
+
+  // ===== SIMULADOR DE PREVISÃO =====
+  const etaSlider = document.getElementById("etaSlider");
+  function fmtSec(sec) {
+    if (sec < 60) return `~${sec} s`;
+    const m = Math.floor(sec / 60), s = sec % 60;
+    return s ? `~${m} min ${s} s` : `~${m} min`;
+  }
+  function updateEtaSimulator() {
+    const total = Number(etaSlider.value) || 1000;
+    const pages = Math.ceil(total / 50);
+    const std = Math.max(2, Math.ceil(pages * 1.45 + Math.floor(pages / 10) * 3.5 + 1.5));
+    const caut = Math.max(4, Math.ceil(pages * 3.1 + Math.floor(pages / 6) * 6.0 + 2.5));
+    document.getElementById("etaTotalLabel").textContent = `${total.toLocaleString(I18N[lang].locale)} ${t("profilesWord")}`;
+    document.getElementById("etaStdVal").textContent = fmtSec(std);
+    document.getElementById("etaCautVal").textContent = fmtSec(caut);
+  }
+  etaSlider.addEventListener("input", updateEtaSimulator);
+
+  // ===== PREVIEW INTERATIVO DA EXTENSÃO =====
+  function makeSvgAv(letter, c1, c2) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${c1}"/><stop offset="100%" stop-color="${c2}"/></linearGradient></defs><rect width="64" height="64" fill="url(#g)"/><text x="32" y="40" text-anchor="middle" font-family="Inter,sans-serif" font-size="24" font-weight="800" fill="#fff">${letter}</text></svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  document.getElementById("demoMainAv").innerHTML = `<img src="${makeSvgAv("L","#7565d9","#c084fc")}" alt="">`;
+
+  const VERIFIED_SVG = '<svg class="ext-ver" viewBox="0 0 24 24" aria-hidden="true"><path fill="#3897f0" d="M12 2l2.39 1.73 2.95-.24 1.15 2.72 2.72 1.15-.24 2.95L22.7 12l-1.73 2.39.24 2.95-2.72 1.15-1.15 2.72-2.95-.24L12 22.7l-2.39-1.73-2.95.24-1.15-2.72-2.72-1.15.24-2.95L1.3 12l1.73-2.39-.24-2.95 2.72-1.15 1.15-2.72 2.95.24L12 2z"/><path fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M8.5 12.3l2.3 2.3 4.8-5.1"/></svg>';
+
+  const demoData = {
+    followers: 314, following: 235, newC: 7, lostC: 3,
+    tab: "nfb", hideVer: false, ignored: new Set(), running: false,
+    nfb: [
+      { u: "caio.fotografia", fn: "Caio Nogueira", ver: false, isNew: true, av: makeSvgAv("C","#7cc4fa","#5b4bc4") },
+      { u: "revista.design", fn: "Revista Design", ver: true, isNew: false, av: makeSvgAv("R","#f79ac0","#d6496c") },
+      { u: "marina.castro", fn: "Marina Castro", ver: false, isNew: true, av: makeSvgAv("M","#72d8a4","#2d6a4f") },
+      { u: "studio.neon", fn: "Studio Neon", ver: true, isNew: false, av: makeSvgAv("S","#a796f8","#5b4bc4") },
+      { u: "thiago.freitas", fn: "Thiago Freitas", ver: false, isNew: false, av: makeSvgAv("T","#ffb870","#c97a2b") },
+      { u: "portal.criativo", fn: "Portal Criativo", ver: true, isNew: false, av: makeSvgAv("P","#8eaefb","#2b59c3") }
+    ],
+    newList: [
+      { u: "camila.duarte", fn: "Camila Duarte", ver: false, av: makeSvgAv("C","#f79ac0","#a23b72") },
+      { u: "lucas.mendes", fn: "Lucas Mendes", ver: false, av: makeSvgAv("L","#7cc4fa","#264653") },
+      { u: "bia.almeida", fn: "Beatriz Almeida", ver: false, av: makeSvgAv("B","#cc8ef5","#6c4aa3") }
+    ],
+    lostList: [
+      { u: "diego.barros", fn: "Diego Barros", ver: false, av: makeSvgAv("D","#f29ca3","#b42318") },
+      { u: "amanda.pires", fn: "Amanda Pires", ver: false, av: makeSvgAv("A","#f4c95d","#c97a2b") }
+    ],
+    renList: [
+      { u: "pedro.henrique", oldU: "pedro_henrique98", av: makeSvgAv("P","#84bfb3","#2d6a4f") },
+      { u: "carolina.lima", oldU: "carol.old", av: makeSvgAv("C","#a58ae0","#5b4bc4") }
+    ]
+  };
+
+  function visibleNfb() {
+    return demoData.nfb.filter(x => !demoData.ignored.has(x.u) && (!demoData.hideVer || !x.ver));
+  }
+
+  function renderDemo() {
+    const loc = I18N[lang].locale;
+    document.getElementById("demoPrevCounts").textContent = `${demoData.followers.toLocaleString(loc)} ${t("followersW")} · ${demoData.following.toLocaleString(loc)} ${t("followingW")}`;
+    document.getElementById("demoPrevEta").textContent = `Total: ${(demoData.followers + demoData.following).toLocaleString(loc)} ${t("profilesWord")} · ${t("etaWord")} ~6 s`;
+    document.getElementById("demoFCount").textContent = demoData.followers;
+    document.getElementById("demoGCount").textContent = demoData.following;
+    document.getElementById("demoNCount").textContent = demoData.newC;
+    document.getElementById("demoLCount").textContent = demoData.lostC;
+
+    const nfbVis = visibleNfb();
+    const tabMap = {
+      nfb: `${t("tabNfb")} (${nfbVis.length})`,
+      new: `${t("tabNew")} (${demoData.newList.length})`,
+      lost: `${t("tabLost")} (${demoData.lostList.length})`,
+      ren: `${t("tabRen")} (${demoData.renList.length})`
+    };
+    document.querySelectorAll("#demoTabs .ext-tab").forEach(b => {
+      b.textContent = tabMap[b.dataset.tab];
+      b.classList.toggle("active", b.dataset.tab === demoData.tab);
+    });
+
+    const hideBtn = document.getElementById("demoHideVerBtn");
+    hideBtn.hidden = demoData.tab !== "nfb";
+    hideBtn.classList.toggle("active", demoData.hideVer);
+    hideBtn.textContent = demoData.hideVer ? t("btnVerHidden") : t("btnHideVer");
+    document.getElementById("demoListInfo").textContent = t("demoTip");
+
+    const listEl = document.getElementById("demoList");
+    listEl.innerHTML = "";
+    const items = demoData.tab === "nfb" ? nfbVis
+      : demoData.tab === "new" ? demoData.newList
+      : demoData.tab === "lost" ? demoData.lostList
+      : demoData.renList;
+
+    for (const item of items) {
+      const row = document.createElement("div");
+      row.className = "ext-row";
+      const sub = item.oldU ? `${t("wasWord")} @${item.oldU}` : (item.fn || "");
+      row.innerHTML = `
+        <span class="ext-row-av blur-me"><img src="${item.av}" alt=""></span>
+        <span class="ext-row-info">
+          <span class="ext-row-top">
+            <span class="ext-row-u blur-me">@${item.u}</span>
+            ${item.ver ? VERIFIED_SVG : ""}
+            ${item.isNew ? `<span class="ext-new">${t("newBadge")}</span>` : ""}
+          </span>
+          <span class="ext-row-fn blur-me">${sub}</span>
+        </span>
+      `;
+      if (demoData.tab === "nfb") {
+        const ign = document.createElement("button");
+        ign.type = "button";
+        ign.className = "ext-ign";
+        ign.textContent = "✕";
+        ign.title = "Ignorar";
+        ign.addEventListener("click", () => { demoData.ignored.add(item.u); renderDemo(); });
+        row.appendChild(ign);
+      }
+      listEl.appendChild(row);
+    }
+  }
+
+  document.querySelectorAll("#demoTabs .ext-tab").forEach(b => {
+    b.addEventListener("click", () => { demoData.tab = b.dataset.tab; renderDemo(); });
+  });
+  document.getElementById("demoRenameBtn").addEventListener("click", () => {
+    demoData.tab = "ren"; renderDemo();
+  });
+  document.getElementById("demoHideVerBtn").addEventListener("click", () => {
+    demoData.hideVer = !demoData.hideVer; renderDemo();
+  });
+  document.getElementById("demoBlurBtn").addEventListener("click", function() {
+    const f = document.getElementById("demoFrame");
+    const on = f.dataset.blur !== "on";
+    f.dataset.blur = on ? "on" : "off";
+    this.classList.toggle("active", on);
+  });
+  document.getElementById("demoWcClose").addEventListener("click", () => {
+    document.getElementById("demoWc").hidden = true;
+  });
+
+  document.getElementById("demoAnalyzeBtn").addEventListener("click", async function() {
+    if (demoData.running) return;
+    demoData.running = true;
+    this.disabled = true;
+    this.textContent = t("demoAnalyzing");
+    const prog = document.getElementById("demoProg");
+    prog.hidden = false;
+    const total = demoData.followers + demoData.following;
+    for (let step = 1; step <= 14; step++) {
+      const pct = Math.min(99, Math.round((step / 14) * 100));
+      const done = Math.round((total * step) / 14);
+      document.getElementById("demoProgLabel").textContent = step <= 8 ? t("step1") : t("step2");
+      document.getElementById("demoProgPct").textContent = pct + "%";
+      document.getElementById("demoProgBar").style.width = pct + "%";
+      document.getElementById("demoProgDone").textContent = done;
+      document.getElementById("demoProgRem").textContent = Math.max(0, total - done);
+      document.getElementById("demoProgEta").textContent = step < 14 ? `~${Math.max(1, Math.ceil((14 - step) * 0.22))} s` : t("doneMsg");
+      await new Promise(r => setTimeout(r, 190));
+    }
+    document.getElementById("demoProgPct").textContent = "100%";
+    document.getElementById("demoProgBar").style.width = "100%";
+    document.getElementById("demoProgLabel").textContent = t("doneMsg");
+
+    demoData.followers += 3;
+    demoData.newC += 1;
+    const wc = document.getElementById("demoWc");
+    wc.hidden = false;
+    document.getElementById("demoWcChips").innerHTML = `
+      <span class="ext-chip gain blur-me">+3 @sofia.ribeiro</span>
+      <span class="ext-chip loss blur-me">−1 @diego.barros</span>
+      <span class="ext-chip ren blur-me">🔄 @carol.old → @carolina.lima</span>
+    `;
+
+    this.disabled = false;
+    this.textContent = t("demoAnalyze");
+    demoData.running = false;
+    renderDemo();
+  });
+
+  // ===== ROTEAMENTO POR HASH (#inicio, #tutorial, #privacidade) =====
+  const pages = ["inicio", "tutorial", "privacidade"];
+  function currentPage() {
+    const h = location.hash.replace("#", "").split("?")[0];
+    return pages.includes(h) ? h : "inicio";
+  }
+  function updatePageTitle() {
+    const p = currentPage();
+    document.title = (I18N[lang].titles && I18N[lang].titles[p]) || "Instagram Follow Tracker";
+  }
+  function showPage() {
+    const p = currentPage();
+    pages.forEach(name => {
+      document.getElementById("page-" + name).classList.toggle("active", name === p);
+    });
+    document.querySelectorAll(".nav a[data-page]").forEach(link => {
+      const act = link.dataset.page === p;
+      link.classList.toggle("active", act);
+      if (act) link.setAttribute("aria-current", "page"); else link.removeAttribute("aria-current");
+    });
+    updatePageTitle();
+    window.scrollTo({ top: 0, behavior: "auto" });
+  }
+  window.addEventListener("hashchange", showPage);
+
+  // Inicialização
+  applyLang(lang);
+  showPage();
 })();
 </script>
 </body>
