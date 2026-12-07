@@ -258,32 +258,78 @@
       </div>
     </footer>
 
-    <!-- Modal de Assinatura -->
+    <!-- Modal de Checkout (Mercado Pago Pix / Cartão + Código na Tela) -->
     <div id="buyModal" class="modal-backdrop hidden">
       <div class="modal-card">
         <div class="modal-top">
           <h3 id="modalTitle">Assinar Plano Pro</h3>
-          <button id="closeModalBtn" class="close-btn">×</button>
+          <button id="closeModalBtn" class="close-btn" title="Fechar">×</button>
         </div>
-        <div class="modal-body">
+
+        <!-- ETAPA 1: E-MAIL E FORMA DE PAGAMENTO -->
+        <div id="checkoutStepForm" class="modal-body">
           <p id="modalDesc"></p>
-          <div class="pix-box">
-            <strong>Como ativar após o pagamento:</strong><br />
-            1. Você receberá seu código exclusivo <code>VC-XXXX-XXXX-XXXX</code> vinculado ao seu e-mail.<br />
-            2. Abra a extensão <strong>VideoCatcher → Ajustes → Plano &amp; Assinatura</strong>.<br />
-            3. Digite seu <strong>e-mail + código</strong> e clique em <strong>Ativar</strong> — a fila e os recursos Pro liberam na hora!
+          <div class="field" style="margin-bottom:14px;">
+            <label for="buyerEmail">Seu e-mail (para ativar a extensão e receber o código)</label>
+            <input id="buyerEmail" type="email" class="input" placeholder="seuemail@exemplo.com" required />
           </div>
-          <p style="font-size:12px; color: var(--text-muted);">
-            <em>Dica para o dono do site:</em> conecte aqui seu link do Mercado Pago, Kiwify, Asaas ou chave Pix em <code>public/site.js</code> — ou gere códigos manualmente no <a href="./admin.html" style="color:var(--accent)">Painel Admin (/admin)</a>.
+          <div id="checkoutError" class="checkout-error hidden"></div>
+          <div class="checkout-actions">
+            <button id="payPixBtn" type="button" class="btn btn-primary" style="width:100%;">
+              Pagar com Pix (código na hora)
+            </button>
+            <button id="payCardBtn" type="button" class="btn btn-outline" style="width:100%;">
+              Pagar com Cartão (Mercado Pago)
+            </button>
+          </div>
+          <p class="checkout-footnote">
+            Pagamento seguro processado pelo Mercado Pago. Assim que aprovado, o código aparece aqui na tela e chega no seu e-mail.
           </p>
-          <div style="display:flex; gap:8px; justify-content:flex-end;">
-            <button id="modalCancelBtn" class="btn btn-outline btn-sm">Fechar</button>
-            <a href="./admin.html" class="btn btn-primary btn-sm">Gerar código no Admin</a>
+        </div>
+
+        <!-- ETAPA 2: QR CODE PIX E AGUARDANDO CONFIRMAÇÃO -->
+        <div id="checkoutStepPix" class="modal-body hidden">
+          <div class="pix-wait-badge">
+            <span class="mini-spinner"></span>
+            <span>Aguardando pagamento Pix...</span>
+          </div>
+          <div class="qr-box">
+            <img id="pixQrImg" alt="QR Code Pix" />
+          </div>
+          <div class="field" style="margin-bottom:12px;">
+            <label for="pixCopyInput">Pix Copia e Cola</label>
+            <div style="display:flex; gap:6px;">
+              <input id="pixCopyInput" type="text" class="input" readonly />
+              <button id="copyPixBtn" type="button" class="btn btn-primary btn-sm">Copiar Pix</button>
+            </div>
+          </div>
+          <p class="checkout-footnote">
+            Abra o app do seu banco, escaneie o QR Code ou cole o código Pix. Não feche esta janela — seu código será liberado automaticamente em segundos.
+          </p>
+        </div>
+
+        <!-- ETAPA 3: APROVADO — CÓDIGO NA TELA! -->
+        <div id="checkoutStepApproved" class="modal-body hidden">
+          <div class="approved-badge">✓ Pagamento aprovado!</div>
+          <div class="code-reveal-box">
+            <div class="code-reveal-label">Seu código de assinatura</div>
+            <div id="approvedCode" class="code-reveal-value">VC-XXXX-XXXX-XXXX</div>
+            <button id="copyApprovedCodeBtn" type="button" class="btn btn-primary btn-sm" style="margin-top:10px;">
+              Copiar código
+            </button>
+          </div>
+          <div id="approvedMeta" class="pix-box"></div>
+          <div class="pix-box" style="margin-bottom:0;">
+            <strong>Como ativar agora:</strong><br />
+            1. Clique no ícone do <strong>VideoCatcher</strong> no navegador.<br />
+            2. Vá em <strong>Ajustes → Plano &amp; Assinatura</strong>.<br />
+            3. Informe seu <strong>e-mail + código acima</strong> e clique em <strong>Ativar código</strong>.
           </div>
         </div>
       </div>
     </div>
 
+    <script src="./config.js"></script>
     <script src="./site.js"></script>
   </body>
 </html>
