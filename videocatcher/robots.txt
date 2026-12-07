@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /videocatcher/admin.html
+Disallow: /admin.html
+
+Sitemap: https://regiss.me/videocatcher/sitemap.xml

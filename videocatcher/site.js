@@ -11,6 +11,7 @@ const SITE_I18N = {
     navFeatures: 'Recursos',
     navInstall: 'Como instalar',
     navPricing: 'Planos',
+    navFaq: 'Dúvidas',
     navDownload: 'Baixar Grátis',
     heroTitle: 'Baixe qualquer vídeo ou áudio da aba com fila inteligente.',
     heroDesc:
@@ -89,6 +90,16 @@ const SITE_I18N = {
     btnBuyMonthly: 'Assinar Mensal',
     btnBuyLifetime: 'Garantir Vitalício',
     footerCopy: 'VideoCatcher © 2026 — Gerenciador de mídia e fila de downloads.',
+    faqTitle: 'Por que funciona no YouTube sem bloqueios?',
+    faqSubtitle: 'Entenda por que o VideoCatcher é mais rápido, estável e seguro que sites comuns de download.',
+    faq1Q: 'Por que o VideoCatcher funciona no YouTube mesmo quando sites online caem?',
+    faq1A: 'Sites comuns de <em>"baixar vídeo do YouTube online"</em> usam servidores compartilhados que o YouTube bloqueia toda semana (erro 403), limitam a 720p sem som ou enchem a tela de anúncios. O <strong>VideoCatcher roda 100% no seu próprio computador</strong> usando o motor nativo (<code>yt-dlp</code> + <code>FFmpeg</code>), garantindo downloads estáveis em 1080p, 2K e 4K MP4 direto da sua conexão — sem limites, sem fila externa e sem pop-ups.',
+    faq2Q: 'Como baixar apenas o áudio MP3, legendas SRT ou recortar um trecho?',
+    faq2A: 'Basta abrir qualquer vídeo no YouTube (ou Vimeo, TikTok, Instagram, X/Twitter e +1.000 sites), clicar no ícone do VideoCatcher e escolher <strong>Apenas Áudio (MP3 320/192/128 kbps ou M4A)</strong>. Você também pode clicar em <strong>✂ Recortar</strong> para baixar só um trecho exato (ex.: de <code>01:20</code> até <code>02:45</code>) ou salvar a <strong>Legenda SRT</strong> e a <strong>Capa HD</strong> em 1 clique.',
+    faq3Q: 'Consigo baixar playlists inteiras de uma vez?',
+    faq3A: 'Sim! Ao abrir uma playlist no YouTube, o VideoCatcher lista todos os vídeos automaticamente. No plano <strong>Pro</strong> você escolhe o formato uma única vez (MP4 ou MP3), marca os vídeos desejados e manda tudo para a fila com até <strong>5 downloads simultâneos</strong> e pausa individual.',
+    faq4Q: 'É seguro instalar o Conector Local no Windows ou macOS?',
+    faq4A: 'Sim. O Conector Local escuta <strong>apenas localmente</strong> em <code>127.0.0.1</code> (não expõe seu PC à internet) e apenas conecta a extensão do navegador aos projetos open-source oficiais <strong>yt-dlp</strong> e <strong>FFmpeg</strong>. Você pode desativar ou remover quando quiser.',
     footerAdmin: 'Painel Admin',
     modalDesc: 'Informe seu e-mail abaixo. Ele será vinculado à sua assinatura e receberá uma cópia do código assim que o pagamento for confirmado.',
     emailLabel: 'Seu e-mail (para ativar a extensão e receber o código)',
@@ -109,6 +120,7 @@ const SITE_I18N = {
     navFeatures: 'Features',
     navInstall: 'How to install',
     navPricing: 'Pricing',
+    navFaq: 'FAQ',
     navDownload: 'Download Free',
     heroTitle: 'Save any playing video or audio with a smart download queue.',
     heroDesc:
@@ -187,6 +199,16 @@ const SITE_I18N = {
     btnBuyMonthly: 'Get Monthly',
     btnBuyLifetime: 'Get Lifetime',
     footerCopy: 'VideoCatcher © 2026 — Browser media queue and download organizer.',
+    faqTitle: 'Why does it work reliably on YouTube without blocks?',
+    faqSubtitle: 'See why VideoCatcher is faster, more stable, and safer than ad-filled online converter websites.',
+    faq1Q: 'Why does VideoCatcher keep working on YouTube when online sites fail?',
+    faq1A: 'Typical <em>"online YouTube downloader"</em> websites rely on shared servers that YouTube frequently blocks (403 errors), cap quality at 720p, or bombard you with pop-ups. <strong>VideoCatcher runs 100% locally on your own computer</strong> powered by native <code>yt-dlp</code> + <code>FFmpeg</code> — giving you reliable 1080p, 2K, and 4K MP4 downloads straight through your own connection, with zero ads or external queues.',
+    faq2Q: 'Can I extract MP3 audio, download SRT subtitles, or trim a specific clip?',
+    faq2A: 'Yes! Open any video on YouTube (or Vimeo, TikTok, Instagram, X/Twitter, and 1,000+ sites), click VideoCatcher, and pick <strong>Audio Only (320/192/128 kbps MP3 or original M4A)</strong>. Click <strong>✂ Trim clip</strong> to save an exact start/end segment (e.g. <code>01:20</code> to <code>02:45</code>), or grab <strong>SRT subtitles</strong> and the <strong>HD thumbnail</strong> in 1 click.',
+    faq3Q: 'Can I batch-download entire YouTube playlists?',
+    faq3A: 'Yes! When you open any YouTube playlist, VideoCatcher automatically lists every video. With <strong>Pro</strong>, pick your format once (MP4 or MP3), select your videos, and queue them with up to <strong>5 simultaneous downloads</strong> and individual pause/resume.',
+    faq4Q: 'Is the Local Connector safe on Windows and macOS?',
+    faq4A: 'Yes. The Local Connector only listens on <code>127.0.0.1</code> (local-only, never exposed to the internet) and simply bridges your browser extension to the official open-source <strong>yt-dlp</strong> and <strong>FFmpeg</strong> tools. You can uninstall it anytime.',
     footerAdmin: 'Admin Panel',
     modalDesc: 'Enter your email below. Your license key will be linked to this email and shown on screen + sent to your inbox right after payment.',
     emailLabel: 'Your email (for extension activation & license delivery)',
@@ -206,6 +228,7 @@ const SITE_I18N = {
 function detectSiteLang() {
   const qp = new URLSearchParams(window.location.search).get('lang');
   if (qp === 'en' || qp === 'pt') return qp;
+  if (document.documentElement.dataset.defaultLang === 'en') return 'en';
   const saved = localStorage.getItem('vc_site_lang');
   if (saved === 'en' || saved === 'pt') return saved;
   return (navigator.language || 'pt').toLowerCase().startsWith('pt') ? 'pt' : 'en';

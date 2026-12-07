@@ -3,7 +3,102 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>VideoCatcher — Extensão de Vídeo, Áudio e Fila Inteligente</title>
+    <title>VideoCatcher — Baixar Vídeo do YouTube em 4K MP4, MP3 e Playlists (Extensão Chrome/Edge)</title>
+    <meta
+      name="description"
+      content="Baixe vídeos do YouTube em 1080p e 4K MP4, extraia áudio MP3 320kbps, baixe playlists inteiras em lote, recorte trechos (Trim) e salve legendas SRT. Funciona no seu PC (Windows e macOS) sem anúncios e sem bloqueios."
+    />
+    <meta
+      name="keywords"
+      content="baixar video youtube, baixar video do youtube online, baixar audio mp3 youtube, baixar playlist youtube, melhor extensao baixar video youtube, download video 4k mp4, recortar video youtube, baixar legendas youtube srt"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://regiss.me/videocatcher/" />
+    <link rel="alternate" hreflang="pt-BR" href="https://regiss.me/videocatcher/" />
+    <link rel="alternate" hreflang="en" href="https://regiss.me/videocatcher/en.html" />
+    <link rel="alternate" hreflang="x-default" href="https://regiss.me/videocatcher/" />
+    <link rel="icon" type="image/png" href="./icon32.png" />
+
+    <!-- Open Graph / Redes Sociais -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://regiss.me/videocatcher/" />
+    <meta property="og:title" content="VideoCatcher — Baixar Vídeo do YouTube em 4K MP4, MP3 e Playlists" />
+    <meta
+      property="og:description"
+      content="Extensão minimalista para Chrome, Edge e Brave com motor local nativo (Windows e macOS). Baixe vídeos em 4K, MP3, playlists em lote, recortes e legendas sem bloqueios."
+    />
+    <meta property="og:image" content="https://regiss.me/videocatcher/icon32.png" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="VideoCatcher — Baixar Vídeo do YouTube em 4K, MP3 e Playlists" />
+    <meta
+      name="twitter:description"
+      content="Baixe vídeos do YouTube em MP4 4K, áudio MP3, playlists inteiras e recortes direto do navegador, sem anúncios e sem bloqueios."
+    />
+
+    <!-- Dados Estruturados JSON-LD (Google Rich Results: Software + FAQ) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "VideoCatcher",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Windows, macOS",
+        "browserRequirements": "Chrome, Edge, Brave",
+        "url": "https://regiss.me/videocatcher/",
+        "downloadUrl": "https://regiss.me/videocatcher/downloads/VideoCatcher-Extensao.zip",
+        "softwareVersion": "1.1.0",
+        "description": "Extensão para Chrome, Edge e Brave para baixar vídeos do YouTube em 4K/1080p MP4, extrair áudio MP3/M4A, baixar playlists em lote, recortar trechos (Trim) e salvar legendas SRT.",
+        "offers": [
+          { "@type": "Offer", "name": "Grátis", "price": "0", "priceCurrency": "BRL" },
+          { "@type": "Offer", "name": "Pro Semanal", "price": "9.90", "priceCurrency": "BRL" },
+          { "@type": "Offer", "name": "Pro Mensal", "price": "19.90", "priceCurrency": "BRL" },
+          { "@type": "Offer", "name": "Pro Vitalício", "price": "79.90", "priceCurrency": "BRL" }
+        ]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Por que o VideoCatcher funciona no YouTube mesmo quando sites online param?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Sites comuns usam servidores compartilhados que o YouTube bloqueia com frequência (erro 403) e limitam qualidade ou enchem a tela de anúncios. O VideoCatcher roda localmente no seu próprio computador (Windows ou macOS) com yt-dlp e FFmpeg nativos — garantindo downloads em 1080p, 2K e 4K sem bloqueios, sem fila de terceiros e sem pop-ups."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Consigo baixar apenas o áudio em MP3 ou recortar só um trecho do vídeo?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Sim! Você pode escolher entre MP3 (320, 192 ou 128 kbps) ou M4A original, além de usar o botão Recortar (Trim) para baixar apenas um intervalo exato (por exemplo de 01:20 até 02:45), legendas em SRT e capa em HD."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Dá para baixar playlists inteiras do YouTube de uma vez?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Sim. Ao abrir qualquer playlist no YouTube, o VideoCatcher detecta todos os vídeos automaticamente. No plano Pro você seleciona os vídeos que quiser e envia tudo para a fila inteligente com até 5 downloads simultâneos."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Funciona no Windows e no Mac?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Sim! A extensão funciona em Chrome, Edge e Brave, e o Conector Local possui instalador .exe em 2 cliques para Windows e instalador nativo para macOS (Apple Silicon e Intel)."
+            }
+          }
+        ]
+      }
+    </script>
+
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -17,6 +112,7 @@
           <a href="#recursos" data-i18n="navFeatures">Recursos</a>
           <a href="#instalar" data-i18n="navInstall">Como instalar</a>
           <a href="#planos" data-i18n="navPricing">Planos</a>
+          <a href="#faq" data-i18n="navFaq">Dúvidas</a>
         </nav>
         <div class="nav-right">
           <div class="lang-wrap">
@@ -43,7 +139,7 @@
     <section class="hero">
       <div class="container hero-grid">
         <div>
-          <span class="pill-kicker">Chrome · Edge · Brave · Windows</span>
+          <span class="pill-kicker">Chrome · Edge · Brave · Windows &amp; macOS</span>
           <h1 data-i18n="heroTitle">Baixe qualquer vídeo ou áudio da aba com fila inteligente.</h1>
           <p class="hero-desc" data-i18n="heroDesc">
             Detecta vídeos tocando em qualquer aba, extrai apenas áudio em MP3/M4A ou vídeo em múltiplos tamanhos e organiza tudo em um painel lateral minimalista.
@@ -259,6 +355,37 @@
             </ul>
             <button class="btn btn-outline" data-buy="lifetime" data-i18n="btnBuyLifetime">Garantir Vitalício</button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="faqTitle">Por que funciona no YouTube sem bloqueios?</h2>
+          <p data-i18n="faqSubtitle">Entenda por que o VideoCatcher é mais rápido, estável e seguro que sites comuns de download.</p>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="faq1Q">Por que o VideoCatcher funciona no YouTube mesmo quando sites online caem?</summary>
+            <p data-i18n-html="faq1A">Sites comuns de <em>"baixar vídeo do YouTube online"</em> usam servidores compartilhados que o YouTube bloqueia toda semana (erro 403), limitam a 720p sem som ou enchem a tela de anúncios. O <strong>VideoCatcher roda 100% no seu próprio computador</strong> usando o motor nativo (<code>yt-dlp</code> + <code>FFmpeg</code>), garantindo downloads estáveis em 1080p, 2K e 4K MP4 direto da sua conexão — sem limites, sem fila externa e sem pop-ups.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq2Q">Como baixar apenas o áudio MP3, legendas SRT ou recortar um trecho?</summary>
+            <p data-i18n-html="faq2A">Basta abrir qualquer vídeo no YouTube (ou Vimeo, TikTok, Instagram, X/Twitter e +1.000 sites), clicar no ícone do VideoCatcher e escolher <strong>Apenas Áudio (MP3 320/192/128 kbps ou M4A)</strong>. Você também pode clicar em <strong>✂ Recortar</strong> para baixar só um trecho exato (ex.: de <code>01:20</code> até <code>02:45</code>) ou salvar a <strong>Legenda SRT</strong> e a <strong>Capa HD</strong> em 1 clique.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq3Q">Consigo baixar playlists inteiras de uma vez?</summary>
+            <p data-i18n-html="faq3A">Sim! Ao abrir uma playlist no YouTube, o VideoCatcher lista todos os vídeos automaticamente. No plano <strong>Pro</strong> você escolhe o formato uma única vez (MP4 ou MP3), marca os vídeos desejados e manda tudo para a fila com até <strong>5 downloads simultâneos</strong> e pausa individual.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq4Q">É seguro instalar o Conector Local no Windows ou macOS?</summary>
+            <p data-i18n-html="faq4A">Sim. O Conector Local escuta <strong>apenas localmente</strong> em <code>127.0.0.1</code> (não expõe seu PC à internet) e apenas conecta a extensão do navegador aos projetos open-source oficiais <strong>yt-dlp</strong> e <strong>FFmpeg</strong>. Você pode desativar ou remover quando quiser.</p>
+          </details>
         </div>
       </div>
     </section>

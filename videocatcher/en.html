@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="en" data-default-lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VideoCatcher — Download YouTube Videos in 4K MP4, MP3 &amp; Playlists (Chrome/Edge Extension)</title>
+    <meta
+      name="description"
+      content="Download YouTube videos in 1080p and 4K MP4, convert to 320kbps MP3, batch-download full playlists, trim exact video clips, and grab SRT subtitles. Runs locally on Windows and macOS with zero ads or 403 blocks."
+    />
+    <meta
+      name="keywords"
+      content="download youtube videos, best youtube video downloader, youtube to mp3 320kbps, download youtube playlist, youtube 4k mp4 downloader, trim youtube video clip, download youtube subtitles srt, chrome youtube downloader extension"
+    />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://regiss.me/videocatcher/en.html" />
+    <link rel="alternate" hreflang="en" href="https://regiss.me/videocatcher/en.html" />
+    <link rel="alternate" hreflang="pt-BR" href="https://regiss.me/videocatcher/" />
+    <link rel="alternate" hreflang="x-default" href="https://regiss.me/videocatcher/" />
+    <link rel="icon" type="image/png" href="./icon32.png" />
+
+    <!-- Open Graph / Social -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://regiss.me/videocatcher/en.html" />
+    <meta property="og:title" content="VideoCatcher — Download YouTube Videos in 4K MP4, MP3 & Playlists" />
+    <meta
+      property="og:description"
+      content="Minimalist browser extension for Chrome, Edge, and Brave with native Windows & macOS engine. Save 4K MP4, 320kbps MP3, full playlists, trimmed clips, and SRT subtitles without blocks."
+    />
+    <meta property="og:image" content="https://regiss.me/videocatcher/icon32.png" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:locale:alternate" content="pt_BR" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="VideoCatcher — Download YouTube Videos in 4K MP4, MP3 & Playlists" />
+    <meta
+      name="twitter:description"
+      content="Save YouTube videos in 4K MP4, MP3 audio, full playlists, and trimmed clips straight from your browser — zero ads and zero blocks."
+    />
+
+    <!-- Structured Data JSON-LD (Google Rich Results: Software + FAQ) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "VideoCatcher",
+        "applicationCategory": "MultimediaApplication",
+        "operatingSystem": "Windows, macOS",
+        "browserRequirements": "Chrome, Edge, Brave",
+        "url": "https://regiss.me/videocatcher/en.html",
+        "downloadUrl": "https://regiss.me/videocatcher/downloads/VideoCatcher-Extensao.zip",
+        "softwareVersion": "1.1.0",
+        "description": "Browser extension for Chrome, Edge, and Brave to download YouTube videos in 4K/1080p MP4, extract MP3/M4A audio, batch-download playlists, trim exact video clips, and save SRT subtitles.",
+        "offers": [
+          { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD" },
+          { "@type": "Offer", "name": "Pro Weekly", "price": "2.90", "priceCurrency": "USD" },
+          { "@type": "Offer", "name": "Pro Monthly", "price": "4.90", "priceCurrency": "USD" },
+          { "@type": "Offer", "name": "Pro Lifetime", "price": "19.90", "priceCurrency": "USD" }
+        ]
+      }
+    </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Why does VideoCatcher keep working on YouTube when online converter websites fail?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Typical online YouTube downloader sites rely on shared servers that YouTube frequently blocks with 403 errors, cap quality at 720p, or bombard you with pop-ups. VideoCatcher runs 100% locally on your own computer (Windows or macOS) using native yt-dlp and FFmpeg — delivering reliable 1080p, 2K, and 4K MP4 downloads with zero ads or external queues."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I extract MP3 audio, download SRT subtitles, or trim a specific video clip?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes! Pick Audio Only (320, 192, or 128 kbps MP3 or original M4A), click Trim clip to download an exact start/end segment (e.g. 01:20 to 02:45), or save SRT subtitles and HD thumbnails in 1 click."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I batch-download entire YouTube playlists?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Open any YouTube playlist and VideoCatcher lists all videos automatically. With Pro, pick your format once and queue up to 5 simultaneous downloads with individual pause and resume."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does it work on both Windows and macOS?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes! The extension works on Chrome, Edge, and Brave, and the Local Connector includes a 2-click .exe installer for Windows and a native macOS installer for Apple Silicon and Intel Macs."
+            }
+          }
+        ]
+      }
+    </script>
+
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="navbar">
+      <div class="container nav-inner">
+        <a href="./en.html" class="brand">
+          <img src="./icon32.png" alt="VideoCatcher" />
+          <span>VideoCatcher</span>
+        </a>
+        <nav class="nav-links">
+          <a href="#recursos" data-i18n="navFeatures">Features</a>
+          <a href="#instalar" data-i18n="navInstall">How to install</a>
+          <a href="#planos" data-i18n="navPricing">Pricing</a>
+          <a href="#faq" data-i18n="navFaq">FAQ</a>
+        </nav>
+        <div class="nav-right">
+          <div class="lang-wrap">
+            <button id="siteLangBtn" class="lang-pill" type="button" title="Language / Idioma">
+              <span id="siteLangFlag" class="flag-svg"></span>
+              <span id="siteLangLabel">English</span>
+            </button>
+            <div id="siteLangMenu" class="lang-menu hidden">
+              <button class="lang-opt" data-lang="pt" type="button">
+                <span class="flag-svg" data-flag="br"></span>
+                <span>Português</span>
+              </button>
+              <button class="lang-opt" data-lang="en" type="button">
+                <span class="flag-svg" data-flag="us"></span>
+                <span>English</span>
+              </button>
+            </div>
+          </div>
+          <a href="./downloads/VideoCatcher-Extensao.zip" class="btn btn-primary btn-sm" data-i18n="navDownload">Download Free</a>
+        </div>
+      </div>
+    </header>
+
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <span class="pill-kicker">Chrome · Edge · Brave · Windows &amp; macOS</span>
+          <h1 data-i18n="heroTitle">Save any playing video or audio with a smart download queue.</h1>
+          <p class="hero-desc" data-i18n="heroDesc">
+            Detects media playing in any browser tab, extracts MP3/M4A audio or MP4 video in multiple sizes, and keeps everything organized in a minimalist side panel.
+          </p>
+          <div class="hero-cta">
+            <a href="./downloads/VideoCatcher-Extensao.zip" class="btn btn-primary" data-i18n="heroCtaPrimary">
+              ↓ Download Free Extension (.zip)
+            </a>
+            <a href="#planos" class="btn btn-outline" data-i18n="heroCtaSecondary">View Pro plans</a>
+          </div>
+          <p class="hero-note" data-i18n="heroNote">
+            Free plan included (1 download at a time). Upgrade to Pro anytime with your email and license key.
+          </p>
+        </div>
+
+        <div class="preview-card">
+          <div class="preview-top">
+            <div class="preview-brand">
+              <img src="./icon32.png" width="20" height="20" style="border-radius:5px" alt="" />
+              <span>VideoCatcher</span>
+            </div>
+            <span class="preview-badge" data-i18n="mockBadge">● Local Active</span>
+          </div>
+          <div class="preview-body">
+            <div class="mock-item">
+              <div class="mock-title" data-i18n="mockItem1">4K Documentary — Episode 01 [1080p].mp4</div>
+              <div class="mock-meta">
+                <span data-i18n="mockStage">Downloading video · 64%</span>
+                <span>4.8 MiB/s · ~00:12</span>
+              </div>
+              <div class="mock-bar"><div class="mock-fill" style="width: 64%"></div></div>
+            </div>
+            <div class="mock-queued">
+              <span data-i18n-html="mockItem2"><strong>#1</strong> Full Course — Part 02 [1080p]</span>
+              <span data-i18n="mockQueued">Queued</span>
+            </div>
+            <div class="mock-queued">
+              <span data-i18n-html="mockItem3"><strong>#2</strong> Podcast #42 [MP3 · 320 kbps]</span>
+              <span data-i18n="mockQueued">Queued</span>
+            </div>
+            <div class="mock-queued" style="border-color: rgba(5,150,105,0.3); color: #059669;">
+              <span data-i18n="mockItem4">✓ Event Highlights [720p].mp4</span>
+              <span data-i18n="mockDone">Completed</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="recursos" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="featTitle">Minimalist, fast, and built for everyday use</h2>
+          <p data-i18n="featSubtitle">Everything you need inside a clean side panel, with light mode by default and optional dark mode.</p>
+        </div>
+
+        <div class="features-grid">
+          <div class="feature-card">
+            <div class="feature-icon">▶</div>
+            <h3 data-i18n="f1Title">Video, Clip Trimming &amp; Subtitles</h3>
+            <p data-i18n="f1Desc">Download from 360p up to 4K MP4, trim exact start/end clips, or grab SRT subtitles and HD thumbnails in 1 click.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">♫</div>
+            <h3 data-i18n="f2Title">Audio Only (MP3 &amp; M4A)</h3>
+            <p data-i18n="f2Desc">Extract crisp audio in 320 kbps, 192 kbps, 128 kbps MP3, or original M4A for offline listening.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">▤</div>
+            <h3 data-i18n="f3Title">Side Panel or Popup</h3>
+            <p data-i18n="f3Desc">Pin VideoCatcher along the full side of your browser as you switch tabs, or collapse back to the compact popup.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">⚡</div>
+            <h3 data-i18n="f4Title">Smart queue with per-item pause</h3>
+            <p data-i18n="f4Desc">With Pro, queue unlimited items, run up to 5 simultaneous downloads, and pause or resume individual files.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">☰</div>
+            <h3 data-i18n="f5Title">Batch playlists in 1 click</h3>
+            <p data-i18n="f5Desc">Open any playlist, pick your format once, select the videos you want, and send them straight to your queue.</p>
+          </div>
+          <div class="feature-card">
+            <div class="feature-icon">📁</div>
+            <h3 data-i18n="f6Title">Windows, macOS &amp; History</h3>
+            <p data-i18n="f6Desc">Pick your destination folder on Windows or Mac, use 1-click Quick Download presets, and open files right from your history.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="instalar" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="instTitle">Download and install in 2 minutes</h2>
+          <p data-i18n="instSubtitle">You only need to set this up once. After that, everything works automatically.</p>
+        </div>
+
+        <div class="install-grid">
+          <div class="install-box">
+            <h3 data-i18n="instPart1">Part 1 — Install the Extension</h3>
+            <div class="step-list">
+              <div class="step-item">
+                <span class="step-num">1</span>
+                <div data-i18n-html="inst1_1">Click <strong>Download Free Extension (.zip)</strong> at the top of this page to save <code>VideoCatcher-Extensao.zip</code>.</div>
+              </div>
+              <div class="step-item">
+                <span class="step-num">2</span>
+                <div data-i18n-html="inst1_2">Open your <strong>Downloads</strong> folder, right-click the ZIP file and choose <strong>Extract All… → Extract</strong>.</div>
+              </div>
+              <div class="step-item">
+                <span class="step-num">3</span>
+                <div data-i18n-html="inst1_3">Open Chrome, Edge, or Brave and go to <code>chrome://extensions</code> (or <code>edge://extensions</code>).</div>
+              </div>
+              <div class="step-item">
+                <span class="step-num">4</span>
+                <div data-i18n-html="inst1_4">Enable <strong>Developer mode</strong> (top right), click <strong>Load unpacked</strong>, and select the extracted folder.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="install-box">
+            <h3 data-i18n="instPart2">Part 2 — Enable Local Connector (Windows &amp; macOS)</h3>
+            <div class="step-list">
+              <div class="step-item">
+                <span class="step-num">1</span>
+                <div data-i18n-html="inst2_1">Download the Local Connector installer for your operating system below:</div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin: 2px 0 4px 36px;">
+                <a href="./downloads/VideoCatcher-Conector-Setup.exe" class="btn btn-primary btn-sm" data-i18n="dlWinExe">↓ Windows Installer (.exe)</a>
+                <a href="./downloads/VideoCatcher-Conector-Mac.zip" class="btn btn-outline btn-sm" data-i18n="dlMacZip">↓ macOS Connector (.zip)</a>
+              </div>
+              <div class="step-item">
+                <span class="step-num">2</span>
+                <div data-i18n-html="inst2_2"><strong>Windows:</strong> double-click <code>VideoCatcher-Conector-Setup.exe</code> (if SmartScreen appears, click <strong>More info → Run anyway</strong>).</div>
+              </div>
+              <div class="step-item">
+                <span class="step-num">3</span>
+                <div data-i18n-html="inst2_3"><strong>macOS:</strong> extract the ZIP, right-click <code>Install-VideoCatcher-Mac.command</code>, and choose <strong>Open</strong>.</div>
+              </div>
+              <div class="step-item">
+                <span class="step-num">4</span>
+                <div data-i18n-html="inst2_4">Done! The connector runs silently in the background and the status turns <strong>Local (green)</strong> automatically.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="planos" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="priceTitle">Choose the right plan for you</h2>
+          <p data-i18n="priceSubtitle">Start free with 1 download at a time. Upgrade to Pro for unlimited queueing, simultaneous downloads, and batch playlists.</p>
+        </div>
+
+        <div class="pricing-grid">
+          <div class="price-card">
+            <div class="plan-name" data-i18n="planFreeName">Free</div>
+            <div class="plan-price" data-i18n="planFreePrice">$0</div>
+            <div class="plan-period" data-i18n="planFreePeriod">Forever</div>
+            <ul class="plan-features">
+              <li><span class="chk">✓</span> <span data-i18n="pfFree1">1 download at a time</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfFree2">MP4 Video &amp; MP3/M4A Audio</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfFree3">Side Panel + Light/Dark mode</span></li>
+              <li><span class="no">×</span> <span data-i18n="pfFree4">Multi-download queue</span></li>
+              <li><span class="no">×</span> <span data-i18n="pfFree5">Simultaneous downloads (2 to 5)</span></li>
+              <li><span class="no">×</span> <span data-i18n="pfFree6">Batch playlist downloads</span></li>
+            </ul>
+            <a href="./downloads/VideoCatcher-Extensao.zip" class="btn btn-outline" data-i18n="navDownload">Download Free</a>
+          </div>
+
+          <div class="price-card">
+            <div class="plan-name" data-i18n="planWeeklyName">Weekly</div>
+            <div class="plan-price" data-i18n="planWeeklyPrice">$2.90</div>
+            <div class="plan-period" data-i18n="planWeeklyPeriod">Valid for 7 days · USD</div>
+            <ul class="plan-features">
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro1"><strong>Unlimited</strong> download queue</span></li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro2">Up to <strong>5 simultaneous downloads</strong></span></li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro3"><strong>Batch playlists</strong> (+ Queue)</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfPro4">Individual pause &amp; resume</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfPro5">Instant license key activation</span></li>
+            </ul>
+            <button class="btn btn-outline" data-buy="weekly" data-i18n="btnBuyWeekly">Get Weekly</button>
+          </div>
+
+          <div class="price-card featured">
+            <span class="popular-tag" data-i18n="popularTag">Most popular</span>
+            <div class="plan-name" data-i18n="planMonthlyName">Monthly</div>
+            <div class="plan-price" data-i18n="planMonthlyPrice">$4.90</div>
+            <div class="plan-period" data-i18n="planMonthlyPeriod">Valid for 30 days · USD</div>
+            <ul class="plan-features">
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro1"><strong>Unlimited</strong> download queue</span></li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro2">Up to <strong>5 simultaneous downloads</strong></span></li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro3"><strong>Batch playlists</strong> (+ Queue)</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfPro4">Individual pause &amp; resume</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfProDevices">Up to 2 computers per license</span></li>
+            </ul>
+            <button class="btn btn-primary" data-buy="monthly" data-i18n="btnBuyMonthly">Get Monthly</button>
+          </div>
+
+          <div class="price-card">
+            <div class="plan-name" data-i18n="planLifetimeName">Lifetime</div>
+            <div class="plan-price" data-i18n="planLifetimePrice">$19.90</div>
+            <div class="plan-period" data-i18n="planLifetimePeriod">One-time payment · Never expires</div>
+            <ul class="plan-features">
+              <li><span class="chk">✓</span> <span data-i18n-html="pfLife1"><strong>All Pro features forever</strong></span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfLife2">Unlimited queue + up to 5 at once</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfLife3">Batch playlist downloads</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfLife4">All future updates included</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfProDevices">Up to 2 computers per license</span></li>
+            </ul>
+            <button class="btn btn-outline" data-buy="lifetime" data-i18n="btnBuyLifetime">Get Lifetime</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="faq" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2 data-i18n="faqTitle">Why does it work reliably on YouTube without blocks?</h2>
+          <p data-i18n="faqSubtitle">See why VideoCatcher is faster, more stable, and safer than ad-filled online converter websites.</p>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item" open>
+            <summary data-i18n="faq1Q">Why does VideoCatcher keep working on YouTube when online sites fail?</summary>
+            <p data-i18n-html="faq1A">Typical <em>"online YouTube downloader"</em> websites rely on shared servers that YouTube frequently blocks (403 errors), cap quality at 720p, or bombard you with pop-ups. <strong>VideoCatcher runs 100% locally on your own computer</strong> powered by native <code>yt-dlp</code> + <code>FFmpeg</code> — giving you reliable 1080p, 2K, and 4K MP4 downloads straight through your own connection, with zero ads or external queues.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq2Q">Can I extract MP3 audio, download SRT subtitles, or trim a specific clip?</summary>
+            <p data-i18n-html="faq2A">Yes! Open any video on YouTube (or Vimeo, TikTok, Instagram, X/Twitter, and 1,000+ sites), click VideoCatcher, and pick <strong>Audio Only (320/192/128 kbps MP3 or original M4A)</strong>. Click <strong>✂ Trim clip</strong> to save an exact start/end segment (e.g. <code>01:20</code> to <code>02:45</code>), or grab <strong>SRT subtitles</strong> and the <strong>HD thumbnail</strong> in 1 click.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq3Q">Can I batch-download entire YouTube playlists?</summary>
+            <p data-i18n-html="faq3A">Yes! When you open any YouTube playlist, VideoCatcher automatically lists every video. With <strong>Pro</strong>, pick your format once (MP4 or MP3), select your videos, and queue them with up to <strong>5 simultaneous downloads</strong> and individual pause/resume.</p>
+          </details>
+
+          <details class="faq-item">
+            <summary data-i18n="faq4Q">Is the Local Connector safe on Windows and macOS?</summary>
+            <p data-i18n-html="faq4A">Yes. The Local Connector only listens on <code>127.0.0.1</code> (local-only, never exposed to the internet) and simply bridges your browser extension to the official open-source <strong>yt-dlp</strong> and <strong>FFmpeg</strong> tools. You can uninstall it anytime.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div class="container footer-inner">
+        <span data-i18n="footerCopy">VideoCatcher © 2026 — Browser media queue and download organizer.</span>
+        <div style="display:flex; gap:16px;">
+          <a href="#instalar" data-i18n="navInstall">How to install</a>
+          <a href="#planos" data-i18n="navPricing">Pricing</a>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Checkout Modal -->
+    <div id="buyModal" class="modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="modal-top">
+          <h3 id="modalTitle">Get Pro Plan</h3>
+          <button id="closeModalBtn" class="close-btn" title="Close">×</button>
+        </div>
+
+        <div id="checkoutStepForm" class="modal-body">
+          <p id="modalDesc"></p>
+          <div class="field" style="margin-bottom:14px;">
+            <label for="buyerEmail" id="buyerEmailLabel">Your email (for extension activation &amp; license delivery)</label>
+            <input id="buyerEmail" type="email" class="input" placeholder="you@example.com" required />
+          </div>
+          <div id="checkoutError" class="checkout-error hidden"></div>
+          <div id="checkoutActions" class="checkout-actions">
+            <button id="payStripeBtn" type="button" class="btn btn-dark" style="width:100%;">
+              Card / Apple Pay (Stripe USD)
+            </button>
+            <div id="payDivider" class="pay-divider"><span id="payDividerText">or Brazil local payment (BRL)</span></div>
+            <button id="payPixBtn" type="button" class="btn btn-primary" style="width:100%;">
+              Brazil · Pix (BRL instant)
+            </button>
+            <button id="payCardBtn" type="button" class="btn btn-outline" style="width:100%;">
+              Brazil · Card (Mercado Pago)
+            </button>
+          </div>
+          <p id="checkoutFootnote" class="checkout-footnote"></p>
+        </div>
+
+        <div id="checkoutStepPix" class="modal-body hidden">
+          <div class="pix-wait-badge">
+            <span class="mini-spinner"></span>
+            <span id="pixWaitText">Waiting for Pix payment...</span>
+          </div>
+          <div class="qr-box">
+            <img id="pixQrImg" alt="QR Code Pix" />
+          </div>
+          <div class="field" style="margin-bottom:12px;">
+            <label for="pixCopyInput">Pix Copy &amp; Paste</label>
+            <div style="display:flex; gap:6px;">
+              <input id="pixCopyInput" type="text" class="input" readonly />
+              <button id="copyPixBtn" type="button" class="btn btn-primary btn-sm">Copy Pix</button>
+            </div>
+          </div>
+          <p id="pixFootnote" class="checkout-footnote"></p>
+        </div>
+
+        <div id="checkoutStepApproved" class="modal-body hidden">
+          <div id="approvedBadge" class="approved-badge">✓ Payment approved!</div>
+          <div class="code-reveal-box">
+            <div id="codeRevealLabel" class="code-reveal-label">Your license key</div>
+            <div id="approvedCode" class="code-reveal-value">VC-XXXX-XXXX-XXXX</div>
+            <button id="copyApprovedCodeBtn" type="button" class="btn btn-primary btn-sm" style="margin-top:10px;">
+              Copy key
+            </button>
+          </div>
+          <div id="approvedMeta" class="pix-box"></div>
+          <div id="approvedSteps" class="pix-box" style="margin-bottom:0;"></div>
+        </div>
+      </div>
+    </div>
+
+    <script src="./config.js"></script>
+    <script src="./site.js"></script>
+  </body>
+</html>
