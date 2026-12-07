@@ -3,106 +3,235 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Painel Admin — VideoCatcher Assinaturas</title>
-    <link rel="stylesheet" href="./styles.css" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Admin — VideoCatcher</title>
+    <link rel="icon" type="image/png" href="./icon32.png" />
+    <link rel="stylesheet" href="./admin.css" />
   </head>
   <body>
-    <header class="navbar">
-      <div class="container nav-inner">
+    <header class="topbar">
+      <div class="topbar-inner">
         <a href="./" class="brand">
           <img src="./icon32.png" alt="VideoCatcher" />
-          <span>VideoCatcher · Admin</span>
+          <span>VideoCatcher</span>
+          <span class="brand-tag">Admin</span>
         </a>
-        <div style="display:flex; gap:10px; align-items:center;">
-          <a href="./" class="btn btn-outline btn-sm">Ver Site</a>
-          <button id="logoutBtn" class="btn btn-outline btn-sm hidden">Sair</button>
+
+        <div class="topbar-actions">
+          <button id="themeToggleBtn" type="button" class="pill-btn icon-only" title="Alternar tema claro/escuro" aria-label="Alternar tema">
+            <svg id="themeIconMoon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z" />
+            </svg>
+            <svg id="themeIconSun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41" />
+            </svg>
+          </button>
+
+          <button id="refreshBtn" type="button" class="pill-btn hidden" title="Atualizar dados">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+              <path d="M21 3v5h-5" />
+            </svg>
+            <span class="hide-xs">Atualizar</span>
+          </button>
+
+          <button id="exportCsvBtn" type="button" class="pill-btn hidden" title="Exportar lista atual em CSV">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span class="hide-xs">Exportar CSV</span>
+          </button>
+
+          <button id="openCreateBtn" type="button" class="pill-btn primary hidden">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Nova assinatura</span>
+          </button>
+
+          <button id="logoutBtn" type="button" class="pill-btn ghost hidden" title="Sair do painel">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+            <span class="hide-xs">Sair</span>
+          </button>
         </div>
       </div>
     </header>
 
-    <div class="admin-wrap">
-      <!-- Tela de Login -->
-      <section id="loginCard" class="card" style="max-width:420px; margin: 56px auto;">
-        <h2 style="font-size:20px; margin-bottom:6px;">Acesso Administrativo</h2>
-        <p style="font-size:13px; color:var(--text-secondary); margin-bottom:16px;">
-          Entre para gerar e gerenciar códigos de assinatura (Semanal, Mensal e Vitalício).
-        </p>
-        <form id="loginForm" style="display:flex; flex-direction:column; gap:12px;">
-          <div class="field">
-            <label for="adminPass">Senha do Admin</label>
-            <input id="adminPass" type="password" class="input" placeholder="Padrão local: admin123" required />
+    <main class="main-wrap">
+      <!-- TELA DE LOGIN -->
+      <section id="loginView" class="login-shell">
+        <div class="login-card">
+          <div class="login-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
           </div>
-          <div id="loginError" style="font-size:12.5px; color:var(--red);" class="hidden"></div>
-          <button type="submit" class="btn btn-primary">Entrar no Painel</button>
-        </form>
+          <h1>Acesso Administrativo</h1>
+          <p>Gerencie assinaturas, vendas, e-mails e estatísticas do VideoCatcher.</p>
+
+          <form id="loginForm" style="display:flex; flex-direction:column; gap:14px;">
+            <div class="field">
+              <label for="adminPass">Senha</label>
+              <div class="password-wrap">
+                <input
+                  id="adminPass"
+                  type="password"
+                  class="input"
+                  placeholder="Digite sua senha de administrador"
+                  autocomplete="current-password"
+                  required
+                />
+                <button id="togglePassBtn" type="button" class="eye-btn" title="Mostrar ou ocultar senha" aria-label="Mostrar senha">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                    <circle cx="12" cy="12" r="3" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="loginError" class="error-box hidden"></div>
+
+            <button id="loginSubmitBtn" type="submit" class="pill-btn primary" style="width:100%; height:40px;">
+              <span>Entrar no Painel</span>
+            </button>
+          </form>
+        </div>
       </section>
 
-      <!-- Dashboard -->
-      <div id="dashboard" class="hidden">
-        <div class="stats-row">
-          <div class="stat-card"><div id="statTotal" class="num">0</div><div class="lbl">Total de códigos</div></div>
-          <div class="stat-card"><div id="statActive" class="num" style="color:var(--green)">0</div><div class="lbl">Ativas</div></div>
-          <div class="stat-card"><div id="statLifetime" class="num" style="color:var(--accent)">0</div><div class="lbl">Vitalícias</div></div>
-          <div class="stat-card"><div id="statExpired" class="num" style="color:var(--amber)">0</div><div class="lbl">Expiradas / Revogadas</div></div>
-        </div>
+      <!-- DASHBOARD -->
+      <div id="dashboardView" class="hidden">
+        <!-- ESTATÍSTICAS -->
+        <section class="stats-grid" aria-label="Estatísticas">
+          <div class="stat-card">
+            <div class="stat-head">
+              <span class="stat-label">Faturamento Total</span>
+              <span class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="1" x2="12" y2="23" />
+                  <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
+                </svg>
+              </span>
+            </div>
+            <div class="stat-main">
+              <span id="statRevBrl" class="stat-value">R$ 0,00</span>
+              <span id="statRevUsd" class="stat-value-sub"></span>
+            </div>
+            <div id="statRevMeta" class="stat-meta">Últimos 30d: R$ 0,00</div>
+          </div>
 
-        <section class="card">
-          <h2 style="font-size:17px; margin-bottom:14px;">Gerar novo código de assinatura</h2>
-          <form id="createForm" class="form-grid">
-            <div class="field">
-              <label for="emailInput">E-mail do cliente</label>
-              <input id="emailInput" type="email" class="input" placeholder="cliente@email.com" required />
+          <div class="stat-card">
+            <div class="stat-head">
+              <span class="stat-label">Vendas Aprovadas</span>
+              <span class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
+                  <polyline points="16 7 22 7 22 13" />
+                </svg>
+              </span>
             </div>
-            <div class="field">
-              <label for="planSelect">Plano</label>
-              <select id="planSelect" class="select">
-                <option value="weekly">Semanal (7 dias)</option>
-                <option value="monthly" selected>Mensal (30 dias)</option>
-                <option value="lifetime">Vitalício (sem expiração)</option>
-              </select>
+            <div class="stat-main">
+              <span id="statPaidOrders" class="stat-value">0</span>
+              <span id="statPendingTag" class="mini-tag hidden"></span>
             </div>
-            <div class="field">
-              <label for="devicesInput">Dispositivos</label>
-              <input id="devicesInput" type="number" min="1" max="10" value="2" class="input" />
+            <div id="statChannelsMeta" class="stat-meta">
+              <span class="mini-tag">Pix: 0</span>
+              <span class="mini-tag">Cartão: 0</span>
+              <span class="mini-tag">Stripe: 0</span>
             </div>
-            <div class="field">
-              <label for="noteInput">Observação (opcional)</label>
-              <input id="noteInput" type="text" class="input" placeholder="Ex: Pago via Pix" />
-            </div>
-            <button type="submit" class="btn btn-primary">Gerar Código</button>
-          </form>
+          </div>
 
-          <div id="createdBanner" class="created-banner hidden">
-            <div>
-              <div style="font-size:12px; color:var(--text-secondary);">Código gerado com sucesso para <strong id="createdEmail"></strong>:</div>
-              <div id="createdCode" class="created-code"></div>
+          <div class="stat-card">
+            <div class="stat-head">
+              <span class="stat-label">Assinaturas Ativas</span>
+              <span class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                  <polyline points="22 4 12 14.01 9 11.01" />
+                </svg>
+              </span>
             </div>
-            <div style="display:flex; gap:8px;">
-              <button id="copyCodeBtn" class="btn btn-outline btn-sm">Copiar código</button>
-              <button id="copyMsgBtn" class="btn btn-primary btn-sm">Copiar mensagem p/ cliente</button>
+            <div class="stat-main">
+              <span id="statActive" class="stat-value">0</span>
+              <span id="statExpiringTag" class="mini-tag warn hidden"></span>
             </div>
+            <div id="statDevicesMeta" class="stat-meta">0 dispositivos conectados · 0 total</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-head">
+              <span class="stat-label">Planos Ativos</span>
+              <span class="stat-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                  <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                  <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                </svg>
+              </span>
+            </div>
+            <div class="plan-bar" title="Distribuição entre Semanal, Mensal e Vitalício">
+              <div id="barWeekly" class="plan-bar-seg seg-weekly" style="width:0%"></div>
+              <div id="barMonthly" class="plan-bar-seg seg-monthly" style="width:0%"></div>
+              <div id="barLifetime" class="plan-bar-seg seg-lifetime" style="width:0%"></div>
+            </div>
+            <div id="statPlansMeta" class="stat-meta" style="margin-top:4px;">
+              <span class="mini-tag">Sem: 0</span>
+              <span class="mini-tag indigo">Men: 0</span>
+              <span class="mini-tag ok">Vit: 0</span>
+            </div>
+            <div id="statInactiveMeta" class="stat-meta">0 expiradas · 0 revogadas</div>
           </div>
         </section>
 
-        <section class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
-            <h2 style="font-size:17px;">Assinaturas cadastradas</h2>
-            <div style="display:flex; gap:8px;">
-              <input id="searchInput" type="text" class="input" style="width:220px;" placeholder="Buscar e-mail ou código..." />
-              <select id="statusFilter" class="select" style="width:140px;">
-                <option value="all">Todos</option>
-                <option value="active">Ativas</option>
-                <option value="expired">Expiradas</option>
-                <option value="revoked">Revogadas</option>
-              </select>
+        <!-- ABAS PRINCIPAIS -->
+        <div class="tabs-bar">
+          <div class="segmented-tabs" role="tablist">
+            <button id="tabLicensesBtn" type="button" class="seg-tab active" role="tab" aria-selected="true">
+              <span>Assinaturas</span>
+              <span id="tabLicensesCount" class="seg-count">0</span>
+            </button>
+            <button id="tabOrdersBtn" type="button" class="seg-tab" role="tab" aria-selected="false">
+              <span>Vendas &amp; Pedidos</span>
+              <span id="tabOrdersCount" class="seg-count">0</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- PAINEL ASSINATURAS -->
+        <section id="licensesPanel" class="panel-card">
+          <div class="toolbar">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input id="licenseSearch" type="text" class="input" placeholder="Buscar e-mail, código ou observação..." />
+            </div>
+
+            <div class="filter-pills" id="licenseStatusFilters">
+              <button type="button" class="pill-btn sm active-chip" data-status="all">Todas</button>
+              <button type="button" class="pill-btn sm" data-status="active">Ativas</button>
+              <button type="button" class="pill-btn sm" data-status="expiring">Vencendo 7d</button>
+              <button type="button" class="pill-btn sm" data-status="expired">Expiradas</button>
+              <button type="button" class="pill-btn sm" data-status="revoked">Revogadas</button>
             </div>
           </div>
 
-          <div class="table-wrap">
+          <div class="table-scroll">
             <table>
               <thead>
                 <tr>
-                  <th>E-mail</th>
+                  <th>Cliente</th>
                   <th>Código</th>
                   <th>Plano</th>
                   <th>Validade</th>
@@ -115,8 +244,284 @@
             </table>
           </div>
         </section>
+
+        <!-- PAINEL VENDAS / PEDIDOS -->
+        <section id="ordersPanel" class="panel-card hidden">
+          <div class="toolbar">
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <input id="orderSearch" type="text" class="input" placeholder="Buscar e-mail, código ou ID do pedido..." />
+            </div>
+
+            <div class="filter-pills" id="orderStatusFilters">
+              <button type="button" class="pill-btn sm active-chip" data-ostatus="all">Todos</button>
+              <button type="button" class="pill-btn sm" data-ostatus="approved">Aprovados</button>
+              <button type="button" class="pill-btn sm" data-ostatus="pending">Pendentes</button>
+              <button type="button" class="pill-btn sm" data-ostatus="stripe">Stripe USD</button>
+              <button type="button" class="pill-btn sm" data-ostatus="pix">Pix</button>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Cliente</th>
+                  <th>Plano</th>
+                  <th>Valor</th>
+                  <th>Canal</th>
+                  <th>Status</th>
+                  <th>Código</th>
+                  <th>E-mail</th>
+                </tr>
+              </thead>
+              <tbody id="ordersBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- =========================================================
+         MODAL: NOVA ASSINATURA
+         ========================================================= -->
+    <div id="createModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="createModalTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="createModalTitle">Nova assinatura</h2>
+          <button type="button" class="pill-btn sm icon-only ghost" data-close-modal="createModal" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="createForm">
+          <div class="modal-body" id="createFormBody">
+            <div class="field">
+              <label for="newEmail">E-mail do cliente</label>
+              <input id="newEmail" type="email" class="input" placeholder="cliente@exemplo.com" required />
+            </div>
+
+            <div class="field">
+              <label>Plano</label>
+              <div class="plan-choice-row" id="createPlanChoices">
+                <button type="button" class="plan-choice" data-plan="weekly">
+                  <strong>Semanal</strong>
+                  <span>7 dias</span>
+                </button>
+                <button type="button" class="plan-choice selected" data-plan="monthly">
+                  <strong>Mensal</strong>
+                  <span>30 dias</span>
+                </button>
+                <button type="button" class="plan-choice" data-plan="lifetime">
+                  <strong>Vitalício</strong>
+                  <span>Sem expirar</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="newDevices">Limite de dispositivos</label>
+                <input id="newDevices" type="number" min="1" max="10" value="2" class="input" />
+              </div>
+              <div class="field">
+                <label for="newNote">Observação (opcional)</label>
+                <input id="newNote" type="text" class="input" placeholder="Ex: Pix direto / Cortesia" />
+              </div>
+            </div>
+
+            <div class="check-row">
+              <div class="check-row-text">
+                <strong>Enviar código por e-mail</strong>
+                <span>Dispara automaticamente via Resend após gerar</span>
+              </div>
+              <label class="switch">
+                <input id="newSendEmail" type="checkbox" checked />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+
+            <div id="createLangWrap" class="field">
+              <label>Idioma do e-mail</label>
+              <div class="lang-choice-row" id="createLocaleChoices">
+                <button type="button" class="pill-btn active-chip" data-locale="pt"></button>
+                <button type="button" class="pill-btn" data-locale="en"></button>
+              </div>
+            </div>
+
+            <div id="createError" class="error-box hidden"></div>
+          </div>
+
+          <div class="modal-body hidden" id="createSuccessBody">
+            <div class="created-box">
+              <div style="font-size:13px; color:var(--green); font-weight:700;">Assinatura criada com sucesso</div>
+              <div id="createdMetaText" style="font-size:12.5px; color:var(--text-secondary);"></div>
+              <div id="createdCodeValue" class="created-code-big"></div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:4px;">
+                <button id="createdCopyCodeBtn" type="button" class="pill-btn">Copiar código</button>
+                <button id="createdCopyMsgBtn" type="button" class="pill-btn primary">Copiar msg p/ cliente</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="modal-footer" id="createFooterForm">
+            <div class="modal-footer-right">
+              <button type="button" class="pill-btn ghost" data-close-modal="createModal">Cancelar</button>
+              <button id="createSubmitBtn" type="submit" class="pill-btn primary">Gerar assinatura</button>
+            </div>
+          </div>
+
+          <div class="modal-footer hidden" id="createFooterDone">
+            <button id="createAnotherBtn" type="button" class="pill-btn">Criar outra</button>
+            <div class="modal-footer-right">
+              <button type="button" class="pill-btn primary" data-close-modal="createModal">Concluir</button>
+            </div>
+          </div>
+        </form>
       </div>
     </div>
+
+    <!-- =========================================================
+         MODAL: EDITAR ASSINATURA
+         ========================================================= -->
+    <div id="editModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="editModalTitle">
+      <div class="modal-card">
+        <div class="modal-header">
+          <h2 id="editModalTitle">Editar assinatura</h2>
+          <button type="button" class="pill-btn sm icon-only ghost" data-close-modal="editModal" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <form id="editForm">
+          <div class="modal-body">
+            <div class="info-strip">
+              <div>
+                <div style="font-size:11px; color:var(--text-muted); font-weight:600; text-transform:uppercase;">Código</div>
+                <div id="editCodeDisplay" style="font-family:ui-monospace,monospace; font-weight:700; font-size:14px;"></div>
+              </div>
+              <button id="editCopyCodeBtn" type="button" class="pill-btn sm">Copiar</button>
+            </div>
+
+            <div class="field">
+              <label for="editEmail">E-mail do cliente</label>
+              <input id="editEmail" type="email" class="input" required />
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="editPlan">Plano</label>
+                <select id="editPlan" class="select">
+                  <option value="weekly">Semanal</option>
+                  <option value="monthly">Mensal</option>
+                  <option value="lifetime">Vitalício</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="editStatus">Status</label>
+                <select id="editStatus" class="select">
+                  <option value="active">Ativa</option>
+                  <option value="revoked">Revogada</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="editExpires">Data de validade</label>
+              <input id="editExpires" type="date" class="input" />
+              <div class="quick-add-row" id="editQuickDays">
+                <button type="button" class="pill-btn sm" data-add-days="7">+7 dias</button>
+                <button type="button" class="pill-btn sm" data-add-days="30">+30 dias</button>
+                <button type="button" class="pill-btn sm" data-add-days="365">+1 ano</button>
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="editMaxDevices">Limite de dispositivos</label>
+                <input id="editMaxDevices" type="number" min="1" max="10" class="input" />
+              </div>
+              <div class="field">
+                <label for="editNote">Observação</label>
+                <input id="editNote" type="text" class="input" placeholder="Observação interna" />
+              </div>
+            </div>
+
+            <div class="info-strip">
+              <div>
+                <div style="font-size:12.5px; font-weight:600;">Dispositivos ativos</div>
+                <div id="editDevicesInfo" style="font-size:12px; color:var(--text-muted);">0 de 2 em uso</div>
+              </div>
+              <button id="editResetDevicesBtn" type="button" class="pill-btn sm">Resetar PCs</button>
+            </div>
+
+            <div id="editError" class="error-box hidden"></div>
+          </div>
+
+          <div class="modal-footer">
+            <button id="editDeleteBtn" type="button" class="pill-btn sm danger">Excluir</button>
+            <div class="modal-footer-right">
+              <button type="button" class="pill-btn ghost" data-close-modal="editModal">Cancelar</button>
+              <button id="editSubmitBtn" type="submit" class="pill-btn primary">Salvar alterações</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- =========================================================
+         MODAL: REENVIAR E-MAIL
+         ========================================================= -->
+    <div id="resendModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resendModalTitle">
+      <div class="modal-card" style="max-width:430px;">
+        <div class="modal-header">
+          <h2 id="resendModalTitle">Reenviar e-mail da assinatura</h2>
+          <button type="button" class="pill-btn sm icon-only ghost" data-close-modal="resendModal" aria-label="Fechar">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="modal-body">
+          <div class="info-strip" style="flex-direction:column; align-items:flex-start; gap:4px;">
+            <div id="resendEmailDisplay" style="font-weight:700; font-size:14px;"></div>
+            <div id="resendCodeDisplay" style="font-family:ui-monospace,monospace; font-size:12.5px; color:var(--text-muted);"></div>
+          </div>
+
+          <div class="field">
+            <label>Escolha o idioma do e-mail</label>
+            <div class="lang-choice-row" id="resendLocaleChoices">
+              <button type="button" class="pill-btn active-chip" data-locale="pt"></button>
+              <button type="button" class="pill-btn" data-locale="en"></button>
+            </div>
+          </div>
+
+          <div id="resendError" class="error-box hidden"></div>
+        </div>
+
+        <div class="modal-footer">
+          <div class="modal-footer-right">
+            <button type="button" class="pill-btn ghost" data-close-modal="resendModal">Cancelar</button>
+            <button id="resendConfirmBtn" type="button" class="pill-btn primary">Enviar e-mail</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
     <script src="./config.js"></script>
     <script src="./admin.js"></script>
