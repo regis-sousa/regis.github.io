@@ -3,251 +3,138 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Conversor Hotmart → Nibo</title>
+<title>Conversor Hotmart → Nibo — Temm Gestão</title>
+<link rel="icon" type="image/png" href="image/logo-temm.png">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="temm-theme.css">
 <style>
-  :root{
-    --bg:#0f1115;
-    --panel:#161922;
-    --panel2:#1d212c;
-    --border:#2a2f3d;
-    --text:#e8eaf0;
-    --muted:#8b90a3;
-    --accent:#5b8def;
-    --accent2:#3edbb0;
-    --danger:#e8607a;
-    --warn:#e8a53d;
-    --radius:12px;
+  .alert {
+    display: flex; gap: 12px; align-items: flex-start;
+    background: #fffbeb; border: 1px solid #fde68a; border-radius: 16px;
+    padding: 16px 18px; margin-bottom: 18px;
   }
-  *{box-sizing:border-box;}
-  body{
-    margin:0;
-    font-family:'Segoe UI',system-ui,-apple-system,sans-serif;
-    background:linear-gradient(160deg,#0f1115 0%,#141821 100%);
-    color:var(--text);
-    min-height:100vh;
-    padding:32px 20px 80px;
-  }
-  .wrap{max-width:1180px;margin:0 auto;}
+  .alert .icon { font-size: 20px; line-height: 1; margin-top: 1px; }
+  .alert .txt { font-size: 0.86rem; line-height: 1.55; color: #92400e; }
+  .alert .txt b { color: #78350f; }
+  .alert .txt .sub { display: block; margin-top: 4px; color: #a16207; font-size: 0.78rem; }
 
-  .topbar{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    margin-bottom:20px;
-    gap:12px;
-    flex-wrap:wrap;
+  #dropzone {
+    border: 2px dashed var(--line-strong); border-radius: 16px;
+    padding: 38px 24px; text-align: center; cursor: pointer;
+    transition: all .18s ease; background: var(--subtle);
   }
-  .back-btn{
-    display:inline-flex;
-    align-items:center;
-    gap:8px;
-    background:var(--panel2);
-    border:1px solid var(--border);
-    color:var(--text);
-    text-decoration:none;
-    font-size:13.5px;
-    font-weight:600;
-    padding:9px 15px;
-    border-radius:9px;
-    transition:.15s;
-  }
-  .back-btn:hover{border-color:var(--accent);background:#1a2030;}
+  #dropzone:hover, #dropzone.drag { border-color: var(--blue); background: rgba(21,89,232,.04); }
+  #dropzone .icon { font-size: 32px; margin-bottom: 10px; }
+  #dropzone .main { font-size: 0.96rem; font-weight: 700; color: var(--navy); }
+  #dropzone .sub { font-size: 0.80rem; color: var(--muted); margin-top: 4px; }
+  #fileInput { display: none; }
 
-  header{margin-bottom:20px;}
-  header h1{
-    font-size:26px;
-    margin:0 0 6px;
-    font-weight:700;
-    letter-spacing:-0.02em;
-  }
-  header p{color:var(--muted);margin:0;font-size:14.5px;line-height:1.5;max-width:760px;}
+  .status-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px; border-radius: 999px; font-size: 12.5px; font-weight: 700; }
+  .badge.detalhado { background: var(--green-soft); color: var(--green); border: 1px solid var(--green-border); }
+  .badge.file { background: var(--mist); color: var(--ink-2); border: 1px solid var(--line); font-weight: 600; }
+  .badge.count { background: var(--blue-soft); color: var(--blue); border: 1px solid rgba(21,89,232,.25); }
 
-  .alert{
-    display:flex;
-    gap:12px;
-    align-items:flex-start;
-    background:rgba(232,165,61,.1);
-    border:1px solid rgba(232,165,61,.35);
-    border-radius:var(--radius);
-    padding:16px 18px;
-    margin-bottom:20px;
+  .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .controls label { font-size: 0.80rem; font-weight: 700; color: var(--muted); }
+  .controls input[type=number] {
+    width: 74px; height: 38px; background: var(--surface); border: 1px solid var(--line-strong);
+    color: var(--ink); border-radius: 999px; padding: 0 12px; font-family: 'Geist Mono', monospace; font-size: 13.5px; font-weight: 700; outline: none;
   }
-  .alert .icon{font-size:20px;line-height:1;margin-top:1px;}
-  .alert .txt{font-size:13.8px;line-height:1.55;color:var(--text);}
-  .alert .txt b{color:var(--warn);}
-  .alert .txt .sub{display:block;margin-top:4px;color:var(--muted);font-size:13px;}
+  .controls input[type=number]:focus { border-color: var(--blue); box-shadow: 0 0 0 3px var(--blue-soft); }
 
-  .card{
-    background:var(--panel);
-    border:1px solid var(--border);
-    border-radius:var(--radius);
-    padding:24px;
-    margin-bottom:20px;
+  /* Botões no estilo pill VideoCatcher */
+  button {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    font-family: inherit; font-size: 13.5px; font-weight: 600;
+    height: 38px; padding: 0 16px; border-radius: 999px;
+    cursor: pointer; transition: all .15s ease;
   }
+  button.primary { background: var(--blue); border: 1px solid var(--blue); color: #fff; box-shadow: var(--shadow-blue); }
+  button.primary:hover { background: var(--blue-hover); border-color: var(--blue-hover); transform: translateY(-1px); }
+  button.ghost { background: var(--surface); color: var(--ink); border: 1px solid var(--line-strong); }
+  button.ghost:hover { background: var(--mist); border-color: var(--blue); color: var(--blue); }
+  button.danger-outline { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-border); height: 30px; padding: 0 10px; font-size: 12px; }
+  button.danger-outline:hover { background: rgba(225,29,72,.16); border-color: var(--red); }
+  button.download { background: var(--blue); border: 1px solid var(--blue); color: #fff; height: 44px; padding: 0 22px; font-size: 14px; font-weight: 700; box-shadow: var(--shadow-blue); }
+  button.download:hover { background: var(--blue-hover); transform: translateY(-1px); }
+  button:disabled { opacity: .42; cursor: not-allowed; }
 
-  #dropzone{
-    border:2px dashed var(--border);
-    border-radius:var(--radius);
-    padding:40px 20px;
-    text-align:center;
-    cursor:pointer;
-    transition:.15s;
-    background:var(--panel2);
+  .note {
+    font-size: 0.80rem; color: var(--ink-2); background: var(--mist); border: 1px solid var(--line);
+    border-radius: 12px; padding: 12px 14px; margin-top: 14px; line-height: 1.55;
   }
-  #dropzone:hover, #dropzone.drag{
-    border-color:var(--accent);
-    background:#1a2030;
-  }
-  #dropzone .icon{font-size:34px;margin-bottom:10px;}
-  #dropzone .main{font-size:15px;font-weight:600;}
-  #dropzone .sub{font-size:13px;color:var(--muted);margin-top:4px;}
-  #fileInput{display:none;}
+  .note b { color: var(--navy); }
 
-  .status-row{
-    display:flex;
-    align-items:center;
-    gap:12px;
-    flex-wrap:wrap;
-    margin-top:16px;
+  .table-scroll { overflow: auto; max-height: 65vh; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+  table { border-collapse: collapse; width: 100%; font-size: 0.78rem; min-width: 1100px; }
+  thead th {
+    position: sticky; top: 0; background: var(--mist); color: var(--muted); text-align: left;
+    padding: 11px 10px; font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: .07em;
+    border-bottom: 1px solid var(--line); white-space: nowrap; z-index: 2;
   }
-  .badge{
-    display:inline-flex;
-    align-items:center;
-    gap:6px;
-    padding:6px 12px;
-    border-radius:999px;
-    font-size:12.5px;
-    font-weight:600;
+  tbody td {
+    padding: 9px 10px; border-bottom: 1px solid var(--mist-2); white-space: nowrap;
+    max-width: 260px; overflow: hidden; text-overflow: ellipsis; color: var(--ink);
   }
-  .badge.detalhado{background:rgba(62,219,176,.14);color:var(--accent2);}
-  .badge.file{background:#20263a;color:var(--muted);font-weight:500;}
-  .badge.count{background:rgba(91,141,239,.15);color:var(--accent);}
+  tbody td[contenteditable="true"] { cursor: text; }
+  tbody td[contenteditable="true"]:focus {
+    outline: 2px solid var(--blue); outline-offset: -2px; background: var(--blue-soft);
+    white-space: normal; overflow: visible;
+  }
+  tbody td.nome-cell { background: rgba(21,89,232,.03); }
+  tbody tr:hover td { background: var(--subtle); }
+  td.valor { text-align: right; font-family: 'Geist Mono', monospace; font-weight: 700; }
+  td.valor.neg { color: var(--red); }
+  td.valor.pos { color: var(--green); }
+  td.rowactions { text-align: center; }
 
-  .controls{
-    display:flex;
-    align-items:center;
-    gap:10px;
-    flex-wrap:wrap;
-    margin-top:18px;
-  }
-  .controls label{font-size:13px;color:var(--muted);}
-  .controls input[type=number]{
-    width:64px;
-    background:var(--panel2);
-    border:1px solid var(--border);
-    color:var(--text);
-    border-radius:8px;
-    padding:6px 8px;
-    font-size:13px;
-  }
-  button{
-    font-family:inherit;
-    font-size:13.5px;
-    font-weight:600;
-    border:none;
-    border-radius:9px;
-    padding:9px 16px;
-    cursor:pointer;
-    transition:.15s;
-  }
-  button.primary{background:var(--accent);color:#fff;}
-  button.primary:hover{background:#4979dd;}
-  button.ghost{background:var(--panel2);color:var(--text);border:1px solid var(--border);}
-  button.ghost:hover{border-color:var(--accent);}
-  button.danger-outline{background:transparent;color:var(--danger);border:1px solid rgba(232,96,122,.4);padding:5px 9px;font-size:12px;}
-  button.danger-outline:hover{background:rgba(232,96,122,.1);}
-  button.download{background:var(--accent2);color:#0b1a15;font-size:14.5px;padding:12px 22px;}
-  button.download:hover{background:#33c7a0;}
-  button:disabled{opacity:.4;cursor:not-allowed;}
-
-  .note{
-    font-size:12.5px;
-    color:var(--muted);
-    background:var(--panel2);
-    border:1px solid var(--border);
-    border-radius:9px;
-    padding:10px 14px;
-    margin-top:14px;
-    line-height:1.55;
-  }
-  .note b{color:var(--text);}
-
-  .table-scroll{
-    overflow:auto;
-    max-height:65vh;
-    border:1px solid var(--border);
-    border-radius:var(--radius);
-  }
-  table{
-    border-collapse:collapse;
-    width:100%;
-    font-size:12.8px;
-    min-width:1100px;
-  }
-  thead th{
-    position:sticky;
-    top:0;
-    background:#1d212c;
-    color:var(--muted);
-    text-align:left;
-    padding:10px 10px;
-    font-weight:600;
-    border-bottom:1px solid var(--border);
-    white-space:nowrap;
-    z-index:2;
-  }
-  tbody td{
-    padding:7px 10px;
-    border-bottom:1px solid #20242f;
-    white-space:nowrap;
-    max-width:260px;
-    overflow:hidden;
-    text-overflow:ellipsis;
-  }
-  tbody td[contenteditable="true"]{cursor:text;}
-  tbody td[contenteditable="true"]:focus{
-    outline:2px solid var(--accent);
-    outline-offset:-2px;
-    background:#1a2030;
-    white-space:normal;
-    overflow:visible;
-  }
-  tbody td.nome-cell{background:rgba(91,141,239,.05);}
-  tbody tr:hover td{background:#191d27;}
-  tbody tr:hover td.nome-cell{background:rgba(91,141,239,.09);}
-  td.valor{text-align:right;font-variant-numeric:tabular-nums;}
-  td.valor.neg{color:var(--danger);}
-  td.valor.pos{color:var(--accent2);}
-  td.rowactions{text-align:center;}
-
-  .footer-bar{
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-    flex-wrap:wrap;
-    gap:14px;
-    margin-top:18px;
-  }
-  .summary{font-size:13px;color:var(--muted);}
-  .summary b{color:var(--text);}
-  #emptyMsg{color:var(--muted);font-size:13.5px;padding:30px;text-align:center;}
-  .hidden{display:none !important;}
+  .footer-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; margin-top: 18px; }
+  .summary { font-size: 0.84rem; color: var(--muted); }
+  .summary b { color: var(--navy); }
+  #emptyMsg { color: var(--muted); font-size: 0.86rem; padding: 30px; text-align: center; }
 </style>
 </head>
 <body>
-<div class="wrap">
 
-  <div class="topbar">
-    <a class="back-btn" href="/temmgestao/index.html">← Voltar ao hub</a>
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand-group">
+      <a href="index.html" class="brand-link" title="Temm Gestão — Voltar ao Hub">
+        <span class="brand-badge">
+          <img src="image/logo-temm-sem-fundo.png" alt="Temm Gestão">
+        </span>
+      </a>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <div class="brand-title">
+        <strong>Conversor Hotmart → Nibo</strong>
+        <span>Relatório Detalhado · Temm Gestão</span>
+      </div>
+    </div>
+    <div class="header-right">
+      <a href="index.html" class="vc-btn">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 5L7.5 10L12.5 15"/></svg>
+        <span>Hub</span>
+      </a>
+    </div>
   </div>
+</header>
 
-  <header>
-    <h1>Conversor Hotmart → Nibo</h1>
-    <p>Envie o relatório <b>Detalhado</b> da Hotmart (.xls/.xlsx) e receba os lançamentos já no formato de importação do Nibo. Revise e edite qualquer célula na prévia antes de baixar.</p>
-  </header>
+<section class="hero-band">
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <div class="eyebrow">CONVERSOR TEMM GESTÃO · HOTMART</div>
+      <h1>Conversor <em>Hotmart → Nibo</em></h1>
+      <p>Envie o relatório <strong>Detalhado</strong> da Hotmart (.xls/.xlsx) e receba os lançamentos já no formato de importação do Nibo. Revise e edite qualquer célula antes de baixar.</p>
+    </div>
+  </div>
+</section>
 
-  <div class="alert">
+<main class="main-wrap">
+<div class="alert">
     <div class="icon">⚠️</div>
     <div class="txt">
       <b>Este conversor aceita apenas o relatório Detalhado da Hotmart.</b> Ele é o único que traz taxa Hotmart, coprodução, afiliado e streaming já separados por coluna — necessário para montar as linhas do Nibo corretamente.
@@ -305,7 +192,20 @@
   </div>
 
   <div id="emptyMsg" class="hidden"></div>
-</div>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <img src="image/logo-temm-sem-fundo.png" alt="Temm Gestão">
+      <span>Temm Gestão · Conversor Hotmart → Nibo</span>
+    </div>
+    <div class="footer-links">
+      <a href="index.html" class="footer-pill">← Hub de Ferramentas</a>
+      <a href="https://temmgestao.com/" target="_blank" rel="noopener" class="footer-pill">temmgestao.com ↗</a>
+    </div>
+  </div>
+</footer>
 
 <script>
 const HEADERS = ['Tipo de transação','Competência','Vencimento','Previsto para','Nome','Descrição','ReferÊncia','Categoria','Valor','Anotação'];
