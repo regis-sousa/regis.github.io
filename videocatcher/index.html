@@ -279,11 +279,15 @@
               Pagar com Pix (código na hora)
             </button>
             <button id="payCardBtn" type="button" class="btn btn-outline" style="width:100%;">
-              Pagar com Cartão (Mercado Pago)
+              Cartão Brasil (Mercado Pago)
+            </button>
+            <div class="pay-divider"><span>ou pagamento internacional (USD)</span></div>
+            <button id="payStripeBtn" type="button" class="btn btn-dark" style="width:100%;">
+              International · Card / Apple Pay (Stripe)
             </button>
           </div>
           <p class="checkout-footnote">
-            Pagamento seguro processado pelo Mercado Pago. Assim que aprovado, o código aparece aqui na tela e chega no seu e-mail.
+            Brasil: Pix ou Cartão via Mercado Pago · Exterior: Cartão Internacional / Apple Pay em USD via Stripe (e-mail em inglês).
           </p>
         </div>
 
@@ -308,23 +312,18 @@
           </p>
         </div>
 
-        <!-- ETAPA 3: APROVADO — CÓDIGO NA TELA! -->
+        <!-- ETAPA 3: APROVADO — CÓDIGO NA TELA (PT / EN) -->
         <div id="checkoutStepApproved" class="modal-body hidden">
-          <div class="approved-badge">✓ Pagamento aprovado!</div>
+          <div id="approvedBadge" class="approved-badge">✓ Pagamento aprovado!</div>
           <div class="code-reveal-box">
-            <div class="code-reveal-label">Seu código de assinatura</div>
+            <div id="codeRevealLabel" class="code-reveal-label">Seu código de assinatura</div>
             <div id="approvedCode" class="code-reveal-value">VC-XXXX-XXXX-XXXX</div>
             <button id="copyApprovedCodeBtn" type="button" class="btn btn-primary btn-sm" style="margin-top:10px;">
               Copiar código
             </button>
           </div>
           <div id="approvedMeta" class="pix-box"></div>
-          <div class="pix-box" style="margin-bottom:0;">
-            <strong>Como ativar agora:</strong><br />
-            1. Clique no ícone do <strong>VideoCatcher</strong> no navegador.<br />
-            2. Vá em <strong>Ajustes → Plano &amp; Assinatura</strong>.<br />
-            3. Informe seu <strong>e-mail + código acima</strong> e clique em <strong>Ativar código</strong>.
-          </div>
+          <div id="approvedSteps" class="pix-box" style="margin-bottom:0;"></div>
         </div>
       </div>
     </div>
