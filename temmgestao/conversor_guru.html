@@ -459,8 +459,28 @@ function getInstallments(row) {
   return m ? parseInt(m[0],10) : 1;
 }
 
+function getFieldByAliases(row, aliases, fallbackIndex) {
+  if (!row || typeof row !== 'object') return '';
+  for (const key of aliases) {
+    if (Object.prototype.hasOwnProperty.call(row, key)) return row[key];
+  }
+  const normalizedTargets = new Set(aliases.map(a => normalizeText(a).replace(/_/g, ' ')));
+  const keys = Object.keys(row);
+  for (const k of keys) {
+    if (normalizedTargets.has(normalizeText(k).replace(/_/g, ' '))) return row[k];
+  }
+  if (fallbackIndex != null && fallbackIndex >= 0 && fallbackIndex < keys.length) {
+    return row[keys[fallbackIndex]];
+  }
+  return '';
+}
+
 function getOriginalTax(row) {
-  const raw = row['valor marketplace'];
+  const raw = getFieldByAliases(
+    row,
+    ['valor provedor', 'valor_provedor', 'valor marketplace', 'valor_marketplace'],
+    9
+  );
   if (raw === '' || raw == null) return 0;
   const n = Number(raw);
   return Number.isFinite(n) ? n : 0;
@@ -541,13 +561,24 @@ function renderTaxSummary() {
 
 function getTransactionId(row) {
   return fmt(
-    row['id marketplace'] ||
-    row['id_marketplace'] ||
-    row['ID marketplace'] ||
-    row['Marketplace ID'] ||
-    row['marketplace id'] ||
-    row['idMarketplace'] ||
-    ''
+    getFieldByAliases(
+      row,
+      [
+        'id provedor',
+        'id_provedor',
+        'ID provedor',
+        'Provedor ID',
+        'provedor id',
+        'idProvedor',
+        'id marketplace',
+        'id_marketplace',
+        'ID marketplace',
+        'Marketplace ID',
+        'marketplace id',
+        'idMarketplace'
+      ],
+      2
+    )
   ).trim();
 }
 
