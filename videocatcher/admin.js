@@ -26,6 +26,8 @@ const state = {
   editingLicense: null,
   resendingTarget: null,
   resendLocale: 'pt',
+  chartRange: 7,
+  chartMetric: 'brl',
 };
 
 // DOM refs
@@ -245,6 +247,7 @@ async function loadAllData(silent = false) {
     state.orders = statsData.orders || [];
 
     renderStats();
+    renderChart();
     renderLicenses();
     renderOrders();
     if (!silent) {
@@ -322,6 +325,126 @@ function renderStats() {
   document.getElementById('statInactiveMeta').textContent =
     `${s.expired || 0} expirada${s.expired === 1 ? '' : 's'} · ${s.revoked || 0} revogada${s.revoked === 1 ? '' : 's'}`;
 }
+
+// =========================================================
+// GRÁFICO MINIMALISTA DE FATURAMENTO (7d / 30d)
+// =========================================================
+function renderChart() {
+  const wrap = document.getElementById('revenueChartWrap');
+  const summaryEl = document.getElementById('chartSummary');
+  const tooltip = document.getElementById('chartTooltip');
+  const series = state.stats?.dailySeries || [];
+  if (!wrap || !series.length) return;
+
+  const slice = series.slice(-state.chartRange);
+  const metric = state.chartMetric;
+  const values = slice.map((d) => Number(d[metric]) || 0);
+  const total = values.reduce((acc, v) => acc + v, 0);
+  const maxVal = Math.max(...values, metric === 'orders' ? 3 : 20);
+
+  const totalFmt =
+    metric === 'brl'
+      ? formatBrl(total)
+      : metric === 'usd'
+        ? formatUsd(total)
+        : `${total} pedido${total === 1 ? '' : 's'}`;
+  summaryEl.textContent = `Últimos ${state.chartRange} dias · Total: ${totalFmt}`;
+
+  const W = 820;
+  const H = 160;
+  const padL = 44;
+  const padR = 12;
+  const padT = 14;
+  const padB = 26;
+  const plotW = W - padL - padR;
+  const plotH = H - padT - padB;
+
+  const step = plotW / slice.length;
+  const barW = Math.max(8, Math.min(34, step * 0.54));
+
+  // 3 linhas de grade (0, 50%, 100%)
+  const gridTicks = [0, 0.5, 1];
+  const gridSvg = gridTicks
+    .map((frac) => {
+      const y = padT + plotH * (1 - frac);
+      const val = maxVal * frac;
+      const lbl =
+        metric === 'orders'
+          ? String(Math.round(val))
+          : metric === 'usd'
+            ? `$${Math.round(val)}`
+            : `R$${Math.round(val)}`;
+      return `
+        <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" class="chart-grid-line" />
+        <text x="${padL - 8}" y="${(y + 3.5).toFixed(1)}" text-anchor="end" class="chart-axis-text">${escapeHtml(lbl)}</text>
+      `;
+    })
+    .join('');
+
+  const labelStep = state.chartRange <= 7 ? 1 : 5;
+  const barsSvg = slice
+    .map((d, idx) => {
+      const val = Number(d[metric]) || 0;
+      const barH = val > 0 ? Math.max(6, (val / maxVal) * plotH) : 3;
+      const cx = padL + idx * step + step / 2;
+      const x = cx - barW / 2;
+      const y = padT + plotH - barH;
+      const showLbl = idx % labelStep === 0 || idx === slice.length - 1;
+      const lblSvg = showLbl
+        ? `<text x="${cx.toFixed(1)}" y="${H - 6}" text-anchor="middle" class="chart-axis-text">${escapeHtml(d.label)}</text>`
+        : '';
+      return `
+        <g>
+          <rect
+            class="chart-bar ${val > 0 ? 'has-val' : ''}"
+            x="${x.toFixed(1)}"
+            y="${y.toFixed(1)}"
+            width="${barW.toFixed(1)}"
+            height="${barH.toFixed(1)}"
+            rx="${Math.min(6, barW / 2).toFixed(1)}"
+            data-cidx="${idx}"
+          />
+          ${lblSvg}
+        </g>
+      `;
+    })
+    .join('');
+
+  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${gridSvg}${barsSvg}</svg>`;
+
+  wrap.querySelectorAll('[data-cidx]').forEach((rect) => {
+    rect.addEventListener('mouseenter', () => {
+      const d = slice[Number(rect.dataset.cidx)];
+      if (!d) return;
+      const parts = [d.label, `${d.orders} venda${d.orders === 1 ? '' : 's'}`];
+      if (d.brl > 0 || metric === 'brl') parts.push(formatBrl(d.brl));
+      if (d.usd > 0 || metric === 'usd') parts.push(formatUsd(d.usd));
+      tooltip.textContent = parts.join(' · ');
+      tooltip.classList.remove('hidden');
+    });
+    rect.addEventListener('mouseleave', () => tooltip.classList.add('hidden'));
+  });
+}
+
+document.getElementById('chartMetricPills')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-metric]');
+  if (!btn) return;
+  state.chartMetric = btn.dataset.metric;
+  document.querySelectorAll('#chartMetricPills button').forEach((b) =>
+    b.classList.toggle('active-chip', b === btn)
+  );
+  renderChart();
+});
+
+document.getElementById('chartRangePills')?.addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-range]');
+  if (!btn) return;
+  state.chartRange = Number(btn.dataset.range) || 7;
+  document.querySelectorAll('#chartRangePills button').forEach((b) =>
+    b.classList.toggle('active-chip', b === btn)
+  );
+  renderChart();
+});
 
 // =========================================================
 // TABELA DE ASSINATURAS

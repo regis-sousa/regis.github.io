@@ -193,6 +193,31 @@
           </div>
         </section>
 
+        <!-- GRÁFICO DE FATURAMENTO (7d / 30d) -->
+        <section class="chart-card" aria-label="Evolução de faturamento">
+          <div class="chart-head">
+            <div>
+              <div class="chart-title">Evolução de Vendas</div>
+              <div id="chartSummary" class="chart-summary">Últimos 7 dias · R$ 0,00</div>
+            </div>
+            <div class="chart-controls">
+              <div class="filter-pills" id="chartMetricPills">
+                <button type="button" class="pill-btn sm active-chip" data-metric="brl">R$ BRL</button>
+                <button type="button" class="pill-btn sm" data-metric="usd">US$ USD</button>
+                <button type="button" class="pill-btn sm" data-metric="orders">Pedidos</button>
+              </div>
+              <div class="filter-pills" id="chartRangePills">
+                <button type="button" class="pill-btn sm active-chip" data-range="7">7 dias</button>
+                <button type="button" class="pill-btn sm" data-range="30">30 dias</button>
+              </div>
+            </div>
+          </div>
+          <div class="chart-body">
+            <div id="revenueChartWrap" class="chart-svg-wrap"></div>
+            <div id="chartTooltip" class="chart-tooltip hidden"></div>
+          </div>
+        </section>
+
         <!-- ABAS PRINCIPAIS -->
         <div class="tabs-bar">
           <div class="segmented-tabs" role="tablist">
