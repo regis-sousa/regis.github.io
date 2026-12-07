@@ -14,11 +14,29 @@
           <span>VideoCatcher</span>
         </a>
         <nav class="nav-links">
-          <a href="#recursos">Recursos</a>
-          <a href="#instalar">Como instalar</a>
-          <a href="#planos">Planos</a>
+          <a href="#recursos" data-i18n="navFeatures">Recursos</a>
+          <a href="#instalar" data-i18n="navInstall">Como instalar</a>
+          <a href="#planos" data-i18n="navPricing">Planos</a>
         </nav>
-        <a href="./downloads/VideoCatcher-Extensao.zip" class="btn btn-primary btn-sm">Baixar Grátis</a>
+        <div class="nav-right">
+          <div class="lang-wrap">
+            <button id="siteLangBtn" class="lang-pill" type="button" title="Language / Idioma">
+              <span id="siteLangFlag" class="flag-svg"></span>
+              <span id="siteLangLabel">Português</span>
+            </button>
+            <div id="siteLangMenu" class="lang-menu hidden">
+              <button class="lang-opt" data-lang="pt" type="button">
+                <span class="flag-svg" data-flag="br"></span>
+                <span>Português</span>
+              </button>
+              <button class="lang-opt" data-lang="en" type="button">
+                <span class="flag-svg" data-flag="us"></span>
+                <span>English</span>
+              </button>
+            </div>
+          </div>
+          <a href="./downloads/VideoCatcher-Extensao.zip" class="btn btn-primary btn-sm" data-i18n="navDownload">Baixar Grátis</a>
+        </div>
       </div>
     </header>
 
@@ -26,17 +44,17 @@
       <div class="container hero-grid">
         <div>
           <span class="pill-kicker">Chrome · Edge · Brave · Windows</span>
-          <h1>Baixe qualquer vídeo ou áudio da aba com fila inteligente.</h1>
-          <p class="hero-desc">
-            Detecta vídeos tocando em qualquer aba (YouTube, playlists e sites comuns), extrai apenas áudio em MP3/M4A ou vídeo em múltiplos tamanhos e organiza tudo em um painel lateral minimalista.
+          <h1 data-i18n="heroTitle">Baixe qualquer vídeo ou áudio da aba com fila inteligente.</h1>
+          <p class="hero-desc" data-i18n="heroDesc">
+            Detecta vídeos tocando em qualquer aba, extrai apenas áudio em MP3/M4A ou vídeo em múltiplos tamanhos e organiza tudo em um painel lateral minimalista.
           </p>
           <div class="hero-cta">
-            <a href="./downloads/VideoCatcher-Extensao.zip" class="btn btn-primary">
+            <a href="./downloads/VideoCatcher-Extensao.zip" class="btn btn-primary" data-i18n="heroCtaPrimary">
               ↓ Baixar Extensão Grátis (.zip)
             </a>
-            <a href="#planos" class="btn btn-outline">Ver planos Pro</a>
+            <a href="#planos" class="btn btn-outline" data-i18n="heroCtaSecondary">Ver planos Pro</a>
           </div>
-          <div class="hero-note">
+          <div class="hero-note" data-i18n="heroNote">
             Plano Grátis incluído (1 download por vez). Ative o Pro a qualquer momento com seu e-mail e código.
           </div>
         </div>
@@ -47,28 +65,28 @@
               <img src="./icon32.png" width="20" height="20" style="border-radius:5px" alt="" />
               <span>VideoCatcher</span>
             </div>
-            <span class="preview-badge">● Local Ativo</span>
+            <span class="preview-badge" data-i18n="mockBadge">● Local Ativo</span>
           </div>
           <div class="preview-body">
             <div class="mock-item">
-              <div class="mock-title">Documentário em 4K — Episódio 01 [1080p].mp4</div>
+              <div class="mock-title" data-i18n="mockItem1">Documentário em 4K — Episódio 01 [1080p].mp4</div>
               <div class="mock-meta">
-                <span>Baixando vídeo · 64%</span>
+                <span data-i18n="mockStage">Baixando vídeo · 64%</span>
                 <span>4.8 MiB/s · ~00:12</span>
               </div>
               <div class="mock-bar"><div class="mock-fill" style="width: 64%"></div></div>
             </div>
             <div class="mock-queued">
-              <span><strong>#1</strong> Aula Completa — Parte 02 [1080p]</span>
-              <span>Na fila</span>
+              <span data-i18n-html="mockItem2"><strong>#1</strong> Aula Completa — Parte 02 [1080p]</span>
+              <span data-i18n="mockQueued">Na fila</span>
             </div>
             <div class="mock-queued">
-              <span><strong>#2</strong> Podcast #42 [MP3 · 320 kbps]</span>
-              <span>Na fila</span>
+              <span data-i18n-html="mockItem3"><strong>#2</strong> Podcast #42 [MP3 · 320 kbps]</span>
+              <span data-i18n="mockQueued">Na fila</span>
             </div>
             <div class="mock-queued" style="border-color: rgba(5,150,105,0.3); color: #059669;">
-              <span>✓ Resumo do Evento [720p].mp4</span>
-              <span>Concluído</span>
+              <span data-i18n="mockItem4">✓ Resumo do Evento [720p].mp4</span>
+              <span data-i18n="mockDone">Concluído</span>
             </div>
           </div>
         </div>
@@ -78,40 +96,40 @@
     <section id="recursos" class="section section-alt">
       <div class="container">
         <div class="section-head">
-          <h2>Minimalista, rápido e feito para o dia a dia</h2>
-          <p>Tudo que você precisa em um painel lateral limpo, com tema claro por padrão e modo escuro opcional.</p>
+          <h2 data-i18n="featTitle">Minimalista, rápido e feito para o dia a dia</h2>
+          <p data-i18n="featSubtitle">Tudo que você precisa em um painel lateral limpo, com tema claro por padrão e modo escuro opcional.</p>
         </div>
 
         <div class="features-grid">
           <div class="feature-card">
             <div class="feature-icon">▶</div>
-            <h3>Vídeo em vários tamanhos</h3>
-            <p>Escolha exatamente a qualidade que precisa: 360p, 480p, 720p HD, 1080p Full HD, 2K ou 4K já em MP4 com áudio.</p>
+            <h3 data-i18n="f1Title">Vídeo em vários tamanhos</h3>
+            <p data-i18n="f1Desc">Escolha exatamente a qualidade que precisa: 360p, 480p, 720p HD, 1080p Full HD, 2K ou 4K já em MP4 com áudio.</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">♫</div>
-            <h3>Apenas Áudio (MP3 e M4A)</h3>
-            <p>Extraia somente o áudio em 320 kbps, 192 kbps, 128 kbps ou M4A original para ouvir offline ou estudar.</p>
+            <h3 data-i18n="f2Title">Apenas Áudio (MP3 e M4A)</h3>
+            <p data-i18n="f2Desc">Extraia somente o áudio em 320 kbps, 192 kbps, 128 kbps ou M4A original para ouvir offline ou estudar.</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">▤</div>
-            <h3>Painel Lateral ou Popup</h3>
-            <p>Fixe o VideoCatcher em toda a lateral do navegador enquanto navega entre abas, ou minimize para o popup compacto.</p>
+            <h3 data-i18n="f3Title">Painel Lateral ou Popup</h3>
+            <p data-i18n="f3Desc">Fixe o VideoCatcher em toda a lateral do navegador enquanto navega entre abas, ou minimize para o popup compacto.</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">⚡</div>
-            <h3>Fila com pausa individual</h3>
-            <p>No plano Pro, enfileire quantos vídeos quiser, baixe até 5 ao mesmo tempo e pause/retome cada arquivo separadamente.</p>
+            <h3 data-i18n="f4Title">Fila com pausa individual</h3>
+            <p data-i18n="f4Desc">No plano Pro, enfileire quantos vídeos quiser, baixe até 5 ao mesmo tempo e pause/retome cada arquivo separadamente.</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">☰</div>
-            <h3>Playlists inteiras em 1 clique</h3>
-            <p>Abra qualquer playlist, escolha o formato uma única vez, marque os vídeos desejados e envie tudo direto para a fila.</p>
+            <h3 data-i18n="f5Title">Playlists inteiras em 1 clique</h3>
+            <p data-i18n="f5Desc">Abra qualquer playlist, escolha o formato uma única vez, marque os vídeos desejados e envie tudo direto para a fila.</p>
           </div>
           <div class="feature-card">
             <div class="feature-icon">📁</div>
-            <h3>Pasta de destino personalizada</h3>
-            <p>Salve direto na pasta do Windows que preferir (ex.: D:\Videos) ou ative "Perguntar onde salvar" antes de cada arquivo.</p>
+            <h3 data-i18n="f6Title">Pasta de destino personalizada</h3>
+            <p data-i18n="f6Desc">Salve direto na pasta do Windows que preferir (ex.: D:\Videos) ou ative "Perguntar onde salvar" antes de cada arquivo.</p>
           </div>
         </div>
       </div>
@@ -120,51 +138,51 @@
     <section id="instalar" class="section">
       <div class="container">
         <div class="section-head">
-          <h2>Como baixar e instalar em 2 minutos</h2>
-          <p>Você só precisa fazer esse processo uma única vez. Depois disso, funciona automaticamente.</p>
+          <h2 data-i18n="instTitle">Como baixar e instalar em 2 minutos</h2>
+          <p data-i18n="instSubtitle">Você só precisa fazer esse processo uma única vez. Depois disso, funciona automaticamente.</p>
         </div>
 
         <div class="install-grid">
           <div class="install-box">
-            <h3>Parte 1 — Instalar a Extensão</h3>
+            <h3 data-i18n="instPart1">Parte 1 — Instalar a Extensão</h3>
             <div class="step-list">
               <div class="step-item">
                 <span class="step-num">1</span>
-                <div>Clique em <strong>Baixar Extensão Grátis (.zip)</strong> no topo desta página para salvar <code>VideoCatcher-Extensao.zip</code>.</div>
+                <div data-i18n-html="inst1_1">Clique em <strong>Baixar Extensão Grátis (.zip)</strong> no topo desta página para salvar <code>VideoCatcher-Extensao.zip</code>.</div>
               </div>
               <div class="step-item">
                 <span class="step-num">2</span>
-                <div>Na pasta <strong>Downloads</strong>, clique com o botão direito no arquivo ZIP e escolha <strong>Extrair Tudo… → Extrair</strong>.</div>
+                <div data-i18n-html="inst1_2">Na pasta <strong>Downloads</strong>, clique com o botão direito no arquivo ZIP e escolha <strong>Extrair Tudo… → Extrair</strong>.</div>
               </div>
               <div class="step-item">
                 <span class="step-num">3</span>
-                <div>Abra o Chrome, Edge ou Brave e acesse <code>chrome://extensions</code> (ou <code>edge://extensions</code>).</div>
+                <div data-i18n-html="inst1_3">Abra o Chrome, Edge ou Brave e acesse <code>chrome://extensions</code> (ou <code>edge://extensions</code>).</div>
               </div>
               <div class="step-item">
                 <span class="step-num">4</span>
-                <div>Ative o <strong>Modo do desenvolvedor</strong> (canto superior direito), clique em <strong>Carregar sem compactação</strong> e selecione a pasta extraída.</div>
+                <div data-i18n-html="inst1_4">Ative o <strong>Modo do desenvolvedor</strong> (canto superior direito), clique em <strong>Carregar sem compactação</strong> e selecione a pasta extraída.</div>
               </div>
             </div>
           </div>
 
           <div class="install-box">
-            <h3>Parte 2 — Ativar o Conector Local (Windows)</h3>
+            <h3 data-i18n="instPart2">Parte 2 — Ativar o Conector Local (Windows)</h3>
             <div class="step-list">
               <div class="step-item">
                 <span class="step-num">1</span>
-                <div>Abra o ícone do <strong>VideoCatcher</strong> no navegador e vá na aba <strong>Ajustes</strong>.</div>
+                <div data-i18n-html="inst2_1">Abra o ícone do <strong>VideoCatcher</strong> no navegador e vá na aba <strong>Ajustes</strong>.</div>
               </div>
               <div class="step-item">
                 <span class="step-num">2</span>
-                <div>No card <strong>Conector Local</strong>, clique em <strong>Baixar Conector (Windows)</strong> para salvar <code>VideoCatcher-Conector.zip</code>.</div>
+                <div data-i18n-html="inst2_2">No card <strong>Conector Local</strong>, clique em <strong>Baixar Conector (Windows)</strong> para salvar <code>VideoCatcher-Conector.zip</code>.</div>
               </div>
               <div class="step-item">
                 <span class="step-num">3</span>
-                <div>Extraia o ZIP e dê duplo clique em <code>1-Instalar-VideoCatcher.bat</code> (se aparecer aviso do SmartScreen, clique em <strong>Mais informações → Executar assim mesmo</strong>).</div>
+                <div data-i18n-html="inst2_3">Extraia o ZIP e dê duplo clique em <code>1-Instalar-VideoCatcher.bat</code> (se aparecer aviso do SmartScreen, clique em <strong>Mais informações → Executar assim mesmo</strong>).</div>
               </div>
               <div class="step-item">
                 <span class="step-num">4</span>
-                <div>Pronto! O instalador configura tudo em segundo plano e o status na extensão muda automaticamente para <strong>Ativo (verde)</strong>.</div>
+                <div data-i18n-html="inst2_4">Pronto! O instalador configura tudo em segundo plano e o status na extensão muda automaticamente para <strong>Ativo (verde)</strong>.</div>
               </div>
             </div>
           </div>
@@ -175,73 +193,67 @@
     <section id="planos" class="section section-alt">
       <div class="container">
         <div class="section-head">
-          <h2>Escolha o plano ideal para você</h2>
-          <p>Comece gratuitamente baixando 1 arquivo por vez. Assine o Pro para liberar fila ilimitada, downloads simultâneos e playlists em lote.</p>
+          <h2 data-i18n="priceTitle">Escolha o plano ideal para você</h2>
+          <p data-i18n="priceSubtitle">Comece gratuitamente baixando 1 arquivo por vez. Assine o Pro para liberar fila ilimitada, downloads simultâneos e playlists em lote.</p>
         </div>
 
         <div class="pricing-grid">
           <div class="price-card">
-            <div class="plan-name">Grátis</div>
-            <div class="plan-price">R$ 0</div>
-            <div class="plan-period">Para sempre</div>
+            <div class="plan-name" data-i18n="planFreeName">Grátis</div>
+            <div class="plan-price" data-i18n="planFreePrice">R$ 0</div>
+            <div class="plan-period" data-i18n="planFreePeriod">Para sempre</div>
             <ul class="plan-features">
-              <li><span class="chk">✓</span> 1 download por vez</li>
-              <li><span class="chk">✓</span> Vídeo MP4 e Áudio MP3/M4A</li>
-              <li><span class="chk">✓</span> Painel Lateral + Modo Claro/Escuro</li>
-              <li><span class="no">×</span> Fila de vários downloads</li>
-              <li><span class="no">×</span> Downloads simultâneos (2 a 5)</li>
-              <li><span class="no">×</span> Playlists inteiras em lote</li>
+              <li><span class="chk">✓</span> <span data-i18n="pfFree1">1 download por vez</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfFree2">Vídeo MP4 e Áudio MP3/M4A</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfFree3">Painel Lateral + Modo Claro/Escuro</span></li>
+              <li><span class="no">×</span> <span data-i18n="pfFree4">Fila de vários downloads</span></li>
+              <li><span class="no">×</span> <span data-i18n="pfFree5">Downloads simultâneos (2 a 5)</span></li>
+              <li><span class="no">×</span> <span data-i18n="pfFree6">Playlists inteiras em lote</span></li>
             </ul>
-            <a href="./downloads/VideoCatcher-Extensao.zip" class="btn btn-outline">Baixar Grátis</a>
+            <a href="./downloads/VideoCatcher-Extensao.zip" class="btn btn-outline" data-i18n="navDownload">Baixar Grátis</a>
           </div>
 
           <div class="price-card">
-            <div class="plan-name">Semanal</div>
-            <div class="plan-price">R$ 9,90</div>
-            <div class="plan-period">Válido por 7 dias</div>
+            <div class="plan-name" data-i18n="planWeeklyName">Semanal</div>
+            <div class="plan-price" data-i18n="planWeeklyPrice">R$ 9,90</div>
+            <div class="plan-period" data-i18n="planWeeklyPeriod">Válido por 7 dias</div>
             <ul class="plan-features">
-              <li><span class="chk">✓</span> <strong>Fila ilimitada</strong> de downloads</li>
-              <li><span class="chk">✓</span> Até <strong>5 downloads simultâneos</strong></li>
-              <li><span class="chk">✓</span> <strong>Playlists em lote</strong> (+ Fila)</li>
-              <li><span class="chk">✓</span> Pausa individual por arquivo</li>
-              <li><span class="chk">✓</span> Ativação instantânea por código</li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro1"><strong>Fila ilimitada</strong> de downloads</span></li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro2">Até <strong>5 downloads simultâneos</strong></span></li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro3"><strong>Playlists em lote</strong> (+ Fila)</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfPro4">Pausa individual por arquivo</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfPro5">Ativação instantânea por código</span></li>
             </ul>
-            <button class="btn btn-outline" data-buy="weekly" data-label="Semanal (7 dias)" data-price="R$ 9,90">
-              Assinar Semanal
-            </button>
+            <button class="btn btn-outline" data-buy="weekly" data-i18n="btnBuyWeekly">Assinar Semanal</button>
           </div>
 
           <div class="price-card featured">
-            <span class="popular-tag">Mais escolhido</span>
-            <div class="plan-name">Mensal</div>
-            <div class="plan-price">R$ 19,90</div>
-            <div class="plan-period">Válido por 30 dias</div>
+            <span class="popular-tag" data-i18n="popularTag">Mais escolhido</span>
+            <div class="plan-name" data-i18n="planMonthlyName">Mensal</div>
+            <div class="plan-price" data-i18n="planMonthlyPrice">R$ 19,90</div>
+            <div class="plan-period" data-i18n="planMonthlyPeriod">Válido por 30 dias</div>
             <ul class="plan-features">
-              <li><span class="chk">✓</span> <strong>Fila ilimitada</strong> de downloads</li>
-              <li><span class="chk">✓</span> Até <strong>5 downloads simultâneos</strong></li>
-              <li><span class="chk">✓</span> <strong>Playlists em lote</strong> (+ Fila)</li>
-              <li><span class="chk">✓</span> Pausa individual por arquivo</li>
-              <li><span class="chk">✓</span> Até 2 computadores por licença</li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro1"><strong>Fila ilimitada</strong> de downloads</span></li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro2">Até <strong>5 downloads simultâneos</strong></span></li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfPro3"><strong>Playlists em lote</strong> (+ Fila)</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfPro4">Pausa individual por arquivo</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfProDevices">Até 2 computadores por licença</span></li>
             </ul>
-            <button class="btn btn-primary" data-buy="monthly" data-label="Mensal (30 dias)" data-price="R$ 19,90">
-              Assinar Mensal
-            </button>
+            <button class="btn btn-primary" data-buy="monthly" data-i18n="btnBuyMonthly">Assinar Mensal</button>
           </div>
 
           <div class="price-card">
-            <div class="plan-name">Vitalício</div>
-            <div class="plan-price">R$ 79,90</div>
-            <div class="plan-period">Pagamento único · Sem expiração</div>
+            <div class="plan-name" data-i18n="planLifetimeName">Vitalício</div>
+            <div class="plan-price" data-i18n="planLifetimePrice">R$ 79,90</div>
+            <div class="plan-period" data-i18n="planLifetimePeriod">Pagamento único · Sem expiração</div>
             <ul class="plan-features">
-              <li><span class="chk">✓</span> <strong>Todos os recursos Pro para sempre</strong></li>
-              <li><span class="chk">✓</span> Fila ilimitada + até 5 simultâneos</li>
-              <li><span class="chk">✓</span> Playlists inteiras em lote</li>
-              <li><span class="chk">✓</span> Todas as atualizações futuras</li>
-              <li><span class="chk">✓</span> Até 2 computadores por licença</li>
+              <li><span class="chk">✓</span> <span data-i18n-html="pfLife1"><strong>Todos os recursos Pro para sempre</strong></span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfLife2">Fila ilimitada + até 5 simultâneos</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfLife3">Playlists inteiras em lote</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfLife4">Todas as atualizações futuras</span></li>
+              <li><span class="chk">✓</span> <span data-i18n="pfProDevices">Até 2 computadores por licença</span></li>
             </ul>
-            <button class="btn btn-outline" data-buy="lifetime" data-label="Vitalício (pagamento único)" data-price="R$ 79,90">
-              Garantir Vitalício
-            </button>
+            <button class="btn btn-outline" data-buy="lifetime" data-i18n="btnBuyLifetime">Garantir Vitalício</button>
           </div>
         </div>
       </div>
@@ -249,16 +261,16 @@
 
     <footer class="footer">
       <div class="container footer-inner">
-        <span>VideoCatcher © 2026 — Gerenciador de mídia e fila de downloads.</span>
+        <span data-i18n="footerCopy">VideoCatcher © 2026 — Gerenciador de mídia e fila de downloads.</span>
         <div style="display:flex; gap:16px;">
-          <a href="#instalar">Instalação</a>
-          <a href="#planos">Planos</a>
-          <a href="./admin.html">Painel Admin</a>
+          <a href="#instalar" data-i18n="navInstall">Instalação</a>
+          <a href="#planos" data-i18n="navPricing">Planos</a>
+          <a href="./admin.html" data-i18n="footerAdmin">Painel Admin</a>
         </div>
       </div>
     </footer>
 
-    <!-- Modal de Checkout (Mercado Pago Pix / Cartão + Código na Tela) -->
+    <!-- Modal de Checkout (Brasil Pix/MP + Internacional Stripe USD) -->
     <div id="buyModal" class="modal-backdrop hidden">
       <div class="modal-card">
         <div class="modal-top">
@@ -266,36 +278,32 @@
           <button id="closeModalBtn" class="close-btn" title="Fechar">×</button>
         </div>
 
-        <!-- ETAPA 1: E-MAIL E FORMA DE PAGAMENTO -->
         <div id="checkoutStepForm" class="modal-body">
           <p id="modalDesc"></p>
           <div class="field" style="margin-bottom:14px;">
-            <label for="buyerEmail">Seu e-mail (para ativar a extensão e receber o código)</label>
+            <label for="buyerEmail" id="buyerEmailLabel">Seu e-mail (para ativar a extensão e receber o código)</label>
             <input id="buyerEmail" type="email" class="input" placeholder="seuemail@exemplo.com" required />
           </div>
           <div id="checkoutError" class="checkout-error hidden"></div>
-          <div class="checkout-actions">
+          <div id="checkoutActions" class="checkout-actions">
             <button id="payPixBtn" type="button" class="btn btn-primary" style="width:100%;">
               Pagar com Pix (código na hora)
             </button>
             <button id="payCardBtn" type="button" class="btn btn-outline" style="width:100%;">
               Cartão Brasil (Mercado Pago)
             </button>
-            <div class="pay-divider"><span>ou pagamento internacional (USD)</span></div>
+            <div id="payDivider" class="pay-divider"><span id="payDividerText">ou pagamento internacional (USD)</span></div>
             <button id="payStripeBtn" type="button" class="btn btn-dark" style="width:100%;">
               International · Card / Apple Pay (Stripe)
             </button>
           </div>
-          <p class="checkout-footnote">
-            Brasil: Pix ou Cartão via Mercado Pago · Exterior: Cartão Internacional / Apple Pay em USD via Stripe (e-mail em inglês).
-          </p>
+          <p id="checkoutFootnote" class="checkout-footnote"></p>
         </div>
 
-        <!-- ETAPA 2: QR CODE PIX E AGUARDANDO CONFIRMAÇÃO -->
         <div id="checkoutStepPix" class="modal-body hidden">
           <div class="pix-wait-badge">
             <span class="mini-spinner"></span>
-            <span>Aguardando pagamento Pix...</span>
+            <span id="pixWaitText">Aguardando pagamento Pix...</span>
           </div>
           <div class="qr-box">
             <img id="pixQrImg" alt="QR Code Pix" />
@@ -307,12 +315,11 @@
               <button id="copyPixBtn" type="button" class="btn btn-primary btn-sm">Copiar Pix</button>
             </div>
           </div>
-          <p class="checkout-footnote">
+          <p id="pixFootnote" class="checkout-footnote">
             Abra o app do seu banco, escaneie o QR Code ou cole o código Pix. Não feche esta janela — seu código será liberado automaticamente em segundos.
           </p>
         </div>
 
-        <!-- ETAPA 3: APROVADO — CÓDIGO NA TELA (PT / EN) -->
         <div id="checkoutStepApproved" class="modal-body hidden">
           <div id="approvedBadge" class="approved-badge">✓ Pagamento aprovado!</div>
           <div class="code-reveal-box">
