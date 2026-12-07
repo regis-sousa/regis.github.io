@@ -1,0 +1,4800 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conversor Financeiro (Guru &amp; Assiny → Nibo) — Temm Gestão</title>
+<meta name="description" content="Conversor unificado da Temm Gestão para importar vendas e relatórios financeiros da Guru e Assiny, validar taxas e gerar planilhas de lançamentos e conciliação prontas para o Nibo.">
+<link rel="icon" type="image/png" href="image/logo-temm.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Paleta oficial Temm Gestão (temmgestao.com) */
+    --navy: #071a34;
+    --navy-2: #0b2447;
+    --navy-card: #10294b;
+    --blue: #1559e8;
+    --blue-hover: #0e4fd4;
+    --blue-soft: rgba(21, 89, 232, 0.09);
+    --blue-soft-2: rgba(21, 89, 232, 0.15);
+    --cyan: #00cdd4;
+    --cyan-hover: #00b7be;
+    --cyan-soft: rgba(0, 205, 212, 0.12);
+    --lime: #d8e600;
+    --ink: #10233e;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --mist: #f3f7fb;
+    --mist-2: #eef4f8;
+    --surface: #ffffff;
+    --subtle: #f8fbfe;
+    --line: #dce6ef;
+    --line-strong: #c8d7e7;
+
+    /* Semânticos */
+    --green: #059669;
+    --green-soft: rgba(5, 150, 105, 0.10);
+    --green-border: rgba(5, 150, 105, 0.30);
+    --amber: #b45309;
+    --amber-bright: #d97706;
+    --amber-soft: rgba(217, 119, 6, 0.11);
+    --amber-border: rgba(217, 119, 6, 0.32);
+    --red: #e11d48;
+    --red-soft: rgba(225, 29, 72, 0.09);
+    --red-border: rgba(225, 29, 72, 0.30);
+
+    /* Raios e sombras */
+    --radius: 22px;
+    --radius-md: 14px;
+    --radius-sm: 10px;
+    --shadow-sm: 0 1px 2px rgba(7, 26, 52, 0.04), 0 6px 20px rgba(7, 26, 52, 0.04);
+    --shadow-md: 0 14px 36px rgba(7, 26, 52, 0.10);
+    --shadow-blue: 0 10px 24px rgba(21, 89, 232, 0.22);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Geist', -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, sans-serif;
+    background: var(--mist);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.55;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  code, .mono {
+    font-family: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  .hidden { display: none !important; }
+
+  /* ================= HEADER (estilo temmgestao.com + botões pill VideoCatcher) ================= */
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(220, 230, 239, 0.9);
+  }
+  .header-inner {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 0 24px;
+    height: 74px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand-group {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+  }
+  .brand-link {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+    flex-shrink: 0;
+  }
+  /* Logo sem fundo (texto branco + m ciano + ponto lima) sobre selo azul/marinho Temm */
+  .brand-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(135deg, var(--navy) 0%, var(--blue) 100%);
+    padding: 7px 14px;
+    border-radius: 12px;
+    box-shadow: 0 6px 18px rgba(21, 89, 232, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    transition: transform 0.16s ease, box-shadow 0.16s ease;
+  }
+  .brand-link:hover .brand-badge {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px rgba(21, 89, 232, 0.30);
+  }
+  .brand-badge img {
+    height: 26px;
+    width: auto;
+    display: block;
+  }
+  .brand-divider {
+    width: 1px;
+    height: 26px;
+    background: var(--line);
+    flex-shrink: 0;
+  }
+  .brand-title {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .brand-title strong {
+    font-size: 0.92rem;
+    font-weight: 750;
+    color: var(--navy);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .brand-title span {
+    font-size: 0.72rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  /* ================= BOTÕES NO ESTILO DO SELETOR DE IDIOMA (videocatcher .lang-pill) ================= */
+  .vc-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.14s ease, box-shadow 0.15s ease;
+  }
+  .vc-btn:hover:not(:disabled) {
+    background: var(--mist);
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+  .vc-btn:active:not(:disabled) {
+    transform: translateY(0) scale(0.985);
+  }
+  .vc-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+  }
+  .vc-btn svg {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+  }
+
+  .vc-btn-primary {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #ffffff;
+    box-shadow: var(--shadow-blue);
+  }
+  .vc-btn-primary:hover:not(:disabled) {
+    background: var(--blue-hover);
+    border-color: var(--blue-hover);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+  .vc-btn-primary:disabled {
+    opacity: 1;
+    background: #d5e0ec;
+    border-color: #c8d7e7;
+    color: #475569;
+  }
+
+  .vc-btn-navy {
+    background: var(--navy);
+    border-color: var(--navy);
+    color: #ffffff;
+  }
+  .vc-btn-navy:hover:not(:disabled) {
+    background: var(--navy-2);
+    border-color: var(--navy-2);
+    color: #ffffff;
+    transform: translateY(-1px);
+  }
+
+  .vc-btn-cyan {
+    background: var(--cyan);
+    border-color: var(--cyan);
+    color: var(--navy);
+    font-weight: 700;
+  }
+  .vc-btn-cyan:hover:not(:disabled) {
+    background: var(--cyan-hover);
+    border-color: var(--cyan-hover);
+    color: var(--navy);
+    transform: translateY(-1px);
+  }
+
+  .vc-btn-success {
+    background: var(--green-soft);
+    border-color: var(--green-border);
+    color: var(--green);
+  }
+  .vc-btn-success:hover:not(:disabled) {
+    background: rgba(5, 150, 105, 0.16);
+    border-color: var(--green);
+    color: var(--green);
+  }
+
+  .vc-btn-danger {
+    background: var(--red-soft);
+    border-color: var(--red-border);
+    color: var(--red);
+  }
+  .vc-btn-danger:hover:not(:disabled) {
+    background: rgba(225, 29, 72, 0.15);
+    border-color: var(--red);
+    color: var(--red);
+  }
+  .vc-btn-danger.armed {
+    background: var(--red);
+    border-color: var(--red);
+    color: #ffffff;
+  }
+
+  .vc-btn-amber {
+    background: var(--amber-soft);
+    border-color: var(--amber-border);
+    color: var(--amber);
+  }
+  .vc-btn-amber:hover:not(:disabled) {
+    background: rgba(217, 119, 6, 0.18);
+    border-color: var(--amber-bright);
+    color: var(--amber);
+  }
+
+  .vc-btn.active {
+    background: var(--blue);
+    border-color: var(--blue);
+    color: #ffffff;
+    box-shadow: 0 6px 16px rgba(21, 89, 232, 0.22);
+  }
+  .vc-btn.active:hover:not(:disabled) {
+    background: var(--blue-hover);
+    border-color: var(--blue-hover);
+    color: #ffffff;
+  }
+  .vc-btn.active .pill-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+  }
+
+  .vc-btn-lg {
+    height: 44px;
+    padding: 0 22px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .vc-btn-sm {
+    height: 32px;
+    padding: 0 12px;
+    font-size: 12.5px;
+    gap: 6px;
+  }
+  .vc-btn-xs {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+  .vc-btn-block {
+    width: 100%;
+    height: 46px;
+    font-size: 14.5px;
+    font-weight: 700;
+  }
+
+  .pill-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 20px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--mist);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  /* Seletor flutuante de plataforma (cópia fiel do .lang-pill / .lang-menu do VideoCatcher) */
+  .platform-wrap {
+    position: relative;
+  }
+  .platform-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .platform-pill:hover, .platform-pill[aria-expanded="true"] {
+    background: var(--mist);
+    border-color: var(--blue);
+  }
+  .platform-pill .chevron {
+    width: 14px;
+    height: 14px;
+    color: var(--muted);
+    transition: transform 0.16s ease;
+  }
+  .platform-pill[aria-expanded="true"] .chevron {
+    transform: rotate(180deg);
+    color: var(--blue);
+  }
+  .plat-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .plat-icon.guru {
+    background: rgba(249, 115, 22, 0.14);
+    color: #ea580c;
+  }
+  .plat-icon.assiny {
+    background: rgba(21, 89, 232, 0.12);
+    color: var(--blue);
+  }
+
+  .platform-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    min-width: 272px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 6px;
+    box-shadow: 0 16px 40px rgba(7, 26, 52, 0.14);
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .platform-opt {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.12s ease, color 0.12s ease;
+  }
+  .platform-opt:hover {
+    background: var(--mist);
+    color: var(--navy);
+  }
+  .platform-opt.active {
+    background: var(--blue-soft);
+    color: var(--blue);
+  }
+  .platform-opt-meta {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+  }
+  .platform-opt-meta small {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .platform-opt.active .platform-opt-meta small {
+    color: rgba(21, 89, 232, 0.78);
+  }
+
+  /* ================= HERO BAND (ritmo claro temmgestao.com) ================= */
+  .hero-band {
+    background:
+      radial-gradient(circle at 86% 24%, rgba(0, 205, 212, 0.11), transparent 36%),
+      linear-gradient(180deg, #f8fbfe 0%, #ffffff 100%);
+    border-bottom: 1px solid var(--line);
+    padding: 34px 0 28px;
+  }
+  .hero-inner {
+    max-width: 1480px;
+    margin: 0 auto;
+    padding: 0 24px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--blue);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .eyebrow::before {
+    content: '';
+    width: 26px;
+    height: 2px;
+    background: var(--cyan);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .hero-copy h1 {
+    font-size: clamp(1.75rem, 2.8vw, 2.45rem);
+    font-weight: 800;
+    color: var(--navy);
+    letter-spacing: -0.035em;
+    line-height: 1.08;
+  }
+  .hero-copy h1 em {
+    color: var(--cyan);
+    font-style: normal;
+  }
+  .hero-copy p {
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 0.95rem;
+    max-width: 680px;
+  }
+
+  .hero-controls {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 10px;
+  }
+  .control-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .control-caption {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-right: 4px;
+  }
+
+  /* ================= MAIN CONTAINER & CARDS ================= */
+  .main-wrap {
+    max-width: 1480px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 26px 24px 64px;
+    flex: 1;
+  }
+
+  .platform-pane { display: none; }
+  .platform-pane.active { display: block; }
+  .mode-pane { display: none; }
+  .mode-pane.active { display: block; }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px 26px;
+    margin-bottom: 18px;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.18s ease;
+  }
+  .card:hover {
+    border-color: var(--line-strong);
+  }
+  .card-dark {
+    background: var(--navy);
+    border-color: rgba(255, 255, 255, 0.10);
+    color: #ffffff;
+    box-shadow: 0 22px 50px rgba(7, 26, 52, 0.16);
+  }
+
+  .card-eyebrow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.70rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--blue);
+    margin-bottom: 16px;
+  }
+  .card-eyebrow::before {
+    content: '';
+    width: 22px;
+    height: 2px;
+    background: var(--cyan);
+    border-radius: 2px;
+    flex-shrink: 0;
+  }
+  .card-eyebrow::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--line);
+  }
+  .card-eyebrow .step-num {
+    color: var(--muted);
+    font-family: 'Geist Mono', monospace;
+    font-weight: 700;
+  }
+  .card-dark .card-eyebrow {
+    color: var(--cyan);
+  }
+  .card-dark .card-eyebrow::after {
+    background: rgba(255, 255, 255, 0.12);
+  }
+
+  /* ================= DROPZONE ================= */
+  .dropzone {
+    border: 2px dashed var(--line-strong);
+    border-radius: 16px;
+    background: var(--subtle);
+    padding: 36px 24px;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.18s ease;
+  }
+  .dropzone:hover, .dropzone.drag, .dropzone.over {
+    border-color: var(--blue);
+    background: rgba(21, 89, 232, 0.04);
+  }
+  .dropzone input[type="file"] {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+  .dz-icon-wrap {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+  }
+  .dz-icon-wrap svg { width: 22px; height: 22px; }
+  .dz-title {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--navy);
+    margin-bottom: 4px;
+  }
+  .dz-sub {
+    font-size: 0.80rem;
+    color: var(--muted);
+  }
+  .file-badge {
+    margin-top: 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--blue);
+    background: var(--blue-soft);
+    border: 1px solid rgba(21, 89, 232, 0.22);
+    padding: 6px 14px;
+    border-radius: 999px;
+  }
+
+  /* Hint & Alerts */
+  .hint-box {
+    margin-top: 14px;
+    font-size: 0.80rem;
+    color: var(--ink-2);
+    line-height: 1.65;
+    background: var(--mist);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 15px;
+  }
+  .hint-box b, .hint-box strong { color: var(--navy); font-weight: 700; }
+  .tag-v {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--green);
+    background: var(--green-soft);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .tag-f {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--amber);
+    background: var(--amber-soft);
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .alert-box {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    border-radius: 12px;
+    padding: 13px 16px;
+    font-size: 0.82rem;
+    color: #92400e;
+    margin-bottom: 14px;
+    line-height: 1.55;
+  }
+  .alert-box strong { color: #78350f; }
+
+  .progress-bar {
+    display: none;
+    height: 4px;
+    background: var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+    margin-top: 12px;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--blue), var(--cyan));
+    animation: loadingBar 1s ease-in-out infinite alternate;
+  }
+  @keyframes loadingBar { from { width: 22%; } to { width: 92%; } }
+
+  /* Chips */
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--ink);
+  }
+  .chip-remove {
+    background: var(--mist);
+    border: none;
+    color: var(--muted);
+    width: 20px;
+    height: 20px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.14s, color 0.14s;
+  }
+  .chip-remove:hover { background: var(--red-soft); color: var(--red); }
+
+  /* Switches */
+  .toggle-row, .opt-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--subtle);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 13px 16px;
+    margin-bottom: 10px;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .toggle-info, .opt-text { flex: 1; min-width: 220px; }
+  .toggle-name, .opt-title {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--navy);
+  }
+  .toggle-meta, .opt-desc {
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .toggle-control { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .toggle-label-text { font-size: 0.78rem; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+
+  .switch { position: relative; width: 46px; height: 26px; flex-shrink: 0; display: inline-block; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: #d5e0ec;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+  .slider::before {
+    content: '';
+    position: absolute;
+    width: 20px;
+    height: 20px;
+    left: 3px;
+    top: 3px;
+    background: #ffffff;
+    border-radius: 50%;
+    box-shadow: 0 2px 5px rgba(7, 26, 52, 0.2);
+    transition: transform 0.2s ease;
+  }
+  .switch input:checked + .slider { background: var(--blue); }
+  .switch input:checked + .slider::before { transform: translateX(20px); }
+
+  .opt-preview {
+    margin-top: 10px;
+    font-size: 0.78rem;
+    color: var(--ink-2);
+    background: var(--mist);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 14px;
+    line-height: 1.7;
+  }
+  .opt-preview code {
+    color: var(--blue);
+    font-weight: 600;
+    background: rgba(21, 89, 232, 0.08);
+    padding: 2px 7px;
+    border-radius: 6px;
+  }
+
+  /* ================= STATS / KPIs (estilo dashboard executivo Temm) ================= */
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .stat-card {
+    background: var(--subtle);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 14px;
+    text-align: center;
+  }
+  .stat-num {
+    font-size: 1.48rem;
+    font-weight: 800;
+    color: var(--navy);
+    letter-spacing: -0.02em;
+    font-family: 'Geist', sans-serif;
+  }
+  .stat-num.accent { color: var(--blue); }
+  .stat-num.ok { color: var(--green); }
+  .stat-num.err { color: var(--red); }
+  .stat-lbl {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+
+  /* Faixa executiva marinho para resumo principal */
+  .exec-summary-band {
+    background: var(--navy);
+    border-radius: 18px;
+    padding: 18px;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+  .exec-stat {
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.10);
+    border-radius: 12px;
+    padding: 15px 16px;
+    text-align: center;
+  }
+  .exec-stat-val {
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.02em;
+  }
+  .exec-stat-val.cyan { color: var(--cyan); }
+  .exec-stat-val.lime { color: var(--lime); }
+  .exec-stat-lbl {
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    color: #9cb2ca;
+    margin-top: 4px;
+  }
+
+  /* ================= TABLES ================= */
+  .table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    max-height: 540px;
+    overflow-y: auto;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--mist);
+    padding: 11px 12px;
+    text-align: left;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--mist-2);
+    vertical-align: middle;
+    color: var(--ink);
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.row-taxa td { background: rgba(225, 29, 72, 0.025); }
+  tr.row-venda td, tr.row-entrada td { background: rgba(5, 150, 105, 0.025); }
+  tr.row-alerta td { background: #fffbeb; }
+
+  .pill-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+  .pill-venda, .pill-ent { background: var(--green-soft); color: var(--green); }
+  .pill-taxa, .pill-tax { background: var(--red-soft); color: var(--red); }
+  .pill-warn { background: var(--amber-soft); color: var(--amber); }
+  .pill-muted { background: var(--mist); color: var(--muted); }
+
+  .val-pos { color: var(--green); font-weight: 700; font-family: 'Geist Mono', monospace; white-space: nowrap; }
+  .val-neg { color: var(--red); font-weight: 700; font-family: 'Geist Mono', monospace; white-space: nowrap; }
+  .table-wrap td.mono { white-space: nowrap; }
+
+  .actions-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 16px;
+  }
+  .preview-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .preview-count {
+    font-size: 0.82rem;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .copyable {
+    cursor: pointer;
+    border-radius: 6px;
+    transition: background 0.14s, color 0.14s;
+  }
+  .copyable:hover {
+    background: var(--blue-soft);
+    color: var(--blue);
+  }
+  .copyable.copied {
+    background: var(--green-soft) !important;
+    color: var(--green) !important;
+  }
+
+  /* ================= GURU: TAX VALIDATION GRID ================= */
+  .validation-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .validation-help {
+    font-size: 0.83rem;
+    color: var(--muted);
+    line-height: 1.55;
+    max-width: 820px;
+  }
+  .validation-note {
+    margin-top: 12px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .tax-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+  }
+  .tax-table-inner {
+    min-width: 1040px;
+  }
+  .tax-table-header, .tax-row {
+    display: grid;
+    grid-template-columns:
+      minmax(150px, 1.5fr)
+      minmax(100px, 0.9fr)
+      minmax(46px, 0.42fr)
+      minmax(90px, 0.85fr)
+      minmax(86px, 0.85fr)
+      minmax(106px, 1fr)
+      minmax(102px, 1fr)
+      minmax(106px, 0.95fr)
+      minmax(175px, 1.5fr)
+      minmax(104px, 0.85fr);
+    gap: 8px;
+    width: 100%;
+  }
+  .tax-table-header {
+    padding: 11px 14px;
+    background: var(--mist);
+    color: var(--muted);
+    font-size: 0.66rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    border-bottom: 1px solid var(--line);
+  }
+  .tax-row {
+    align-items: center;
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--mist-2);
+    transition: background 0.16s ease, opacity 0.16s ease;
+  }
+  .tax-row:last-child { border-bottom: none; }
+  .tax-row.tax-ok { background: rgba(5, 150, 105, 0.03); }
+  .tax-row.tax-error { background: rgba(225, 29, 72, 0.04); }
+  .tax-row.tax-pending { background: rgba(217, 119, 6, 0.04); }
+  .tax-row.tax-confirmed {
+    background: #f0fdf9 !important;
+    box-shadow: inset 4px 0 0 var(--cyan);
+    opacity: 0.82;
+  }
+  .tax-row.tax-confirmed .tax-input {
+    background: var(--mist);
+    color: var(--muted);
+    border-color: var(--line);
+    cursor: not-allowed;
+  }
+
+  .tax-info strong {
+    display: block;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--navy);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+  .tax-number {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.80rem;
+    font-weight: 500;
+    color: var(--ink-2);
+  }
+  .tax-calculated {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.80rem;
+    line-height: 1.25;
+  }
+  .tax-calculated strong { display: block; color: var(--navy); font-weight: 700; }
+  .tax-calculated span { display: block; margin-top: 2px; font-size: 0.70rem; color: var(--muted); }
+
+  .tax-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--navy);
+    padding: 7px 11px;
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.80rem;
+    font-weight: 700;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .tax-input:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px var(--blue-soft);
+  }
+  .tax-input.changed {
+    border-color: var(--amber-bright);
+    background: #fffbeb;
+  }
+
+  .tax-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: max-content;
+    max-width: 100%;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.70rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+  }
+  .status-ok { color: var(--green); background: var(--green-soft); border-color: var(--green-border); }
+  .status-error { color: var(--red); background: var(--red-soft); border-color: var(--red-border); }
+  .status-pending { color: var(--amber); background: var(--amber-soft); border-color: var(--amber-border); }
+
+  .tax-id {
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.70rem;
+    font-weight: 600;
+    color: var(--blue);
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 5px 7px;
+    line-height: 1.25;
+    transition: 0.14s;
+  }
+  .tax-id:hover { border-color: var(--blue); background: var(--blue-soft); }
+  .tax-id.copied { border-color: var(--green); background: var(--green-soft); color: var(--green); }
+
+  .conc-textarea {
+    width: 100%;
+    height: 210px;
+    background: var(--subtle);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px;
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--ink);
+    resize: vertical;
+    line-height: 1.7;
+    outline: none;
+  }
+  .copy-feedback {
+    display: none;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--green);
+  }
+
+  /* ================= ASSINY: LOG, TABS, DETALHE, CLIENTES ================= */
+  .log-header {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 10px;
+  }
+  .log-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--muted);
+  }
+  .log-dot.done { background: var(--green); }
+  .log-dot.err { background: var(--red); }
+  .log-status { font-size: 0.80rem; font-weight: 700; color: var(--navy); }
+  .log-body {
+    background: var(--navy);
+    color: #dbe6ff;
+    border-radius: 14px;
+    padding: 14px 16px;
+    max-height: 200px;
+    overflow-y: auto;
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.75rem;
+    line-height: 1.75;
+    white-space: pre-wrap;
+  }
+  .log-info { color: #b6c5d5; }
+  .log-ok { color: #5ef0cf; }
+  .log-warn { color: #f6e05e; }
+  .log-err { color: #fda4af; }
+
+  .pill-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+  }
+  .pane { display: none; }
+  .pane.active { display: block; }
+  .subpane { display: none; }
+  .subpane.active { display: block; }
+
+  .taxa-edit {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--red);
+    font-weight: 700;
+    font-family: 'Geist Mono', monospace;
+  }
+  .taxa-input {
+    width: 78px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--red);
+    font-family: 'Geist Mono', monospace;
+    font-size: 0.76rem;
+    font-weight: 700;
+    padding: 4px 9px;
+    text-align: right;
+    outline: none;
+  }
+  .taxa-input:focus { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); }
+  .badge-calc {
+    font-size: 0.60rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: var(--amber-soft);
+    color: var(--amber);
+    padding: 2px 6px;
+    border-radius: 999px;
+  }
+
+  .vendas-confirm-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    padding: 14px 18px;
+    background: var(--mist);
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+  }
+  .confirm-status {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+
+  /* Clientes grid */
+  .cli-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 14px;
+  }
+  .cli-card {
+    background: var(--subtle);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 16px 18px;
+  }
+  .cli-name {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--navy);
+    margin-bottom: 10px;
+  }
+  .cli-field {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+    font-size: 0.80rem;
+  }
+  .cli-field:first-of-type { border-top: none; }
+  .cli-field .k {
+    font-size: 0.64rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    width: 78px;
+    flex-shrink: 0;
+  }
+  .cli-field .v { color: var(--ink); word-break: break-word; flex: 1; }
+  .cli-field .v.empty { color: var(--muted); font-style: italic; }
+
+  /* ================= ASSINY × NIBO (RECONCILIAÇÃO) ================= */
+  .compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-top: 14px;
+  }
+  .compare-card {
+    background: var(--subtle);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 18px;
+  }
+  .compare-card h3 {
+    font-size: 0.94rem;
+    font-weight: 800;
+    color: var(--navy);
+    margin-bottom: 4px;
+  }
+  .compare-card p {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-bottom: 12px;
+    line-height: 1.55;
+  }
+  .compare-card .dropzone { padding: 26px 16px; }
+
+  .compare-config {
+    display: grid;
+    grid-template-columns: 200px 230px auto;
+    gap: 12px;
+    align-items: end;
+  }
+  .field label {
+    display: block;
+    font-size: 0.68rem;
+    color: var(--muted);
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+  }
+  .field input {
+    width: 100%;
+    height: 38px;
+    padding: 0 14px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    outline: none;
+  }
+  .field input:focus {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px var(--blue-soft);
+  }
+
+  .balance-box {
+    padding: 13px 16px;
+    background: var(--mist);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 0.82rem;
+    line-height: 1.65;
+    color: var(--ink-2);
+    margin-bottom: 14px;
+  }
+  .balance-box b { color: var(--navy); }
+
+  .cmp-days {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .cmp-day {
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--surface);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .cmp-day-head {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 120px repeat(5, 1fr) auto 24px;
+    gap: 12px;
+    align-items: center;
+    padding: 15px 18px;
+    background: transparent;
+    border: 0;
+    color: var(--ink);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.14s;
+  }
+  .cmp-day-head:hover { background: var(--subtle); }
+  .cmp-day-date {
+    font-weight: 800;
+    font-size: 0.92rem;
+    color: var(--navy);
+    font-family: 'Geist Mono', monospace;
+  }
+  .cmp-day-metric { font-size: 0.72rem; color: var(--muted); }
+  .cmp-day-metric b {
+    display: block;
+    color: var(--navy);
+    font-size: 0.84rem;
+    font-family: 'Geist Mono', monospace;
+    margin-bottom: 1px;
+  }
+  .cmp-day-arrow {
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-align: center;
+    transition: transform 0.18s;
+  }
+  .cmp-day.open .cmp-day-arrow { transform: rotate(180deg); color: var(--blue); }
+
+  .cmp-day-status {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 0.64rem;
+    font-weight: 800;
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    background: var(--amber-soft);
+    border: 1px solid var(--amber-border);
+    color: var(--amber);
+  }
+  .cmp-day-status.done {
+    background: var(--green-soft);
+    border-color: var(--green-border);
+    color: var(--green);
+  }
+  .cmp-day-status.transferred {
+    background: var(--cyan-soft);
+    border-color: rgba(0, 205, 212, 0.4);
+    color: #0369a1;
+  }
+
+  .cmp-day-body {
+    display: none;
+    border-top: 1px solid var(--line);
+    padding: 18px;
+    background: var(--mist);
+  }
+  .cmp-day.open .cmp-day-body { display: block; }
+  .cmp-day-columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .cmp-source {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .cmp-source-title {
+    padding: 11px 14px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    border-bottom: 1px solid var(--line);
+  }
+  .cmp-source-title.assiny { background: var(--navy); color: var(--cyan); }
+  .cmp-source-title.nibo { background: var(--blue); color: #ffffff; }
+
+  .cmp-section-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 8px;
+    background: var(--subtle);
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+  .cmp-section-tab {
+    flex: 1;
+    min-width: 90px;
+    padding: 6px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-family: inherit;
+    font-size: 0.70rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: all 0.14s;
+  }
+  .cmp-section-tab:hover { border-color: var(--blue); color: var(--blue); }
+  .cmp-section-tab.active { background: var(--blue); border-color: var(--blue); color: #ffffff; }
+  .cmp-section-tab.active .cmp-section-count { color: rgba(255,255,255,0.85); }
+  .cmp-section-count { font-size: 0.66rem; color: var(--muted); font-weight: 700; }
+
+  .cmp-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--subtle);
+    border-bottom: 1px solid var(--line);
+  }
+  .cmp-search input {
+    width: 100%;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 7px 13px;
+    font-family: inherit;
+    font-size: 0.76rem;
+    outline: none;
+  }
+  .cmp-search input:focus { border-color: var(--blue); }
+  .cmp-search-clear {
+    border: none;
+    background: var(--mist);
+    color: var(--muted);
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    display: none;
+  }
+  .cmp-search-clear:hover { color: var(--navy); }
+
+  .cmp-entry {
+    padding: 13px 14px;
+    border-bottom: 1px solid var(--mist-2);
+    font-size: 0.76rem;
+    line-height: 1.5;
+  }
+  .cmp-entry:last-child { border-bottom: none; }
+  .cmp-entry.pinned { box-shadow: inset 4px 0 0 var(--amber-bright); background: #fffdf5; }
+  .cmp-entry.validated { background: #f0fdf9; opacity: 0.82; }
+  .cmp-refund-entry { border-left: 3px solid var(--red); }
+
+  .cmp-entry-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  .cmp-entry-name { font-weight: 700; color: var(--navy); font-size: 0.82rem; }
+  .cmp-muted { color: var(--muted); font-weight: 500; font-size: 0.74rem; }
+  .cmp-entry-value { font-weight: 800; white-space: nowrap; font-size: 0.84rem; }
+  .cmp-entry-meta { color: var(--muted); margin-top: 4px; font-size: 0.73rem; }
+  .cmp-entry-meta b { color: var(--ink); }
+  .cmp-entry-actions { margin-top: 9px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+
+  .cmp-pin {
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--muted);
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.76rem;
+    transition: all 0.14s;
+  }
+  .cmp-pin:hover { border-color: var(--blue); }
+  .cmp-pin.pinned { border-color: var(--amber-bright); background: var(--amber-soft); }
+
+  .cmp-assiny-drop {
+    margin-top: 9px;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1.5px dashed rgba(21, 89, 232, 0.35);
+    border-radius: 10px;
+    background: var(--subtle);
+    color: var(--muted);
+    font-size: 0.73rem;
+    line-height: 1.5;
+    transition: all 0.14s;
+  }
+  .cmp-assiny-drop.drag-over {
+    border-color: var(--blue);
+    background: var(--blue-soft);
+    color: var(--blue);
+  }
+  .cmp-nibo-entry { cursor: grab; }
+  .cmp-nibo-entry:active { cursor: grabbing; }
+  .cmp-nibo-entry.linked { opacity: 0.58; }
+
+  .cmp-linked {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    margin: 2px 5px 2px 0;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--blue-soft);
+    color: var(--blue);
+    font-weight: 600;
+    font-size: 0.70rem;
+  }
+  .cmp-remove-nibo {
+    border: none;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-weight: 800;
+    padding: 0 2px;
+  }
+  .cmp-match-tag {
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.66rem;
+    font-weight: 700;
+    background: var(--amber-soft);
+    color: var(--amber);
+  }
+  .cmp-match-tag.ok { background: var(--green-soft); color: var(--green); }
+  .cmp-validated {
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--green-soft);
+    color: var(--green);
+    font-size: 0.68rem;
+    font-weight: 700;
+  }
+  .cmp-relation-calc {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--mist-2);
+  }
+  .cmp-relation {
+    margin: 12px 0;
+    padding: 11px 14px;
+    border: 1px dashed var(--line-strong);
+    border-radius: 12px;
+    background: var(--surface);
+    font-size: 0.74rem;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+  .cmp-relation b { color: var(--navy); }
+  .cmp-day-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 12px;
+    padding: 13px 16px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .cmp-day-total { font-size: 0.76rem; color: var(--muted); line-height: 1.55; }
+  .cmp-day-total b { color: var(--navy); }
+  .cmp-unmatched { padding: 18px 14px; color: var(--muted); font-size: 0.76rem; text-align: center; }
+
+  .cmp-retention-box {
+    margin-top: 9px;
+    padding: 10px 12px;
+    border: 1px solid var(--amber-border);
+    border-radius: 10px;
+    background: #fffbeb;
+    font-size: 0.73rem;
+    color: #92400e;
+    line-height: 1.5;
+  }
+  .cmp-retention-search { display: flex; gap: 6px; margin-top: 7px; }
+  .cmp-retention-search input {
+    flex: 1;
+    padding: 7px 12px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink);
+    font-size: 0.74rem;
+    outline: none;
+  }
+  .cmp-retention-results { margin-top: 7px; display: flex; flex-direction: column; gap: 5px; }
+  .cmp-retention-result {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--ink);
+  }
+
+  .cmp-attention-box {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--red-border);
+    border-radius: 10px;
+    background: #fff1f2;
+    font-size: 0.73rem;
+    color: #9f1239;
+    line-height: 1.5;
+  }
+  .cmp-attention-select {
+    margin-top: 7px;
+    width: 100%;
+    padding: 7px 12px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 600;
+  }
+  .cmp-day-alert {
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--amber-border);
+    border-radius: 12px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 0.76rem;
+    line-height: 1.55;
+  }
+
+  .cmp-diff-log, .cmp-attention-list {
+    margin-top: 10px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    background: var(--surface);
+  }
+  .cmp-diff-row {
+    display: grid;
+    grid-template-columns: 110px 1fr 1fr 1fr 1fr;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--mist-2);
+    font-size: 0.75rem;
+    color: var(--ink-2);
+  }
+  .cmp-diff-row:last-child { border-bottom: none; }
+  .cmp-diff-row span:first-child { color: var(--navy); font-weight: 700; font-family: 'Geist Mono', monospace; }
+  .cmp-attention-row {
+    display: grid;
+    grid-template-columns: 100px 1fr 120px 120px;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--mist-2);
+    font-size: 0.75rem;
+    color: var(--ink-2);
+    align-items: center;
+  }
+  .cmp-attention-row:last-child { border-bottom: none; }
+  .cmp-attention-row b { color: var(--navy); }
+  .cmp-attention-remove {
+    border: none;
+    background: var(--mist);
+    color: var(--muted);
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-weight: 800;
+    margin-left: 6px;
+  }
+  .cmp-attention-remove:hover { background: var(--red-soft); color: var(--red); }
+
+  /* ================= FOOTER (marinho profundo temmgestao.com) ================= */
+  .site-footer {
+    background: #041329;
+    color: #9cb2ca;
+    padding: 22px 24px;
+    border-top: 2px solid var(--cyan);
+  }
+  .footer-inner {
+    max-width: 1480px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 0.76rem;
+  }
+  .footer-brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .footer-brand img {
+    height: 22px;
+    width: auto;
+    display: block;
+  }
+  .footer-links {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .footer-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: #e2ecf8;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .footer-pill:hover {
+    background: rgba(0, 205, 212, 0.14);
+    border-color: var(--cyan);
+    color: #ffffff;
+  }
+
+  /* ================= RESPONSIVE ================= */
+  @media (max-width: 1024px) {
+    .compare-grid, .cmp-day-columns { grid-template-columns: 1fr; }
+    .compare-config { grid-template-columns: 1fr; }
+    .cmp-day-head { grid-template-columns: 1fr 1fr; }
+    .hero-controls { align-items: flex-start; }
+  }
+  @media (max-width: 720px) {
+    .header-inner { height: auto; padding: 12px 16px; flex-wrap: wrap; }
+    .brand-divider, .brand-title { display: none; }
+    .main-wrap { padding: 18px 14px 48px; }
+    .card { padding: 18px 16px; border-radius: 18px; }
+    .hero-band { padding: 24px 0 20px; }
+    .hero-inner { padding: 0 16px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ==================== HEADER ==================== -->
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand-group">
+      <a href="index.html" class="brand-link" title="Temm Gestão — Voltar ao Hub">
+        <span class="brand-badge">
+          <img src="image/logo-temm-sem-fundo.png" alt="Temm Gestão">
+        </span>
+      </a>
+      <span class="brand-divider" aria-hidden="true"></span>
+      <div class="brand-title">
+        <strong>Conversor Financeiro → Nibo</strong>
+        <span>Ecossistema operacional Temm Gestão</span>
+      </div>
+    </div>
+
+    <div class="header-right">
+      <!-- Seletor flutuante de plataforma no estilo exato do seletor de idioma do VideoCatcher -->
+      <div class="platform-wrap" id="platformWrap">
+        <button id="platformBtn" class="platform-pill" type="button" aria-haspopup="listbox" aria-expanded="false" title="Selecionar plataforma">
+          <span id="platformBtnIcon" class="plat-icon guru">G</span>
+          <span id="platformBtnLabel">Guru → Nibo</span>
+          <svg class="chevron" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7.5L10 12.5L15 7.5"/></svg>
+        </button>
+        <div id="platformMenu" class="platform-menu hidden" role="listbox">
+          <button class="platform-opt active" data-platform="guru" type="button" role="option" aria-selected="true">
+            <span class="plat-icon guru">G</span>
+            <span class="platform-opt-meta">
+              <span>Guru → Nibo</span>
+              <small>Assinaturas, taxas e conciliação</small>
+            </span>
+          </button>
+          <button class="platform-opt" data-platform="assiny" type="button" role="option" aria-selected="false">
+            <span class="plat-icon assiny">A</span>
+            <span class="platform-opt-meta">
+              <span>Assiny → Nibo</span>
+              <small>Vendas, financeiro e Assiny × Nibo</small>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      <a href="index.html" class="vc-btn" title="Voltar ao Hub de Ferramentas">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.5 5L7.5 10L12.5 15"/></svg>
+        <span>Hub</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<!-- ==================== HERO BAND ==================== -->
+<section class="hero-band">
+  <div class="hero-inner">
+    <div class="hero-copy">
+      <div class="eyebrow" id="heroEyebrow">CONVERSOR TEMM GESTÃO · GURU</div>
+      <h1 id="heroTitle">Conversor <em>Guru → Nibo</em></h1>
+      <p id="heroDesc">Importe vendas da Guru, revise assinaturas, valide cada taxa de pagamento e gere planilhas de lançamentos e conciliação prontas para o Nibo.</p>
+    </div>
+
+    <div class="hero-controls">
+      <div class="control-row" id="assinyModeBar" style="display:none;">
+        <span class="control-caption">Fluxo</span>
+        <button class="vc-btn active" type="button" data-assiny-mode="vendas">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h12M4 10h12M4 15h8"/></svg>
+          <span>Lançar vendas</span>
+        </button>
+        <button class="vc-btn" type="button" data-assiny-mode="financeiro">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="14" height="12" rx="2"/><path d="M3 9h14"/></svg>
+          <span>Financeiro</span>
+        </button>
+        <button class="vc-btn" type="button" data-assiny-mode="comparacao">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h12M13 4l3 3-3 3M16 13H4M7 10l-3 3 3 3"/></svg>
+          <span>Assiny × Nibo</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== MAIN CONTENT ==================== -->
+<main class="main-wrap">
+
+  <!-- ===================================================================== -->
+  <!-- PLATAFORMA 1: GURU → NIBO (100% das funcionalidades do conversor Guru) -->
+  <!-- ===================================================================== -->
+  <div id="platform-guru" class="platform-pane active">
+
+    <!-- STEP 01: Upload Guru -->
+    <section class="card">
+      <div class="card-eyebrow"><span class="step-num">01</span> Importar planilha da Guru</div>
+      <div class="dropzone" id="guru-dropzone">
+        <input type="file" id="guru-file-input" accept=".xlsx,.xls,.csv" />
+        <div class="dz-icon-wrap" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <div class="dz-title">Clique para selecionar ou arraste o arquivo da Guru</div>
+        <div class="dz-sub">Aceita planilhas .xlsx, .xls e .csv exportadas da Guru (suporta colunas id provedor / valor provedor e formato anterior)</div>
+        <div id="guru-file-name" class="file-badge hidden"></div>
+      </div>
+      <div class="progress-bar" id="guru-progress-bar"><div class="progress-fill"></div></div>
+    </section>
+
+    <!-- STEP 02: Assinaturas Guru -->
+    <section class="card hidden" id="guru-assinatura-section">
+      <div class="card-eyebrow"><span class="step-num">02</span> Vendas com Assinatura detectadas</div>
+      <div class="alert-box">
+        <span>⚡</span>
+        <div>Estas vendas possuem <strong>código de assinatura</strong>. Por padrão, o sistema lança apenas a taxa. Ative o interruptor caso precise lançar a venda de forma avulsa também.</div>
+      </div>
+      <div id="guru-assin-list"></div>
+    </section>
+
+    <!-- STEP 03: Validação das taxas Guru -->
+    <section class="card hidden" id="guru-tax-validation-section">
+      <div class="card-eyebrow"><span class="step-num">03</span> Validação das taxas</div>
+      <div class="validation-head">
+        <div class="validation-help">
+          Confira a taxa de cada venda. Quando a taxa da Guru estiver vazia ou zerada, o sistema calcula automaticamente conforme a forma de pagamento e parcelas. Diferenças de até <strong>R$ 0,01</strong> são consideradas normais. O valor de <strong>Taxa final</strong> é editável.
+        </div>
+        <button class="vc-btn hidden" id="guru-btn-confirm-all-taxes" type="button">✓ Confirmar todas as taxas</button>
+      </div>
+      <div class="stats-grid" id="guru-validation-summary"></div>
+      <div class="tax-table-wrap">
+        <div class="tax-table-inner">
+          <div class="tax-table-header">
+            <div>Venda</div>
+            <div>Pagamento</div>
+            <div>Parc.</div>
+            <div>Valor venda</div>
+            <div>Taxa Guru</div>
+            <div>Calculada</div>
+            <div>Taxa final</div>
+            <div>Status</div>
+            <div>ID transação</div>
+            <div>Ação</div>
+          </div>
+          <div id="guru-tax-validation-body"></div>
+        </div>
+      </div>
+      <div class="validation-note">A planilha do Nibo e a conciliação usarão exatamente os valores confirmados nesta tela.</div>
+    </section>
+
+    <!-- STEP 04: Resumo + Gerar Guru -->
+    <section class="card hidden" id="guru-summary">
+      <div class="card-eyebrow"><span class="step-num">04</span> Resumo da conversão</div>
+      <div class="exec-summary-band" id="guru-summary-grid"></div>
+      <div class="actions-bar">
+        <button class="vc-btn vc-btn-primary vc-btn-lg" id="guru-btn-generate" type="button" disabled>
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10m0 0l-4-4m4 4l4-4M4 16h12"/></svg>
+          <span>Gerar planilha Nibo</span>
+        </button>
+        <button class="vc-btn vc-btn-lg" id="guru-btn-conciliacao" type="button">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 16h14M6 12V8m4 4V4m4 8v-6"/></svg>
+          <span>Gerar conciliação</span>
+        </button>
+        <button class="vc-btn vc-btn-lg" id="guru-btn-preview" type="button">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10s3.5-5 8-5 8 5 8 5-3.5 5-8 5-8-5-8-5z"/><circle cx="10" cy="10" r="2.2"/></svg>
+          <span>Visualizar linhas</span>
+        </button>
+        <button class="vc-btn vc-btn-danger" id="guru-btn-reset" type="button" style="margin-left:auto;">
+          <span>↺ Nova importação</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Conciliação Guru -->
+    <section class="card hidden" id="guru-conciliacao-section">
+      <div class="card-eyebrow"><span class="step-num">05</span> Conciliação Guru</div>
+      <p style="font-size:0.84rem;color:var(--muted);margin-bottom:16px;line-height:1.6;">
+        Linhas formatadas para conciliação — <strong style="color:var(--navy);">Venda</strong>, <strong style="color:var(--navy);">Tarifa</strong> e <strong style="color:var(--navy);">Reembolso</strong> ordenadas cronologicamente com data, ID, nome e valor.
+      </p>
+
+      <div class="table-wrap" style="margin-bottom:16px;">
+        <table id="guru-conciliacao-table">
+          <thead>
+            <tr><th>Data</th><th>Descrição</th><th style="text-align:right;">Valor</th></tr>
+          </thead>
+          <tbody id="guru-conciliacao-body"></tbody>
+        </table>
+      </div>
+
+      <div class="actions-bar" style="margin-bottom:14px;">
+        <button class="vc-btn vc-btn-primary" id="guru-btn-copy-conciliacao" type="button">📋 Copiar tudo</button>
+        <button class="vc-btn" id="guru-btn-dl-conciliacao" type="button">⬇ Baixar planilha (.xlsx)</button>
+        <span id="guru-copy-feedback" class="copy-feedback">✓ Copiado para a área de transferência!</span>
+      </div>
+
+      <textarea id="guru-conciliacao-text" class="conc-textarea" readonly></textarea>
+    </section>
+
+    <!-- Pré-visualização Guru -->
+    <section class="card hidden" id="guru-preview-section">
+      <div class="card-eyebrow"><span class="step-num">06</span> Pré-visualização dos lançamentos Nibo</div>
+      <div class="table-wrap">
+        <table id="guru-preview-table">
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Contato</th>
+              <th>Descrição</th>
+              <th>Categoria</th>
+              <th>Valor</th>
+              <th>Competência</th>
+              <th>Centro de custo</th>
+            </tr>
+          </thead>
+          <tbody id="guru-preview-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </div><!-- /platform-guru -->
+
+  <!-- ========================================================================= -->
+  <!-- PLATAFORMA 2: ASSINY → NIBO (100% das funcionalidades do conversor Assiny) -->
+  <!-- ========================================================================= -->
+  <div id="platform-assiny" class="platform-pane">
+
+    <!-- MODO 1: Lançar vendas (e autodetecção Vendas + Financeiro) -->
+    <div class="mode-pane active" id="assiny-mode-vendas">
+      <section class="card">
+        <div class="card-eyebrow"><span class="step-num">01</span> Arquivo(s) da Assiny</div>
+        <div class="dropzone" id="assiny-dz">
+          <input type="file" id="assiny-fi" multiple accept=".xlsx,.xls,.csv">
+          <div class="dz-icon-wrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="dz-title">Clique ou arraste os arquivos da Assiny aqui</div>
+          <div class="dz-sub">Aceita .xlsx, .xls e .csv (múltiplos arquivos simultâneos)</div>
+        </div>
+        <div class="hint-box">
+          O tipo é detectado automaticamente:<br>
+          <span class="tag-v">VENDAS</span> (Assiny → Vendas) → gera o <b>modelo Nibo de lançamentos</b> + <b>dados de clientes</b><br>
+          <span class="tag-f">FINANCEIRO</span> (Assiny → Financeiro) → gera a <b>conciliação detalhada</b>
+        </div>
+        <div class="chips" id="assiny-chips"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-eyebrow"><span class="step-num">02</span> Opções de descrição</div>
+        <div class="opt-row" style="margin-bottom:0;">
+          <div class="opt-text">
+            <div class="opt-title">Incluir TransactionId na descrição da taxa</div>
+            <div class="opt-desc">Acrescenta o ID após o nome do produto apenas nas linhas de Taxa. A linha da venda mantém somente o nome do produto.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="assiny-optTid">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="opt-preview" id="assiny-optPreview"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-eyebrow"><span class="step-num">03</span> Processar conversão</div>
+        <button class="vc-btn vc-btn-primary vc-btn-block" id="assiny-btnConvert" type="button" disabled>
+          <span>Converter arquivos</span>
+        </button>
+      </section>
+    </div>
+
+    <!-- MODO 2: Financeiro dedicado -->
+    <div class="mode-pane" id="assiny-mode-financeiro">
+      <section class="card">
+        <div class="card-eyebrow"><span class="step-num">FIN</span> Relatório Financeiro Assiny</div>
+        <div class="hint-box" style="margin-top:0;margin-bottom:14px;">
+          Anexe somente o relatório <b>Financeiro</b> da Assiny. O tipo será reconhecido automaticamente e o fluxo completo de <b>Vendas → Detalhe/Taxas → Conciliação</b> será liberado abaixo.
+        </div>
+        <div class="dropzone" id="assiny-dzFin">
+          <input type="file" id="assiny-fiFin" multiple accept=".xlsx,.xls,.csv">
+          <div class="dz-icon-wrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <div class="dz-title">Clique ou arraste o relatório financeiro</div>
+          <div class="dz-sub">Aceita .xlsx, .xls e .csv</div>
+        </div>
+        <div class="chips" id="assiny-chipsFin"></div>
+        <div class="actions-bar">
+          <button class="vc-btn vc-btn-primary vc-btn-block" id="assiny-btnConvertFin" type="button" disabled>
+            <span>Processar financeiro</span>
+          </button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ÁREA COMPARTILHADA DE LOG & RESULTADO (visível nos modos Vendas e Financeiro) -->
+    <div id="assiny-shared-results">
+      <section class="card hidden" id="assiny-logSection">
+        <div class="card-eyebrow"><span class="step-num">LOG</span> Processamento</div>
+        <div class="log-header">
+          <div class="log-dot" id="assiny-logDot"></div>
+          <span class="log-status" id="assiny-logStatus">Aguardando...</span>
+        </div>
+        <div class="log-body" id="assiny-logBody"></div>
+      </section>
+
+      <section class="card hidden" id="assiny-resultSection">
+        <div class="card-eyebrow"><span class="step-num">RES</span> Resultado da conversão</div>
+        <div class="pill-tabs" id="assiny-tabs"></div>
+
+        <!-- PANE: Modelo Nibo -->
+        <div class="pane" id="assiny-pane-nibo">
+          <div class="exec-summary-band" id="assiny-niboStats"></div>
+          <div class="preview-header">
+            <span class="preview-count" id="assiny-niboCount"></span>
+            <button class="vc-btn vc-btn-sm" id="assiny-btnTogglePreview" type="button">👁 Visualização</button>
+          </div>
+          <div class="table-wrap hidden" id="assiny-niboTblWrap">
+            <table>
+              <thead><tr>
+                <th>Tipo</th><th>Contato</th><th>Descrição</th><th>Categoria</th><th>Valor</th>
+                <th>Vencimento</th><th>Previsto</th><th>Competência</th><th>C. custo</th>
+                <th>T. contato</th><th>Ref.</th><th>Anotação</th>
+              </tr></thead>
+              <tbody id="assiny-niboBody"></tbody>
+            </table>
+          </div>
+          <div class="actions-bar">
+            <button class="vc-btn vc-btn-primary vc-btn-lg" id="assiny-btnDlNibo" type="button">⬇ Baixar planilha de lançamento</button>
+            <button class="vc-btn vc-btn-lg" id="assiny-btnCopyNibo" type="button">📋 Copiar todas as linhas</button>
+          </div>
+        </div>
+
+        <!-- PANE: Conciliação -->
+        <div class="pane" id="assiny-pane-conc">
+          <div class="exec-summary-band" id="assiny-concStats"></div>
+
+          <div class="pill-tabs" id="assiny-concSubtabs">
+            <button class="vc-btn vc-btn-sm active" id="assiny-subtabBtn-vendas" data-sub="vendas" type="button">
+              <span>1. Vendas</span> <span class="pill-count" id="assiny-subCntVendas">0</span>
+            </button>
+            <button class="vc-btn vc-btn-sm" id="assiny-subtabBtn-detalhe" data-sub="detalhe" type="button" disabled>
+              <span>2. Detalhe / Taxas</span> <span class="pill-count" id="assiny-subCntDetalhe">0</span>
+            </button>
+            <button class="vc-btn vc-btn-sm" id="assiny-subtabBtn-simples" data-sub="simples" type="button" disabled>
+              <span>3. Conciliação</span> <span class="pill-count" id="assiny-subCntSimples">0</span>
+            </button>
+          </div>
+
+          <!-- SUBABA: VENDAS -->
+          <div class="subpane active" id="assiny-sub-vendas">
+            <div class="alert-box">
+              <span>⚠️</span>
+              <div>
+                Aqui ficam todas as <strong>vendas</strong> (entradas) lidas do financeiro, com <strong>data da compra</strong> e <strong>dia da movimentação</strong> lado a lado.
+                Vendas com <strong>mais de 7 dias</strong> de diferença estão destacadas — normalmente isso indica liberação de valor retido que já teve baixa antes. Revise, exclua o que não deve entrar (venda e taxa saem juntas) e confirme para liberar as próximas etapas.
+              </div>
+            </div>
+            <div class="preview-header">
+              <span class="preview-count" id="assiny-vendasCount"></span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr>
+                  <th>Cliente</th><th>Produto</th><th>ID transação</th><th>Compra</th><th>Dia mov.</th>
+                  <th>Diferença</th><th>Valor</th><th>Taxa</th><th>Ação</th>
+                </tr></thead>
+                <tbody id="assiny-vendasBody"></tbody>
+              </table>
+            </div>
+            <div class="vendas-confirm-bar">
+              <span class="confirm-status" id="assiny-vendasConfirmStatus">Revise as vendas acima antes de continuar.</span>
+              <button class="vc-btn vc-btn-primary" id="assiny-btnConfirmVendas" type="button">✓ Confirmar revisão e liberar conciliação</button>
+            </div>
+          </div>
+
+          <!-- SUBABA: DETALHE / TAXAS -->
+          <div class="subpane" id="assiny-sub-detalhe">
+            <div class="preview-header">
+              <span class="preview-count" id="assiny-concDetCount"></span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr>
+                  <th>Copiar</th><th>Cliente</th><th>ID transação</th><th>Taxa</th><th>Confirmar</th>
+                  <th>Produto</th><th>Dia mov.</th><th>Compra</th><th>Cancel.</th><th>Forma</th>
+                  <th>Valor</th><th>Líquido</th><th>Descontado</th><th>Mov.</th>
+                </tr></thead>
+                <tbody id="assiny-concDetBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- SUBABA: CONCILIAÇÃO SIMPLES -->
+          <div class="subpane" id="assiny-sub-simples">
+            <div class="preview-header">
+              <span class="preview-count" id="assiny-concCount"></span>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Data</th><th>Descrição</th><th>Valor</th></tr></thead>
+                <tbody id="assiny-concBody"></tbody>
+              </table>
+            </div>
+            <div class="actions-bar">
+              <button class="vc-btn vc-btn-primary vc-btn-lg" id="assiny-btnDlConc" type="button">⬇ Baixar .xlsx</button>
+              <button class="vc-btn vc-btn-lg" id="assiny-btnCopyConc" type="button">📋 Copiar tudo</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PANE: Clientes -->
+        <div class="pane" id="assiny-pane-cli">
+          <div class="preview-header">
+            <span class="preview-count" id="assiny-cliCount"></span>
+            <button class="vc-btn vc-btn-sm" id="assiny-btnCopyAllCli" type="button">📋 Copiar tabela completa</button>
+          </div>
+          <div class="cli-grid" id="assiny-cliGrid"></div>
+        </div>
+
+        <div class="actions-bar" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--line);">
+          <button class="vc-btn vc-btn-danger" id="assiny-btnReset" type="button">↺ Reiniciar</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- MODO 3: Assiny × Nibo (Conciliação diária completa com IndexedDB/localStorage) -->
+    <div class="mode-pane" id="assiny-mode-comparacao">
+      <section class="card">
+        <div class="card-eyebrow"><span class="step-num">CMP</span> Assiny × Nibo — Conciliação</div>
+        <div class="hint-box" style="margin-top:0;">
+          Compare o que a <b>Assiny efetivamente creditou</b> com o que foi <b>baixado no Nibo</b>.
+          Quando uma venda tiver retenção, todas as entradas da Assiny ficam agrupadas e podem ser vinculadas sem duplicar a venda original.
+        </div>
+
+        <div class="compare-grid">
+          <div class="compare-card">
+            <h3>1. Relatório da Assiny</h3>
+            <p>Relatório financeiro completo, com as movimentações e os valores creditados.</p>
+            <div class="dropzone" id="assiny-dzCmpAssiny">
+              <input type="file" id="assiny-fiCmpAssiny" accept=".xlsx,.xls,.csv">
+              <div class="dz-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div class="dz-title">Anexar Assiny</div>
+              <div class="dz-sub">CSV ou Excel</div>
+            </div>
+            <div class="chips" id="assiny-chipsCmpAssiny"></div>
+            <div class="hint-box" style="margin-top:8px;font-size:0.72rem;padding:8px 12px;">O arquivo fica salvo neste navegador para a conciliação continuar após recarregar a página.</div>
+          </div>
+
+          <div class="compare-card">
+            <h3>2. Relatório do Nibo</h3>
+            <p>Use o relatório <b>unificado por lançamento</b>, pois a conciliação precisa identificar cada lançamento de recebimento e taxa.</p>
+            <div class="alert-box" style="margin-bottom:10px;padding:10px 12px;font-size:0.74rem;">
+              <span>⚠️</span>
+              <div>Atenção: o relatório do Nibo deve ser o <strong>relatório unificado por lançamento</strong>. Relatórios resumidos ou agrupados podem impedir a identificação correta das baixas.</div>
+            </div>
+            <div class="dropzone" id="assiny-dzCmpNibo">
+              <input type="file" id="assiny-fiCmpNibo" accept=".xlsx,.xls,.csv">
+              <div class="dz-icon-wrap" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+              </div>
+              <div class="dz-title">Anexar Nibo</div>
+              <div class="dz-sub">CSV ou Excel</div>
+            </div>
+            <div class="chips" id="assiny-chipsCmpNibo"></div>
+            <div class="hint-box" style="margin-top:8px;font-size:0.72rem;padding:8px 12px;">O arquivo fica salvo neste navegador para a conciliação continuar após recarregar a página.</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-eyebrow"><span class="step-num">CFG</span> Configuração da conta Assiny</div>
+        <div class="compare-config">
+          <div class="field">
+            <label for="assiny-cmpBalanceDate">Data do saldo</label>
+            <input type="date" id="assiny-cmpBalanceDate">
+          </div>
+          <div class="field">
+            <label for="assiny-cmpBalanceValue">Saldo atual da conta</label>
+            <input type="number" step="0.01" id="assiny-cmpBalanceValue" placeholder="0,00">
+          </div>
+          <button class="vc-btn" id="assiny-btnSaveCmpConfig" type="button">💾 Salvar configuração</button>
+        </div>
+        <div class="balance-box" id="assiny-cmpBalanceBox" style="margin-top:14px;">Informe a data e o saldo atual para controlar o saldo da conta Assiny.</div>
+        <button class="vc-btn vc-btn-primary vc-btn-block" id="assiny-btnRunComparison" type="button" disabled>Comparar Assiny × Nibo</button>
+      </section>
+
+      <section class="card hidden" id="assiny-cmpResultSection">
+        <div class="card-eyebrow"><span class="step-num">DIA</span> Resultado da conciliação</div>
+        <div class="exec-summary-band" id="assiny-cmpSummary"></div>
+        <div class="balance-box" id="assiny-cmpBalanceResult"></div>
+
+        <div class="card-eyebrow" style="margin-top:16px;"><span class="step-num">CAL</span> Conciliação por dia</div>
+        <div class="hint-box" style="margin-top:0;">
+          Clique em um dia para abrir todos os lançamentos. À esquerda aparece tudo que movimentou na <b>Assiny</b>; à direita, os lançamentos do <b>Nibo</b>. Arraste os itens do Nibo para a entrada da Assiny e valide cada conjunto. O botão de transferência fica no fechamento do próprio dia.
+        </div>
+        <div id="assiny-cmpDailyBody" class="cmp-days"></div>
+        <div id="assiny-cmpDifferenceLog"></div>
+      </section>
+    </div>
+
+  </div><!-- /platform-assiny -->
+
+</main>
+
+<!-- ==================== FOOTER ==================== -->
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <img src="image/logo-temm-sem-fundo.png" alt="Temm Gestão">
+      <span>Conversor Unificado Guru &amp; Assiny → Nibo</span>
+    </div>
+    <div class="footer-links">
+      <a href="index.html" class="footer-pill">← Hub de Ferramentas</a>
+      <a href="https://temmgestao.com/" target="_blank" rel="noopener" class="footer-pill">temmgestao.com ↗</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ============================================================================
+   NAVEGAÇÃO DE PLATAFORMA (GURU / ASSINY) — estilo dropdown pill VideoCatcher
+   ============================================================================ */
+(function initPlatformSwitcher() {
+  const wrap = document.getElementById('platformWrap');
+  const btn = document.getElementById('platformBtn');
+  const menu = document.getElementById('platformMenu');
+  const btnIcon = document.getElementById('platformBtnIcon');
+  const btnLabel = document.getElementById('platformBtnLabel');
+  const heroEyebrow = document.getElementById('heroEyebrow');
+  const heroTitle = document.getElementById('heroTitle');
+  const heroDesc = document.getElementById('heroDesc');
+  const assinyModeBar = document.getElementById('assinyModeBar');
+
+  const META = {
+    guru: {
+      icon: 'G',
+      iconClass: 'plat-icon guru',
+      label: 'Guru → Nibo',
+      eyebrow: 'CONVERSOR TEMM GESTÃO · GURU',
+      title: 'Conversor <em>Guru → Nibo</em>',
+      desc: 'Importe vendas da Guru, revise assinaturas, valide cada taxa de pagamento e gere planilhas de lançamentos e conciliação prontas para o Nibo.'
+    },
+    assiny: {
+      icon: 'A',
+      iconClass: 'plat-icon assiny',
+      label: 'Assiny → Nibo',
+      eyebrow: 'CONVERSOR TEMM GESTÃO · ASSINY',
+      title: 'Conversor <em>Assiny → Nibo</em>',
+      desc: 'Converta relatórios de Vendas e Financeiro da Assiny em lançamentos Nibo, cadastro de clientes, conciliação e comparação diária Assiny × Nibo.'
+    }
+  };
+
+  function setPlatform(plat, save = true) {
+    if (!META[plat]) plat = 'guru';
+    const m = META[plat];
+    btnIcon.textContent = m.icon;
+    btnIcon.className = m.iconClass;
+    btnLabel.textContent = m.label;
+    heroEyebrow.textContent = m.eyebrow;
+    heroTitle.innerHTML = m.title;
+    heroDesc.textContent = m.desc;
+    assinyModeBar.style.display = plat === 'assiny' ? 'flex' : 'none';
+
+    document.querySelectorAll('.platform-pane').forEach(p => {
+      p.classList.toggle('active', p.id === 'platform-' + plat);
+    });
+    menu.querySelectorAll('.platform-opt').forEach(opt => {
+      const isAct = opt.dataset.platform === plat;
+      opt.classList.toggle('active', isAct);
+      opt.setAttribute('aria-selected', String(isAct));
+    });
+    if (save) {
+      try { localStorage.setItem('temmConversorPlatform', plat); } catch (e) {}
+    }
+  }
+
+  function closeMenu() {
+    menu.classList.add('hidden');
+    btn.setAttribute('aria-expanded', 'false');
+  }
+
+  btn.addEventListener('click', e => {
+    e.stopPropagation();
+    const isHidden = menu.classList.contains('hidden');
+    menu.classList.toggle('hidden', !isHidden);
+    btn.setAttribute('aria-expanded', String(isHidden));
+  });
+
+  menu.querySelectorAll('.platform-opt').forEach(opt => {
+    opt.addEventListener('click', () => {
+      setPlatform(opt.dataset.platform);
+      closeMenu();
+    });
+  });
+
+  document.addEventListener('click', e => {
+    if (!wrap.contains(e.target)) closeMenu();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeMenu();
+  });
+
+  // Inicializa via querystring (?plataforma=assiny) ou preferência salva
+  const params = new URLSearchParams(window.location.search);
+  const qsPlat = (params.get('plataforma') || '').toLowerCase();
+  let initial = 'guru';
+  if (qsPlat === 'guru' || qsPlat === 'assiny') {
+    initial = qsPlat;
+  } else {
+    try {
+      const saved = localStorage.getItem('temmConversorPlatform');
+      if (saved === 'guru' || saved === 'assiny') initial = saved;
+    } catch (e) {}
+  }
+  setPlatform(initial, false);
+})();
+
+/* ============================================================================
+   MÓDULO 1: CONVERSOR GURU → NIBO (paridade total com conversor_guru.html)
+   ============================================================================ */
+window.GuruApp = (function() {
+  let rawData = [];
+  let assinRows = [];
+  let normalRows = [];
+  let avulsoMap = {};
+  let taxMap = {};
+
+  const $ = id => document.getElementById(id);
+  const fmt = v => v != null && v !== '' ? String(v) : '';
+
+  const CARD_RATES = {
+    1:0.0306, 2:0.0530, 3:0.0646, 4:0.0762, 5:0.0878, 6:0.0994,
+    7:0.1133, 8:0.1249, 9:0.1365, 10:0.1481, 11:0.1597, 12:0.1713
+  };
+  const BOLETO_FEE = 3.19;
+  const PIX_RATE = 0.0095;
+  const TAX_TOLERANCE = 0.01;
+
+  function centroCusto(nomeProduto) {
+    const np = fmt(nomeProduto).trim();
+    if (np === 'Conversação geral - Individual' || np === 'Conversação geral - Turma') return np;
+    return 'Infoprodutos';
+  }
+
+  function parseDate(val) {
+    if (!val) return '';
+    const s = String(val);
+    const m = s.match(/^(\d{2}\/\d{2}\/\d{4})/);
+    if (m) return m[1];
+    if (!isNaN(val)) {
+      const d = new Date(Math.round((val - 25569) * 86400 * 1000));
+      const day = String(d.getUTCDate()).padStart(2, '0');
+      const mon = String(d.getUTCMonth() + 1).padStart(2, '0');
+      const yr = d.getUTCFullYear();
+      return `${day}/${mon}/${yr}`;
+    }
+    return s;
+  }
+
+  function fmtBRL(v) {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
+  }
+
+  function escHtml(v) {
+    return String(v ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+  }
+
+  function normalizeText(v) {
+    return fmt(v).trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function getPayment(row) {
+    return fmt(
+      row['pagamento'] || row['forma pagamento'] || row['forma de pagamento'] ||
+      row['meio de pagamento'] || row['metodo pagamento'] || ''
+    ).trim();
+  }
+
+  function getInstallments(row) {
+    const raw = row['parcelas'] ?? row['numero parcelas'] ?? row['número parcelas'] ??
+                row['quantidade parcelas'] ?? row['qtd parcelas'] ?? '';
+    const m = String(raw).match(/\d+/);
+    return m ? parseInt(m[0], 10) : 1;
+  }
+
+  function getFieldByAliases(row, aliases, fallbackIndex) {
+    if (!row || typeof row !== 'object') return '';
+    for (const key of aliases) {
+      if (Object.prototype.hasOwnProperty.call(row, key)) return row[key];
+    }
+    const normalizedTargets = new Set(aliases.map(a => normalizeText(a).replace(/_/g, ' ')));
+    const keys = Object.keys(row);
+    for (const k of keys) {
+      if (normalizedTargets.has(normalizeText(k).replace(/_/g, ' '))) return row[k];
+    }
+    if (fallbackIndex != null && fallbackIndex >= 0 && fallbackIndex < keys.length) {
+      return row[keys[fallbackIndex]];
+    }
+    return '';
+  }
+
+  function getOriginalTax(row) {
+    const raw = getFieldByAliases(
+      row,
+      ['valor provedor', 'valor_provedor', 'valor marketplace', 'valor_marketplace'],
+      9
+    );
+    if (raw === '' || raw == null) return 0;
+    const n = Number(raw);
+    return Number.isFinite(n) ? n : 0;
+  }
+
+  function getTransactionId(row) {
+    return fmt(
+      getFieldByAliases(
+        row,
+        [
+          'id provedor', 'id_provedor', 'ID provedor', 'Provedor ID', 'provedor id', 'idProvedor',
+          'id marketplace', 'id_marketplace', 'ID marketplace', 'Marketplace ID', 'marketplace id', 'idMarketplace'
+        ],
+        2
+      )
+    ).trim();
+  }
+
+  function calculateExpectedTax(row) {
+    const payment = normalizeText(getPayment(row));
+    const sale = Math.abs(parseFloat(row['valor venda']) || 0);
+    const installments = getInstallments(row);
+
+    if (payment.includes('cartao') || payment.includes('credito')) {
+      const rate = CARD_RATES[installments];
+      if (rate == null) return { value: null, rate: null, label: `Cartão ${installments}x não configurado` };
+      return { value: Math.round(sale * rate * 100) / 100, rate, label: `Cartão ${installments}x` };
+    }
+    if (payment.includes('boleto')) {
+      return { value: BOLETO_FEE, rate: null, label: 'Boleto' };
+    }
+    if (payment.includes('pix')) {
+      return { value: Math.round(sale * PIX_RATE * 100) / 100, rate: PIX_RATE, label: 'PIX' };
+    }
+    return { value: null, rate: null, label: payment || 'Pagamento não identificado' };
+  }
+
+  function initTaxMap(data) {
+    taxMap = {};
+    data.forEach((row, i) => {
+      const original = getOriginalTax(row);
+      const calc = calculateExpectedTax(row);
+      const hasCalc = calc.value != null;
+      const value = original > 0 ? Math.round(original * 100) / 100 : (hasCalc ? calc.value : 0);
+      const diff = hasCalc ? Math.abs(value - calc.value) : null;
+      taxMap[i] = {
+        value,
+        expected: calc.value,
+        confirmed: false,
+        method: getPayment(row),
+        installments: getInstallments(row),
+        original,
+        source: original > 0 ? 'informada' : (hasCalc ? 'calculada' : 'manual'),
+        diff,
+        configured: hasCalc,
+        autoCalculated: original <= 0 && hasCalc,
+        edited: false
+      };
+    });
+  }
+
+  function isTaxWithinTolerance(i) {
+    const t = taxMap[i];
+    if (!t || t.expected == null) return false;
+    return Math.abs(Number(t.value) - Number(t.expected)) <= TAX_TOLERANCE + 1e-9;
+  }
+
+  function taxStatus(i) {
+    const t = taxMap[i];
+    if (!t) return { cls: 'status-pending', text: 'Pendente' };
+    if (t.expected == null) return { cls: 'status-pending', text: 'Manual' };
+    if (isTaxWithinTolerance(i)) return { cls: 'status-ok', text: t.confirmed ? 'Confirmada' : 'OK — confirmar' };
+    return { cls: 'status-error', text: t.confirmed ? 'Confirmada' : 'Divergente' };
+  }
+
+  function allTaxesConfirmed() {
+    return rawData.length > 0 && rawData.every((_, i) => taxMap[i] && taxMap[i].confirmed);
+  }
+
+  function numberToInput(v) {
+    return Number.isFinite(Number(v)) ? Number(v).toFixed(2).replace('.', ',') : '';
+  }
+
+  function parseInputMoney(v) {
+    let s = String(v ?? '').trim().replace(/R\$\s?/gi, '');
+    if (!s) return 0;
+    if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (s.includes(',')) s = s.replace(',', '.');
+    const n = Number(s);
+    return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
+  }
+
+  function getTaxValue(i) {
+    return taxMap[i] ? Number(taxMap[i].value) || 0 : getOriginalTax(rawData[i]);
+  }
+
+  function renderTaxSummary() {
+    const total = rawData.length;
+    const confirmed = rawData.filter((_, i) => taxMap[i]?.confirmed).length;
+    const ok = rawData.filter((_, i) => taxMap[i] && (taxMap[i].expected == null || isTaxWithinTolerance(i))).length;
+    const divergent = rawData.filter((_, i) => taxMap[i]?.expected != null && !isTaxWithinTolerance(i)).length;
+    $('guru-validation-summary').innerHTML = `
+      <div class="stat-card"><div class="stat-num">${total}</div><div class="stat-lbl">Vendas</div></div>
+      <div class="stat-card"><div class="stat-num ok">${ok}</div><div class="stat-lbl">Dentro da tolerância</div></div>
+      <div class="stat-card"><div class="stat-num ${divergent ? 'err' : ''}">${divergent}</div><div class="stat-lbl">Divergentes</div></div>
+      <div class="stat-card"><div class="stat-num accent">${confirmed}/${total}</div><div class="stat-lbl">Confirmadas</div></div>`;
+  }
+
+  function renderTaxValidation() {
+    const sec = $('guru-tax-validation-section');
+    const body = $('guru-tax-validation-body');
+    if (!rawData.length) { sec.classList.add('hidden'); return; }
+    sec.classList.remove('hidden');
+
+    body.innerHTML = rawData.map((row, i) => {
+      const t = taxMap[i];
+      const calc = calculateExpectedTax(row);
+      const status = taxStatus(i);
+      const rowClass = t.expected == null ? 'tax-pending' : (isTaxWithinTolerance(i) ? 'tax-ok' : 'tax-error');
+      const nome = fmt(row['nome contato'] || '');
+      const transactionId = getTransactionId(row);
+      const sale = parseFloat(row['valor venda']) || 0;
+      const expectedText = t.expected == null ? '—' : fmtBRL(t.expected);
+      const rateText = calc.rate != null ? ` (${(calc.rate * 100).toFixed(2).replace('.', ',')}%)` : '';
+      const confirmedClass = t.confirmed ? ' tax-confirmed' : '';
+      const locked = t.confirmed ? 'disabled' : '';
+      const btnCls = t.confirmed ? 'vc-btn vc-btn-sm vc-btn-success' : 'vc-btn vc-btn-sm';
+
+      return `<div class="tax-row ${rowClass}${confirmedClass}" id="guru-tax-row-${i}" title="${t.confirmed ? 'Taxa confirmada — linha bloqueada' : ''}">
+        <div class="tax-info"><strong title="${escHtml(nome)}">${escHtml(nome)}</strong></div>
+        <div class="tax-number">${escHtml(t.method || '—')}</div>
+        <div class="tax-number">${t.installments ? t.installments + 'x' : '—'}</div>
+        <div class="tax-number">${fmtBRL(sale)}</div>
+        <div class="tax-number">${fmtBRL(t.original)}</div>
+        <div class="tax-calculated"><strong>${expectedText}</strong>${rateText ? `<span>${escHtml(rateText.trim())}</span>` : ''}</div>
+        <div><input class="tax-input ${t.edited ? 'changed' : ''}" id="guru-tax-input-${i}" value="${numberToInput(t.value)}" inputmode="decimal" onchange="GuruApp.editTax(${i}, this.value)" title="Esperada: ${expectedText}${rateText}" ${locked}></div>
+        <div><span class="tax-status ${status.cls}">${status.text}</span></div>
+        <div class="tax-id" id="guru-tax-id-${i}" title="Clique para copiar: ${escHtml(transactionId)}" onclick="GuruApp.copyTransactionId(${i})">${escHtml(transactionId || '—')}</div>
+        <div><button type="button" class="${btnCls}" style="width:100%;" onclick="GuruApp.confirmTax(${i})" ${locked}>${t.confirmed ? '✓ Confirmada' : 'Confirmar'}</button></div>
+      </div>`;
+    }).join('');
+
+    renderTaxSummary();
+    updateGenerateButton();
+  }
+
+  async function copyTransactionId(i) {
+    const id = getTransactionId(rawData[i]);
+    if (!id) return;
+    try {
+      await navigator.clipboard.writeText(id);
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = id;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    const el = $('guru-tax-id-' + i);
+    if (el) {
+      const old = el.textContent;
+      el.textContent = '✓ Copiado';
+      el.classList.add('copied');
+      setTimeout(() => { el.textContent = old; el.classList.remove('copied'); }, 1200);
+    }
+  }
+
+  function editTax(i, value) {
+    if (taxMap[i]?.confirmed) return;
+    const n = parseInputMoney(value);
+    if (!Number.isFinite(n)) return;
+    taxMap[i].value = n;
+    taxMap[i].confirmed = false;
+    taxMap[i].edited = true;
+    renderTaxValidation();
+    const input = $('guru-tax-input-' + i);
+    if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+  }
+
+  function confirmTax(i) {
+    if (!taxMap[i]) return;
+    taxMap[i].confirmed = true;
+    renderTaxValidation();
+  }
+
+  function confirmAllTaxes() {
+    rawData.forEach((_, i) => { if (taxMap[i]) taxMap[i].confirmed = true; });
+    renderTaxValidation();
+  }
+
+  function updateGenerateButton() {
+    const btn = $('guru-btn-generate');
+    if (!btn) return;
+    btn.disabled = !allTaxesConfirmed();
+    btn.title = btn.disabled ? 'Confirme todas as taxas antes de gerar a planilha.' : '';
+  }
+
+  function renderAssinSection() {
+    const sec = $('guru-assinatura-section');
+    const list = $('guru-assin-list');
+    if (assinRows.length === 0) {
+      sec.classList.add('hidden');
+      return;
+    }
+    sec.classList.remove('hidden');
+    list.innerHTML = '';
+
+    assinRows.forEach(({ row, i }) => {
+      const nome = fmt(row['nome contato'] || '');
+      const oferta = fmt(row['nome oferta'] || '');
+      const dateStr = parseDate(row['data aprovacao'] || row['data_aprovacao'] || '');
+      const venda = parseFloat(row['valor venda']) || 0;
+
+      const div = document.createElement('div');
+      div.className = 'toggle-row';
+      div.innerHTML = `
+        <div class="toggle-info">
+          <div class="toggle-name">${escHtml(nome)}</div>
+          <div class="toggle-meta mono">${escHtml(oferta)} &nbsp;·&nbsp; ${escHtml(dateStr)} &nbsp;·&nbsp; ${fmtBRL(venda)}</div>
+        </div>
+        <div class="toggle-control">
+          <span class="toggle-label-text" id="guru-lbl-${i}">Só taxa</span>
+          <label class="switch">
+            <input type="checkbox" id="guru-tog-${i}" onchange="GuruApp.toggleAvulso(${i}, this.checked)">
+            <span class="slider"></span>
+          </label>
+        </div>`;
+      list.appendChild(div);
+    });
+  }
+
+  function toggleAvulso(i, checked) {
+    avulsoMap[i] = checked;
+    const lbl = $('guru-lbl-' + i);
+    if (lbl) lbl.textContent = checked ? 'Venda avulsa' : 'Só taxa';
+    renderSummary();
+  }
+
+  function renderSummary() {
+    $('guru-summary').classList.remove('hidden');
+    const totalVendas = rawData.length;
+    let totalLinhas = 0;
+    normalRows.forEach(() => totalLinhas += 2);
+    assinRows.forEach(({ i }) => { totalLinhas += avulsoMap[i] ? 2 : 1; });
+    const totalVal = rawData.reduce((s, r) => s + (parseFloat(r['valor venda']) || 0), 0);
+
+    $('guru-summary-grid').innerHTML = `
+      <div class="exec-stat"><div class="exec-stat-val cyan">${totalVendas}</div><div class="exec-stat-lbl">Vendas importadas</div></div>
+      <div class="exec-stat"><div class="exec-stat-val">${totalLinhas}</div><div class="exec-stat-lbl">Linhas geradas (Nibo)</div></div>
+      <div class="exec-stat"><div class="exec-stat-val lime">${fmtBRL(totalVal)}</div><div class="exec-stat-lbl">Total em vendas</div></div>`;
+  }
+
+  function analyzeData(data) {
+    assinRows = [];
+    normalRows = [];
+    avulsoMap = {};
+    initTaxMap(data);
+
+    data.forEach((row, i) => {
+      const cod = fmt(row['assinatura código'] || row['assinatura_código'] || row['assinatura codigo'] || '');
+      if (cod.trim() !== '') {
+        assinRows.push({ row, i });
+        avulsoMap[i] = false;
+      } else {
+        normalRows.push({ row, i });
+      }
+    });
+
+    $('guru-conciliacao-section').classList.add('hidden');
+    $('guru-preview-section').classList.add('hidden');
+    $('guru-btn-preview').innerHTML = `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10s3.5-5 8-5 8 5 8 5-3.5 5-8 5-8-5-8-5z"/><circle cx="10" cy="10" r="2.2"/></svg><span>Visualizar linhas</span>`;
+
+    renderAssinSection();
+    renderTaxValidation();
+    renderSummary();
+  }
+
+  function buildOutputRows() {
+    const rows = [];
+    function addRow(row, isVenda, rowIndex) {
+      const date = parseDate(row['data aprovacao'] || row['data_aprovacao'] || '');
+      const nome = fmt(row['nome contato'] || '');
+      const oferta = fmt(row['nome oferta'] || '');
+      const produto = fmt(row['nome produto'] || '');
+      const cc = centroCusto(produto);
+      const venda = parseFloat(row['valor venda']) || 0;
+      const mkt = getTaxValue(rowIndex);
+      const id = fmt(row['id transação'] || row['id_transação'] || row['id transacao'] || '');
+
+      if (isVenda) {
+        rows.push({
+          'Tipo de transação': 'Lançamento',
+          'Nome do contato': nome,
+          'Descrição': oferta,
+          'Categoria': 'Receita com serviços',
+          'Valor': venda,
+          'Vencimento': date,
+          'Previsto para': date,
+          'Competência': date,
+          'Centro de custo': cc,
+          'Favorito': 'Não',
+          'Tipo de contato': 'Cliente',
+          'Referência': 'Pagar.me',
+          'Conta': 'Pagar.me - A receber',
+          'Data pag/rec/transferência': date,
+          'Anotação': id,
+          _tipo: 'venda',
+          _nome: nome,
+          _oferta: oferta,
+          _cc: cc,
+          _date: date
+        });
+      }
+
+      rows.push({
+        'Tipo de transação': 'Lançamento',
+        'Nome do contato': 'PAGAR.ME S.A.',
+        'Descrição': oferta,
+        'Categoria': 'Taxa plataforma',
+        'Valor': -Math.abs(mkt),
+        'Vencimento': date,
+        'Previsto para': date,
+        'Competência': date,
+        'Centro de custo': cc,
+        'Favorito': 'Não',
+        'Tipo de contato': 'Fornecedor',
+        'Referência': 'Pagar.me',
+        'Conta': 'Pagar.me - A receber',
+        'Data pag/rec/transferência': date,
+        'Anotação': id,
+        _tipo: 'taxa',
+        _nome: 'PAGAR.ME S.A.',
+        _oferta: oferta,
+        _cc: cc,
+        _date: date
+      });
+    }
+
+    normalRows.forEach(({ row, i }) => addRow(row, true, i));
+    assinRows.forEach(({ row, i }) => addRow(row, avulsoMap[i], i));
+    return rows;
+  }
+
+  function buildConciliacaoRows() {
+    const rows = [];
+    function fmtValConc(v) {
+      return new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v);
+    }
+    rawData.forEach((row, idx) => {
+      const date = parseDate(row['data aprovacao'] || row['data_aprovacao'] || '');
+      const nome = fmt(row['nome contato'] || '');
+      const id = getTransactionId(row);
+      const venda = parseFloat(row['valor venda']) || 0;
+      const mkt = getTaxValue(idx);
+      const isReembolso = venda < 0;
+
+      rows.push({
+        data: date,
+        descricao: isReembolso ? `Reembolso ${id} ${nome}` : `Venda ${id} ${nome}`,
+        valor: fmtValConc(venda),
+        _neg: isReembolso
+      });
+      rows.push({
+        data: date,
+        descricao: `Tarifa ${id} ${nome}`,
+        valor: fmtValConc(-Math.abs(mkt)),
+        _neg: true
+      });
+    });
+
+    rows.sort((a, b) => {
+      const toTs = s => {
+        if (!s) return 0;
+        const p = s.split('/');
+        return p.length === 3 ? new Date(`${p[2]}-${p[1]}-${p[0]}`).getTime() : 0;
+      };
+      return toTs(a.data) - toTs(b.data);
+    });
+    return rows;
+  }
+
+  function parseGuruCsvText(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+    if (lines.length < 2) return [];
+    const candidates = [',', ';', '\t'];
+    let delim = ',', bestCount = -1;
+    candidates.forEach(ch => {
+      const c = lines[0].split(ch).length - 1;
+      if (c > bestCount) { bestCount = c; delim = ch; }
+    });
+    const parseLine = line => {
+      const out = []; let cur = '', inQ = false;
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i];
+        if (inQ) {
+          if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+          else if (c === '"') inQ = false;
+          else cur += c;
+        } else {
+          if (c === '"') inQ = true;
+          else if (c === delim) { out.push(cur); cur = ''; }
+          else cur += c;
+        }
+      }
+      out.push(cur);
+      return out;
+    };
+    const headers = parseLine(lines[0]).map(h => h.trim());
+    const rows = [];
+    for (let i = 1; i < lines.length; i++) {
+      const vals = parseLine(lines[i]);
+      const obj = {};
+      headers.forEach((h, idx) => { obj[h] = vals[idx] !== undefined ? vals[idx].trim() : ''; });
+      rows.push(obj);
+    }
+    return rows;
+  }
+
+  function processFile(file) {
+    $('guru-progress-bar').style.display = 'block';
+    const fn = $('guru-file-name');
+    fn.textContent = '📄 ' + file.name;
+    fn.classList.remove('hidden');
+
+    const isCsv = /\.csv$/i.test(file.name);
+    const reader = new FileReader();
+    reader.onload = e => {
+      let data = [];
+      if (isCsv) {
+        let text = new TextDecoder('utf-8').decode(new Uint8Array(e.target.result));
+        if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+        data = parseGuruCsvText(text);
+      } else {
+        const wb = XLSX.read(e.target.result, { type: 'array', raw: true });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        data = XLSX.utils.sheet_to_json(ws, { defval: '', raw: true });
+      }
+      rawData = data;
+      $('guru-progress-bar').style.display = 'none';
+      analyzeData(data);
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  // Bindings
+  const dropzone = $('guru-dropzone');
+  const fileInput = $('guru-file-input');
+  dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+  dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+  dropzone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropzone.classList.remove('drag');
+    if (e.dataTransfer.files[0]) processFile(e.dataTransfer.files[0]);
+  });
+  fileInput.addEventListener('change', e => {
+    if (e.target.files[0]) processFile(e.target.files[0]);
+    fileInput.value = '';
+  });
+
+  $('guru-btn-confirm-all-taxes').addEventListener('click', confirmAllTaxes);
+
+  $('guru-btn-preview').addEventListener('click', () => {
+    const sec = $('guru-preview-section');
+    const tbody = $('guru-preview-body');
+    const rows = buildOutputRows();
+
+    tbody.innerHTML = rows.map(r => `
+      <tr class="${r._tipo === 'taxa' ? 'row-taxa' : 'row-venda'}">
+        <td><span class="pill-tag ${r._tipo === 'taxa' ? 'pill-taxa' : 'pill-venda'}">${r._tipo === 'taxa' ? 'Taxa' : 'Venda'}</span></td>
+        <td>${escHtml((r._nome || '').substring(0, 34))}</td>
+        <td>${escHtml((r._oferta || '').substring(0, 36))}</td>
+        <td>${escHtml(r['Categoria'])}</td>
+        <td class="${r['Valor'] >= 0 ? 'val-pos' : 'val-neg'}">${fmtBRL(r['Valor'])}</td>
+        <td class="mono">${escHtml(r._date)}</td>
+        <td>${escHtml(r._cc)}</td>
+      </tr>`).join('');
+
+    const willShow = sec.classList.contains('hidden');
+    sec.classList.toggle('hidden', !willShow);
+    $('guru-btn-preview').innerHTML = willShow
+      ? '<span>✕ Fechar preview</span>'
+      : '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 10s3.5-5 8-5 8 5 8 5-3.5 5-8 5-8-5-8-5z"/><circle cx="10" cy="10" r="2.2"/></svg><span>Visualizar linhas</span>';
+    if (willShow) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  $('guru-btn-generate').addEventListener('click', () => {
+    if (!allTaxesConfirmed()) {
+      alert('Confirme todas as taxas antes de gerar a planilha.');
+      return;
+    }
+    const rows = buildOutputRows();
+    const headers = [
+      'Tipo de transação','Nome do contato','Descrição','Categoria','Valor',
+      'Vencimento','Previsto para','Competência','Centro de custo','Favorito',
+      'Tipo de contato','Referência','Conta','Data pag/rec/transferência','Anotação'
+    ];
+    const sheetData = [headers, ...rows.map(r => headers.map(h => r[h] ?? ''))];
+    const ws = XLSX.utils.aoa_to_sheet(sheetData);
+    ws['!cols'] = [14,30,32,24,12,14,14,14,26,8,14,14,22,22,38].map(w => ({ wch: w }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos Nibo');
+
+    const today = new Date();
+    const ds = `${String(today.getDate()).padStart(2,'0')}${String(today.getMonth()+1).padStart(2,'0')}${today.getFullYear()}`;
+    XLSX.writeFile(wb, `nibo_lancamentos_guru_${ds}.xlsx`);
+  });
+
+  $('guru-btn-conciliacao').addEventListener('click', () => {
+    const sec = $('guru-conciliacao-section');
+    const rows = buildConciliacaoRows();
+    $('guru-conciliacao-body').innerHTML = rows.map(r => `
+      <tr>
+        <td class="mono" style="color:var(--muted);">${escHtml(r.data)}</td>
+        <td>${escHtml(r.descricao)}</td>
+        <td class="${r._neg ? 'val-neg' : 'val-pos'}" style="text-align:right;">${escHtml(r.valor)}</td>
+      </tr>`).join('');
+    $('guru-conciliacao-text').value = rows.map(r => `${r.data}\t${r.descricao}\t${r.valor}`).join('\n');
+    sec.classList.remove('hidden');
+    sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  $('guru-btn-copy-conciliacao').addEventListener('click', () => {
+    const txt = $('guru-conciliacao-text').value;
+    navigator.clipboard.writeText(txt).then(() => {
+      const fb = $('guru-copy-feedback');
+      fb.style.display = 'inline';
+      setTimeout(() => fb.style.display = 'none', 2200);
+    }).catch(() => {
+      const ta = $('guru-conciliacao-text');
+      ta.select();
+      document.execCommand('copy');
+    });
+  });
+
+  $('guru-btn-dl-conciliacao').addEventListener('click', () => {
+    const rows = buildConciliacaoRows();
+    const sheetData = [['Data','Descrição','Valor'], ...rows.map(r => [r.data, r.descricao, r.valor])];
+    const ws = XLSX.utils.aoa_to_sheet(sheetData);
+    ws['!cols'] = [{ wch: 14 }, { wch: 65 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Conciliação');
+    const today = new Date();
+    const ds = `${String(today.getDate()).padStart(2,'0')}${String(today.getMonth()+1).padStart(2,'0')}${today.getFullYear()}`;
+    XLSX.writeFile(wb, `conciliacao_${ds}.xlsx`);
+  });
+
+  $('guru-btn-reset').addEventListener('click', () => {
+    rawData = []; assinRows = []; normalRows = []; avulsoMap = {}; taxMap = {};
+    $('guru-file-name').classList.add('hidden');
+    $('guru-assinatura-section').classList.add('hidden');
+    $('guru-tax-validation-section').classList.add('hidden');
+    $('guru-summary').classList.add('hidden');
+    $('guru-conciliacao-section').classList.add('hidden');
+    $('guru-preview-section').classList.add('hidden');
+  });
+
+  return { editTax, confirmTax, copyTransactionId, toggleAvulso };
+})();
+
+/* ============================================================================
+   MÓDULO 2: CONVERSOR ASSINY → NIBO (paridade total com conversor_assiny.html)
+   ============================================================================ */
+window.AssinyApp = (function() {
+  const $ = id => document.getElementById(id);
+
+  const files = [];
+  const finModeFiles = [];
+  let niboWb = null, niboRows = [];
+  let concWb = null, concRows = [];
+  let concDetail = [];
+  let concHasTaxaCol = false;
+  let concConfirmed = false;
+  let vendasConfirmadas = false;
+  let clientes = [];
+  let niboDateTag = '';
+  let currentMode = 'vendas';
+
+  const ASSINY_FORNECEDOR = 'ASSINY INTERMEDIACAO DE NEGOCIOS E PAGAMENTOS DIGITAIS LTDA';
+
+  /* ---------- HELPERS ---------- */
+  function norm(s) { return (s || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim(); }
+  function num(v) { if (v === undefined || v === null || v === '') return 0; return parseFloat(String(v).replace(',', '.')) || 0; }
+  function ymd(v) {
+    const s = String(v || '').trim();
+    let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return { y: +m[1], mo: +m[2], d: +m[3] };
+    m = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (m) return { y: +m[3], mo: +m[2], d: +m[1] };
+    return null;
+  }
+  function fmtBR(o) { return String(o.d).padStart(2, '0') + '/' + String(o.mo).padStart(2, '0') + '/' + o.y; }
+  function addDaysBR(v, n) {
+    const o = ymd(v);
+    if (!o) return '';
+    const d = new Date(Date.UTC(o.y, o.mo - 1, o.d) + n * 86400000);
+    return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear();
+  }
+  function brMoney(n) { return Math.abs(n).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function brSignedMoney(n) { const v = Number(n) || 0; return (v < 0 ? '-' : '') + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function decComma(n) { return n.toFixed(2).replace('.', ','); }
+  function escAttr(s) { return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;'); }
+  function escHtml(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function parseBRDate(s) {
+    const m = String(s || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    return m ? new Date(Date.UTC(+m[3], +m[2] - 1, +m[1])) : null;
+  }
+  function diffDiasBR(a, b) {
+    const da = parseBRDate(a), db = parseBRDate(b);
+    if (!da || !db) return null;
+    return Math.round((db - da) / 86400000);
+  }
+  function fixMojibake(s) {
+    if (typeof s !== 'string' || !/[ÃÂ][\u0080-\u00BF]/.test(s)) return s;
+    try {
+      const fixed = decodeURIComponent(escape(s));
+      return /[ÃÂ][\u0080-\u00BF]/.test(fixed) ? s : fixed;
+    } catch (e) { return s; }
+  }
+  function countChar(str, ch) { let n = 0; for (let i = 0; i < str.length; i++) if (str[i] === ch) n++; return n; }
+  function detectDelimiter(line) {
+    const opts = [',', ';', '\t'];
+    let best = ',', bestN = -1;
+    opts.forEach(ch => { const n = countChar(line, ch); if (n > bestN) { bestN = n; best = ch; } });
+    return bestN > 0 ? best : ',';
+  }
+  function parseCsvLine(line, delim = ',') {
+    const f = []; let cur = '', inQ = false;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (inQ) {
+        if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
+        else if (c === '"') { inQ = false; }
+        else cur += c;
+      } else {
+        if (c === '"') inQ = true;
+        else if (c === delim) { f.push(cur); cur = ''; }
+        else cur += c;
+      }
+    }
+    f.push(cur);
+    return f;
+  }
+  function csvTextToRows(text) {
+    const lines = text.split(/\r?\n/).filter(l => l.trim() !== '');
+    if (lines.length < 2) return [];
+    const delim = detectDelimiter(lines[0]);
+    const headers = parseCsvLine(lines[0], delim).map(h => h.trim());
+    const rows = [];
+    for (let i = 1; i < lines.length; i++) {
+      const vals = parseCsvLine(lines[i], delim);
+      const o = {};
+      headers.forEach((h, idx) => o[h] = fixMojibake(vals[idx] !== undefined ? vals[idx].trim() : ''));
+      rows.push(o);
+    }
+    return rows;
+  }
+  async function readFile(file) {
+    const isCsv = /\.csv$/i.test(file.name);
+    return new Promise((res, rej) => {
+      const r = new FileReader();
+      r.onload = e => {
+        try {
+          if (isCsv) {
+            let text = new TextDecoder('utf-8').decode(new Uint8Array(e.target.result));
+            if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+            res(csvTextToRows(text));
+            return;
+          }
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array', raw: true });
+          const ws = wb.Sheets[wb.SheetNames[0]];
+          const raw = XLSX.utils.sheet_to_json(ws, { defval: '', raw: true });
+          if (raw.length > 0) {
+            const fk = Object.keys(raw[0])[0];
+            const delim = detectDelimiter(fk);
+            if (countChar(fk, delim) > 5) {
+              const csvText = [fk, ...raw.map(row => String(row[fk]))].join('\n');
+              res(csvTextToRows(csvText));
+              return;
+            }
+          }
+          const cleaned = raw.map(row => {
+            const o = {};
+            for (const k of Object.keys(row)) {
+              const v = row[k];
+              o[fixMojibake(k)] = (typeof v === 'string') ? fixMojibake(v) : v;
+            }
+            return o;
+          });
+          res(cleaned);
+        } catch (err) { rej(err); }
+      };
+      r.onerror = rej;
+      r.readAsArrayBuffer(file);
+    });
+  }
+
+  /* ---------- FILE TYPE DETECTION ---------- */
+  function detectType(headers) {
+    const h = headers.map(norm);
+    const has = k => h.some(x => x === k || x.includes(k));
+    if (has('transactionid') || (has('nomedoproduto') && has('taxa'))) return 'vendas';
+    if (has('movimentacao') || has('motivo')) return 'financeiro';
+    return 'unknown';
+  }
+  const FIN_KNOWN = {
+    idMov: ['id da movimentacao', 'id movimentacao'],
+    data: ['data da movimentacao', 'data da transacao', 'date'],
+    compra: ['data da compra'],
+    cancel: ['data do cancelamento'],
+    id: ['id da transacao', 'id transacao', 'transaction id'],
+    produto: ['produto'],
+    forma: ['forma'],
+    nome: ['nome completo', 'nome', 'cliente', 'comprador', 'name'],
+    mov: ['movimentacao', 'movimento'],
+    motivo: ['motivo', 'reason'],
+    valor: ['valor da transacao (centavos)', 'valor da transacao', 'valor bruto', 'amount'],
+    taxa: ['taxa total (centavos)', 'taxa total', 'fee'],
+    liquido: ['valor liquido (centavos)', 'valor liquido'],
+    desc: ['valor descontado (centavos)', 'valor descontado']
+  };
+  function finMap(headers) {
+    const hl = headers.map(norm);
+    const map = {};
+    for (const [key, cands] of Object.entries(FIN_KNOWN)) {
+      for (const c of cands) { const i = hl.indexOf(c); if (i !== -1) { map[key] = headers[i]; break; } }
+      if (!map[key]) for (const c of cands) { const i = hl.findIndex(x => x.includes(c)); if (i !== -1) { map[key] = headers[i]; break; } }
+    }
+    return map;
+  }
+  function parseDateFin(v) {
+    const o = ymd(v);
+    if (o) return fmtBR(o);
+    try {
+      const n = parseFloat(v);
+      if (!isNaN(n) && n > 40000 && n < 70000) {
+        const d = new Date((Math.round(n) - 25569) * 86400000);
+        return String(d.getUTCDate()).padStart(2, '0') + '/' + String(d.getUTCMonth() + 1).padStart(2, '0') + '/' + d.getUTCFullYear();
+      }
+    } catch (e) {}
+    return String(v || '').trim();
+  }
+  function sortKeyFin(v) {
+    const o = ymd(v);
+    if (o) return o.y + '-' + String(o.mo).padStart(2, '0') + '-' + String(o.d).padStart(2, '0');
+    try { const n = parseFloat(v); if (!isNaN(n)) return String(Math.round(n)).padStart(10, '0'); } catch (e) {}
+    return String(v || '');
+  }
+
+  /* ---------- MODE SWITCHING ---------- */
+  function setMode(mode) {
+    currentMode = mode;
+    document.querySelectorAll('#assinyModeBar [data-assiny-mode]').forEach(b => {
+      b.classList.toggle('active', b.dataset.assinyMode === mode);
+    });
+    document.querySelectorAll('#platform-assiny .mode-pane').forEach(p => {
+      p.classList.toggle('active', p.id === 'assiny-mode-' + mode);
+    });
+    $('assiny-shared-results').classList.toggle('hidden', mode === 'comparacao');
+  }
+  document.querySelectorAll('#assinyModeBar [data-assiny-mode]').forEach(b => {
+    b.addEventListener('click', () => setMode(b.dataset.assinyMode));
+  });
+
+  /* ---------- UPLOAD & CHIPS ---------- */
+  const dz = $('assiny-dz');
+  const fi = $('assiny-fi');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+  dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+  dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); addFiles(e.dataTransfer.files); });
+  fi.addEventListener('change', () => { addFiles(fi.files); fi.value = ''; });
+
+  function addFiles(flist) {
+    Array.from(flist || []).forEach(f => {
+      if (!files.find(x => x.name === f.name && x.size === f.size)) files.push(f);
+    });
+    renderChips();
+    $('assiny-btnConvert').disabled = files.length === 0;
+  }
+  function renderChips() {
+    const chips = $('assiny-chips');
+    chips.innerHTML = '';
+    files.forEach((f, i) => {
+      const c = document.createElement('span');
+      c.className = 'chip';
+      c.innerHTML = `📄 ${escHtml(f.name)}<button class="chip-remove" type="button" onclick="AssinyApp.removeFile(${i})">×</button>`;
+      chips.appendChild(c);
+    });
+  }
+  function removeFile(i) {
+    files.splice(i, 1);
+    renderChips();
+    $('assiny-btnConvert').disabled = files.length === 0;
+  }
+
+  /* Financeiro mode dropzone */
+  const dzFin = $('assiny-dzFin');
+  const fiFin = $('assiny-fiFin');
+  dzFin.addEventListener('dragover', e => { e.preventDefault(); dzFin.classList.add('over'); });
+  dzFin.addEventListener('dragleave', () => dzFin.classList.remove('over'));
+  dzFin.addEventListener('drop', e => {
+    e.preventDefault(); dzFin.classList.remove('over');
+    addFinFiles(e.dataTransfer.files);
+  });
+  fiFin.addEventListener('change', () => { addFinFiles(fiFin.files); fiFin.value = ''; });
+  function addFinFiles(flist) {
+    finModeFiles.length = 0;
+    Array.from(flist || []).forEach(f => finModeFiles.push(f));
+    $('assiny-chipsFin').innerHTML = finModeFiles.map(f => `<span class="chip">📄 ${escHtml(f.name)}</span>`).join('');
+    $('assiny-btnConvertFin').disabled = !finModeFiles.length;
+  }
+
+  /* ---------- OPTION PREVIEW ---------- */
+  const optTid = $('assiny-optTid');
+  function renderOptPreview() {
+    const taxa = optTid.checked
+      ? 'English Every Day - 7dad7fb8-efba-43d6-8ee3-cfa3bb37dc21'
+      : 'English Every Day';
+    $('assiny-optPreview').innerHTML =
+      'Venda: <code>English Every Day</code><br>Taxa: <code>' + taxa + '</code>';
+  }
+  optTid.addEventListener('change', renderOptPreview);
+  renderOptPreview();
+
+  /* ---------- LOG ---------- */
+  function log(msg, cls = 'info') {
+    const el = $('assiny-logBody');
+    const d = document.createElement('div');
+    d.className = 'log-' + cls;
+    d.textContent = msg;
+    el.appendChild(d);
+    el.scrollTop = el.scrollHeight;
+  }
+
+  /* ---------- CONVERT PIPELINE ---------- */
+  async function runConversion(fileList) {
+    $('assiny-logSection').classList.remove('hidden');
+    $('assiny-resultSection').classList.add('hidden');
+    $('assiny-logBody').innerHTML = '';
+    $('assiny-logDot').className = 'log-dot';
+    $('assiny-logStatus').textContent = 'Processando...';
+    $('assiny-btnConvert').disabled = true;
+    $('assiny-btnConvertFin').disabled = true;
+
+    niboWb = null; niboRows = []; concWb = null; concRows = []; concDetail = [];
+    concHasTaxaCol = false; concConfirmed = false; vendasConfirmadas = false; clientes = []; niboDateTag = '';
+
+    let vendasRows = [], finItems = [];
+    let sawVendas = false, sawFin = false;
+
+    for (const file of fileList) {
+      log(`📂 Lendo: ${file.name}`);
+      try {
+        const rows = await readFile(file);
+        if (!rows.length) { log(`  ⚠ Sem dados`, 'warn'); continue; }
+        const headers = Object.keys(rows[0]);
+        const type = detectType(headers);
+        if (type === 'vendas') {
+          sawVendas = true;
+          log(`  ✓ VENDAS — ${rows.length} linha(s)`, 'ok');
+          vendasRows = vendasRows.concat(rows);
+        } else if (type === 'financeiro') {
+          sawFin = true;
+          const cmap = finMap(headers);
+          log(`  ✓ FINANCEIRO — ${rows.length} linha(s)`, 'ok');
+          rows.forEach(r => finItems.push({ row: r, cmap, sortKey: sortKeyFin(r[cmap.data]) }));
+        } else {
+          log(`  ⚠ Tipo não reconhecido — ignorado`, 'warn');
+        }
+      } catch (err) {
+        log(`  ✗ Erro: ${err.message}`, 'err');
+      }
+    }
+
+    if (!sawVendas && !sawFin) {
+      log('Nenhum arquivo Vendas ou Financeiro reconhecido.', 'err');
+      $('assiny-logDot').className = 'log-dot err';
+      $('assiny-logStatus').textContent = 'Erro';
+      $('assiny-btnConvert').disabled = files.length === 0;
+      $('assiny-btnConvertFin').disabled = finModeFiles.length === 0;
+      return;
+    }
+
+    if (sawVendas) buildNibo(vendasRows);
+    if (sawFin) buildConc(finItems);
+
+    log('\n✅ Concluído.', 'ok');
+    $('assiny-logDot').className = 'log-dot done';
+    $('assiny-logStatus').textContent = 'Concluído';
+    $('assiny-btnConvert').disabled = files.length === 0;
+    $('assiny-btnConvertFin').disabled = finModeFiles.length === 0;
+    renderResult({ nibo: sawVendas, conc: sawFin, cli: sawVendas });
+    $('assiny-resultSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  $('assiny-btnConvert').addEventListener('click', () => runConversion(files));
+  $('assiny-btnConvertFin').addEventListener('click', () => runConversion(finModeFiles));
+
+  /* ---------- BUILD NIBO + CLIENTES ---------- */
+  function get(row, names) {
+    for (const n of names) { if (row[n] !== undefined && row[n] !== '') return row[n]; }
+    const keys = Object.keys(row);
+    for (const n of names) { const k = keys.find(x => norm(x) === norm(n)); if (k && row[k] !== '') return row[k]; }
+    return '';
+  }
+
+  function buildNibo(rows) {
+    log(`\n🔄 Modelo Nibo: processando ${rows.length} venda(s)...`);
+    let paid = 0, ignoradas = 0;
+    const dateCount = {};
+    const cliMap = {};
+
+    rows.forEach(r => {
+      const status = norm(get(r, ['Status']));
+      if (status !== 'paid') { ignoradas++; return; }
+      paid++;
+
+      const tid = String(get(r, ['TransactionId']) || '').trim();
+      const produto = String(get(r, ['NomeDoProduto']) || '').trim();
+      const cliente = String(get(r, ['NomeCompletoDoCliente']) || '').trim();
+      const valor = num(get(r, ['Valor'])) / 100;
+      const taxa = num(get(r, ['Taxa'])) / 100;
+      const criado = get(r, ['CriadoEm']);
+      const pgto = norm(get(r, ['TipoDePagamento']));
+
+      const oc = ymd(criado);
+      const comp = oc ? fmtBR(oc) : '';
+      if (oc) {
+        const k = String(oc.d).padStart(2, '0') + String(oc.mo).padStart(2, '0') + oc.y;
+        dateCount[k] = (dateCount[k] || 0) + 1;
+      }
+
+      const offset = (pgto === 'credit') ? 2 : 1;
+      const venc = addDaysBR(criado, offset);
+      const descEntrada = produto;
+      const descTaxa = optTid.checked ? `${produto} - ${tid}` : produto;
+
+      niboRows.push({
+        Tipo: 'Lançamento', Contato: cliente, Descricao: descEntrada, Categoria: 'Receita com produtos',
+        Valor: valor, Venc: venc, Prev: venc, Comp: comp, Centro: 'Infoprodutos', Fav: 'Não',
+        TipoContato: 'Cliente', Ref: 'Assiny', Conta: '', DataPag: '', Anotacao: tid, neg: false
+      });
+      niboRows.push({
+        Tipo: 'Lançamento', Contato: ASSINY_FORNECEDOR, Descricao: descTaxa, Categoria: 'Taxa plataforma',
+        Valor: -taxa, Venc: venc, Prev: venc, Comp: comp, Centro: 'Infoprodutos', Fav: 'Não',
+        TipoContato: 'Fornecedor', Ref: 'Assiny', Conta: '', DataPag: '', Anotacao: tid, neg: true
+      });
+
+      const doc = String(get(r, ['DocumentoDoCliente']) || '').trim();
+      const email = String(get(r, ['EmailDoCliente']) || '').trim();
+      const key = doc || email || cliente;
+      if (key && !cliMap[key]) {
+        const partes = [
+          get(r, ['Rua']), get(r, ['Numero']), get(r, ['Bairro']),
+          get(r, ['Complemento']), get(r, ['Cidade']), get(r, ['Estado']), get(r, ['Cep'])
+        ].map(x => String(x || '').trim()).filter(Boolean);
+        const celular = String(get(r, ['TelefoneDoCliente']) || '').trim().replace(/^\+/, '');
+        cliMap[key] = { nome: cliente, email, telefone: '', endereco: partes.join(', '), doc, celular };
+      }
+    });
+
+    clientes = Object.values(cliMap);
+
+    let best = '', bestN = -1;
+    for (const [k, n] of Object.entries(dateCount)) { if (n > bestN) { bestN = n; best = k; } }
+    niboDateTag = best || (() => {
+      const d = new Date();
+      return String(d.getDate()).padStart(2, '0') + String(d.getMonth() + 1).padStart(2, '0') + d.getFullYear();
+    })();
+
+    log(`  ✓ ${paid} venda(s) paga(s) → ${niboRows.length} linha(s) de lançamento`, 'ok');
+    if (ignoradas) log(`  ℹ ${ignoradas} linha(s) ignorada(s) (status ≠ paid)`, 'warn');
+    log(`  ✓ ${clientes.length} cliente(s) distinto(s)`, 'ok');
+
+    const header = [
+      'Tipo de transação','Nome do contato','Descrição','Categoria','Valor',
+      'Vencimento','Previsto para','Competência','Centro de custo','Favorito',
+      'Tipo de contato','Referência','Conta','Data pag/rec/transferência','Anotação'
+    ];
+    const aoa = [header];
+    niboRows.forEach(r => aoa.push([
+      r.Tipo, r.Contato, r.Descricao, r.Categoria, r.Valor, r.Venc, r.Prev, r.Comp,
+      r.Centro, r.Fav, r.TipoContato, r.Ref, r.Conta, r.DataPag, r.Anotacao
+    ]));
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [
+      {wch:14},{wch:42},{wch:34},{wch:18},{wch:11},{wch:12},{wch:12},{wch:12},
+      {wch:18},{wch:9},{wch:13},{wch:10},{wch:8},{wch:14},{wch:38}
+    ];
+    ws['!freeze'] = { xSplit: 0, ySplit: 1, topLeftCell: 'A2', activePane: 'bottomLeft', state: 'frozen' };
+    for (let i = 0; i < niboRows.length; i++) {
+      const ref = 'E' + (i + 2);
+      if (ws[ref]) ws[ref].z = '#,##0.00';
+    }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Lançamentos Nibo');
+    niboWb = wb;
+  }
+
+  /* ---------- BUILD CONCILIAÇÃO ---------- */
+  function buildConc(items) {
+    log(`\n🔄 Conciliação: processando ${items.length} linha(s)...`);
+    items.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+    concDetail = [];
+    vendasConfirmadas = false;
+
+    const temColuna = !!(items[0] && items[0].cmap && items[0].cmap.taxa);
+    const entradas = items.filter(({ row, cmap }) => norm(row[cmap.mov]) === 'entrada');
+    const todasPreenchidas = temColuna && entradas.length > 0 &&
+      entradas.every(({ row, cmap }) => String(row[cmap.taxa] || '').trim() !== '');
+    concHasTaxaCol = temColuna && todasPreenchidas;
+    concConfirmed = false;
+    let nSaidas = 0;
+
+    items.forEach(({ row, cmap }) => {
+      const id = String(row[cmap.id] || '').trim();
+      const nome = String(row[cmap.nome] || '').trim();
+      const mov = norm(row[cmap.mov]);
+      const valor = num(row[cmap.valor]) / 100;
+      const liquido = num(row[cmap.liquido]) / 100;
+      const desc = num(row[cmap.desc]) / 100;
+
+      let taxaMag, taxaCalc;
+      if (concHasTaxaCol) {
+        taxaMag = Math.abs(num(row[cmap.taxa]) / 100);
+        taxaCalc = false;
+      } else {
+        taxaMag = Math.max(0, valor - liquido);
+        taxaCalc = true;
+      }
+
+      concDetail.push({
+        cliente: nome,
+        produto: String(row[cmap.produto] || '').trim(),
+        idTrans: id,
+        idMov: String(row[cmap.idMov] || '').trim(),
+        dataMov: parseDateFin(row[cmap.data]),
+        dataCompra: parseDateFin(row[cmap.compra]),
+        dataCancel: parseDateFin(row[cmap.cancel]),
+        forma: String(row[cmap.forma] || '').trim(),
+        mov: String(row[cmap.mov] || '').trim(),
+        motivo: String(row[cmap.motivo] || '').trim(),
+        valor,
+        taxa: taxaMag,
+        taxaCalc,
+        taxaConfirmed: concHasTaxaCol,
+        liquido,
+        desc
+      });
+      if (mov === 'saida') nSaidas++;
+    });
+
+    log(`  ✓ ${concDetail.length} registro(s) detalhado(s)`, 'ok');
+    if (concHasTaxaCol) log(`  ✓ Coluna de taxa encontrada — usando a taxa do arquivo.`, 'ok');
+    else log(`  ⚠ Sem coluna de taxa — calculando taxa = Valor − Líquido. Revise e confirme antes de baixar.`, 'warn');
+    if (nSaidas) log(`  ℹ ${nSaidas} saída(s) no arquivo (reembolso/cancelamento).`, 'warn');
+
+    buildConcOutputs();
+    const nI = (concRows._stats && concRows._stats.nI) || 0;
+    if (nI) log(`  ℹ ${nI} movimentação(ões) do financeiro não geraram linha de conciliação.`, 'warn');
+  }
+
+  function buildConcOutputs() {
+    concRows = [];
+    let nV = 0, nT = 0, nR = 0, nC = 0, nI = 0;
+    concDetail.forEach(d => {
+      const mov = norm(d.mov), motivo = norm(d.motivo);
+      const idnome = `${d.idTrans} ${d.cliente}`.trim();
+      if (mov === 'entrada') {
+        concRows.push({ Data: d.dataMov, Descricao: `Venda ${idnome}`.trim(), Valor: d.valor, neg: false });
+        concRows.push({ Data: d.dataMov, Descricao: `Tarifa ${idnome}`.trim(), Valor: -Math.abs(d.taxa), neg: true });
+        nV++; nT++;
+      } else if (mov === 'saida') {
+        if (motivo.includes('refund')) {
+          concRows.push({ Data: d.dataMov, Descricao: `Reembolso ${idnome}`.trim(), Valor: -Math.abs(d.desc), neg: true });
+          nR++;
+        } else if (motivo.includes('tarifa de cancelamento')) {
+          concRows.push({ Data: d.dataMov, Descricao: `Tarifa de Cancelamento de Transações ${d.idTrans}`, Valor: -Math.abs(d.taxa), neg: true });
+          nC++;
+        } else { nI++; }
+      } else { nI++; }
+    });
+    concRows._stats = { nV, nT, nR, nC, nI };
+
+    const aoa = [['Data', 'Descrição', 'Valor']];
+    concRows.forEach(r => aoa.push([r.Data, r.Descricao, r.Valor]));
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = [{ wch: 14 }, { wch: 54 }, { wch: 16 }];
+    ws['!freeze'] = { xSplit: 0, ySplit: 1, topLeftCell: 'A2', activePane: 'bottomLeft', state: 'frozen' };
+    for (let i = 0; i < concRows.length; i++) {
+      const ref = 'C' + (i + 2);
+      if (ws[ref]) ws[ref].z = '#,##0.00';
+    }
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Conciliação');
+    concWb = wb;
+  }
+
+  function concRowToNiboTSV(d) {
+    const comp = d.dataCompra || d.dataMov;
+    const venc = d.dataMov;
+    const taxaNeg = -Math.abs(d.taxa);
+    const entrada = ['Lançamento', d.cliente, d.produto, 'Receita com produtos', decComma(d.valor), venc, venc, comp, 'Infoprodutos', 'Não', 'Cliente', 'Assiny', '', '', d.idTrans];
+    const taxa = ['Lançamento', ASSINY_FORNECEDOR, (optTid.checked ? `${d.produto} - ${d.idTrans}` : d.produto), 'Taxa plataforma', decComma(taxaNeg), venc, venc, comp, 'Infoprodutos', 'Não', 'Fornecedor', 'Assiny', '', '', d.idTrans];
+    return entrada.join('\t') + '\n' + taxa.join('\t');
+  }
+
+  /* ---------- RENDER RESULT ---------- */
+  function renderResult(show) {
+    const tabsEl = $('assiny-tabs');
+    tabsEl.innerHTML = '';
+    const defs = [];
+    if (show.nibo) defs.push({ id: 'nibo', label: 'Modelo Nibo', cnt: niboRows.length });
+    if (show.conc) defs.push({ id: 'conc', label: 'Conciliação', cnt: concRows.length });
+    if (show.cli) defs.push({ id: 'cli', label: 'Lançar Clientes', cnt: clientes.length });
+
+    defs.forEach((d, i) => {
+      const t = document.createElement('button');
+      t.type = 'button';
+      t.className = 'vc-btn' + (i === 0 ? ' active' : '');
+      t.innerHTML = `<span>${d.label}</span><span class="pill-count">${d.cnt}</span>`;
+      t.onclick = () => {
+        tabsEl.querySelectorAll('.vc-btn').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('#assiny-resultSection .pane').forEach(x => x.classList.remove('active'));
+        t.classList.add('active');
+        $('assiny-pane-' + d.id).classList.add('active');
+      };
+      tabsEl.appendChild(t);
+      $('assiny-pane-' + d.id).classList.toggle('active', i === 0);
+    });
+
+    ['nibo', 'conc', 'cli'].forEach(id => {
+      if (!defs.find(d => d.id === id)) $('assiny-pane-' + id).classList.remove('active');
+    });
+
+    if (show.nibo) renderNibo();
+    if (show.conc) renderConcAll();
+    if (show.cli) renderCli();
+    $('assiny-resultSection').classList.remove('hidden');
+  }
+
+  function renderNibo() {
+    const vendas = niboRows.length / 2;
+    const stats = [
+      { n: vendas, l: 'Vendas', cls: 'cyan' },
+      { n: vendas, l: 'Tarifas', cls: '' },
+      { n: niboRows.length, l: 'Total linhas', cls: 'lime' },
+      { n: clientes.length, l: 'Clientes', cls: '' }
+    ];
+    $('assiny-niboStats').innerHTML = stats.map(s => `
+      <div class="exec-stat">
+        <div class="exec-stat-val ${s.cls}">${s.n}</div>
+        <div class="exec-stat-lbl">${s.l}</div>
+      </div>`).join('');
+    $('assiny-niboCount').textContent = `${niboRows.length} linha(s) · arquivo: nibo_lancamentos_assiny_${niboDateTag}.xlsx`;
+
+    const tb = $('assiny-niboBody');
+    tb.innerHTML = '';
+    niboRows.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.className = r.neg ? 'row-taxa' : 'row-entrada';
+      const pill = r.neg ? '<span class="pill-tag pill-tax">Taxa</span>' : '<span class="pill-tag pill-ent">Entrada</span>';
+      tr.innerHTML = `<td>${pill}</td><td>${escHtml(r.Contato)}</td><td>${escHtml(r.Descricao)}</td><td>${escHtml(r.Categoria)}</td>` +
+        `<td class="${r.neg ? 'val-neg' : 'val-pos'}">${r.neg ? '-' : ''}R$ ${brMoney(r.Valor)}</td>` +
+        `<td class="mono">${escHtml(r.Venc)}</td><td class="mono">${escHtml(r.Prev)}</td><td class="mono">${escHtml(r.Comp)}</td><td>${escHtml(r.Centro)}</td>` +
+        `<td>${escHtml(r.TipoContato)}</td><td>${escHtml(r.Ref)}</td><td class="mono" style="font-size:0.70rem;">${escHtml(r.Anotacao)}</td>`;
+      tb.appendChild(tr);
+    });
+  }
+
+  function renderConcAll() {
+    renderConcStats();
+    renderVendas();
+    renderConcDetalhe();
+    renderConcSimple();
+    updateConcGating();
+    updateVendasGating();
+  }
+
+  function renderConcStats() {
+    const s = concRows._stats || {};
+    const nVendas = concDetail.filter(d => norm(d.mov) === 'entrada').length;
+    const stats = [
+      { n: nVendas, l: 'Vendas', cls: 'cyan' },
+      { n: s.nT || 0, l: 'Tarifas', cls: '' },
+      { n: s.nR || 0, l: 'Reembolsos', cls: '' },
+      { n: s.nC || 0, l: 'Cancelamentos', cls: '' },
+      { n: concRows.length, l: 'Linhas conc.', cls: 'lime' }
+    ];
+    $('assiny-concStats').innerHTML = stats.map(x => `
+      <div class="exec-stat">
+        <div class="exec-stat-val ${x.cls}">${x.n}</div>
+        <div class="exec-stat-lbl">${x.l}</div>
+      </div>`).join('');
+    $('assiny-subCntVendas').textContent = nVendas;
+    $('assiny-subCntDetalhe').textContent = concDetail.length;
+    $('assiny-subCntSimples').textContent = concRows.length;
+  }
+
+  function renderVendas() {
+    const tb = $('assiny-vendasBody');
+    tb.innerHTML = '';
+    const vendas = concDetail.filter(d => norm(d.mov) === 'entrada');
+    $('assiny-vendasCount').textContent = `${vendas.length} venda(s) para revisar`;
+
+    vendas.forEach(d => {
+      const diff = diffDiasBR(d.dataCompra, d.dataMov);
+      let diffHtml, rowClass = '';
+      if (diff === null) diffHtml = '<span class="pill-tag pill-muted">—</span>';
+      else if (diff > 7) { diffHtml = `<span class="pill-tag pill-warn">⚠ ${diff} dias</span>`; rowClass = 'row-alerta'; }
+      else diffHtml = `<span class="pill-tag pill-ent">${diff} dia(s)</span>`;
+
+      const tr = document.createElement('tr');
+      tr.className = rowClass;
+      tr.innerHTML =
+        `<td class="copyable" data-copy="${escAttr(d.cliente)}" title="Clique para copiar">${escHtml(d.cliente || '—')}</td>` +
+        `<td title="${escAttr(d.produto)}">${escHtml(d.produto || '—')}</td>` +
+        `<td class="copyable mono" style="font-size:0.70rem;" data-copy="${escAttr(d.idTrans)}" title="Clique para copiar ID">${escHtml(d.idTrans || '—')}</td>` +
+        `<td class="mono">${escHtml(d.dataCompra || '—')}</td>` +
+        `<td class="mono">${escHtml(d.dataMov || '—')}</td>` +
+        `<td>${diffHtml}</td>` +
+        `<td class="val-pos">R$ ${brMoney(d.valor)}</td>` +
+        `<td class="val-neg">-R$ ${brMoney(d.taxa)}</td>` +
+        `<td><button type="button" class="vc-btn vc-btn-xs vc-btn-danger btn-del" data-id="${escAttr(d.idTrans)}">🗑</button></td>`;
+      tb.appendChild(tr);
+    });
+
+    bindCellCopy(tb);
+    tb.querySelectorAll('.btn-del').forEach(btn => {
+      btn.onclick = () => {
+        if (!btn.classList.contains('armed')) {
+          btn.classList.add('armed');
+          btn.textContent = 'Confirmar';
+          btn._revertTimer = setTimeout(() => { btn.classList.remove('armed'); btn.textContent = '🗑'; }, 3000);
+          return;
+        }
+        clearTimeout(btn._revertTimer);
+        const idx = concDetail.findIndex(d => d.idTrans === btn.dataset.id && norm(d.mov) === 'entrada');
+        if (idx > -1) concDetail.splice(idx, 1);
+        buildConcOutputs();
+        renderConcAll();
+      };
+    });
+  }
+
+  function updateVendasGating() {
+    const btn = $('assiny-btnConfirmVendas');
+    const status = $('assiny-vendasConfirmStatus');
+    const detBtn = $('assiny-subtabBtn-detalhe');
+    const simBtn = $('assiny-subtabBtn-simples');
+    detBtn.disabled = !vendasConfirmadas;
+    simBtn.disabled = !vendasConfirmadas;
+    if (vendasConfirmadas) {
+      btn.textContent = '✓ Revisão confirmada';
+      btn.className = 'vc-btn vc-btn-success';
+      status.innerHTML = '<span style="color:var(--green)">Revisão confirmada — Detalhe/Taxas e Conciliação liberados.</span>';
+    } else {
+      btn.textContent = '✓ Confirmar revisão e liberar conciliação';
+      btn.className = 'vc-btn vc-btn-primary';
+      status.textContent = 'Revise as vendas acima antes de continuar.';
+    }
+  }
+
+  $('assiny-btnConfirmVendas').addEventListener('click', () => {
+    vendasConfirmadas = true;
+    updateVendasGating();
+    switchConcSubtab('detalhe');
+  });
+
+  function switchConcSubtab(name) {
+    const btn = $('assiny-subtabBtn-' + name);
+    if (btn && btn.disabled) return;
+    document.querySelectorAll('#assiny-concSubtabs .vc-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#assiny-pane-conc .subpane').forEach(p => p.classList.remove('active'));
+    if (btn) btn.classList.add('active');
+    const pane = $('assiny-sub-' + name);
+    if (pane) pane.classList.add('active');
+  }
+  document.querySelectorAll('#assiny-concSubtabs .vc-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchConcSubtab(btn.dataset.sub));
+  });
+
+  function renderConcDetalhe() {
+    const dt = $('assiny-concDetBody');
+    dt.innerHTML = '';
+    concDetail.forEach((d, i) => {
+      const tr = document.createElement('tr');
+      const cancelCell = d.dataCancel ? `<span class="val-neg">${escHtml(d.dataCancel)}</span>` : '—';
+      const taxaCell = concHasTaxaCol
+        ? `<span class="val-neg">-R$ ${brMoney(d.taxa)}</span>`
+        : `<div style="display:flex;align-items:center;gap:5px;"><span class="taxa-edit">-R$ <input type="text" class="taxa-input" data-i="${i}" value="${brMoney(d.taxa)}"></span>${d.taxaCalc ? '<span class="badge-calc" title="Calculada: Valor − Líquido">calc</span>' : ''}</div>`;
+      const confirmCell = concHasTaxaCol
+        ? `<button type="button" class="vc-btn vc-btn-xs vc-btn-success" disabled>✓</button>`
+        : `<button type="button" class="vc-btn vc-btn-xs ${d.taxaConfirmed ? 'vc-btn-success' : 'vc-btn-amber'} btn-confirm-row" data-i="${i}" ${d.taxaConfirmed ? 'disabled' : ''}>${d.taxaConfirmed ? '✓ Confirmado' : 'Confirmar'}</button>`;
+
+      tr.innerHTML =
+        `<td><button type="button" class="vc-btn vc-btn-xs btn-rowcopy" data-i="${i}" ${d.taxaConfirmed ? '' : 'disabled'}>📋 Nibo</button></td>` +
+        `<td class="copyable" data-copy-type="cliente" data-i="${i}" title="Clique para copiar">${escHtml(d.cliente || '—')}</td>` +
+        `<td class="copyable mono" style="font-size:0.70rem;" data-copy-type="id" data-i="${i}" title="Clique para copiar ID">${escHtml(d.idTrans || '—')}</td>` +
+        `<td>${taxaCell}</td>` +
+        `<td>${confirmCell}</td>` +
+        `<td title="${escAttr(d.produto)}">${escHtml(d.produto || '—')}</td>` +
+        `<td class="mono">${escHtml(d.dataMov || '—')}</td><td class="mono">${escHtml(d.dataCompra || '—')}</td><td>${cancelCell}</td>` +
+        `<td>${escHtml(d.forma || '—')}</td>` +
+        `<td class="val-pos">R$ ${brMoney(d.valor)}</td>` +
+        `<td class="mono">R$ ${brMoney(d.liquido)}</td>` +
+        `<td class="mono">${d.desc ? ('R$ ' + brMoney(d.desc)) : '—'}</td>` +
+        `<td>${escHtml(d.mov || '—')}</td>`;
+      dt.appendChild(tr);
+    });
+
+    dt.querySelectorAll('.btn-confirm-row:not([disabled])').forEach(btn => {
+      btn.onclick = () => {
+        const i = +btn.dataset.i;
+        const inp = dt.querySelector(`.taxa-input[data-i="${i}"]`);
+        if (inp) concDetail[i].taxa = Math.abs(num(inp.value));
+        concDetail[i].taxaConfirmed = true;
+        buildConcOutputs();
+        btn.textContent = '✓ Confirmado';
+        btn.className = 'vc-btn vc-btn-xs vc-btn-success btn-confirm-row';
+        btn.disabled = true;
+        const copyBtn = dt.querySelector(`.btn-rowcopy[data-i="${i}"]`);
+        if (copyBtn) copyBtn.disabled = false;
+        updateConcGating();
+        renderConcStats();
+        renderConcSimple();
+        if (concDetail.length && concDetail.every(x => x.taxaConfirmed) && vendasConfirmadas) {
+          switchConcSubtab('simples');
+        }
+      };
+    });
+
+    dt.querySelectorAll('.taxa-input').forEach(inp => {
+      inp.addEventListener('input', () => {
+        const i = +inp.dataset.i;
+        concDetail[i].taxa = Math.abs(num(inp.value));
+        concDetail[i].taxaCalc = false;
+        concDetail[i].taxaConfirmed = false;
+        const row = inp.closest('tr');
+        const confirmBtn = row?.querySelector('.btn-confirm-row');
+        const copyBtn = row?.querySelector('.btn-rowcopy');
+        if (confirmBtn) {
+          confirmBtn.disabled = false;
+          confirmBtn.textContent = 'Confirmar';
+          confirmBtn.className = 'vc-btn vc-btn-xs vc-btn-amber btn-confirm-row';
+        }
+        if (copyBtn) copyBtn.disabled = true;
+        buildConcOutputs();
+        renderConcSimple();
+        updateConcGating();
+      });
+    });
+
+    bindRowCopy(dt);
+    bindCellCopy(dt);
+    updateConcGating();
+  }
+
+  function renderConcSimple() {
+    const tb = $('assiny-concBody');
+    tb.innerHTML = '';
+    concRows.forEach(r => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="mono">${escHtml(r.Data)}</td><td>${escHtml(r.Descricao)}</td><td class="${r.neg ? 'val-neg' : 'val-pos'}">${r.neg ? '-' : ''}R$ ${brMoney(r.Valor)}</td>`;
+      tb.appendChild(tr);
+    });
+    $('assiny-concCount').textContent = `${concRows.length} linha(s) convertida(s)`;
+  }
+
+  function updateConcGating() {
+    concConfirmed = concHasTaxaCol || (concDetail.length > 0 && concDetail.every(d => d.taxaConfirmed));
+    document.querySelectorAll('#assiny-concDetBody .btn-rowcopy').forEach(b => {
+      const i = +b.dataset.i;
+      b.disabled = !concDetail[i]?.taxaConfirmed;
+    });
+    const dl = $('assiny-btnDlConc'), cp = $('assiny-btnCopyConc');
+    if (dl) dl.disabled = !concConfirmed;
+    if (cp) cp.disabled = !concConfirmed;
+
+    const pending = concDetail.filter(d => !d.taxaConfirmed).length;
+    $('assiny-concDetCount').innerHTML = concHasTaxaCol
+      ? `${concDetail.length} venda(s) — taxa lida do arquivo.`
+      : `${concDetail.length} venda(s) — ${pending ? `<b style="color:var(--amber)">${pending} taxa(s) pendente(s) de confirmação</b>.` : '<b style="color:var(--green)">Todas as taxas confirmadas.</b>'}`;
+  }
+
+  function renderCli() {
+    $('assiny-cliCount').textContent = `${clientes.length} cliente(s)`;
+    const grid = $('assiny-cliGrid');
+    grid.innerHTML = '';
+    clientes.forEach(c => {
+      const fields = [
+        { k: 'Nome', v: c.nome },
+        { k: 'Email', v: c.email },
+        { k: 'Telefone', v: c.telefone },
+        { k: 'Celular', v: c.celular },
+        { k: 'CPF/CNPJ', v: c.doc },
+        { k: 'Endereço', v: c.endereco }
+      ];
+      const card = document.createElement('div');
+      card.className = 'cli-card';
+      let html = `<div class="cli-name">${escHtml(c.nome || '(sem nome)')}</div>`;
+      fields.forEach(f => {
+        const empty = !f.v;
+        html += `<div class="cli-field"><span class="k">${f.k}</span><span class="v${empty ? ' empty' : ''}">${empty ? '—' : escHtml(f.v)}</span></div>`;
+      });
+      card.innerHTML = html;
+      grid.appendChild(card);
+    });
+  }
+
+  /* ---------- COPY & DOWNLOAD ---------- */
+  async function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+    }
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.focus(); ta.select();
+      const ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+  function copyOrPrompt(text, msg) {
+    return copyText(text).then(ok => {
+      if (!ok) window.prompt(msg || 'Não consegui copiar automaticamente. Copie o valor abaixo (Ctrl+C):', text);
+      return ok;
+    });
+  }
+  function flash(btn, msg) {
+    const o = btn.textContent;
+    btn.textContent = msg;
+    setTimeout(() => btn.textContent = o, 1800);
+  }
+  function bindCellCopy(dt) {
+    dt.querySelectorAll('.copyable[data-copy]').forEach(cell => {
+      cell.addEventListener('click', async () => {
+        const value = cell.dataset.copy;
+        if (!value) return;
+        const ok = await copyOrPrompt(value);
+        if (ok) {
+          cell.classList.add('copied');
+          const orig = cell.dataset.originalText || cell.textContent;
+          cell.dataset.originalText = orig;
+          cell.textContent = '✓ Copiado';
+          setTimeout(() => { cell.textContent = orig; cell.classList.remove('copied'); }, 1200);
+        }
+      });
+    });
+    dt.querySelectorAll('.copyable[data-copy-type]').forEach(cell => {
+      cell.addEventListener('click', async () => {
+        const i = +cell.dataset.i;
+        const value = cell.dataset.copyType === 'id' ? concDetail[i]?.idTrans : concDetail[i]?.cliente;
+        if (!value) return;
+        const ok = await copyOrPrompt(value);
+        if (ok) {
+          cell.classList.add('copied');
+          const orig = cell.dataset.originalText || cell.textContent;
+          cell.dataset.originalText = orig;
+          cell.textContent = '✓ Copiado';
+          setTimeout(() => { cell.textContent = orig; cell.classList.remove('copied'); }, 1200);
+        }
+      });
+    });
+  }
+  function bindRowCopy(dt) {
+    dt.querySelectorAll('.btn-rowcopy').forEach(btn => {
+      btn.onclick = async () => {
+        if (btn.disabled) return;
+        const o = btn.textContent;
+        const ok = await copyOrPrompt(concRowToNiboTSV(concDetail[+btn.dataset.i]));
+        if (ok) {
+          btn.textContent = '✓ Copiado';
+          btn.classList.add('vc-btn-success');
+          setTimeout(() => { btn.textContent = o; btn.classList.remove('vc-btn-success'); }, 1500);
+        }
+      };
+    });
+  }
+
+  $('assiny-btnDlNibo').addEventListener('click', () => {
+    if (niboWb) XLSX.writeFile(niboWb, `nibo_lancamentos_assiny_${niboDateTag}.xlsx`);
+  });
+  $('assiny-btnCopyNibo').addEventListener('click', async e => {
+    if (!niboRows.length) return;
+    const header = [
+      'Tipo de transação','Nome do contato','Descrição','Categoria','Valor',
+      'Vencimento','Previsto para','Competência','Centro de custo','Favorito',
+      'Tipo de contato','Referência','Conta','Data pag/rec/transferência','Anotação'
+    ];
+    const lines = [header.join('\t')];
+    niboRows.forEach(r => lines.push([
+      r.Tipo, r.Contato, r.Descricao, r.Categoria, decComma(r.Valor), r.Venc, r.Prev, r.Comp,
+      r.Centro, r.Fav, r.TipoContato, r.Ref, r.Conta, r.DataPag, r.Anotacao
+    ].join('\t')));
+    const ok = await copyOrPrompt(lines.join('\n'));
+    if (ok) flash(e.currentTarget, '✓ Copiado!');
+  });
+  $('assiny-btnDlConc').addEventListener('click', () => {
+    if (!concConfirmed || !concWb) return;
+    XLSX.writeFile(concWb, `conciliacao_assiny_${niboDateTag || ''}.xlsx`.replace('_.xlsx', '.xlsx'));
+  });
+  $('assiny-btnCopyConc').addEventListener('click', async e => {
+    if (!concConfirmed || !concRows.length) return;
+    const lines = concRows.map(r => {
+      const val = (r.neg ? -Math.abs(r.Valor) : Math.abs(r.Valor)).toFixed(2).replace('.', ',');
+      return `${r.Data}\t${r.Descricao}\t${val}`;
+    });
+    const ok = await copyOrPrompt(lines.join('\n'));
+    if (ok) flash(e.currentTarget, '✓ Copiado!');
+  });
+  $('assiny-btnCopyAllCli').addEventListener('click', async e => {
+    if (!clientes.length) return;
+    const lines = clientes.map(c => [c.nome, c.email, c.telefone, c.endereco, c.doc, c.celular].join('\t'));
+    const ok = await copyOrPrompt(lines.join('\n'));
+    if (ok) flash(e.currentTarget, '✓ Copiado!');
+  });
+  $('assiny-btnTogglePreview').addEventListener('click', e => {
+    const w = $('assiny-niboTblWrap');
+    w.classList.toggle('hidden');
+    e.currentTarget.textContent = w.classList.contains('hidden') ? '👁 Visualização' : '🙈 Ocultar';
+  });
+
+  /* ---------- ASSINY × NIBO (RECONCILIAÇÃO PERSISTIDA) ---------- */
+  let cmpAssinyFile = null, cmpNiboFile = null;
+  let cmpAssinyRows = [], cmpNiboRows = [], cmpAssinyEntries = [], cmpNiboEntries = [];
+  const CMP_KEY = 'assinyNiboConciliacao_v4';
+  const CMP_LEGACY_KEY = 'assinyNiboConciliacao_v3';
+  const CMP_FILES_DB = 'assinyNiboFiles_v1';
+  const CMP_TOL = 0.01;
+  const roundCent = v => Math.round((Number(v) || 0) * 100) / 100;
+  let cmpOpenDays = new Set();
+  let cmpSectionView = {};
+  let cmpNiboSearch = {};
+  let cmpRetentionSearch = {};
+
+  function loadCmpState() {
+    try {
+      const current = JSON.parse(localStorage.getItem(CMP_KEY) || 'null');
+      if (current) return current;
+      return JSON.parse(localStorage.getItem(CMP_LEGACY_KEY) || 'null');
+    } catch (e) { return null; }
+  }
+  function saveCmpState() {
+    try {
+      const relations = {};
+      cmpAssinyEntries.forEach(a => relations[a.uid] = a.niboIds || []);
+      const confirmed = cmpAssinyEntries.filter(a => a.confirmed).map(a => a.uid);
+      const confirmedManual = cmpAssinyEntries.filter(a => a.confirmedManual).map(a => a.uid);
+      const transferredDays = {};
+      buildCmpDays().forEach(d => transferredDays[d.date] = !!d.transferred);
+      const pinned = {};
+      cmpAssinyEntries.forEach(a => { if (a.pinned) pinned[a.uid] = 'assiny'; });
+      cmpNiboEntries.forEach(n => { if (n.pinned) pinned[n.uid] = 'nibo'; });
+      const differences = cmpAssinyEntries.filter(a => a.confirmed && Math.abs(a.difference || 0) > 0).map(a => ({
+        key: a.uid, date: a.data, assiny: a.compareAmount, niboNet: a.niboNet, difference: a.difference,
+        source: a.difference > 0 ? 'Nibo' : 'Assiny', niboIds: a.niboIds || [], savedAt: new Date().toISOString()
+      }));
+      const state = {
+        balanceDate: $('assiny-cmpBalanceDate').value,
+        balanceValue: $('assiny-cmpBalanceValue').value,
+        relations, confirmed, confirmedManual, transferredDays, differences, pinned,
+        retentionLinks: Object.fromEntries(cmpAssinyEntries.filter(a => a.retentionLinkedIds?.length).map(a => [a.uid, a.retentionLinkedIds])),
+        attention: Object.fromEntries(cmpAssinyEntries.filter(a => a.attention).map(a => [a.uid, a.attention])),
+        knownAssiny: cmpAssinyEntries.map(a => a.uid),
+        knownNibo: cmpNiboEntries.map(n => n.uid),
+        version: 4
+      };
+      localStorage.setItem(CMP_KEY, JSON.stringify(state));
+    } catch (e) { console.warn('Não foi possível salvar a conciliação.', e); }
+  }
+  function cmpHash(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return (h >>> 0).toString(16);
+  }
+  function cmpIndexedDb() {
+    return new Promise((resolve, reject) => {
+      if (!window.indexedDB) return reject(new Error('indexedDB indisponível'));
+      const req = indexedDB.open(CMP_FILES_DB, 1);
+      req.onupgradeneeded = () => {
+        if (!req.result.objectStoreNames.contains('files')) req.result.createObjectStore('files');
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error('indexedDB indisponível'));
+    });
+  }
+  async function persistCmpFile(slot, file) {
+    try {
+      const db = await cmpIndexedDb();
+      const buffer = await file.arrayBuffer();
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readwrite');
+        tx.objectStore('files').put({ name: file.name, type: file.type, lastModified: file.lastModified, buffer }, slot);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    } catch (e) { console.warn('Não foi possível persistir o arquivo', slot, e); }
+  }
+  async function restoreCmpFile(slot) {
+    try {
+      const db = await cmpIndexedDb();
+      const rec = await new Promise((resolve, reject) => {
+        const tx = db.transaction('files', 'readonly');
+        const r = tx.objectStore('files').get(slot);
+        r.onsuccess = () => resolve(r.result);
+        r.onerror = () => reject(r.error);
+      });
+      db.close();
+      if (!rec?.buffer) return null;
+      return new File([rec.buffer], rec.name, { type: rec.type || 'application/octet-stream', lastModified: rec.lastModified || Date.now() });
+    } catch (e) { return null; }
+  }
+  function showCmpStoredChip(chipsId, file) {
+    const box = $(chipsId);
+    if (box && file) box.innerHTML = `<span class="chip">💾 ${escHtml(file.name)} <span style="color:var(--green);font-weight:700;">salvo neste navegador</span></span>`;
+  }
+  function cmpStableAssinyUid(r, idx, countMap) {
+    const movId = String(getCol(r, ['ID da movimentação', 'ID da movimentacao'])).trim();
+    const base = movId ? `mov:${movId}` : [
+      getCol(r, ['ID da transação', 'ID da transacao']),
+      getCol(r, ['Data da movimentação', 'Data da movimentacao']),
+      getCol(r, ['Movimentação', 'Movimentacao']),
+      getCol(r, ['Motivo']),
+      getCol(r, ['Valor creditado (centavos)', 'Valor creditado']),
+      getCol(r, ['Valor descontado (centavos)', 'Valor descontado'])
+    ].join('|');
+    const key = cmpHash(norm(base));
+    const c = (countMap[key] || 0) + 1;
+    countMap[key] = c;
+    return `a:${key}:${c}`;
+  }
+  function cmpStableNiboUid(base, countMap) {
+    const key = cmpHash(norm(base));
+    const c = (countMap[key] || 0) + 1;
+    countMap[key] = c;
+    return `n:${key}:${c}`;
+  }
+  function isoDateOnly(v) {
+    const s = String(v || '').trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+    return parseDateFin(s);
+  }
+  function moneyVal(v) {
+    if (v === undefined || v === null || v === '') return 0;
+    let s = String(v).trim().replace(/\s/g, '');
+    if (s.includes(',') && s.includes('.')) s = s.replace(/\./g, '').replace(',', '.');
+    else if (s.includes(',')) s = s.replace(',', '.');
+    return parseFloat(s.replace(/[^\d.-]/g, '')) || 0;
+  }
+  function getCol(row, candidates) {
+    const keys = Object.keys(row || {});
+    for (const c of candidates) { const k = keys.find(x => norm(x) === norm(c)); if (k !== undefined) return row[k]; }
+    for (const c of candidates) { const k = keys.find(x => norm(x).includes(norm(c))); if (k !== undefined) return row[k]; }
+    return '';
+  }
+  function extractId(s) { const m = String(s || '').match(/[0-9a-f]{8}-[0-9a-f-]{27,}/i); return m ? m[0] : ''; }
+
+  function parseCmpAssiny(rows) {
+    const counts = {};
+    return rows.map((r, idx) => {
+      const mov = norm(getCol(r, ['Movimentação', 'Movimentacao']));
+      const id = String(getCol(r, ['ID da transação', 'ID da transacao'])).trim();
+      const movId = String(getCol(r, ['ID da movimentação', 'ID da movimentacao'])).trim();
+      const data = isoDateOnly(getCol(r, ['Data da movimentação', 'Data da movimentacao']));
+      const purchase = isoDateOnly(getCol(r, ['Data da compra']));
+      const creditedRaw = moneyVal(getCol(r, ['Valor creditado (centavos)', 'Valor creditado'])) / 100;
+      const gross = Math.abs(moneyVal(getCol(r, ['Valor da transação (centavos)', 'Valor da transacao']))) / 100;
+      const net = Math.abs(moneyVal(getCol(r, ['Valor líquido (centavos)', 'Valor liquido']))) / 100;
+      const fee = Math.max(0, gross - net);
+      const discountedRaw = moneyVal(getCol(r, ['Valor descontado (centavos)', 'Valor descontado'])) / 100;
+      const notAnt = Math.abs(moneyVal(getCol(r, ['Valor Não antecipado (centavos)', 'Valor Nao antecipado (centavos)', 'Valor Não antecipado']))) / 100;
+      const cliente = String(getCol(r, ['Nome completo', 'Nome'])).trim();
+      const produto = String(getCol(r, ['Produto'])).trim();
+      const motivo = String(getCol(r, ['Motivo'])).trim();
+      const isRefund = mov === 'saida' && norm(motivo) === 'refunded';
+      const isRetentionRelease = mov === 'entrada' && norm(motivo) === 'retencao liberada';
+      const uid = cmpStableAssinyUid(r, idx, counts);
+      const legacyUid = 'a' + idx;
+      const refundAmount = isRefund ? Math.abs(discountedRaw) : 0;
+      const retentionAmount = isRetentionRelease ? Math.abs(creditedRaw || notAnt) : 0;
+      const compareAmount = isRefund ? refundAmount : (isRetentionRelease ? retentionAmount : net);
+      const cashImpact = isRefund ? -refundAmount : (isRetentionRelease ? retentionAmount : Math.abs(creditedRaw));
+      return {
+        uid, legacyUid, movId, id, data, purchase, mov, credited: Math.abs(creditedRaw), gross, net, fee,
+        discounted: Math.abs(discountedRaw), refundAmount, retentionAmount, refund: isRefund,
+        retentionRelease: isRetentionRelease, hasRetention: !isRefund && !isRetentionRelease && notAnt > 0,
+        compareAmount, cashImpact, notAnt, cliente, produto, motivo,
+        niboIds: [], retentionLinkedIds: [], retentionParentUid: null,
+        confirmed: false, confirmedManual: false, difference: 0, niboNet: 0, receipt: 0, fees: 0, niboRefund: 0,
+        pinned: false, attention: null
+      };
+    }).filter(x => x.mov === 'entrada' || x.refund);
+  }
+
+  function parseCmpNibo(rows) {
+    const out = [], counts = {};
+    rows.forEach((r, idx) => {
+      const desc = String(getCol(r, ['Descrição', 'Descricao'])).trim();
+      const cat = norm(getCol(r, ['Categoria']));
+      const contato = String(getCol(r, ['Contato'])).trim();
+      const date = isoDateOnly(getCol(r, ['Pagamento ou recebimento', 'Data pag/rec/transferência', 'Vencimento', 'Previsto Para']));
+      const recebido = Math.abs(moneyVal(getCol(r, ['Valor recebido'])));
+      const pago = Math.abs(moneyVal(getCol(r, ['Valor pago'])));
+      const categoria = Math.abs(moneyVal(getCol(r, ['Valor da Categoria'])));
+      const receber = Math.abs(moneyVal(getCol(r, ['Valor a receber'])));
+      const pagar = Math.abs(moneyVal(getCol(r, ['Valor a pagar'])));
+      const id = String(getCol(r, ['Anotação', 'TransactionId', 'ID da transação', 'ID da transacao'])).trim() || extractId(desc);
+      const isFee = cat.includes('taxa plataforma') || norm(contato) === norm(ASSINY_FORNECEDOR) || cat.includes('tarifa');
+      const isRefund = cat.includes('reembolso') || cat.includes('reembolsos') || norm(desc).includes('reembolso') || norm(desc).includes('estorno');
+      const isSale = cat.includes('receita com produtos');
+      if (!isFee && !isSale && !isRefund) return;
+      const value = isRefund ? (pago || pagar || categoria) : (isFee ? (pago || pagar || categoria) : (recebido || receber || categoria));
+      const base = [id, date, desc, contato, cat, isRefund ? 'refund' : isFee ? 'fee' : 'sale'].join('|');
+      const uid = cmpStableNiboUid(base, counts);
+      out.push({ uid, legacyUid: 'n' + idx, id, date, desc, contato, cat, value, isFee, isSale, isRefund, row: r, assinyUid: null, pinned: false });
+    });
+    return out;
+  }
+
+  function restoreCmpRelations() {
+    const old = loadCmpState() || {};
+    const rel = old.relations || {}, pinned = old.pinned || {}, ret = old.retentionLinks || {}, att = old.attention || {};
+    const niboMap = new Map(cmpNiboEntries.map(n => [n.legacyUid, n.uid]));
+    cmpAssinyEntries.forEach(a => {
+      const savedRel = Array.isArray(rel[a.uid]) ? rel[a.uid] : (Array.isArray(rel[a.legacyUid]) ? rel[a.legacyUid] : []);
+      a.niboIds = savedRel.map(id => niboMap.get(id) || id).filter(id => cmpNiboEntries.some(n => n.uid === id));
+      a.confirmed = Array.isArray(old.confirmed) && (old.confirmed.includes(a.uid) || old.confirmed.includes(a.legacyUid));
+      a.confirmedManual = !!(old.confirmedManual && (old.confirmedManual.includes(a.uid) || old.confirmedManual.includes(a.legacyUid)));
+      a.pinned = pinned[a.uid] === 'assiny' || pinned[a.legacyUid] === 'assiny';
+      a.retentionLinkedIds = Array.isArray(ret[a.uid]) ? ret[a.uid] : [];
+      a.attention = att[a.uid] || null;
+    });
+    cmpNiboEntries.forEach(n => { n.assinyUid = null; n.pinned = pinned[n.uid] === 'nibo' || pinned[n.legacyUid] === 'nibo'; });
+    cmpAssinyEntries.forEach(a => (a.niboIds || []).forEach(id => { const n = cmpNiboEntries.find(x => x.uid === id); if (n) n.assinyUid = a.uid; }));
+    cmpAssinyEntries.forEach(a => (a.retentionLinkedIds || []).forEach(id => { const r = cmpAssinyEntries.find(x => x.uid === id && x.retentionRelease); if (r) r.retentionParentUid = a.uid; }));
+  }
+
+  function getRetentionReleases() { return cmpAssinyEntries.filter(a => a.retentionRelease); }
+  function getLinkedRetention(a) { return (a.retentionLinkedIds || []).map(id => cmpAssinyEntries.find(x => x.uid === id)).filter(Boolean); }
+  function effectiveCashImpact(a) { return (a.retentionRelease ? 0 : a.cashImpact) + getLinkedRetention(a).reduce((s, r) => s + r.cashImpact, 0); }
+  function retentionSearchMatch(a, term) { const q = norm(term || ''); if (!q) return true; return norm([a.cliente, a.id, a.data, a.produto].join(' ')).includes(q); }
+  function getAttentionTypeLabel(t) { return t === 'receipt' ? 'Recebimento' : t === 'fee' ? 'Taxa' : t === 'refund' ? 'Reembolso' : 'Não definido'; }
+  function getAssinyRelation(a) { return (a.niboIds || []).map(id => cmpNiboEntries.find(n => n.uid === id)).filter(Boolean); }
+
+  function calcAssinyRelation(a) {
+    const ns = getAssinyRelation(a);
+    if (a.refund) {
+      const refunds = ns.filter(n => n.isRefund).reduce((s, n) => s + n.value, 0);
+      const difference = roundCent(refunds - a.compareAmount);
+      a.niboRefund = refunds; a.niboNet = refunds; a.difference = difference; a.receipt = 0; a.fees = 0;
+      return { ns, receipt: 0, fees: 0, niboNet: refunds, niboRefund: refunds, difference, valid: refunds > 0 && Math.abs(difference) <= CMP_TOL };
+    }
+    const receipt = ns.filter(n => n.isSale).reduce((s, n) => s + n.value, 0);
+    const fees = ns.filter(n => n.isFee).reduce((s, n) => s + n.value, 0);
+    const niboNet = receipt - fees;
+    const difference = roundCent(niboNet - a.compareAmount);
+    a.niboNet = niboNet; a.difference = difference; a.receipt = receipt; a.fees = fees;
+    return { ns, receipt, fees, niboNet, difference, valid: receipt > 0 && fees > 0 && Math.abs(difference) <= CMP_TOL };
+  }
+
+  function buildCmpDays() {
+    const map = new Map();
+    const ensure = d => { if (!d) return null; if (!map.has(d)) map.set(d, { date: d, assiny: [], retentions: [], nibo: [], transferred: false }); return map.get(d); };
+    cmpAssinyEntries.forEach(a => { const d = ensure(a.data); if (!d) return; if (a.retentionRelease) d.retentions.push(a); else d.assiny.push(a); });
+    cmpNiboEntries.forEach(n => { const d = ensure(n.date); if (d) d.nibo.push(n); });
+    const old = loadCmpState() || {};
+    const saved = old.transferredDays || {};
+    map.forEach(d => d.transferred = !!saved[d.date]);
+    return [...map.values()].sort((a, b) => parseBRDate(a.date) - parseBRDate(b.date));
+  }
+
+  function buildCmpMatches() {
+    cmpAssinyEntries = parseCmpAssiny(cmpAssinyRows);
+    cmpNiboEntries = parseCmpNibo(cmpNiboRows);
+    restoreCmpRelations();
+    cmpAssinyEntries.forEach(calcAssinyRelation);
+    renderCmp();
+  }
+
+  function relationStatus(a) {
+    const r = calcAssinyRelation(a);
+    if (a.confirmed) return ['Validado', 'ok'];
+    if (a.refund) {
+      if (!r.niboRefund) return ['Aguardando reembolso do Nibo', 'warn'];
+      if (Math.abs(r.difference) <= CMP_TOL) return ['Pronto para validar', 'ok'];
+      return ['Diferença acima de R$ 0,01', 'err'];
+    }
+    if (!r.receipt) return ['Aguardando recebimento do Nibo', 'warn'];
+    if (!r.fees) return ['Aguardando taxa do Nibo', 'warn'];
+    if (Math.abs(r.difference) <= CMP_TOL) return ['Pronto para validar', 'ok'];
+    return ['Diferença acima de R$ 0,01', 'err'];
+  }
+
+  function cmpNiboSearchMatch(n, term) {
+    const q = norm(term || '');
+    if (!q) return true;
+    const fields = [n.contato || '', n.desc || '', n.id || '', n.uid || '', n.date || '', brMoney(n.value || 0), String((Number(n.value) || 0).toFixed(2)), String(n.value || '')];
+    const text = norm(fields.join(' '));
+    const compactQ = q.replace(/[^0-9a-z]/g, '');
+    const compactText = text.replace(/[^0-9a-z]/g, '');
+    return text.includes(q) || (compactQ && compactText.includes(compactQ));
+  }
+
+  function renderCmpAssinyEntry(a) {
+    const r = calcAssinyRelation(a), [st, cls] = relationStatus(a), ns = r.ns, diff = Math.abs(r.difference);
+    const assigned = ns.map(n => `<span class="cmp-linked">${n.isRefund ? 'reembolso' : (n.isFee ? 'taxa' : 'recebimento')} · R$ ${brMoney(n.value)} <button type="button" class="cmp-remove-nibo" data-a="${escAttr(a.uid)}" data-n="${escAttr(n.uid)}">×</button></span>`).join('');
+    const retentionLinks = getLinkedRetention(a);
+    const retentionTotal = retentionLinks.reduce((s, x) => s + x.cashImpact, 0);
+    const retentionTerm = retentionLinks.length ? `<span class="cmp-linked">retenção liberada · R$ ${brMoney(retentionTotal)}</span>` : '';
+    const label = a.refund ? 'Reembolso Assiny' : 'Recebimento Assiny';
+    const amountSign = a.refund ? '-' : '+';
+    const calcLine = a.refund
+      ? `<b>Nibo:</b> R$ ${brMoney(r.niboRefund)} · <b>Assiny:</b> R$ ${brMoney(a.compareAmount)}${ns.length ? ` · <b>diferença:</b> R$ ${brMoney(diff)} (${r.difference > 0 ? 'Nibo acima' : 'Assiny acima'})` : ''}`
+      : `<b>Nibo:</b> R$ ${brMoney(r.receipt)} − R$ ${brMoney(r.fees)} = R$ ${brMoney(r.niboNet)} · <b>Assiny:</b> R$ ${brMoney(a.compareAmount)}${ns.length ? ` · <b>diferença:</b> R$ ${brMoney(diff)} (${r.difference > 0 ? 'Nibo acima' : 'Assiny acima'})` : ''}`;
+    const search = cmpRetentionSearch[a.uid] || '';
+    const releases = getRetentionReleases().filter(x => !x.retentionParentUid && retentionSearchMatch(x, search));
+    const retentionBox = a.hasRetention
+      ? `<div class="cmp-retention-box"><b>⚠ Saldo retido identificado:</b> R$ ${brMoney(a.notAnt)}. ${retentionLinks.length ? `Liberação vinculada: ${retentionLinks.map(x => `${x.data} · R$ ${brMoney(x.cashImpact)}`).join(', ')}.` : 'Localize a liberação para incorporar esse valor ao dia original.'}<div class="cmp-retention-search"><input class="cmp-retention-search-input" data-uid="${escAttr(a.uid)}" value="${escAttr(search)}" placeholder="🔎 procurar liberação pelo nome..." /></div>${search ? `<div class="cmp-retention-results">${releases.length ? releases.slice(0, 20).map(x => `<div class="cmp-retention-result"><span><b>${escHtml(x.cliente || 'Sem cliente')}</b><br>${escHtml(x.data)} · R$ ${brMoney(x.cashImpact)}${x.id ? ` · ${escHtml(x.id)}` : ''}</span><button type="button" class="vc-btn vc-btn-xs vc-btn-amber cmp-retention-use" data-parent="${escAttr(a.uid)}" data-release="${escAttr(x.uid)}">Usar liberação</button></div>`).join('') : '<div class="cmp-unmatched">Nenhuma liberação encontrada.</div>'}</div>` : ''}</div>`
+      : '';
+    const attention = a.attention;
+    const attentionBox = attention
+      ? `<div class="cmp-attention-box"><b>⚠ Atenção para revisar:</b> falta no Nibo <b>${getAttentionTypeLabel(attention.type)}</b>. ${escHtml(attention.note || '')}<br><select class="cmp-attention-select" data-uid="${escAttr(a.uid)}"><option value="">Selecione o que falta no Nibo</option><option value="receipt" ${attention.type === 'receipt' ? 'selected' : ''}>Recebimento</option><option value="fee" ${attention.type === 'fee' ? 'selected' : ''}>Taxa</option><option value="refund" ${attention.type === 'refund' ? 'selected' : ''}>Reembolso</option></select></div>`
+      : '';
+
+    return `<div class="cmp-entry cmp-assiny-entry ${a.confirmed ? 'validated ' : ''}${a.pinned ? 'pinned ' : ''}${a.refund ? 'cmp-refund-entry' : ''}">
+      <div class="cmp-entry-head">
+        <span class="cmp-entry-name">${escHtml(a.cliente || 'Sem cliente')}<br><span class="cmp-muted">${a.refund ? '↩ Reembolso' : escHtml(a.produto || 'Sem produto')}</span></span>
+        <span style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="cmp-pin ${a.pinned ? 'pinned' : ''}" data-type="assiny" data-id="${escAttr(a.uid)}" title="${a.pinned ? 'Desafixar' : 'Fixar no topo'}">${a.pinned ? '📌' : '📍'}</button>
+          <span class="cmp-entry-value ${a.refund ? 'val-neg' : 'val-pos'}">${amountSign}R$ ${brMoney(effectiveCashImpact(a))}</span>
+        </span>
+      </div>
+      <div class="cmp-entry-meta">ID: <span class="mono">${escHtml(a.id || '—')}</span> · Data: ${escHtml(a.data || '—')}<br><b>${label}:</b> R$ ${brMoney(a.compareAmount)}${a.refund ? ` · Motivo: ${escHtml(a.motivo || 'refunded')}` : ` · <b>Taxa calculada:</b> R$ ${brMoney(a.fee)}`}<br>${a.refund ? 'Valor debitado da conta Assiny' : 'Valor creditado na conta Assiny'}: R$ ${brMoney(Math.abs(effectiveCashImpact(a)))}${a.notAnt && !a.refund ? ` · Não antecipado R$ ${brMoney(a.notAnt)}` : ''}</div>
+      ${retentionBox}
+      <div class="cmp-assiny-drop ${a.confirmed ? 'locked' : ''}" data-uid="${escAttr(a.uid)}">${assigned || `Arraste aqui ${a.refund ? 'o reembolso' : 'o recebimento e a taxa'} do Nibo`}</div>
+      <div class="cmp-entry-meta cmp-relation-calc">${retentionTerm} ${calcLine}</div>
+      ${attentionBox}
+      <div class="cmp-entry-actions">
+        <span class="cmp-match-tag ${cls === 'ok' ? 'ok' : ''}">${st}</span>
+        ${!a.confirmed && !a.attention ? `<button type="button" class="vc-btn vc-btn-xs vc-btn-danger cmp-attention-btn" data-uid="${escAttr(a.uid)}">⚠ Atenção</button>` : ''}
+        ${!a.confirmed && r.valid ? `<button type="button" class="vc-btn vc-btn-xs vc-btn-primary cmp-confirm" data-key="${escAttr(a.uid)}">Confirmar conjunto</button>` : ''}
+        ${!a.confirmed && !r.valid && ((a.refund && r.niboRefund > 0) || (!a.refund && r.receipt > 0 && r.fees > 0)) ? `<button type="button" class="vc-btn vc-btn-xs vc-btn-amber cmp-confirm" data-key="${escAttr(a.uid)}" data-force="1" title="Registra a conciliação mesmo com a diferença atual">Confirmar mesmo assim</button>` : ''}
+        ${a.confirmed ? `<span class="cmp-validated">✓ ${a.confirmedManual ? 'validado manualmente' : 'conjunto validado'}</span>` : ''}
+      </div>
+    </div>`;
+  }
+
+  function renderCmpNiboEntry(n) {
+    const linked = !!n.assinyUid;
+    const kind = n.isRefund ? 'Reembolso' : (n.isFee ? 'Taxa' : 'Recebimento');
+    return `<div class="cmp-entry cmp-nibo-entry ${linked ? 'linked ' : ''}${n.pinned ? 'pinned ' : ''}${n.isRefund ? 'cmp-refund-entry' : ''}" draggable="${linked ? 'false' : 'true'}" data-uid="${escAttr(n.uid)}">
+      <div class="cmp-entry-head">
+        <span class="cmp-entry-name">${escHtml(n.contato || ASSINY_FORNECEDOR)}<br><span class="cmp-muted">${kind} · ${escHtml(n.desc || '—')}</span></span>
+        <span style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="cmp-pin ${n.pinned ? 'pinned' : ''}" data-type="nibo" data-id="${escAttr(n.uid)}" title="${n.pinned ? 'Desafixar' : 'Fixar no topo'}">${n.pinned ? '📌' : '📍'}</button>
+          <span class="cmp-entry-value ${n.isFee || n.isRefund ? 'val-neg' : 'val-pos'}">${n.isFee || n.isRefund ? '-' : '+'}R$ ${brMoney(n.value)}</span>
+        </span>
+      </div>
+      <div class="cmp-entry-meta">Data: ${escHtml(n.date || '—')} · ID: <span class="mono">${escHtml(n.id || extractId(n.desc) || '—')}</span><br>${linked ? `Emendado à entrada Assiny ${escHtml(n.assinyUid)}` : 'Arraste este lançamento para a entrada da Assiny'}</div>
+      <div class="cmp-entry-actions"><span class="cmp-match-tag ${linked ? 'ok' : ''}">${linked ? 'Emendado' : 'Disponível'}</span></div>
+    </div>`;
+  }
+
+  function renderCmp() {
+    const days = buildCmpDays();
+    cmpAssinyEntries.forEach(calcAssinyRelation);
+    const valid = cmpAssinyEntries.filter(a => !a.retentionRelease && a.confirmed).length;
+    const pending = cmpAssinyEntries.filter(a => !a.retentionRelease && !a.confirmed).length;
+    const diffs = cmpAssinyEntries.filter(a => a.confirmed && Math.abs(a.difference) > 0).length;
+    const transferred = days.filter(d => d.transferred).reduce((s, d) => s + d.assiny.filter(a => a.confirmed).reduce((x, a) => x + effectiveCashImpact(a), 0), 0);
+    const confirmed = cmpAssinyEntries.filter(a => !a.retentionRelease && a.confirmed).reduce((s, a) => s + effectiveCashImpact(a), 0);
+    const inAccount = confirmed - transferred;
+
+    $('assiny-cmpSummary').innerHTML = [
+      { n: days.length, l: 'Dias', cls: '' },
+      { n: cmpAssinyEntries.length, l: 'Entradas Assiny', cls: 'cyan' },
+      { n: valid, l: 'Validadas', cls: '' },
+      { n: pending, l: 'Pendentes', cls: '' },
+      { n: 'R$ ' + brSignedMoney(inAccount), l: 'Na conta Assiny', cls: 'lime' }
+    ].map(x => `<div class="exec-stat"><div class="exec-stat-val ${x.cls}">${x.n}</div><div class="exec-stat-lbl">${x.l}</div></div>`).join('');
+
+    const saldo = moneyVal($('assiny-cmpBalanceValue').value);
+    const data = $('assiny-cmpBalanceDate').value;
+    const pendingVal = cmpAssinyEntries.filter(a => !a.retentionRelease && !a.confirmed).reduce((s, a) => s + Math.abs(effectiveCashImpact(a)), 0);
+    $('assiny-cmpBalanceResult').innerHTML =
+      `<b>Saldo-base:</b> ${data ? new Date(data + 'T12:00:00').toLocaleDateString('pt-BR') : '—'} · R$ ${brMoney(saldo)} &nbsp;|&nbsp; ` +
+      `<b>validado e ainda na Assiny:</b> R$ ${brSignedMoney(inAccount)} &nbsp;|&nbsp; ` +
+      `<b>pendente:</b> R$ ${brMoney(pendingVal)} &nbsp;|&nbsp; ` +
+      `<b>diferenças de 1 centavo registradas:</b> ${diffs}.`;
+
+    const db = $('assiny-cmpDailyBody');
+    db.innerHTML = '';
+    const sortPinned = arr => arr.slice().sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
+
+    days.forEach(d => {
+      const assTotal = d.assiny.reduce((s, a) => s + effectiveCashImpact(a), 0);
+      const assConfirmed = d.assiny.filter(a => a.confirmed).reduce((s, a) => s + effectiveCashImpact(a), 0);
+      const niboRec = d.nibo.filter(n => n.isSale).reduce((s, n) => s + n.value, 0);
+      const niboFee = d.nibo.filter(n => n.isFee).reduce((s, n) => s + n.value, 0);
+      const niboRefund = d.nibo.filter(n => n.isRefund).reduce((s, n) => s + n.value, 0);
+      const pendingNibo = d.nibo.filter(n => !n.assinyUid).length;
+      const pendingAssiny = d.assiny.filter(a => !a.confirmed).length;
+      const pendingConc = pendingNibo + pendingAssiny;
+      const attentionCount = d.assiny.filter(a => a.attention && a.attention.type && !a.confirmed).length;
+      const retentionMissing = d.assiny.some(a => a.hasRetention && !(a.retentionLinkedIds || []).length);
+      const dayConcluded = pendingAssiny === 0 && pendingNibo === 0 && d.assiny.length > 0 && attentionCount === 0 && !retentionMissing;
+      const retentionPending = d.retentions.some(r => !r.retentionParentUid);
+      const retentionOnly = d.retentions.length > 0 && d.assiny.length === 0 && d.nibo.length === 0;
+      const dayStatus = d.transferred ? 'transferred' : (dayConcluded ? 'done' : '');
+      const dayStatusText = d.transferred ? '✓ DIA TRANSFERIDO' : (dayConcluded ? '✓ DIA CONCLUÍDO' : (retentionOnly ? (retentionPending ? '↪ RETENÇÃO A VINCULAR' : '↪ RETENÇÃO VINCULADA') : 'PENDENTE'));
+
+      const assPending = sortPinned(d.assiny.filter(a => !a.confirmed));
+      const assDone = sortPinned(d.assiny.filter(a => a.confirmed));
+      const niboReceipts = sortPinned(d.nibo.filter(n => n.isSale && !n.assinyUid));
+      const niboFees = sortPinned(d.nibo.filter(n => n.isFee && !n.assinyUid));
+      const niboRefunds = sortPinned(d.nibo.filter(n => n.isRefund && !n.assinyUid));
+      const view = cmpSectionView[d.date] || { assiny: 'pending', nibo: 'receipts' };
+      const niboSearch = cmpNiboSearch[d.date] || '';
+      const niboVisible = view.nibo === 'fees'
+        ? niboFees.filter(n => cmpNiboSearchMatch(n, niboSearch))
+        : view.nibo === 'refunds'
+          ? niboRefunds.filter(n => cmpNiboSearchMatch(n, niboSearch))
+          : niboReceipts.filter(n => cmpNiboSearchMatch(n, niboSearch));
+      const retentionCandidates = d.assiny.filter(a => a.hasRetention);
+
+      const assinyContent = view.assiny === 'confirmed'
+        ? (assDone.length ? assDone.map(renderCmpAssinyEntry).join('') : '<div class="cmp-unmatched">Nenhuma entrada confirmada.</div>')
+        : view.assiny === 'retentions'
+          ? (retentionCandidates.length ? retentionCandidates.map(renderCmpAssinyEntry).join('') : '<div class="cmp-unmatched">Nenhum saldo retido neste dia.</div>')
+          : (assPending.length ? assPending.map(renderCmpAssinyEntry).join('') : '<div class="cmp-unmatched">Nenhuma entrada pendente.</div>');
+
+      const niboContent = view.nibo === 'fees'
+        ? (niboVisible.length ? niboVisible.map(renderCmpNiboEntry).join('') : `<div class="cmp-unmatched">${niboSearch ? 'Nenhuma taxa encontrada para a pesquisa.' : 'Nenhuma taxa disponível.'}</div>`)
+        : view.nibo === 'refunds'
+          ? (niboVisible.length ? niboVisible.map(renderCmpNiboEntry).join('') : `<div class="cmp-unmatched">${niboSearch ? 'Nenhum reembolso encontrado para a pesquisa.' : 'Nenhum reembolso disponível.'}</div>`)
+          : (niboVisible.length ? niboVisible.map(renderCmpNiboEntry).join('') : `<div class="cmp-unmatched">${niboSearch ? 'Nenhum recebimento encontrado para a pesquisa.' : 'Nenhum recebimento disponível.'}</div>`);
+
+      const card = document.createElement('div');
+      card.className = 'cmp-day' + (cmpOpenDays.has(d.date) ? ' open' : '');
+      card.innerHTML =
+        `<button class="cmp-day-head" type="button">` +
+          `<span class="cmp-day-date">${escHtml(d.date)}</span>` +
+          `<span class="cmp-day-metric"><b>R$ ${brSignedMoney(assTotal)}</b>Assiny · mov.</span>` +
+          `<span class="cmp-day-metric"><b>R$ ${brMoney(niboRec)}</b>Nibo · receb.</span>` +
+          `<span class="cmp-day-metric"><b>-R$ ${brMoney(niboFee)}</b>Nibo · taxas</span>` +
+          `<span class="cmp-day-metric"><b>-R$ ${brMoney(niboRefund)}</b>Nibo · reemb.</span>` +
+          `<span class="cmp-day-metric"><b>${pendingConc}</b>pendentes</span>` +
+          `<span class="cmp-day-status ${dayStatus}">${dayStatusText}</span>` +
+          `<span class="cmp-day-arrow">▼</span>` +
+        `</button>` +
+        `<div class="cmp-day-body">` +
+          `${d.retentions.length ? `<div class="cmp-day-alert">↪ <b>Liberação de retenção neste dia:</b> ${d.retentions.reduce((s, r) => s + r.cashImpact, 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}. ${d.retentions.filter(r => r.retentionParentUid).length ? d.retentions.filter(r => r.retentionParentUid).map(r => `Conciliada no dia original de ${escHtml(r.cliente)}.`).join(' ') : 'Ainda não vinculada a uma venda original.'}</div>` : ''}` +
+          `<div class="cmp-day-columns">` +
+            `<div class="cmp-source">` +
+              `<div class="cmp-source-title assiny">Assiny · entradas</div>` +
+              `<div class="cmp-section-tabs">` +
+                `<button type="button" class="cmp-section-tab ${view.assiny === 'pending' ? 'active' : ''}" data-section="assiny" data-view="pending">Pendentes <span class="cmp-section-count">${assPending.length}</span></button>` +
+                `<button type="button" class="cmp-section-tab ${view.assiny === 'confirmed' ? 'active' : ''}" data-section="assiny" data-view="confirmed">Confirmadas <span class="cmp-section-count">${assDone.length}</span></button>` +
+                `<button type="button" class="cmp-section-tab ${view.assiny === 'retentions' ? 'active' : ''}" data-section="assiny" data-view="retentions">Retenções <span class="cmp-section-count">${d.assiny.filter(a => a.hasRetention && !a.retentionLinkedIds?.length).length}</span></button>` +
+              `</div>${assinyContent}` +
+            `</div>` +
+            `<div class="cmp-source">` +
+              `<div class="cmp-source-title nibo">Nibo · recebimentos e taxas</div>` +
+              `<div class="cmp-section-tabs">` +
+                `<button type="button" class="cmp-section-tab ${view.nibo === 'receipts' ? 'active' : ''}" data-section="nibo" data-view="receipts">Recebimentos <span class="cmp-section-count">${niboReceipts.length}</span></button>` +
+                `<button type="button" class="cmp-section-tab ${view.nibo === 'fees' ? 'active' : ''}" data-section="nibo" data-view="fees">Taxas <span class="cmp-section-count">${niboFees.length}</span></button>` +
+                `<button type="button" class="cmp-section-tab ${view.nibo === 'refunds' ? 'active' : ''}" data-section="nibo" data-view="refunds">Reembolsos <span class="cmp-section-count">${niboRefunds.length}</span></button>` +
+              `</div>` +
+              `<div class="cmp-search"><span>🔎</span><input type="text" class="cmp-nibo-search" data-date="${escAttr(d.date)}" value="${escAttr(niboSearch)}" placeholder="Pesquisar por nome, ID ou valor..."><button type="button" class="cmp-search-clear" data-date="${escAttr(d.date)}" style="${niboSearch ? 'display:inline-flex;align-items:center;justify-content:center;' : ''}" title="Limpar">×</button></div>` +
+              `${niboContent}` +
+            `</div>` +
+          `</div>` +
+          `<div class="cmp-relation"><b>Como validar:</b> arraste <b>manualmente</b> os lançamentos do Nibo para a entrada correspondente da Assiny. Em vendas, use <b>recebimento + taxa</b> e compare <b>recebimento − taxa</b> ao líquido da Assiny. Em reembolsos, arraste o <b>reembolso</b>. Diferença de até R$ 0,01 é aceita e fica registrada.</div>` +
+          `<div class="cmp-day-footer">` +
+            `<div class="cmp-day-total"><b>Status do dia:</b> ${d.transferred ? '✓ transferido' : (dayConcluded ? '✓ concluído — tudo conciliado' : (retentionOnly ? (retentionPending ? '↪ liberação de retenção para vincular' : '↪ liberação já vinculada') : 'pendente — ainda há lançamentos para conciliar'))}<br><b>Movimentação Assiny:</b> R$ ${brSignedMoney(assTotal)} · <b>validado:</b> R$ ${brSignedMoney(assConfirmed)} · <b>pendente:</b> ${pendingConc} (${pendingNibo} Nibo + ${pendingAssiny} Assiny)${attentionCount ? ` · <b>atenção:</b> ${attentionCount}` : ''}</div>` +
+            `<button type="button" class="vc-btn vc-btn-sm ${d.transferred ? 'vc-btn-success' : 'vc-btn-cyan'} cmp-transfer" data-date="${escAttr(d.date)}" ${(!d.transferred && Math.abs(assTotal - assConfirmed) > CMP_TOL) ? 'disabled title="Valide todas as entradas do dia antes de transferir"' : ''}>${d.transferred ? '✓ Dia transferido' : 'Transferir dia para fora da Assiny'}</button>` +
+          `</div>` +
+        `</div>`;
+
+      db.appendChild(card);
+
+      card.querySelector('.cmp-day-head').onclick = () => {
+        if (cmpOpenDays.has(d.date)) cmpOpenDays.delete(d.date); else cmpOpenDays.add(d.date);
+        renderCmp();
+      };
+      card.querySelector('.cmp-transfer').onclick = e => { e.stopPropagation(); toggleCmpDayTransfer(d.date); };
+      card.querySelectorAll('.cmp-section-tab').forEach(btn => btn.onclick = e => {
+        e.stopPropagation();
+        cmpSectionView[d.date] = cmpSectionView[d.date] || { assiny: 'pending', nibo: 'receipts' };
+        cmpSectionView[d.date][btn.dataset.section] = btn.dataset.view;
+        cmpOpenDays.add(d.date);
+        renderCmp();
+      });
+      card.querySelectorAll('.cmp-retention-search-input').forEach(input => {
+        input.addEventListener('input', e => {
+          e.stopPropagation();
+          cmpRetentionSearch[input.dataset.uid] = input.value;
+          cmpOpenDays.add(d.date);
+          renderCmp();
+          const el = document.querySelector(`.cmp-retention-search-input[data-uid="${CSS.escape(input.dataset.uid)}"]`);
+          if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+        });
+        input.addEventListener('click', e => e.stopPropagation());
+      });
+      card.querySelectorAll('.cmp-retention-use').forEach(btn => btn.onclick = e => { e.stopPropagation(); linkRetention(btn.dataset.parent, btn.dataset.release); });
+      card.querySelectorAll('.cmp-attention-select').forEach(sel => sel.onchange = e => { e.stopPropagation(); setAttention(sel.dataset.uid, sel.value || null); });
+      card.querySelectorAll('.cmp-attention-btn').forEach(btn => btn.onclick = e => { e.stopPropagation(); toggleAttention(btn.dataset.uid); });
+      card.querySelectorAll('.cmp-nibo-search').forEach(input => {
+        input.addEventListener('input', e => {
+          e.stopPropagation();
+          cmpNiboSearch[d.date] = input.value;
+          cmpOpenDays.add(d.date);
+          renderCmp();
+          const el = document.querySelector(`.cmp-nibo-search[data-date="${CSS.escape(d.date)}"]`);
+          if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+        });
+        input.addEventListener('click', e => e.stopPropagation());
+      });
+      card.querySelectorAll('.cmp-search-clear').forEach(btn => btn.onclick = e => { e.stopPropagation(); cmpNiboSearch[d.date] = ''; cmpOpenDays.add(d.date); renderCmp(); });
+      card.querySelectorAll('.cmp-assiny-drop').forEach(el => {
+        el.addEventListener('dragover', e => { if (el.classList.contains('locked')) return; e.preventDefault(); el.classList.add('drag-over'); });
+        el.addEventListener('dragleave', () => el.classList.remove('drag-over'));
+        el.addEventListener('drop', e => {
+          e.preventDefault(); el.classList.remove('drag-over');
+          if (el.classList.contains('locked')) return;
+          const uid = e.dataTransfer.getData('text/plain');
+          if (uid) attachNiboToAssiny(el.dataset.uid, uid);
+        });
+      });
+      card.querySelectorAll('.cmp-nibo-entry[draggable="true"]').forEach(el => {
+        el.addEventListener('dragstart', e => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', el.dataset.uid); });
+      });
+      card.querySelectorAll('.cmp-remove-nibo').forEach(btn => btn.onclick = e => { e.stopPropagation(); detachNibo(btn.dataset.a, btn.dataset.n); });
+      card.querySelectorAll('.cmp-confirm').forEach(btn => btn.onclick = e => { e.stopPropagation(); confirmCmpMatch(btn.dataset.key, btn.dataset.force === '1'); });
+      card.querySelectorAll('.cmp-pin').forEach(btn => btn.onclick = e => { e.stopPropagation(); toggleCmpPin(btn.dataset.type, btn.dataset.id); });
+    });
+
+    renderCmpLogs();
+    $('assiny-cmpResultSection').classList.remove('hidden');
+  }
+
+  function linkRetention(parentUid, releaseUid) {
+    const p = cmpAssinyEntries.find(x => x.uid === parentUid);
+    const r = cmpAssinyEntries.find(x => x.uid === releaseUid && x.retentionRelease);
+    if (!p || !r || r.retentionParentUid) return;
+    if (p.retentionLinkedIds?.includes(releaseUid)) return;
+    p.retentionLinkedIds = p.retentionLinkedIds || [];
+    p.retentionLinkedIds.push(releaseUid);
+    r.retentionParentUid = p.uid;
+    cmpRetentionSearch[p.uid] = '';
+    cmpOpenDays.add(p.data); cmpOpenDays.add(r.data);
+    saveCmpState(); renderCmp();
+  }
+  function toggleAttention(uid) {
+    const a = cmpAssinyEntries.find(x => x.uid === uid);
+    if (!a) return;
+    a.attention = a.attention ? null : { type: null, note: 'Marcado manualmente para revisão.' };
+    saveCmpState(); renderCmp();
+  }
+  function setAttention(uid, type) {
+    const a = cmpAssinyEntries.find(x => x.uid === uid);
+    if (!a) return;
+    a.attention = type ? { type, note: 'Marcado manualmente para revisão.' } : null;
+    saveCmpState(); renderCmp();
+  }
+  function toggleCmpPin(type, id) {
+    const list = type === 'assiny' ? cmpAssinyEntries : cmpNiboEntries;
+    const item = list.find(x => x.uid === id);
+    if (!item) return;
+    item.pinned = !item.pinned;
+    saveCmpState();
+    const d = item.data || item.date;
+    if (d) cmpOpenDays.add(d);
+    renderCmp();
+  }
+  function attachNiboToAssiny(aid, nid) {
+    const a = cmpAssinyEntries.find(x => x.uid === aid);
+    const n = cmpNiboEntries.find(x => x.uid === nid);
+    if (!a || !n || a.confirmed) return;
+    if (n.assinyUid && n.assinyUid !== aid) {
+      const old = cmpAssinyEntries.find(x => x.uid === n.assinyUid);
+      if (old) old.niboIds = (old.niboIds || []).filter(id => id !== nid);
+    }
+    a.niboIds = a.niboIds || [];
+    if (!a.niboIds.includes(nid)) a.niboIds.push(nid);
+    n.assinyUid = aid;
+    cmpOpenDays.add(a.data);
+    saveCmpState(); renderCmp();
+  }
+  function detachNibo(aid, nid) {
+    const a = cmpAssinyEntries.find(x => x.uid === aid);
+    const n = cmpNiboEntries.find(x => x.uid === nid);
+    if (!a || a.confirmed) return;
+    a.niboIds = (a.niboIds || []).filter(id => id !== nid);
+    if (n) n.assinyUid = null;
+    saveCmpState(); cmpOpenDays.add(a.data); renderCmp();
+  }
+  function confirmCmpMatch(uid, force = false) {
+    const a = cmpAssinyEntries.find(x => x.uid === uid);
+    if (!a) return;
+    const r = calcAssinyRelation(a);
+    const complete = a.refund ? (r.niboRefund > 0) : (r.receipt > 0 && r.fees > 0);
+    if (!complete) return alert(a.refund ? 'O reembolso ainda não foi relacionado: arraste o reembolso do Nibo para esta entrada.' : 'O conjunto ainda está incompleto: arraste o recebimento e a taxa do Nibo para esta entrada.');
+    if (!r.valid && !force) return;
+    if (force && !r.valid) {
+      if (!confirm(`A diferença atual é de R$ ${brMoney(Math.abs(r.difference))}. Deseja confirmar mesmo assim?`)) return;
+      a.confirmedManual = true;
+    } else {
+      a.confirmedManual = false;
+    }
+    a.confirmed = true;
+    cmpOpenDays.add(a.data);
+    saveCmpState(); renderCmp();
+  }
+  function toggleCmpDayTransfer(date) {
+    const d = buildCmpDays().find(x => x.date === date);
+    if (!d) return;
+    if (d.assiny.filter(a => !a.confirmed).length) return alert('Valide todas as entradas do dia antes de transferir.');
+    const old = loadCmpState() || {};
+    old.transferredDays = old.transferredDays || {};
+    old.transferredDays[date] = !d.transferred;
+    localStorage.setItem(CMP_KEY, JSON.stringify({ ...old }));
+    saveCmpState(); renderCmp();
+  }
+  function renderCmpLogs() {
+    const box = $('assiny-cmpDifferenceLog');
+    if (!box) return;
+    const attRows = cmpAssinyEntries.filter(a => a.attention && a.attention.type && !a.confirmed);
+    const old = loadCmpState() || {};
+    const diffRows = old.differences || [];
+
+    const attHtml = attRows.length
+      ? `<div class="card-eyebrow" style="margin-top:20px;"><span class="step-num">REV</span> Lançamentos marcados para revisão</div>
+         <div class="cmp-attention-list">${attRows.map(a => `<div class="cmp-attention-row"><span>${escHtml(a.data || '—')}</span><span><b>${escHtml(a.cliente || 'Sem cliente')}</b><br>${escHtml(a.produto || '—')}</span><span>${getAttentionTypeLabel(a.attention.type)}</span><span>R$ ${brMoney(Math.abs(a.compareAmount))} <button type="button" class="cmp-attention-remove" data-uid="${escAttr(a.uid)}" title="Remover atenção">×</button></span></div>`).join('')}</div>`
+      : '';
+    const diffHtml = diffRows.length
+      ? `<div class="card-eyebrow" style="margin-top:20px;"><span class="step-num">DIF</span> Registro de diferenças aceitas</div>
+         <div class="cmp-diff-log">${diffRows.map(x => `<div class="cmp-diff-row"><span>${escHtml(x.date || '—')}</span><span>Assiny R$ ${brMoney(x.assiny)}</span><span>Nibo líquido R$ ${brMoney(x.niboNet)}</span><span>Diferença R$ ${brMoney(Math.abs(x.difference))}</span><span>${escHtml(x.source)} +R$ ${brMoney(Math.abs(x.difference))}</span></div>`).join('')}</div>`
+      : '';
+    box.innerHTML = attHtml + diffHtml;
+    box.querySelectorAll('.cmp-attention-remove').forEach(btn => btn.onclick = e => { e.stopPropagation(); setAttention(btn.dataset.uid, null); });
+  }
+
+  function setupCmpFileInput(inputId, dzId, chipsId, setter, slot) {
+    const input = $(inputId), drop = $(dzId), chips = $(chipsId);
+    async function handleFile(f) {
+      if (!f) return;
+      setter(f);
+      chips.innerHTML = `<span class="chip">📄 ${escHtml(f.name)} <span style="color:var(--blue);font-weight:700;">salvando…</span></span>`;
+      await persistCmpFile(slot, f);
+      chips.innerHTML = `<span class="chip">💾 ${escHtml(f.name)} <span style="color:var(--green);font-weight:700;">salvo neste navegador</span></span>`;
+      updateCmpRun();
+    }
+    input.addEventListener('change', () => handleFile(input.files?.[0]));
+    drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+    drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); handleFile(e.dataTransfer.files?.[0]); });
+  }
+  function updateCmpRun() {
+    $('assiny-btnRunComparison').disabled = !(cmpAssinyFile && cmpNiboFile);
+  }
+  async function restoreCmpFilesOnLoad() {
+    const [af, nf] = await Promise.all([restoreCmpFile('assiny'), restoreCmpFile('nibo')]);
+    if (af) { cmpAssinyFile = af; showCmpStoredChip('assiny-chipsCmpAssiny', af); }
+    if (nf) { cmpNiboFile = nf; showCmpStoredChip('assiny-chipsCmpNibo', nf); }
+    updateCmpRun();
+    if (af && nf) {
+      try {
+        cmpAssinyRows = await readFile(af);
+        cmpNiboRows = await readFile(nf);
+        if (parseCmpAssiny(cmpAssinyRows).length || parseCmpNibo(cmpNiboRows).length) buildCmpMatches();
+      } catch (e) { console.warn('Não foi possível restaurar a conciliação salva.', e); }
+    }
+  }
+
+  $('assiny-btnRunComparison').addEventListener('click', async () => {
+    const btn = $('assiny-btnRunComparison');
+    btn.disabled = true;
+    btn.textContent = 'Comparando...';
+    try {
+      cmpAssinyRows = await readFile(cmpAssinyFile);
+      cmpNiboRows = await readFile(cmpNiboFile);
+      if (!parseCmpAssiny(cmpAssinyRows).length) throw new Error('Não encontrei entradas ou reembolsos válidos da Assiny.');
+      if (!parseCmpNibo(cmpNiboRows).length) throw new Error('Não encontrei recebimentos, taxas ou reembolsos válidos no Nibo. Use o relatório unificado por lançamento.');
+      buildCmpMatches();
+      saveCmpState();
+    } catch (e) {
+      alert(e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Comparar Assiny × Nibo';
+      updateCmpRun();
+    }
+  });
+
+  $('assiny-btnSaveCmpConfig').addEventListener('click', () => {
+    saveCmpState();
+    const s = loadCmpState();
+    $('assiny-cmpBalanceBox').innerHTML = `<b>Configuração salva:</b> saldo de R$ ${brMoney(moneyVal(s?.balanceValue))} em ${s?.balanceDate ? new Date(s.balanceDate + 'T12:00:00').toLocaleDateString('pt-BR') : '—'}.`;
+    if (cmpAssinyEntries.length) renderCmp();
+  });
+
+  setupCmpFileInput('assiny-fiCmpAssiny', 'assiny-dzCmpAssiny', 'assiny-chipsCmpAssiny', f => cmpAssinyFile = f, 'assiny');
+  setupCmpFileInput('assiny-fiCmpNibo', 'assiny-dzCmpNibo', 'assiny-chipsCmpNibo', f => cmpNiboFile = f, 'nibo');
+
+  (async function initCmp() {
+    const s = loadCmpState();
+    if (s) {
+      if (s.balanceDate) $('assiny-cmpBalanceDate').value = s.balanceDate;
+      if (s.balanceValue !== undefined) $('assiny-cmpBalanceValue').value = s.balanceValue;
+    }
+    await restoreCmpFilesOnLoad();
+  })();
+
+  /* ---------- RESET ---------- */
+  $('assiny-btnReset').addEventListener('click', () => {
+    files.length = 0; finModeFiles.length = 0;
+    renderChips();
+    $('assiny-chipsFin').innerHTML = '';
+    $('assiny-btnConvert').disabled = true;
+    $('assiny-btnConvertFin').disabled = true;
+    $('assiny-logSection').classList.add('hidden');
+    $('assiny-resultSection').classList.add('hidden');
+    $('assiny-logBody').innerHTML = '';
+    $('assiny-niboTblWrap').classList.add('hidden');
+    $('assiny-btnTogglePreview').textContent = '👁 Visualização';
+    optTid.checked = false; renderOptPreview();
+    niboWb = null; niboRows = []; concWb = null; concRows = []; concDetail = [];
+    concHasTaxaCol = false; concConfirmed = false; vendasConfirmadas = false; clientes = []; niboDateTag = '';
+    switchConcSubtab('vendas');
+  });
+
+  return { removeFile, setMode };
+})();
+</script>
+</body>
+</html>
