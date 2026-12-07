@@ -370,7 +370,9 @@ body {
   box-shadow: var(--shadow-sm);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  justify-content: space-between;
+  min-height: 132px;
+  gap: 10px;
 }
 
 .stat-head {
@@ -396,6 +398,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
 .stat-icon svg {
@@ -405,21 +408,29 @@ body {
 
 .stat-main {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.stat-main-left {
+  display: flex;
   align-items: baseline;
   gap: 8px;
   flex-wrap: wrap;
 }
 
 .stat-value {
-  font-size: 24px;
+  font-size: 25px;
   font-weight: 800;
   letter-spacing: -0.03em;
   color: var(--text);
-  line-height: 1.15;
+  line-height: 1;
 }
 
 .stat-value-sub {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
   color: var(--pill-text);
 }
@@ -431,7 +442,37 @@ body {
   flex-wrap: wrap;
   font-size: 12px;
   color: var(--text-muted);
+  margin-top: auto;
+  padding-top: 2px;
 }
+
+.plan-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.plan-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.plan-dot i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dot-weekly { background: #38bdf8; }
+.dot-monthly { background: #6366f1; }
+.dot-lifetime { background: #10b981; }
 
 .mini-tag {
   display: inline-flex;
@@ -656,7 +697,7 @@ tbody tr:hover {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface-2);
@@ -664,8 +705,13 @@ tbody tr:hover {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition: border-color 0.14s, background 0.14s, color 0.14s;
+}
+
+.nowrap {
+  white-space: nowrap;
 }
 
 .code-chip:hover {

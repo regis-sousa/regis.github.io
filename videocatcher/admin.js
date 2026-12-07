@@ -292,11 +292,8 @@ function renderStats() {
     pendTag.classList.add('hidden');
   }
   const ch = s.channels || { pix: 0, cardBr: 0, stripe: 0 };
-  document.getElementById('statChannelsMeta').innerHTML = `
-    <span class="mini-tag">Pix: ${ch.pix}</span>
-    <span class="mini-tag">Cartão: ${ch.cardBr}</span>
-    <span class="mini-tag indigo">Stripe: ${ch.stripe}</span>
-  `;
+  document.getElementById('statChannelsMeta').textContent =
+    `Pix: ${ch.pix} · Cartão: ${ch.cardBr} · Stripe: ${ch.stripe}`;
 
   // 3. Assinaturas Ativas
   document.getElementById('statActive').textContent = String(s.active || 0);
@@ -318,9 +315,9 @@ function renderStats() {
   document.getElementById('barLifetime').style.width = `${(bp.lifetime / activeTotal) * 100}%`;
 
   document.getElementById('statPlansMeta').innerHTML = `
-    <span class="mini-tag">Sem: ${bp.weekly}</span>
-    <span class="mini-tag indigo">Men: ${bp.monthly}</span>
-    <span class="mini-tag ok">Vit: ${bp.lifetime}</span>
+    <span class="plan-dot"><i class="dot-weekly"></i>Sem ${bp.weekly}</span>
+    <span class="plan-dot"><i class="dot-monthly"></i>Men ${bp.monthly}</span>
+    <span class="plan-dot"><i class="dot-lifetime"></i>Vit ${bp.lifetime}</span>
   `;
   document.getElementById('statInactiveMeta').textContent =
     `${s.expired || 0} expirada${s.expired === 1 ? '' : 's'} · ${s.revoked || 0} revogada${s.revoked === 1 ? '' : 's'}`;
@@ -387,11 +384,11 @@ function renderLicenses() {
             </button>
           </td>
           <td><span class="${planClass}">${escapeHtml(l.planLabel)}</span></td>
-          <td>
+          <td class="nowrap">
             <div style="font-weight:500;">${escapeHtml(formatDate(l.expiresAt))}</div>
             ${validitySub}
           </td>
-          <td>
+          <td class="nowrap">
             <span class="mini-tag ${devCount >= l.maxDevices ? 'warn' : ''}">${devCount} / ${l.maxDevices}</span>
           </td>
           <td><span class="badge ${badgeClass}">${badgeLabel}</span></td>

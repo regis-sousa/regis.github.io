@@ -123,8 +123,10 @@
               </span>
             </div>
             <div class="stat-main">
-              <span id="statRevBrl" class="stat-value">R$ 0,00</span>
-              <span id="statRevUsd" class="stat-value-sub"></span>
+              <div class="stat-main-left">
+                <span id="statRevBrl" class="stat-value">R$ 0,00</span>
+                <span id="statRevUsd" class="stat-value-sub"></span>
+              </div>
             </div>
             <div id="statRevMeta" class="stat-meta">Últimos 30d: R$ 0,00</div>
           </div>
@@ -143,11 +145,7 @@
               <span id="statPaidOrders" class="stat-value">0</span>
               <span id="statPendingTag" class="mini-tag hidden"></span>
             </div>
-            <div id="statChannelsMeta" class="stat-meta">
-              <span class="mini-tag">Pix: 0</span>
-              <span class="mini-tag">Cartão: 0</span>
-              <span class="mini-tag">Stripe: 0</span>
-            </div>
+            <div id="statChannelsMeta" class="stat-meta">Pix: 0 · Cartão: 0 · Stripe: 0</div>
           </div>
 
           <div class="stat-card">
@@ -164,7 +162,7 @@
               <span id="statActive" class="stat-value">0</span>
               <span id="statExpiringTag" class="mini-tag warn hidden"></span>
             </div>
-            <div id="statDevicesMeta" class="stat-meta">0 dispositivos conectados · 0 total</div>
+            <div id="statDevicesMeta" class="stat-meta">0 PCs conectados · 0 geradas</div>
           </div>
 
           <div class="stat-card">
@@ -179,15 +177,17 @@
                 </svg>
               </span>
             </div>
-            <div class="plan-bar" title="Distribuição entre Semanal, Mensal e Vitalício">
-              <div id="barWeekly" class="plan-bar-seg seg-weekly" style="width:0%"></div>
-              <div id="barMonthly" class="plan-bar-seg seg-monthly" style="width:0%"></div>
-              <div id="barLifetime" class="plan-bar-seg seg-lifetime" style="width:0%"></div>
-            </div>
-            <div id="statPlansMeta" class="stat-meta" style="margin-top:4px;">
-              <span class="mini-tag">Sem: 0</span>
-              <span class="mini-tag indigo">Men: 0</span>
-              <span class="mini-tag ok">Vit: 0</span>
+            <div style="display:flex; flex-direction:column; gap:8px;">
+              <div class="plan-bar" title="Distribuição entre Semanal, Mensal e Vitalício">
+                <div id="barWeekly" class="plan-bar-seg seg-weekly" style="width:0%"></div>
+                <div id="barMonthly" class="plan-bar-seg seg-monthly" style="width:0%"></div>
+                <div id="barLifetime" class="plan-bar-seg seg-lifetime" style="width:0%"></div>
+              </div>
+              <div id="statPlansMeta" class="plan-legend">
+                <span class="plan-dot"><i class="dot-weekly"></i>Sem 0</span>
+                <span class="plan-dot"><i class="dot-monthly"></i>Men 0</span>
+                <span class="plan-dot"><i class="dot-lifetime"></i>Vit 0</span>
+              </div>
             </div>
             <div id="statInactiveMeta" class="stat-meta">0 expiradas · 0 revogadas</div>
           </div>
