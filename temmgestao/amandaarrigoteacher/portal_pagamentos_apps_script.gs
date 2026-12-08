@@ -318,8 +318,23 @@ function ensureSheet_(ss, name, headers) {
 
 function appendObjRow_(sh, obj) {
   const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-  const row = headers.map(function (h) { return obj[h] !== undefined ? obj[h] : ''; });
-  sh.appendRow(row);
+  const textCols = {
+    'CNPJ ou CPF': true,
+    'CPF CNPJ Vinculado': true,
+    'Chave PIX': true,
+    'Chave PIX Anterior': true,
+    'Telefone DDD': true,
+    'Contato para eventuais dúvidas': true
+  };
+  const nextRow = sh.getLastRow() + 1;
+  const row = headers.map(function (h) {
+    const v = obj[h] !== undefined ? obj[h] : '';
+    return textCols[h] ? String(v) : v;
+  });
+  headers.forEach(function (h, idx) {
+    if (textCols[h]) sh.getRange(nextRow, idx + 1).setNumberFormat('@');
+  });
+  sh.getRange(nextRow, 1, 1, headers.length).setValues([row]);
 }
 
 function getOrCreateSubfolder_(parent, existingId, name) {
@@ -470,6 +485,14 @@ function requireTeamAccess_(token, permKey) {
 
 function onlyDigits_(s) { return String(s || '').replace(/\D/g, ''); }
 
+function sameDoc_(a, b) {
+  const da = onlyDigits_(a);
+  const db = onlyDigits_(b);
+  if (!da || !db) return false;
+  if (da === db) return true;
+  return da.replace(/^0+/, '') === db.replace(/^0+/, '');
+}
+
 function nowIso_() {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'America/Sao_Paulo', "yyyy-MM-dd'T'HH:mm:ss");
 }
@@ -509,7 +532,7 @@ function handleLoginRequester_(body) {
   const profile = formatRequesterProfile_(row.data);
   const sessObj = {
     role: 'requester',
-    doc: doc,
+    doc: profile.doc || doc,
     name: profile.name,
     tipo: profile.tipo,
     mustChangePin: profile.mustChangePin,
@@ -556,7 +579,7 @@ function handleRegisterRequester_(body) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITANTES);
   const now = nowIso_();
 
-  appendObjRow_(sh, {
+  const rowData = {
     'CNPJ ou CPF': doc,
     'Tipo': tipo,
     'Razão Social ou Nome Completo': name,
@@ -579,9 +602,12 @@ function handleRegisterRequester_(body) {
     'Ativo': true,
     'Criado Em': now,
     'Atualizado Em': now
-  });
+  };
 
-  const profile = formatRequesterProfile_(findRequesterRow_(doc).data);
+  appendObjRow_(sh, rowData);
+  SpreadsheetApp.flush();
+
+  const profile = formatRequesterProfile_(rowData);
   const sessObj = { role: 'requester', doc: doc, name: name, tipo: tipo, mustChangePin: false, permissions: profile.permissions };
   const token = createSession_(sessObj);
 
@@ -670,7 +696,7 @@ function handleGetRequesterDashboard_(body) {
 
   const allReqs = doc
     ? readTable_(SH.SOLICITACOES)
-        .filter(function (r) { return onlyDigits_(r.data['CNPJ ou CPF']) === doc; })
+        .filter(function (r) { return sameDoc_(r.data['CNPJ ou CPF'], doc); })
         .map(function (r) { return formatRequestObj_(r.data); })
     : [];
 
@@ -739,9 +765,10 @@ function handleUpdateRequesterProfile_(body) {
     setCellByName_(sh, headers, rIdx, 'Trocar PIN?', false);
   }
   setCellByName_(sh, headers, rIdx, 'Atualizado Em', now);
+  SpreadsheetApp.flush();
 
   const updated = findRequesterRow_(sess.doc);
-  return { ok: true, pixChanged: pixChanged, profile: formatRequesterProfile_(updated.data) };
+  return { ok: true, pixChanged: pixChanged, profile: formatRequesterProfile_(updated ? updated.data : row.data) };
 }
 
 function handleSubmitRequest_(body) {
@@ -1633,13 +1660,20 @@ function findById_(sheetName, idCol, idVal) {
 }
 
 function findRequesterRow_(doc) {
-  const clean = onlyDigits_(doc);
-  return readTable_(SH.SOLICITANTES).find(function (r) { return onlyDigits_(r.data['CNPJ ou CPF']) === clean; }) || null;
+  return readTable_(SH.SOLICITANTES).find(function (r) { return sameDoc_(r.data['CNPJ ou CPF'], doc); }) || null;
 }
 
 function setCellByName_(sh, headers, rowIndex, colName, value) {
   const idx = headers.indexOf(colName);
-  if (idx !== -1) sh.getRange(rowIndex, idx + 1).setValue(value);
+  if (idx !== -1) {
+    const cell = sh.getRange(rowIndex, idx + 1);
+    if (colName === 'CNPJ ou CPF' || colName === 'CPF CNPJ Vinculado' || colName === 'Chave PIX' || colName === 'Chave PIX Anterior' || colName === 'Telefone DDD' || colName === 'Contato para eventuais dúvidas') {
+      cell.setNumberFormat('@');
+      cell.setValue(String(value === undefined || value === null ? '' : value));
+    } else {
+      cell.setValue(value);
+    }
+  }
 }
 
 function getConfigMap_() {

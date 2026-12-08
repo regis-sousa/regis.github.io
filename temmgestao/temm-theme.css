@@ -708,8 +708,27 @@ code, .mono {
   justify-content: center;
   flex-shrink: 0;
 }
-.type-btn .tb-lbl { line-height: 1.3; }
-.type-btn .tb-sub { font-size: 0.74rem; color: var(--muted); font-weight: 500; margin-top: 2px; }
+.type-btn .tb-lbl {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.25;
+}
+.type-btn .tb-title {
+  display: block;
+  font-size: 0.90rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.type-btn .tb-sub {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted);
+  font-weight: 500;
+  line-height: 1.35;
+  margin-top: 0;
+}
 .type-btn.on {
   border-color: var(--blue);
   background: var(--blue-soft);
@@ -717,7 +736,7 @@ code, .mono {
   box-shadow: 0 6px 18px rgba(21, 89, 232, 0.12);
 }
 .type-btn.on .tb-icon { background: var(--blue); color: #fff; }
-.type-btn.on .tb-sub { color: rgba(21, 89, 232, 0.78); }
+.type-btn.on .tb-sub { color: rgba(21, 89, 232, 0.82); }
 
 .auto-badge {
   display: inline-flex;

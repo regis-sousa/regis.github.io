@@ -75,9 +75,10 @@
   .field-wrap { display: flex; flex-direction: column; gap: 6px; }
   .field-wrap label, .f-label {
     font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
-    color: var(--muted); display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    color: var(--muted); display: flex; align-items: center; justify-content: flex-start; gap: 4px; flex-wrap: wrap;
   }
-  .req-star { color: var(--red); margin-left: 2px; }
+  .field-wrap label > button { margin-left: auto; }
+  .req-star { color: var(--red); margin-left: 1px; }
   .f-inp, .f-sel, .f-txt {
     width: 100%; background: var(--surface); border: 1px solid var(--line-strong);
     border-radius: 12px; padding: 10px 13px; color: var(--ink);
@@ -254,8 +255,182 @@
   }
   .wa-btn:hover { background: #15803d; }
 
-  @media (max-width: 960px) { .g3, .kv-grid, .filter-bar { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 680px) { .g2, .g3, .kv-grid, .filter-bar, .check-grid { grid-template-columns: 1fr; } .span-2 { grid-column: span 1; } .status-stepper { font-size: 0.62rem; } }
+  /* ================= AJUSTES FINOS DE ORGANIZAÇÃO (AUTH, PERFIL E BOTÕES) ================= */
+  .auth-mode-tabs {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+    margin-bottom: 18px; padding: 5px; border-radius: 14px;
+    background: var(--mist); border: 1px solid var(--line);
+  }
+  .auth-mode-tabs .vc-btn {
+    width: 100%; height: 38px; border-radius: 10px; border-color: transparent;
+    background: transparent; color: var(--ink-2); justify-content: center;
+  }
+  .auth-mode-tabs .vc-btn:hover { background: rgba(255, 255, 255, 0.7); color: var(--blue); border-color: transparent; }
+  .auth-mode-tabs .vc-btn.active {
+    background: var(--surface); color: var(--blue); border-color: rgba(21, 89, 232, 0.25);
+    box-shadow: 0 3px 10px rgba(7, 26, 52, 0.08);
+  }
+
+  .type-btn { width: 100%; align-items: flex-start; }
+  .type-btn .tb-lbl { display: flex; flex-direction: column; gap: 3px; min-width: 0; line-height: 1.25; }
+  .type-btn .tb-title { display: block; font-size: 0.90rem; font-weight: 700; line-height: 1.25; }
+  .type-btn .tb-sub { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 500; line-height: 1.35; margin-top: 0; }
+  .type-btn.on .tb-sub { color: rgba(21, 89, 232, 0.85); }
+
+  .req-val-box { text-align: right; }
+  .form-submit-row { margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+
+  html, body { overflow-x: hidden; }
+  .callout > div, .delay-notice > div, .group-option > div { min-width: 0; word-break: break-word; }
+
+  /* ================= RESPONSIVIDADE TABLET & CELULAR ================= */
+  @media (max-width: 960px) {
+    .g3, .kv-grid, .filter-bar { grid-template-columns: 1fr 1fr; }
+    .batch-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+  }
+
+  @media (max-width: 720px) {
+    /* Header compacto e sem quebra de altura */
+    .portal-header .header-inner {
+      height: auto; min-height: 58px; padding: 10px 14px;
+      gap: 8px 10px; flex-wrap: wrap;
+    }
+    .portal-logo-wrap img { height: 26px; }
+    .portal-header .brand-divider, .portal-header .brand-title { display: none; }
+    .header-right { gap: 6px; margin-left: auto; justify-content: flex-end; }
+    .hdr-pill { height: 32px; padding: 0 11px; font-size: 12px; gap: 5px; }
+    .hdr-pill.user-chip { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Hero e containers otimizados para tela pequena */
+    .hero-band { padding: 18px 0 16px; }
+    .hero-inner { padding: 0 14px; gap: 12px; }
+    .hero-copy .eyebrow { font-size: 0.64rem; letter-spacing: 0.08em; }
+    .hero-copy h1 { font-size: 1.55rem; line-height: 1.15; }
+    .hero-copy p { font-size: 0.86rem; line-height: 1.48; }
+    .hero-controls { width: 100%; }
+    .hero-controls .vc-btn { flex: 1; justify-content: center; }
+
+    .main-wrap { padding: 14px 12px 44px; }
+    .card, .temm-card { padding: 16px 14px; border-radius: 16px; margin-bottom: 14px; }
+    .card-eyebrow { font-size: 0.66rem; letter-spacing: 0.09em; margin-bottom: 12px; flex-wrap: wrap; }
+    .card-eyebrow::after { display: none; }
+
+    /* Evita zoom automático no iOS Safari ao tocar em campos */
+    .f-inp, .f-sel, .f-txt, .lt-inp, .lt-sel { font-size: 16px; padding: 10px 12px; }
+    .f-inp, .f-sel { min-height: 44px; }
+
+    /* Grids em 1 coluna */
+    .g2, .g3, .kv-grid, .filter-bar, .check-grid, .week-cards-grid, .batch-grid { grid-template-columns: 1fr; gap: 11px; }
+    .span-2 { grid-column: span 1; }
+    .type-grid { grid-template-columns: 1fr; gap: 10px; }
+    .type-btn { padding: 13px 14px; }
+
+    /* Resumo de estatísticas em 2 colunas limpas */
+    .exec-summary-band {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding: 12px; gap: 8px; border-radius: 14px; margin-bottom: 14px;
+    }
+    .exec-stat { padding: 11px 8px; }
+    .exec-stat-val { font-size: 1.16rem; }
+    .exec-stat-lbl { font-size: 0.62rem; letter-spacing: 0.05em; }
+
+    /* Navegação e barra de troca de visão */
+    .view-switcher-bar { padding: 11px 12px; border-radius: 14px; margin-bottom: 14px; gap: 8px; }
+    .vs-title { font-size: 0.74rem; }
+    .vs-pills { width: 100%; }
+    .vs-pill { flex: 1 1 auto; text-align: center; justify-content: center; height: 34px; font-size: 12px; padding: 0 10px; }
+
+    .portal-nav { gap: 8px; margin-bottom: 14px; }
+    .nav-pills { width: 100%; gap: 6px; }
+    .nav-pills .vc-btn { flex: 1 1 auto; height: 36px; padding: 0 12px; font-size: 12.5px; }
+
+    /* Chips de mês e categoria confortáveis ao toque */
+    .chips-wrap { gap: 6px; }
+    .chip-toggle { padding: 7px 12px; font-size: 12.5px; white-space: normal; text-align: left; }
+
+    /* Tabela de aulas transformada em cards verticais no celular */
+    .lessons-head { padding: 12px; }
+    .lessons-head .vc-btn { width: 100%; justify-content: center; white-space: normal; height: auto; min-height: 38px; padding: 8px 12px; }
+    .lessons-table-wrap { overflow-x: visible; }
+    table.ltable thead { display: none; }
+    table.ltable, table.ltable tbody { display: block; width: 100%; }
+    table.ltable tbody tr {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 9px 10px; padding: 12px;
+      border-bottom: 2px solid var(--mist-2); background: var(--surface);
+    }
+    table.ltable tbody tr:last-child { border-bottom: none; }
+    table.ltable td { display: block; padding: 0; border: none; }
+    table.ltable td[data-label]::before {
+      content: attr(data-label);
+      display: block; font-size: 0.65rem; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); margin-bottom: 4px;
+    }
+    table.ltable td.lt-cell-idx {
+      grid-column: 1 / 2; display: flex; align-items: center;
+      font-weight: 800; color: var(--navy); font-size: 0.80rem;
+    }
+    table.ltable td.lt-cell-idx::before { content: 'Aula #'; display: inline; margin: 0 4px 0 0; color: var(--blue); }
+    table.ltable td.lt-cell-act {
+      grid-column: 2 / 3; display: flex; justify-content: flex-end; align-items: center;
+    }
+    table.ltable td.lt-cell-act::before { display: none; }
+    table.ltable td.lt-cell-date { grid-column: 1 / 2; }
+    table.ltable td.lt-cell-type { grid-column: 2 / 3; }
+    table.ltable td.lt-cell-dur { grid-column: 1 / 2; }
+    table.ltable td.lt-cell-val {
+      grid-column: 2 / 3; display: flex; flex-direction: column; justify-content: center;
+      background: var(--subtle); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px;
+    }
+    table.ltable td.lt-cell-obs { grid-column: 1 / -1; }
+    .row-icon-btn { width: 34px; height: 34px; font-size: 14px; }
+    .lessons-foot { padding: 12px; flex-direction: column; align-items: stretch; text-align: center; }
+    .lessons-foot .vc-btn { width: 100%; height: 42px; }
+
+    /* Cards de solicitação & stepper */
+    .req-card { padding: 14px; border-radius: 16px; }
+    .req-val-box {
+      text-align: left; width: 100%;
+      padding-top: 8px; border-top: 1px solid var(--mist-2);
+      display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .status-stepper { gap: 3px; margin: 12px 0 6px; }
+    .st-step { font-size: 0.60rem; line-height: 1.2; padding-top: 20px; }
+
+    /* Alertas, uploads e botões finais */
+    .callout { padding: 11px 12px; font-size: 0.80rem; gap: 9px; border-radius: 12px; }
+    .delay-notice { padding: 10px 12px; font-size: 0.76rem; }
+    .file-box { padding: 16px 12px; }
+    .form-submit-row { flex-direction: column; align-items: stretch; gap: 8px; }
+    .form-submit-row .btn-gen, .form-submit-row .vc-btn { width: 100%; min-width: 0 !important; }
+    .btn-gen { height: 48px; font-size: 14.5px; }
+
+    /* Modais confortáveis no celular */
+    .modal-backdrop { padding: 10px; }
+    .portal-modal { max-height: 92vh; border-radius: 18px; }
+    .pm-head { padding: 14px 16px; }
+    .pm-head h2 { font-size: 0.98rem; }
+    .pm-body { padding: 14px 16px; gap: 12px; }
+    .pm-foot { padding: 12px 16px; flex-direction: column-reverse; align-items: stretch; gap: 8px; }
+    .pm-foot .vc-btn, .pm-foot .wa-btn { width: 100%; justify-content: center; }
+
+    /* Toast & footer */
+    .toast-wrap { left: 12px; right: 12px; bottom: 12px; max-width: none; }
+    .toast { padding: 12px 14px; font-size: 0.82rem; }
+    .site-footer { padding: 16px 14px; }
+    .footer-inner { justify-content: center; text-align: center; gap: 10px; }
+  }
+
+  @media (max-width: 420px) {
+    .auth-mode-tabs { grid-template-columns: 1fr; }
+    .exec-stat-val { font-size: 1.05rem; }
+    table.ltable tbody tr { grid-template-columns: 1fr; }
+    table.ltable td.lt-cell-idx, table.ltable td.lt-cell-act,
+    table.ltable td.lt-cell-date, table.ltable td.lt-cell-type,
+    table.ltable td.lt-cell-dur, table.ltable td.lt-cell-val { grid-column: 1 / -1; }
+    table.ltable td.lt-cell-act { justify-content: flex-start; }
+  }
 </style>
 </head>
 <body>
@@ -1330,7 +1505,7 @@ function renderAuthView() {
   return `
   <div class="auth-wrap">
     <div class="card" style="margin-bottom:0">
-      <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap">
+      <div class="auth-mode-tabs">
         <button class="vc-btn vc-btn-sm ${!isReg ? 'active' : ''}" type="button" onclick="setAuthReqMode('login')">Já tenho cadastro</button>
         <button class="vc-btn vc-btn-sm ${isReg ? 'active' : ''}" type="button" onclick="setAuthReqMode('register')">Primeiro acesso (Cadastrar)</button>
       </div>
@@ -1339,14 +1514,14 @@ function renderAuthView() {
         <form onsubmit="handleReqLogin(event)" style="display:flex;flex-direction:column;gap:14px">
           <div class="field-wrap">
             <label>CNPJ ou CPF <span class="req-star">*</span></label>
-            <input class="f-inp mono" id="login-doc" type="text" placeholder="00.000.000/0000-00 ou 000.000.000-00" oninput="this.value=formatDoc(this.value)" required>
+            <input class="f-inp mono" id="login-doc" type="text" inputmode="numeric" autocomplete="username" placeholder="Digite seu CNPJ ou CPF" oninput="this.value=formatDoc(this.value)" required>
           </div>
           <div class="field-wrap">
             <label>
               <span>PIN de acesso <span class="req-star">*</span></span>
               <button type="button" onclick="openForgotPinModal()" style="background:none;border:none;color:var(--blue);font-size:0.74rem;font-weight:700;cursor:pointer;text-transform:none;letter-spacing:0">Esqueci meu PIN?</button>
             </label>
-            <input class="f-inp mono" id="login-pin" type="password" placeholder="4 a 8 dígitos" maxlength="8" required>
+            <input class="f-inp mono" id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="4 a 8 dígitos" maxlength="8" required>
           </div>
           <div class="delay-notice"><span>⏳</span><div><strong>Aguarde a confirmação:</strong> ${DELAY_NOTICE_TEXT}</div></div>
           <button class="btn-gen" id="btn-req-login" type="submit">Entrar no Portal →</button>
@@ -1359,28 +1534,34 @@ function renderAuthView() {
             <div class="type-grid">
               <button type="button" class="type-btn ${isTeacher ? 'on' : ''}" onclick="setRegType('teacher')">
                 <span class="tb-icon">👩‍🏫</span>
-                <span class="tb-lbl">Teacher (Professora)<span class="tb-sub">Lança aulas + valor/hora</span></span>
+                <span class="tb-lbl">
+                  <span class="tb-title">Teacher (Professora)</span>
+                  <span class="tb-sub">Lança aulas + valor/hora</span>
+                </span>
               </button>
               <button type="button" class="type-btn ${!isTeacher ? 'on' : ''}" onclick="setRegType('fornecedor')">
                 <span class="tb-icon">🏢</span>
-                <span class="tb-lbl">Fornecedor / Prestador<span class="tb-sub">Serviços, comissões e outros</span></span>
+                <span class="tb-lbl">
+                  <span class="tb-title">Fornecedor / Prestador</span>
+                  <span class="tb-sub">Serviços, comissões e outros</span>
+                </span>
               </button>
             </div>
           </div>
 
           <div class="g2">
-            <div class="field-wrap"><label>CNPJ ou CPF <span class="req-star">*</span></label><input class="f-inp mono" id="reg-doc" type="text" placeholder="00.000.000/0000-00" oninput="this.value=formatDoc(this.value)" required></div>
+            <div class="field-wrap"><label>CNPJ ou CPF <span class="req-star">*</span></label><input class="f-inp mono" id="reg-doc" type="text" inputmode="numeric" placeholder="00.000.000/0000-00" oninput="this.value=formatDoc(this.value)" required></div>
             <div class="field-wrap"><label>Razão Social ou Nome Completo <span class="req-star">*</span></label><input class="f-inp" id="reg-name" type="text" placeholder="Ex: Maria Silva Idiomas MEI" required></div>
           </div>
 
           <div class="g2">
-            <div class="field-wrap"><label>Criar PIN (4 a 8 dígitos) <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin" type="password" minlength="4" maxlength="8" placeholder="Ex: 4829" required></div>
-            <div class="field-wrap"><label>Confirmar PIN <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin2" type="password" minlength="4" maxlength="8" placeholder="Repita o PIN" required></div>
+            <div class="field-wrap"><label>Criar PIN (4 a 8 dígitos) <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="Ex: 4829" required></div>
+            <div class="field-wrap"><label>Confirmar PIN <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin2" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="Repita o PIN" required></div>
           </div>
 
           <div class="g2">
-            <div class="field-wrap"><label>E-mail <span class="req-star">*</span></label><input class="f-inp" id="reg-email" type="email" placeholder="seu@email.com" required></div>
-            <div class="field-wrap"><label>Telefone com DDD <span class="req-star">*</span></label><input class="f-inp mono" id="reg-phone" type="text" placeholder="(11) 99999-9999" oninput="this.value=formatPhone(this.value)" required></div>
+            <div class="field-wrap"><label>E-mail <span class="req-star">*</span></label><input class="f-inp" id="reg-email" type="email" autocomplete="email" placeholder="seu@email.com" required></div>
+            <div class="field-wrap"><label>Telefone com DDD <span class="req-star">*</span></label><input class="f-inp mono" id="reg-phone" type="tel" inputmode="tel" placeholder="(11) 99999-9999" oninput="this.value=formatPhone(this.value)" required></div>
           </div>
 
           ${isTeacher ? `
@@ -1765,23 +1946,23 @@ function renderNewRequestForm() {
             <tbody>
               ${f.lessons.map((l, i) => `
                 <tr>
-                  <td class="mono" style="color:var(--muted)">${i + 1}</td>
-                  <td><input class="lt-inp mono" type="date" value="${esc(l.date)}" onchange="updateLesson(${i},'date',this.value)" required></td>
-                  <td>
+                  <td class="mono lt-cell-idx" style="color:var(--muted)">${i + 1}</td>
+                  <td class="lt-cell-date" data-label="Data *"><input class="lt-inp mono" type="date" value="${esc(l.date)}" onchange="updateLesson(${i},'date',this.value)" required></td>
+                  <td class="lt-cell-type" data-label="Tipo *">
                     <select class="lt-sel" onchange="updateLesson(${i},'type',this.value)">
                       <option value="Individual" ${l.type === 'Individual' ? 'selected' : ''}>Individual</option>
                       <option value="Turma" ${l.type === 'Turma' ? 'selected' : ''}>Turma</option>
                     </select>
                   </td>
-                  <td>
+                  <td class="lt-cell-dur" data-label="Duração *">
                     <select class="lt-sel mono" onchange="updateLesson(${i},'durationMin',Number(this.value))">
                       ${DURATION_OPTIONS.map(opt => `<option value="${opt.min}" ${Number(l.durationMin) === opt.min ? 'selected' : ''}>${opt.label}</option>`).join('')}
                     </select>
                   </td>
-                  <td><input class="lt-inp" type="text" value="${esc(l.obs)}" placeholder="Ex: Intermediário 19h ou Aluno João" oninput="updateLessonSilent(${i},'obs',this.value)" required></td>
-                  <td class="mono" style="font-weight:700;color:var(--navy)">${fmtMoney((Number(l.durationMin || 0) / 60) * totals.rate)}</td>
-                  <td>
-                    <div style="display:flex;gap:4px">
+                  <td class="lt-cell-obs" data-label="Observação (Turma / Aluno) *"><input class="lt-inp" type="text" value="${esc(l.obs)}" placeholder="Ex: Intermediário 19h ou Aluno João" oninput="updateLessonSilent(${i},'obs',this.value)" required></td>
+                  <td class="mono lt-cell-val" data-label="Valor calculado" style="font-weight:700;color:var(--navy)">${fmtMoney((Number(l.durationMin || 0) / 60) * totals.rate)}</td>
+                  <td class="lt-cell-act">
+                    <div style="display:flex;gap:6px">
                       <button type="button" class="row-icon-btn" title="Duplicar linha" onclick="duplicateLessonRow(${i})">⧉</button>
                       <button type="button" class="row-icon-btn del" title="Remover" onclick="removeLessonRow(${i})">×</button>
                     </div>
@@ -1896,7 +2077,7 @@ function renderNewRequestForm() {
 
       <div class="delay-notice" style="margin-top:16px"><span>⏳</span><div><strong>Importante ao enviar:</strong> ${DELAY_NOTICE_TEXT}</div></div>
 
-      <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <div class="form-submit-row">
         <button class="btn-gen" id="btn-submit-req" type="submit" style="flex:1;min-width:240px">Enviar Solicitação de Pagamento →</button>
         <button class="vc-btn vc-btn-lg" type="button" onclick="initRequestForm(true);renderApp()">Limpar formulário</button>
       </div>
@@ -2066,7 +2247,7 @@ function renderMyRequestsList() {
             ${r.weekRef ? ` · ${esc(r.weekRef)}` : ''}
           </div>
         </div>
-        <div style="text-align:right">
+        <div class="req-val-box">
           <div style="font-size:1.25rem;font-weight:800;color:var(--navy)" class="mono">${fmtMoney(r.declaredValue)}</div>
           <div style="font-size:0.76rem;color:var(--muted)">Previsão de pagamento: <strong style="color:var(--blue)">${fmtDateBr(r.paymentForecast || r.dueDate)}</strong></div>
         </div>
