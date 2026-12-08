@@ -41,6 +41,7 @@ const VALID_STATUS = ['Enviado', 'Em conferência', 'Lançado', 'Agendado', 'Pag
 const DEFAULT_CONFIG = {
   nome_empresa: 'Temm Gestão · Portal de Pagamentos',
   pasta_raiz_drive_id: '',
+  pasta_lotes_id: '',
   pasta_sem_lote_id: '',
   pasta_comprovantes_id: '',
   pasta_boletos_id: '',
@@ -49,13 +50,12 @@ const DEFAULT_CONFIG = {
   trava_valor_hora_teacher: 'true',
   alerta_pix_pj: 'A recomendação é que o PIX seja de conta PJ. Pagamentos para conta PF podem ser recusados, salvo em exceção justificada e autorizada.',
   categorias_json: JSON.stringify([
-    'Honorários Teachers',
-    'Aulas Individuais',
-    'Aulas de Turma',
-    'Coordenação / Pedagógico',
-    'Prestação de Serviços',
-    'Fornecedor / Materiais',
-    'Reembolso / Outros'
+    'Honorários de Professores',
+    'Serviços fixos',
+    'Serviços freelancer',
+    'Comissões sobre vendas',
+    'Bônus Comercial',
+    'Bônus Teachers'
   ]),
   meios_pagamento_json: JSON.stringify([
     'PIX',
@@ -64,8 +64,9 @@ const DEFAULT_CONFIG = {
     'Transferência / TED'
   ]),
   formas_pagamento_json: JSON.stringify([
+    'Quarta-feira (Padrão Semanal)',
+    'Sexta-feira (Lote de Exceção)',
     'À Vista',
-    'Semanal (Quarta-feira)',
     'Quinzenal',
     'Mensal',
     'Parcelado'
@@ -108,6 +109,9 @@ function setupPlanilhaInicial() {
     'Boleto Drive ID',
     'Nota Fiscal - Anexar aqui:',
     'NF Drive ID',
+    'Sem NF (Exceção)?',
+    'Motivo Sem NF',
+    'Validação Sem NF',
     'Endereço de e-mail',
     'Lançado no Nibo?',
     'Status',
@@ -210,10 +214,12 @@ function setupPlanilhaInicial() {
     setConfigValue_('pasta_raiz_drive_id', rootFolder.getId());
   }
 
+  const subLotes   = getOrCreateSubfolder_(rootFolder, cfg.pasta_lotes_id, 'Lotes');
   const subSemLote = getOrCreateSubfolder_(rootFolder, cfg.pasta_sem_lote_id, '00_Recebidas_Sem_Lote');
   const subComp    = getOrCreateSubfolder_(rootFolder, cfg.pasta_comprovantes_id, '01_Comprovantes_Pagamento');
   const subBol     = getOrCreateSubfolder_(rootFolder, cfg.pasta_boletos_id, '02_Boletos_e_QR_Codes');
 
+  setConfigValue_('pasta_lotes_id', subLotes.getId());
   setConfigValue_('pasta_sem_lote_id', subSemLote.getId());
   setConfigValue_('pasta_comprovantes_id', subComp.getId());
   setConfigValue_('pasta_boletos_id', subBol.getId());
@@ -221,7 +227,7 @@ function setupPlanilhaInicial() {
   // Preenche configurações padrão ausentes
   Object.keys(DEFAULT_CONFIG).forEach(function (k) {
     if (cfg[k] === undefined || cfg[k] === '') {
-      if (k !== 'pasta_raiz_drive_id' && k !== 'pasta_sem_lote_id' && k !== 'pasta_comprovantes_id' && k !== 'pasta_boletos_id') {
+      if (k !== 'pasta_raiz_drive_id' && k !== 'pasta_lotes_id' && k !== 'pasta_sem_lote_id' && k !== 'pasta_comprovantes_id' && k !== 'pasta_boletos_id') {
         setConfigValue_(k, DEFAULT_CONFIG[k]);
       }
     }
@@ -476,7 +482,7 @@ function handleRegisterRequester_(body) {
   const pixPfReason = String(body.pixPfReason || '').trim();
   const tipo = String(body.tipo || 'teacher') === 'fornecedor' ? 'fornecedor' : 'teacher';
   const defaultPayMethod = String(body.defaultPayMethod || 'PIX').trim();
-  const defaultPayForm = String(body.defaultPayForm || 'Semanal (Quarta-feira)').trim();
+  const defaultPayForm = String(body.defaultPayForm || 'Quarta-feira (Padrão Semanal)').trim();
   const hourlyRate = Number(body.hourlyRate || 0);
 
   if (doc.length !== 11 && doc.length !== 14) throw new Error('CPF (11 dígitos) ou CNPJ (14 dígitos) inválido.');
@@ -689,18 +695,23 @@ function handleSubmitRequest_(body) {
     throw new Error('Pagamentos para conta PF exigem justificativa de exceção.');
   }
 
-  // Validação obrigatória do PDF da Nota Fiscal (bloqueio rígido contra XML)
+  const noNfException = Boolean(body.noNfException);
+  const noNfReason = String(body.noNfReason || '').trim();
   const nfFile = body.nfFile;
-  if (!nfFile || !nfFile.base64 || !nfFile.name) {
-    throw new Error('Anexe a DANFE / PDF da Nota Fiscal (.pdf).');
-  }
-  const nfNameLower = String(nfFile.name).toLowerCase();
-  const nfMimeLower = String(nfFile.mimeType || '').toLowerCase();
-  if (nfNameLower.endsWith('.xml') || nfMimeLower.indexOf('xml') !== -1) {
-    throw new Error('Arquivo XML não é aceito. Envie a DANFE / PDF da Nota Fiscal (.pdf).');
-  }
-  if (!nfNameLower.endsWith('.pdf') && nfMimeLower !== 'application/pdf') {
-    throw new Error('A Nota Fiscal precisa ser enviada no formato PDF (.pdf).');
+
+  // Validação do PDF da Nota Fiscal (exceto quando marcado Sem NF — Exceção)
+  if (!noNfException) {
+    if (!nfFile || !nfFile.base64 || !nfFile.name) {
+      throw new Error('Anexe a DANFE / PDF da Nota Fiscal (.pdf) ou marque a opção de exceção sem NF.');
+    }
+    const nfNameLower = String(nfFile.name).toLowerCase();
+    const nfMimeLower = String(nfFile.mimeType || '').toLowerCase();
+    if (nfNameLower.endsWith('.xml') || nfMimeLower.indexOf('xml') !== -1) {
+      throw new Error('Arquivo XML não é aceito. Envie a DANFE / PDF da Nota Fiscal (.pdf).');
+    }
+    if (!nfNameLower.endsWith('.pdf') && nfMimeLower !== 'application/pdf') {
+      throw new Error('A Nota Fiscal precisa ser enviada no formato PDF (.pdf).');
+    }
   }
 
   // Valida aulas estruturadas (se Teacher ou se enviou linhas de aula)
@@ -739,10 +750,13 @@ function handleSubmitRequest_(body) {
   const reqId = 'SOL-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss') + '-' + Math.floor(100 + Math.random() * 900);
   const now = nowIso_();
 
-  // Salva NF em PDF na pasta de entrada (00_Recebidas_Sem_Lote)
-  const semLoteFolder = DriveApp.getFolderById(cfg.pasta_sem_lote_id);
-  const safeName = sanitizeFilename_(profile.name) + '_' + reqId + '_NF.pdf';
-  const savedNf = saveBase64File_(semLoteFolder, nfFile.base64, 'application/pdf', safeName);
+  // Salva NF em PDF na pasta de entrada (00_Recebidas_Sem_Lote), se enviada
+  let savedNf = { id: '', url: '' };
+  if (!noNfException && nfFile && nfFile.base64) {
+    const semLoteFolder = DriveApp.getFolderById(cfg.pasta_sem_lote_id);
+    const safeName = sanitizeFilename_(profile.name) + '_' + reqId + '_NF.pdf';
+    savedNf = saveBase64File_(semLoteFolder, nfFile.base64, 'application/pdf', safeName);
+  }
 
   // Salva Boleto/QR Code opcional
   let savedBoleto = { id: '', url: '' };
@@ -794,6 +808,9 @@ function handleSubmitRequest_(body) {
     savedBoleto.id,
     savedNf.url,
     savedNf.id,
+    noNfException ? 'Sim' : 'Não',
+    noNfReason,
+    noNfException ? 'Aguardando validação' : 'Não aplicável',
     String(body.email || profile.email || '').trim(),
     'Não',
     'Enviado',
@@ -850,6 +867,8 @@ function handleSubmitRequest_(body) {
       pixAccountType: pixAccountType,
       pixPfReason: pixPfReason,
       nfUrl: savedNf.url,
+      noNfException: noNfException,
+      noNfReason: noNfReason,
       observations: String(body.observations || '').trim()
     });
   } catch (emailErr) {
@@ -956,6 +975,9 @@ function handleUpdateRequest_(body) {
   if (body.coordObs !== undefined) {
     setCellByName_(sh, row.headers, row.rowIndex, 'Obs Coordenadora', String(body.coordObs));
   }
+  if (body.noNfApproval !== undefined) {
+    setCellByName_(sh, row.headers, row.rowIndex, 'Validação Sem NF', String(body.noNfApproval));
+  }
   setCellByName_(sh, row.headers, row.rowIndex, 'Atualizado em', nowIso_());
   return { ok: true };
 }
@@ -975,8 +997,10 @@ function handleCreateBatch_(body) {
 
   const cfg = getConfigMap_();
   const rootFolder = DriveApp.getFolderById(cfg.pasta_raiz_drive_id);
+  const lotesParent = getOrCreateSubfolder_(rootFolder, cfg.pasta_lotes_id, 'Lotes');
+  if (!cfg.pasta_lotes_id) setConfigValue_('pasta_lotes_id', lotesParent.getId());
   const folderName = sanitizeFilename_(name) + ' (' + fmtDateBr_(paymentDate).replace(/\//g, '-') + ')';
-  const batchFolder = rootFolder.createFolder(folderName);
+  const batchFolder = lotesParent.createFolder(folderName);
 
   const batchId = 'LOT-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss');
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.LOTES);
@@ -1278,7 +1302,7 @@ function sendSubmissionSummaryEmail_(cfg, info) {
   if (!recipients.length) return;
 
   const hasDiff = Math.abs(info.diffValue || 0) >= 0.02;
-  const subject = '[Portal Pagamentos] Nova solicitação: ' + info.name + ' · ' + fmtMoney_(info.declaredValue) + (hasDiff ? ' ⚠ DIVERGÊNCIA' : '');
+  const subject = '[Portal Pagamentos] Nova solicitação: ' + info.name + ' · ' + fmtMoney_(info.declaredValue) + (info.noNfException ? ' ⚠ SEM NF (EXCEÇÃO)' : '') + (hasDiff ? ' ⚠ DIVERGÊNCIA' : '');
 
   const html = '' +
     '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#10233e;border:1px solid #dce6ef;border-radius:14px;overflow:hidden;">' +
@@ -1287,6 +1311,7 @@ function sendSubmissionSummaryEmail_(cfg, info) {
         '<h2 style="margin:6px 0 0;font-size:20px;">Nova Solicitação Recebida</h2>' +
       '</div>' +
       '<div style="padding:22px 24px;background:#ffffff;">' +
+        (info.noNfException ? '<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px 14px;margin-bottom:14px;color:#92400e;font-size:13px;"><strong>⚠ Solicitação enviada SEM Nota Fiscal (Exceção)</strong><br>Aguardando validação/liberação do financeiro.' + (info.noNfReason ? '<br>Motivo: ' + info.noNfReason : '') + '</div>' : '') +
         '<p style="margin:0 0 14px;font-size:14px;">Uma nova solicitação foi registrada no portal:</p>' +
         '<table style="width:100%;border-collapse:collapse;font-size:13.5px;">' +
           '<tr><td style="padding:7px 0;color:#64748b;width:42%;">Protocolo</td><td style="padding:7px 0;font-weight:bold;">' + info.id + '</td></tr>' +
@@ -1294,7 +1319,7 @@ function sendSubmissionSummaryEmail_(cfg, info) {
           '<tr><td style="padding:7px 0;color:#64748b;">Perfil / Categorias</td><td style="padding:7px 0;">' + (info.tipo === 'teacher' ? 'Teacher' : 'Fornecedor') + ' · ' + info.categories.join(', ') + '</td></tr>' +
           (info.weekRef ? '<tr><td style="padding:7px 0;color:#64748b;">Semana de Referência</td><td style="padding:7px 0;">' + info.weekRef + (info.isRetroactive ? ' <strong style="color:#b45309;">(Semana Anterior / Retroativa)</strong>' : '') + '</td></tr>' : '') +
           '<tr><td style="padding:7px 0;color:#64748b;">Vencimento / Previsão</td><td style="padding:7px 0;">' + fmtDateBr_(info.dueDate) + '</td></tr>' +
-          '<tr><td style="padding:7px 0;color:#64748b;">Valor Informado (NF)</td><td style="padding:7px 0;font-weight:bold;font-size:15px;color:#1559e8;">' + fmtMoney_(info.declaredValue) + '</td></tr>' +
+          '<tr><td style="padding:7px 0;color:#64748b;">Valor Informado</td><td style="padding:7px 0;font-weight:bold;font-size:15px;color:#1559e8;">' + fmtMoney_(info.declaredValue) + '</td></tr>' +
           (info.lessonsCount > 0 ?
             '<tr><td style="padding:7px 0;color:#64748b;">Aulas Lançadas</td><td style="padding:7px 0;">' + info.lessonsCount + ' aulas (' + info.totalHours + 'h total · ' + info.indivHours + 'h Indiv. / ' + info.turmaHours + 'h Turma)</td></tr>' +
             '<tr><td style="padding:7px 0;color:#64748b;">Valor Calculado</td><td style="padding:7px 0;font-weight:bold;color:' + (hasDiff ? '#e11d48' : '#059669') + ';">' + fmtMoney_(info.calcValue) + (hasDiff ? ' (Divergência: ' + fmtMoney_(info.diffValue) + ')' : ' (Confere ✓)') + '</td></tr>'
@@ -1302,9 +1327,7 @@ function sendSubmissionSummaryEmail_(cfg, info) {
           '<tr><td style="padding:7px 0;color:#64748b;">Pagamento / PIX</td><td style="padding:7px 0;">' + info.payMethod + ' · ' + info.pixKey + ' <strong>(Conta ' + info.pixAccountType + ')</strong>' + (info.pixAccountType === 'PF' ? '<br><span style="color:#b45309;">Justificativa PF: ' + info.pixPfReason + '</span>' : '') + '</td></tr>' +
           (info.observations ? '<tr><td style="padding:7px 0;color:#64748b;">Observações</td><td style="padding:7px 0;">' + info.observations + '</td></tr>' : '') +
         '</table>' +
-        '<div style="margin-top:20px;">' +
-          '<a href="' + info.nfUrl + '" style="display:inline-block;background:#1559e8;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:999px;font-weight:bold;font-size:13px;">Abrir Nota Fiscal (PDF no Drive) ↗</a>' +
-        '</div>' +
+        (info.nfUrl ? '<div style="margin-top:20px;"><a href="' + info.nfUrl + '" style="display:inline-block;background:#1559e8;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:999px;font-weight:bold;font-size:13px;">Abrir Nota Fiscal (PDF no Drive) ↗</a></div>' : '') +
       '</div>' +
     '</div>';
 
@@ -1444,7 +1467,7 @@ function formatRequesterProfile_(d) {
     pixAccountType: String(d['Tipo Conta PIX'] || 'PJ'),
     pixPfReason: String(d['Justificativa PIX PF'] || ''),
     defaultPayMethod: String(d['Meio Pagamento Padrão'] || 'PIX'),
-    defaultPayForm: String(d['Forma Pagamento Padrão'] || 'Semanal (Quarta-feira)'),
+    defaultPayForm: String(d['Forma Pagamento Padrão'] || 'Quarta-feira (Padrão Semanal)'),
     hourlyRate: Number(d['Valor Hora'] || 0),
     rateLocked: isTrue_(d['Valor Hora Travado']),
     active: isTrue_(d['Ativo'])
@@ -1480,6 +1503,9 @@ function formatRequestObj_(d) {
     contactPhone: String(d['Contato para eventuais dúvidas'] || ''),
     boletoUrl: String(d['Anexo Boleto ou PIX QR Code'] || ''),
     nfUrl: String(d['Nota Fiscal - Anexar aqui:'] || ''),
+    noNfException: isTrue_(d['Sem NF (Exceção)?']),
+    noNfReason: String(d['Motivo Sem NF'] || ''),
+    noNfApproval: String(d['Validação Sem NF'] || (isTrue_(d['Sem NF (Exceção)?']) ? 'Aguardando validação' : 'Não aplicável')),
     email: String(d['Endereço de e-mail'] || ''),
     launchedNibo: isTrue_(d['Lançado no Nibo?']),
     status: String(d['Status'] || 'Enviado'),

@@ -212,70 +212,34 @@
   .callout.info { background: var(--blue-soft); border-color: rgba(21, 89, 232, 0.25); color: #1e3a8a; }
   .callout.ok { background: var(--green-soft); border-color: var(--green-border); color: #065f46; }
 
-  /* ================= AUTH SCREEN ================= */
-  .auth-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
-    gap: 24px;
-    align-items: start;
-    max-width: 1140px;
+  /* ================= AUTH SCREEN (LIMPA E CENTRALIZADA) ================= */
+  .auth-wrap {
+    max-width: 620px;
     margin: 0 auto;
   }
-  .auth-promo {
-    background: linear-gradient(155deg, #071a34 0%, #0d2b57 60%, #103870 100%);
-    color: #ffffff;
-    border-radius: 24px;
-    padding: 30px 28px;
-    box-shadow: 0 20px 50px rgba(7, 26, 52, 0.18);
-    position: relative;
-    overflow: hidden;
+  .lessons-foot {
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
   }
-  .auth-promo::after {
-    content: '';
-    position: absolute;
-    width: 240px;
-    height: 240px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(0, 205, 212, 0.24), transparent 70%);
-    top: -60px;
-    right: -60px;
-    pointer-events: none;
-  }
-  .auth-promo h2 {
-    font-size: 1.55rem;
-    font-weight: 800;
-    letter-spacing: -0.03em;
-    line-height: 1.15;
-    margin-bottom: 12px;
-  }
-  .auth-promo h2 em { color: var(--cyan); font-style: normal; }
-  .auth-promo p { color: #b6c8dc; font-size: 0.90rem; line-height: 1.6; margin-bottom: 20px; }
-  .promo-list { display: flex; flex-direction: column; gap: 11px; }
-  .promo-item {
+  .delay-notice {
     display: flex;
     align-items: flex-start;
-    gap: 11px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    border-radius: 14px;
-    padding: 12px 14px;
-    font-size: 0.83rem;
-    color: #dbeafe;
+    gap: 9px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: #f8fafc;
+    border: 1px solid var(--line);
+    color: var(--ink-2);
+    font-size: 0.78rem;
+    line-height: 1.48;
   }
-  .promo-item strong { display: block; color: #ffffff; font-size: 0.85rem; margin-bottom: 2px; }
-  .promo-num {
-    width: 24px;
-    height: 24px;
-    border-radius: 999px;
-    background: rgba(0, 205, 212, 0.2);
-    color: var(--cyan);
-    font-weight: 800;
-    font-size: 0.74rem;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-  }
+  .delay-notice strong { color: var(--navy); }
 
   .seg-tabs {
     display: inline-flex;
@@ -753,25 +717,18 @@
         <span id="hdr-subtitle">Amanda Arrigo Teacher · Temm Gestão</span>
       </div>
     </div>
-    <div class="header-right" id="header-right">
-      <a href="../index.html" class="hdr-pill">← Hub Temm</a>
-    </div>
+    <div class="header-right" id="header-right"></div>
   </div>
 </header>
 
-<!-- ==================== BARRA DE MODO (DEMO / CONEXÃO APPS SCRIPT) ==================== -->
-<div class="mode-bar" id="mode-bar">
+<!-- ==================== BARRA DE MODO (VISÍVEL APENAS EM MODO DEMO) ==================== -->
+<div class="mode-bar" id="mode-bar" style="display:none">
   <div class="mode-bar-inner">
     <div class="mode-badge">
       <span class="mode-dot" id="mode-dot"></span>
-      <span id="mode-text">Modo Demonstração (dados locais no navegador) — teste todos os perfis ou conecte seu Google Apps Script</span>
+      <span id="mode-text"></span>
     </div>
-    <div class="mode-actions" id="mode-actions">
-      <button class="mode-btn" type="button" onclick="quickDemoLogin('teacher')">Entrar como Teacher</button>
-      <button class="mode-btn" type="button" onclick="quickDemoLogin('admin')">Entrar como Admin Temm</button>
-      <button class="mode-btn" type="button" onclick="quickDemoLogin('coord')">Entrar como Coordenadora</button>
-      <button class="mode-btn accent" type="button" onclick="openApiConfigModal()">⚙ Conectar Apps Script</button>
-    </div>
+    <div class="mode-actions" id="mode-actions"></div>
   </div>
 </div>
 
@@ -781,7 +738,7 @@
     <div class="hero-copy">
       <div class="eyebrow">AMANDA ARRIGO TEACHER · PAGAMENTOS ÀS QUARTAS-FEIRAS</div>
       <h1>Portal de <em>Pagamentos</em></h1>
-      <p id="hero-desc">Envie sua solicitação com a relação estruturada de aulas e a DANFE em PDF. Acompanhe conferência, lote de pagamento e comprovante em tempo real.</p>
+      <p id="hero-desc">Faça login com seu CPF/CNPJ e PIN para enviar sua solicitação de pagamento e acompanhar o status.</p>
     </div>
     <div class="hero-controls" id="hero-controls"></div>
   </div>
@@ -797,11 +754,9 @@
   <div class="footer-inner">
     <div class="footer-brand">
       <img src="../image/logo-temm-sem-fundo.png" alt="Temm Gestão">
-      <span>Temm Gestão · Portal de Pagamentos (Amanda Arrigo Teacher)</span>
+      <span>Temm Gestão · Portal de Pagamentos</span>
     </div>
     <div class="footer-links">
-      <a href="../index.html" class="footer-pill">← Hub de Ferramentas</a>
-      <a href="../honorarios_teachers.html" class="footer-pill">Calculadora de Honorários</a>
       <a href="https://temmgestao.com/" target="_blank" rel="noopener" class="footer-pill">temmgestao.com ↗</a>
     </div>
   </div>
@@ -821,8 +776,10 @@
    ════════════════════════════════════════════════════════════════════════════ */
 const DEFAULT_API_URL = ''; // Ex.: 'https://script.google.com/macros/s/SEU_ID/exec'
 const LS_API_KEY      = 'temm_portal_api_url_v1';
-const LS_DEMO_KEY     = 'temm_portal_demo_db_v1';
+const LS_DEMO_KEY     = 'temm_portal_demo_db_v2';
 const LS_SESS_KEY     = 'temm_portal_session_v1';
+const IS_TEAM_PORTAL  = new URLSearchParams(window.location.search).get('acesso') === 'equipe';
+const DELAY_NOTICE_TEXT = 'Por questões técnicas, após clicar em cadastrar, enviar ou atualizar, o processamento pode levar até cerca de 4 segundos. Por favor, aguarde a confirmação na tela — estamos trabalhando continuamente para reduzir esse tempo.';
 
 const STATUS_FLOW = ['Enviado', 'Em conferência', 'Lançado', 'Agendado', 'Pago'];
 const DURATION_OPTIONS = [
@@ -959,8 +916,16 @@ function getNextWednesdayIso() {
   const d = new Date();
   d.setHours(12, 0, 0, 0);
   const dow = d.getDay(); // 3 = Quarta
-  let add = (3 - dow + 7) % 7;
-  if (add === 0) add = 0; // se hoje é quarta, sugere hoje
+  const add = (3 - dow + 7) % 7;
+  d.setDate(d.getDate() + add);
+  return toIsoDate(d);
+}
+
+function getNextFridayIso() {
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  const dow = d.getDay(); // 5 = Sexta
+  const add = (5 - dow + 7) % 7;
   d.setDate(d.getDate() + add);
   return toIsoDate(d);
 }
@@ -1051,16 +1016,15 @@ function createInitialDemoDb() {
     config: {
       companyName: 'Temm Gestão · Portal de Pagamentos',
       categories: [
-        'Honorários Teachers',
-        'Aulas Individuais',
-        'Aulas de Turma',
-        'Coordenação / Pedagógico',
-        'Prestação de Serviços',
-        'Fornecedor / Materiais',
-        'Reembolso / Outros'
+        'Honorários de Professores',
+        'Serviços fixos',
+        'Serviços freelancer',
+        'Comissões sobre vendas',
+        'Bônus Comercial',
+        'Bônus Teachers'
       ],
       payMethods: ['PIX', 'Boleto Bancário', 'PIX QR Code', 'Transferência / TED'],
-      payForms: ['Semanal (Quarta-feira)', 'À Vista', 'Quinzenal', 'Mensal', 'Parcelado'],
+      payForms: ['Quarta-feira (Padrão Semanal)', 'Sexta-feira (Lote de Exceção)', 'À Vista', 'Quinzenal', 'Mensal', 'Parcelado'],
       notifyEmailActive: true,
       notifyEmails: 'financeiro@temmgestao.com, diretoria@temmgestao.com',
       lockHourlyRate: true,
@@ -1084,7 +1048,7 @@ function createInitialDemoDb() {
         pixAccountType: 'PJ',
         pixPfReason: '',
         defaultPayMethod: 'PIX',
-        defaultPayForm: 'Semanal (Quarta-feira)',
+        defaultPayForm: 'Quarta-feira (Padrão Semanal)',
         hourlyRate: 65,
         rateLocked: true,
         active: true
@@ -1100,7 +1064,7 @@ function createInitialDemoDb() {
         pixAccountType: 'PF',
         pixPfReason: 'Conta PJ em processo de abertura no banco — autorizado pela diretoria até o fim do mês.',
         defaultPayMethod: 'PIX',
-        defaultPayForm: 'Semanal (Quarta-feira)',
+        defaultPayForm: 'Quarta-feira (Padrão Semanal)',
         hourlyRate: 70,
         rateLocked: true,
         active: true
@@ -1116,7 +1080,7 @@ function createInitialDemoDb() {
         pixAccountType: 'PJ',
         pixPfReason: '',
         defaultPayMethod: 'Boleto Bancário',
-        defaultPayForm: 'À Vista',
+        defaultPayForm: 'Quarta-feira (Padrão Semanal)',
         hourlyRate: 0,
         rateLocked: false,
         active: true
@@ -1154,7 +1118,7 @@ function createInitialDemoDb() {
       {
         id: 'SOL-20261207-101',
         createdAt: '2026-12-07T09:15:00',
-        categories: ['Honorários Teachers', 'Aulas Individuais', 'Aulas de Turma'],
+        categories: ['Honorários de Professores'],
         requesterName: 'Teacher Ana Beatriz MEI',
         doc: '12345678000190',
         requesterType: 'teacher',
@@ -1171,7 +1135,7 @@ function createInitialDemoDb() {
         turmaHours: 2.0,
         lessonsCount: 4,
         payMethod: 'PIX',
-        payForm: 'Semanal (Quarta-feira)',
+        payForm: 'Quarta-feira (Padrão Semanal)',
         pixKey: '12.345.678/0001-90',
         pixAccountType: 'PJ',
         pixPfReason: '',
@@ -1180,6 +1144,9 @@ function createInitialDemoDb() {
         boletoUrl: '',
         nfUrl: '#pdf-demo-nf-101',
         nfName: 'DANFE_Ana_Beatriz_101.pdf',
+        noNfException: false,
+        noNfReason: '',
+        noNfApproval: 'Não aplicável',
         email: 'ana.teacher@exemplo.com',
         launchedNibo: true,
         status: 'Agendado',
@@ -1200,7 +1167,7 @@ function createInitialDemoDb() {
       {
         id: 'SOL-20261207-102',
         createdAt: '2026-12-07T11:40:00',
-        categories: ['Honorários Teachers', 'Aulas de Turma'],
+        categories: ['Honorários de Professores', 'Bônus Teachers'],
         requesterName: 'Teacher Carla Mendes Idiomas',
         doc: '98765432000110',
         requesterType: 'teacher',
@@ -1217,15 +1184,18 @@ function createInitialDemoDb() {
         turmaHours: 2.5,
         lessonsCount: 3,
         payMethod: 'PIX',
-        payForm: 'Semanal (Quarta-feira)',
+        payForm: 'Quarta-feira (Padrão Semanal)',
         pixKey: 'carla.pessoal@exemplo.com',
         pixAccountType: 'PF',
         pixPfReason: 'Conta PJ em processo de abertura no banco — autorizado pela diretoria até o fim do mês.',
         observations: 'Solicitação acumulada de 2 semanas atrás; inclui reposição.',
         contactPhone: '(11) 97777-2211',
         boletoUrl: '',
-        nfUrl: '#pdf-demo-nf-102',
-        nfName: 'DANFE_Carla_Mendes_102.pdf',
+        nfUrl: '',
+        nfName: '',
+        noNfException: true,
+        noNfReason: 'Exceção previamente alinhada com o financeiro enquanto a prefeitura libera o portal de NFS-e.',
+        noNfApproval: 'Aguardando validação',
         email: 'carla.teacher@exemplo.com',
         launchedNibo: false,
         status: 'Em conferência',
@@ -1245,7 +1215,7 @@ function createInitialDemoDb() {
       {
         id: 'SOL-20261130-089',
         createdAt: '2026-11-30T10:12:00',
-        categories: ['Honorários Teachers', 'Aulas Individuais'],
+        categories: ['Honorários de Professores'],
         requesterName: 'Teacher Ana Beatriz MEI',
         doc: '12345678000190',
         requesterType: 'teacher',
@@ -1262,7 +1232,7 @@ function createInitialDemoDb() {
         turmaHours: 0,
         lessonsCount: 2,
         payMethod: 'PIX',
-        payForm: 'Semanal (Quarta-feira)',
+        payForm: 'Quarta-feira (Padrão Semanal)',
         pixKey: '12.345.678/0001-90',
         pixAccountType: 'PJ',
         pixPfReason: '',
@@ -1271,6 +1241,9 @@ function createInitialDemoDb() {
         boletoUrl: '',
         nfUrl: '#pdf-demo-nf-089',
         nfName: 'DANFE_Ana_Beatriz_089.pdf',
+        noNfException: false,
+        noNfReason: '',
+        noNfApproval: 'Não aplicável',
         email: 'ana.teacher@exemplo.com',
         launchedNibo: true,
         status: 'Pago',
@@ -1290,7 +1263,7 @@ function createInitialDemoDb() {
       {
         id: 'SOL-20261207-105',
         createdAt: '2026-12-07T15:05:00',
-        categories: ['Fornecedor / Materiais'],
+        categories: ['Serviços freelancer'],
         requesterName: 'Gráfica Express Ltda',
         doc: '45678912000133',
         requesterType: 'fornecedor',
@@ -1537,8 +1510,11 @@ function demoApiHandler(action, p) {
       contactPhone: p.contactPhone || profile.phone,
       boletoUrl: p.boletoFile ? p.boletoFile.base64 : '',
       boletoName: p.boletoFile ? p.boletoFile.name : '',
-      nfUrl: p.nfFile ? p.nfFile.base64 : '',
-      nfName: p.nfFile ? p.nfFile.name : 'NF.pdf',
+      nfUrl: p.noNfException ? '' : (p.nfFile ? p.nfFile.base64 : ''),
+      nfName: p.noNfException ? '' : (p.nfFile ? p.nfFile.name : 'NF.pdf'),
+      noNfException: Boolean(p.noNfException),
+      noNfReason: p.noNfReason || '',
+      noNfApproval: p.noNfException ? 'Aguardando validação' : 'Não aplicável',
       email: p.email || profile.email,
       launchedNibo: false,
       status: 'Enviado',
@@ -1590,6 +1566,7 @@ function demoApiHandler(action, p) {
     if (p.paymentForecast !== undefined) r.paymentForecast = p.paymentForecast;
     if (p.coordStatus !== undefined) r.coordStatus = p.coordStatus;
     if (p.coordObs !== undefined) r.coordObs = p.coordObs;
+    if (p.noNfApproval !== undefined) r.noNfApproval = p.noNfApproval;
     r.updatedAt = now;
     saveDemoDb(db);
     return { ok: true };
@@ -1761,22 +1738,32 @@ async function init() {
 }
 
 function updateModeBar() {
+  const bar = document.getElementById('mode-bar');
   const dot = document.getElementById('mode-dot');
   const txt = document.getElementById('mode-text');
   const acts = document.getElementById('mode-actions');
+  if (!bar) return;
+
+  // Quando conectado ao Google Apps Script, oculta completamente a barra (ninguém precisa ver)
   if (isLiveMode()) {
-    dot.className = 'mode-dot live';
-    txt.textContent = 'Conectado em Produção (Google Sheets + Drive + E-mail)';
-    acts.innerHTML = `<button class="mode-btn" type="button" onclick="openApiConfigModal()">⚙ Conexão Apps Script</button>`;
-  } else {
-    dot.className = 'mode-dot';
-    txt.textContent = 'Modo Demonstração (dados locais no navegador) — teste cada perfil ou conecte seu Google Apps Script';
+    bar.style.display = 'none';
+    return;
+  }
+
+  bar.style.display = '';
+  dot.className = 'mode-dot';
+  if (IS_TEAM_PORTAL) {
+    txt.textContent = 'Modo Demonstração (Painel Equipe) — teste Admin/Coordenadora ou conecte o Google Apps Script';
     acts.innerHTML = `
-      <button class="mode-btn" type="button" onclick="quickDemoLogin('teacher')">Entrar como Teacher</button>
       <button class="mode-btn" type="button" onclick="quickDemoLogin('admin')">Entrar como Admin Temm</button>
       <button class="mode-btn" type="button" onclick="quickDemoLogin('coord')">Entrar como Coordenadora</button>
       <button class="mode-btn" type="button" onclick="resetDemoData()">↻ Resetar Demo</button>
       <button class="mode-btn accent" type="button" onclick="openApiConfigModal()">⚙ Conectar Apps Script</button>`;
+  } else {
+    txt.textContent = 'Modo Demonstração (dados locais) — aguardando conexão do Apps Script pelo administrador';
+    acts.innerHTML = `
+      <button class="mode-btn" type="button" onclick="quickDemoLogin('teacher')">Testar como Teacher</button>
+      <button class="mode-btn" type="button" onclick="resetDemoData()">↻ Resetar Demo</button>`;
   }
 }
 
@@ -1856,13 +1843,16 @@ function logout() {
    RENDER PRINCIPAL
    ════════════════════════════════════════════════════════════════════════════ */
 function renderApp() {
+  updateModeBar();
   renderHeader();
   const root = document.getElementById('app-root');
   const heroDesc = document.getElementById('hero-desc');
   const heroCtrl = document.getElementById('hero-controls');
 
   if (!state.session) {
-    heroDesc.textContent = 'Envie sua solicitação com a relação estruturada de aulas e a DANFE em PDF. Pagamentos realizados toda quarta-feira referentes às aulas de segunda a domingo da semana anterior.';
+    heroDesc.textContent = IS_TEAM_PORTAL
+      ? 'Acesso exclusivo da equipe Temm Gestão (Financeiro) e Empresa (Coordenadora).'
+      : 'Faça login com seu CPF/CNPJ e PIN para enviar sua solicitação de pagamento e acompanhar o status.';
     heroCtrl.innerHTML = '';
     root.innerHTML = renderAuthView();
     return;
@@ -1871,8 +1861,8 @@ function renderApp() {
   if (state.session.role === 'requester') {
     const isTeacher = state.profile && state.profile.tipo === 'teacher';
     heroDesc.textContent = isTeacher
-      ? `Olá, ${state.profile.name}! Lance suas aulas (segunda a domingo) com cálculo automático, anexe a DANFE em PDF e acompanhe o pagamento de quarta-feira.`
-      : `Olá, ${state.profile.name}! Envie solicitações de pagamento com DANFE em PDF e acompanhe aprovação, lote e comprovante.`;
+      ? `Olá, ${state.profile.name}! Lance suas aulas (segunda a domingo) com cálculo automático, anexe a DANFE em PDF e acompanhe seu pagamento.`
+      : `Olá, ${state.profile.name}! Envie solicitações de pagamento e acompanhe aprovação, lote e comprovante.`;
     heroCtrl.innerHTML = isTeacher
       ? `<span class="badge b-navy" style="font-size:0.80rem;padding:7px 14px">Valor/hora: ${fmtMoney(state.profile.hourlyRate)}/h</span>`
       : `<span class="badge b-cyan" style="font-size:0.80rem;padding:7px 14px">Fornecedor / Prestador</span>`;
@@ -1880,7 +1870,7 @@ function renderApp() {
   } else {
     const isAdmin = state.session.role === 'admin_temm';
     heroDesc.textContent = isAdmin
-      ? 'Painel Financeiro Temm Gestão — confira divergências automaticamente, gerencie lotes com pastas no Drive, anexe comprovantes e configure categorias e usuários.'
+      ? 'Painel Financeiro Temm Gestão — confira divergências automaticamente, gerencie lotes (quartas padrão / sextas exceção), anexe comprovantes e configure categorias e usuários.'
       : 'Painel Empresa (Coordenadora) — acompanhe as solicitações semanais e valide a relação estruturada de aulas das Teachers.';
     heroCtrl.innerHTML = `
       <button class="vc-btn" type="button" onclick="refreshDashboard()">↻ Atualizar dados</button>
@@ -1892,9 +1882,12 @@ function renderApp() {
 function renderHeader() {
   const hr = document.getElementById('header-right');
   if (!state.session) {
-    hr.innerHTML = `<a href="../index.html" class="hdr-pill">← Hub Temm</a>`;
+    hr.innerHTML = IS_TEAM_PORTAL
+      ? `<a href="index.html" class="hdr-pill">← Portal Solicitantes</a><a href="../index.html" class="hdr-pill">Hub Temm</a>`
+      : '';
     return;
   }
+  const isTeam = state.session.role === 'admin_temm' || state.session.role === 'empresa_coord';
   const roleLabel = state.session.role === 'admin_temm'
     ? 'Admin Temm'
     : state.session.role === 'empresa_coord'
@@ -1902,177 +1895,25 @@ function renderHeader() {
       : (state.profile && state.profile.tipo === 'teacher' ? 'Teacher' : 'Fornecedor');
   hr.innerHTML = `
     <span class="hdr-pill user-chip">● ${esc(state.session.name)} · ${roleLabel}</span>
-    <a href="../index.html" class="hdr-pill">Hub</a>
+    ${isTeam ? `<a href="../index.html" class="hdr-pill">Hub</a>` : ''}
     <button class="hdr-pill danger" type="button" onclick="logout()">Sair</button>`;
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   TELA DE LOGIN E PRIMEIRO CADASTRO
+   TELA DE LOGIN E PRIMEIRO CADASTRO (LIMPA, SEM CARD AZUL, EQUIPE SEPARADA)
    ════════════════════════════════════════════════════════════════════════════ */
 function renderAuthView() {
   const cfg = state.config || loadDemoDb().config;
-  const isReq = state.authTab === 'requester';
   const isReg = state.authReqMode === 'register';
   const isTeacher = state.regType === 'teacher';
 
-  return `
-  <div class="auth-grid">
-    <div class="auth-promo">
-      <div class="eyebrow" style="color:var(--cyan);margin-bottom:14px">PROCESSO PADRONIZADO</div>
-      <h2>Pagamentos sem <em>conferência manual</em></h2>
-      <p>Centralize solicitações de Teachers e fornecedores em um único portal conectado ao Google Drive, com cálculo automático de aulas e controle completo de lotes.</p>
-      <div class="promo-list">
-        <div class="promo-item">
-          <span class="promo-num">1</span>
-          <div><strong>Cadastro único com CPF/CNPJ + PIN</strong>Seus dados de contato, chave PIX e valor hora-aula ficam salvos para os próximos envios.</div>
-        </div>
-        <div class="promo-item">
-          <span class="promo-num">2</span>
-          <div><strong>Aulas estruturadas (Individual &amp; Turma)</strong>Duração de 15 em 15 minutos, cálculo imediato e seleção da semana (incluindo semanas anteriores).</div>
-        </div>
-        <div class="promo-item">
-          <span class="promo-num">3</span>
-          <div><strong>Pagamento às quartas-feiras + Drive por Lote</strong>Acompanhe o status do envio ao pagamento, previsão e comprovante direto no portal.</div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="margin-bottom:0">
-      <div class="seg-tabs">
-        <button class="seg-tab ${isReq ? 'active' : ''}" type="button" onclick="setAuthTab('requester')">Solicitante (Teacher / Fornecedor)</button>
-        <button class="seg-tab ${!isReq ? 'active' : ''}" type="button" onclick="setAuthTab('internal')">Equipe (Temm / Empresa)</button>
-      </div>
-
-      ${isReq ? `
-        <div style="display:flex;gap:8px;margin-bottom:18px">
-          <button class="vc-btn vc-btn-sm ${!isReg ? 'active' : ''}" type="button" onclick="setAuthReqMode('login')">Já tenho cadastro</button>
-          <button class="vc-btn vc-btn-sm ${isReg ? 'active' : ''}" type="button" onclick="setAuthReqMode('register')">Primeiro acesso (Cadastrar)</button>
-        </div>
-
-        ${!isReg ? `
-          <form onsubmit="handleReqLogin(event)" style="display:flex;flex-direction:column;gap:14px">
-            <div class="field-wrap">
-              <label>CNPJ ou CPF <span class="req-star">*</span></label>
-              <input class="f-inp mono" id="login-doc" type="text" placeholder="00.000.000/0000-00 ou 000.000.000-00" oninput="this.value=formatDoc(this.value)" required>
-            </div>
-            <div class="field-wrap">
-              <label>PIN de acesso <span class="req-star">*</span></label>
-              <input class="f-inp mono" id="login-pin" type="password" placeholder="4 a 8 dígitos" maxlength="8" required>
-            </div>
-            <button class="btn-gen" type="submit">Entrar no Portal →</button>
-            ${!isLiveMode() ? `<div class="f-help" style="text-align:center">Demo Teacher: CNPJ <code class="mono">12.345.678/0001-90</code> · PIN <code class="mono">1234</code></div>` : ''}
-          </form>
-        ` : `
-          <form onsubmit="handleReqRegister(event)" style="display:flex;flex-direction:column;gap:14px">
-            <div>
-              <label class="f-label" style="margin-bottom:8px">Qual é o seu perfil? <span class="req-star">*</span></label>
-              <div class="type-grid">
-                <button type="button" class="type-btn ${isTeacher ? 'on' : ''}" onclick="setRegType('teacher')">
-                  <span class="tb-icon">👩‍🏫</span>
-                  <span class="tb-lbl">Teacher (Professora)<span class="tb-sub">Lança aulas + valor/hora</span></span>
-                </button>
-                <button type="button" class="type-btn ${!isTeacher ? 'on' : ''}" onclick="setRegType('fornecedor')">
-                  <span class="tb-icon">🏢</span>
-                  <span class="tb-lbl">Fornecedor / Prestador<span class="tb-sub">Serviços, materiais e outros</span></span>
-                </button>
-              </div>
-            </div>
-
-            <div class="g2">
-              <div class="field-wrap">
-                <label>CNPJ ou CPF <span class="req-star">*</span></label>
-                <input class="f-inp mono" id="reg-doc" type="text" placeholder="00.000.000/0000-00" oninput="this.value=formatDoc(this.value)" required>
-              </div>
-              <div class="field-wrap">
-                <label>Razão Social ou Nome Completo <span class="req-star">*</span></label>
-                <input class="f-inp" id="reg-name" type="text" placeholder="Ex: Maria Silva Idiomas MEI" required>
-              </div>
-            </div>
-
-            <div class="g2">
-              <div class="field-wrap">
-                <label>Criar PIN (4 a 8 caracteres) <span class="req-star">*</span></label>
-                <input class="f-inp mono" id="reg-pin" type="password" minlength="4" maxlength="8" placeholder="Ex: 4829" required>
-              </div>
-              <div class="field-wrap">
-                <label>Confirmar PIN <span class="req-star">*</span></label>
-                <input class="f-inp mono" id="reg-pin2" type="password" minlength="4" maxlength="8" placeholder="Repita o PIN" required>
-              </div>
-            </div>
-
-            <div class="g2">
-              <div class="field-wrap">
-                <label>E-mail <span class="req-star">*</span></label>
-                <input class="f-inp" id="reg-email" type="email" placeholder="seu@email.com" required>
-              </div>
-              <div class="field-wrap">
-                <label>Telefone com DDD (para dúvidas) <span class="req-star">*</span></label>
-                <input class="f-inp mono" id="reg-phone" type="text" placeholder="(11) 99999-9999" oninput="this.value=formatPhone(this.value)" required>
-              </div>
-            </div>
-
-            ${isTeacher ? `
-              <div class="field-wrap">
-                <label>Valor da hora-aula (R$) <span class="req-star">*</span></label>
-                <input class="f-inp mono" id="reg-rate" type="number" step="0.01" min="1" placeholder="Ex: 65.00" required>
-                <span class="f-help">Mesmo valor para aula Individual e Turma. Usado no cálculo automático da relação semanal.</span>
-              </div>
-            ` : ''}
-
-            <div class="callout warn">
-              <span class="callout-icon">⚠️</span>
-              <div>
-                <strong>Atenção sobre a Chave PIX (Conta PJ)</strong>
-                ${esc(cfg.pixPjAlert || PIX_PJ_WARNING)}
-              </div>
-            </div>
-
-            <div class="g2">
-              <div class="field-wrap">
-                <label>Tipo de Conta do PIX <span class="req-star">*</span></label>
-                <select class="f-sel" id="reg-pix-type" onchange="toggleRegPixPf()">
-                  <option value="PJ" selected>Conta PJ (Recomendado)</option>
-                  <option value="PF">Conta PF (Exceção — exige justificativa)</option>
-                </select>
-              </div>
-              <div class="field-wrap">
-                <label>Chave PIX <span class="req-star">*</span></label>
-                <input class="f-inp" id="reg-pix-key" type="text" placeholder="CNPJ, e-mail, telefone ou aleatória" required>
-              </div>
-            </div>
-
-            <div class="field-wrap hidden" id="reg-pix-pf-wrap">
-              <label>Justificativa / Autorização para Conta PF <span class="req-star">*</span></label>
-              <textarea class="f-txt" id="reg-pix-pf-reason" placeholder="Explique o motivo da exceção e quem autorizou o pagamento em conta PF"></textarea>
-            </div>
-
-            <div class="g2">
-              <div class="field-wrap">
-                <label>Meio de Pagamento Padrão</label>
-                <select class="f-sel" id="reg-pay-method">
-                  ${(cfg.payMethods || ['PIX']).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
-                </select>
-              </div>
-              <div class="field-wrap">
-                <label>Forma de Pagamento Padrão</label>
-                <select class="f-sel" id="reg-pay-form">
-                  ${(cfg.payForms || ['Semanal (Quarta-feira)']).map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}
-                </select>
-              </div>
-            </div>
-
-            <button class="btn-gen" type="submit">Concluir Cadastro e Entrar →</button>
-          </form>
-        `}
-      ` : `
+  // Tela dedicada da Equipe (acessada via admin.html ou ?acesso=equipe)
+  if (IS_TEAM_PORTAL) {
+    return `
+    <div class="auth-wrap">
+      <div class="card" style="margin-bottom:0">
+        <div class="card-eyebrow">Acesso Restrito · Equipe Temm Gestão &amp; Coordenadora</div>
         <form onsubmit="handleInternalLogin(event)" style="display:flex;flex-direction:column;gap:14px">
-          <div class="callout info">
-            <span class="callout-icon">🔐</span>
-            <div>
-              <strong>Acesso Temm Gestão &amp; Empresa (Coordenadora)</strong>
-              Entre com o e-mail e PIN cadastrados pelo administrador do portal.
-            </div>
-          </div>
           <div class="field-wrap">
             <label>E-mail <span class="req-star">*</span></label>
             <input class="f-inp" id="int-email" type="email" placeholder="usuario@temmgestao.com" required>
@@ -2081,19 +1922,159 @@ function renderAuthView() {
             <label>PIN <span class="req-star">*</span></label>
             <input class="f-inp mono" id="int-pin" type="password" maxlength="12" placeholder="••••" required>
           </div>
-          <button class="btn-gen" type="submit">Entrar no Painel →</button>
+          <div class="delay-notice">
+            <span>⏳</span>
+            <div><strong>Aviso rápido:</strong> ${DELAY_NOTICE_TEXT}</div>
+          </div>
+          <button class="btn-gen" id="btn-int-login" type="submit">Entrar no Painel →</button>
           ${!isLiveMode() ? `
             <div class="f-help" style="text-align:center">
               Demo Admin: <code class="mono">financeiro@temmgestao.com</code> (PIN <code class="mono">1234</code>)<br>
               Demo Coordenadora: <code class="mono">coordenacao@escola.com</code> (PIN <code class="mono">1234</code>)
             </div>` : ''}
         </form>
+      </div>
+    </div>`;
+  }
+
+  // Tela inicial exclusiva para Solicitantes (Teachers e Fornecedores)
+  return `
+  <div class="auth-wrap">
+    <div class="card" style="margin-bottom:0">
+      <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap">
+        <button class="vc-btn vc-btn-sm ${!isReg ? 'active' : ''}" type="button" onclick="setAuthReqMode('login')">Já tenho cadastro</button>
+        <button class="vc-btn vc-btn-sm ${isReg ? 'active' : ''}" type="button" onclick="setAuthReqMode('register')">Primeiro acesso (Cadastrar)</button>
+      </div>
+
+      ${!isReg ? `
+        <form onsubmit="handleReqLogin(event)" style="display:flex;flex-direction:column;gap:14px">
+          <div class="field-wrap">
+            <label>CNPJ ou CPF <span class="req-star">*</span></label>
+            <input class="f-inp mono" id="login-doc" type="text" placeholder="00.000.000/0000-00 ou 000.000.000-00" oninput="this.value=formatDoc(this.value)" required>
+          </div>
+          <div class="field-wrap">
+            <label>PIN de acesso <span class="req-star">*</span></label>
+            <input class="f-inp mono" id="login-pin" type="password" placeholder="4 a 8 dígitos" maxlength="8" required>
+          </div>
+          <div class="delay-notice">
+            <span>⏳</span>
+            <div><strong>Aguarde a confirmação:</strong> ${DELAY_NOTICE_TEXT}</div>
+          </div>
+          <button class="btn-gen" id="btn-req-login" type="submit">Entrar no Portal →</button>
+          ${!isLiveMode() ? `<div class="f-help" style="text-align:center">Demo Teacher: CNPJ <code class="mono">12.345.678/0001-90</code> · PIN <code class="mono">1234</code></div>` : ''}
+        </form>
+      ` : `
+        <form onsubmit="handleReqRegister(event)" style="display:flex;flex-direction:column;gap:14px">
+          <div>
+            <label class="f-label" style="margin-bottom:8px">Qual é o seu perfil? <span class="req-star">*</span></label>
+            <div class="type-grid">
+              <button type="button" class="type-btn ${isTeacher ? 'on' : ''}" onclick="setRegType('teacher')">
+                <span class="tb-icon">👩‍🏫</span>
+                <span class="tb-lbl">Teacher (Professora)<span class="tb-sub">Lança aulas + valor/hora</span></span>
+              </button>
+              <button type="button" class="type-btn ${!isTeacher ? 'on' : ''}" onclick="setRegType('fornecedor')">
+                <span class="tb-icon">🏢</span>
+                <span class="tb-lbl">Fornecedor / Prestador<span class="tb-sub">Serviços, comissões e outros</span></span>
+              </button>
+            </div>
+          </div>
+
+          <div class="g2">
+            <div class="field-wrap">
+              <label>CNPJ ou CPF <span class="req-star">*</span></label>
+              <input class="f-inp mono" id="reg-doc" type="text" placeholder="00.000.000/0000-00" oninput="this.value=formatDoc(this.value)" required>
+            </div>
+            <div class="field-wrap">
+              <label>Razão Social ou Nome Completo <span class="req-star">*</span></label>
+              <input class="f-inp" id="reg-name" type="text" placeholder="Ex: Maria Silva Idiomas MEI" required>
+            </div>
+          </div>
+
+          <div class="g2">
+            <div class="field-wrap">
+              <label>Criar PIN (4 a 8 caracteres) <span class="req-star">*</span></label>
+              <input class="f-inp mono" id="reg-pin" type="password" minlength="4" maxlength="8" placeholder="Ex: 4829" required>
+            </div>
+            <div class="field-wrap">
+              <label>Confirmar PIN <span class="req-star">*</span></label>
+              <input class="f-inp mono" id="reg-pin2" type="password" minlength="4" maxlength="8" placeholder="Repita o PIN" required>
+            </div>
+          </div>
+
+          <div class="g2">
+            <div class="field-wrap">
+              <label>E-mail <span class="req-star">*</span></label>
+              <input class="f-inp" id="reg-email" type="email" placeholder="seu@email.com" required>
+            </div>
+            <div class="field-wrap">
+              <label>Telefone com DDD (para dúvidas) <span class="req-star">*</span></label>
+              <input class="f-inp mono" id="reg-phone" type="text" placeholder="(11) 99999-9999" oninput="this.value=formatPhone(this.value)" required>
+            </div>
+          </div>
+
+          ${isTeacher ? `
+            <div class="field-wrap">
+              <label>Valor da hora-aula (R$) <span class="req-star">*</span></label>
+              <input class="f-inp mono" id="reg-rate" type="number" step="0.01" min="1" placeholder="Ex: 65.00" required>
+              <span class="f-help">Mesmo valor para aula Individual e Turma. Usado no cálculo automático da relação semanal.</span>
+            </div>
+          ` : ''}
+
+          <div class="callout warn">
+            <span class="callout-icon">⚠️</span>
+            <div>
+              <strong>Atenção sobre a Chave PIX (Conta PJ)</strong>
+              ${esc(cfg.pixPjAlert || PIX_PJ_WARNING)}
+            </div>
+          </div>
+
+          <div class="g2">
+            <div class="field-wrap">
+              <label>Tipo de Conta do PIX <span class="req-star">*</span></label>
+              <select class="f-sel" id="reg-pix-type" onchange="toggleRegPixPf()">
+                <option value="PJ" selected>Conta PJ (Recomendado)</option>
+                <option value="PF">Conta PF (Exceção — exige justificativa)</option>
+              </select>
+            </div>
+            <div class="field-wrap">
+              <label>Chave PIX <span class="req-star">*</span></label>
+              <input class="f-inp" id="reg-pix-key" type="text" placeholder="CNPJ, e-mail, telefone ou aleatória" required>
+            </div>
+          </div>
+
+          <div class="field-wrap hidden" id="reg-pix-pf-wrap">
+            <label>Justificativa / Autorização para Conta PF <span class="req-star">*</span></label>
+            <textarea class="f-txt" id="reg-pix-pf-reason" placeholder="Explique o motivo da exceção e quem autorizou o pagamento em conta PF"></textarea>
+          </div>
+
+          <div class="g2">
+            <div class="field-wrap">
+              <label>Meio de Pagamento Padrão</label>
+              <select class="f-sel" id="reg-pay-method">
+                ${(cfg.payMethods || ['PIX']).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field-wrap">
+              <label>Forma de Pagamento Padrão</label>
+              <select class="f-sel" id="reg-pay-form">
+                ${(cfg.payForms || ['Quarta-feira (Padrão Semanal)']).map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}
+              </select>
+              <span class="f-help">Padrão: pagamentos às quartas-feiras (exceções em lotes às sextas-feiras).</span>
+            </div>
+          </div>
+
+          <div class="delay-notice">
+            <span>⏳</span>
+            <div><strong>Ao finalizar o cadastro:</strong> ${DELAY_NOTICE_TEXT}</div>
+          </div>
+
+          <button class="btn-gen" id="btn-req-reg" type="submit">Concluir Cadastro e Entrar →</button>
+        </form>
       `}
     </div>
   </div>`;
 }
 
-function setAuthTab(t) { state.authTab = t; renderApp(); }
 function setAuthReqMode(m) { state.authReqMode = m; renderApp(); }
 function setRegType(t) { state.regType = t; renderApp(); }
 function toggleRegPixPf() {
@@ -2104,14 +2085,17 @@ function toggleRegPixPf() {
 
 async function handleReqLogin(ev) {
   ev.preventDefault();
+  const btn = document.getElementById('btn-req-login');
+  if (btn) { btn.disabled = true; btn.textContent = 'Entrando… aguarde alguns instantes (até 4s)'; }
   try {
     const doc = document.getElementById('login-doc').value;
     const pin = document.getElementById('login-pin').value;
     const res = await apiCall('loginRequester', { doc, pin });
     await onAuthenticated(res);
-    toast('Bem-vinda(o) ao Portal de Pagamentos!', 'ok');
+    toast('Login confirmado! Bem-vinda(o) ao Portal de Pagamentos.', 'ok');
   } catch (e) {
     toast(e.message, 'err');
+    if (btn) { btn.disabled = false; btn.textContent = 'Entrar no Portal →'; }
   }
 }
 
@@ -2126,6 +2110,8 @@ async function handleReqRegister(ev) {
     toast('Pagamentos para conta PF exigem justificativa de exceção.', 'err');
     return;
   }
+  const btn = document.getElementById('btn-req-reg');
+  if (btn) { btn.disabled = true; btn.textContent = 'Salvando cadastro… aguarde confirmação (até 4s)'; }
   try {
     const res = await apiCall('registerRequester', {
       tipo: state.regType,
@@ -2142,14 +2128,17 @@ async function handleReqRegister(ev) {
       defaultPayForm: document.getElementById('reg-pay-form').value
     });
     await onAuthenticated(res);
-    toast('Cadastro concluído com sucesso!', 'ok');
+    toast('Cadastro concluído e confirmado com sucesso!', 'ok');
   } catch (e) {
     toast(e.message, 'err');
+    if (btn) { btn.disabled = false; btn.textContent = 'Concluir Cadastro e Entrar →'; }
   }
 }
 
 async function handleInternalLogin(ev) {
   ev.preventDefault();
+  const btn = document.getElementById('btn-int-login');
+  if (btn) { btn.disabled = true; btn.textContent = 'Autenticando… aguarde alguns instantes (até 4s)'; }
   try {
     const res = await apiCall('loginInternal', {
       email: document.getElementById('int-email').value,
@@ -2159,6 +2148,7 @@ async function handleInternalLogin(ev) {
     toast(`Bem-vindo(a), ${res.session.name}!`, 'ok');
   } catch (e) {
     toast(e.message, 'err');
+    if (btn) { btn.disabled = false; btn.textContent = 'Entrar no Painel →'; }
   }
 }
 
@@ -2185,7 +2175,7 @@ function initRequestForm(forceReset) {
     description: '',
     declaredValue: '',
     payMethod: p.defaultPayMethod || 'PIX',
-    payForm: p.defaultPayForm || 'Semanal (Quarta-feira)',
+    payForm: p.defaultPayForm || 'Quarta-feira (Padrão Semanal)',
     pixKey: p.pixKey || '',
     pixAccountType: p.pixAccountType || 'PJ',
     pixPfReason: p.pixPfReason || '',
@@ -2194,6 +2184,8 @@ function initRequestForm(forceReset) {
     observations: '',
     nfFile: null,
     nfError: '',
+    noNfException: false,
+    noNfReason: '',
     boletoFile: null
   };
 }
@@ -2268,8 +2260,8 @@ function renderNewRequestForm() {
         <div class="callout info" style="margin-bottom:16px">
           <span class="callout-icon">📅</span>
           <div>
-            <strong>Regra de Pagamento Semanal (Quarta-feira)</strong>
-            O pagamento é sempre realizado na <strong>quarta-feira</strong>, referente às aulas realizadas de <strong>segunda a domingo da semana anterior</strong>. Caso tenha aulas acumuladas, selecione uma semana anterior abaixo.
+            <strong>Regra de Pagamento Semanal (Quarta-feira padrão / Sexta-feira exceção)</strong>
+            O pagamento padrão é realizado na <strong>quarta-feira</strong>, referente às aulas de <strong>segunda a domingo da semana anterior</strong> (em exceções, há lotes às <strong>sextas-feiras</strong>). Caso tenha aulas acumuladas, selecione uma semana anterior abaixo.
           </div>
         </div>
 
@@ -2281,7 +2273,7 @@ function renderNewRequestForm() {
             </select>
           </div>
           <div class="field-wrap">
-            <label>Previsão de Pagamento (Quarta-feira)</label>
+            <label>Previsão de Pagamento (Quarta-feira padrão)</label>
             <div style="display:flex;align-items:center;gap:10px;height:42px;padding:0 14px;border-radius:12px;background:var(--mist);border:1px solid var(--line)">
               <strong class="mono" style="color:var(--navy)">Quarta, ${fmtDateBr(selWeek.payWedIso)}</strong>
               ${selWeek.isRetroactive
@@ -2334,12 +2326,9 @@ function renderNewRequestForm() {
       <div class="lessons-box">
         <div class="lessons-head">
           <div style="font-size:0.82rem;color:var(--ink-2);font-weight:600">
-            Informe cada aula realizada (Individual ou Turma) e a duração de 15 em 15 min:
+            Para cada aula realizada, informe se foi <strong>Individual</strong> ou <strong>Turma</strong> e a duração (de 15 em 15 min):
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="vc-btn vc-btn-sm vc-btn-primary" onclick="addLessonRow()">+ Adicionar aula</button>
-            <button type="button" class="vc-btn vc-btn-sm" onclick="applyCalcValueToNf()">Usar ${fmtMoney(totals.totalV)} no valor da NF</button>
-          </div>
+          <button type="button" class="vc-btn vc-btn-sm" onclick="applyCalcValueToNf()">Usar ${fmtMoney(totals.totalV)} no valor da solicitação</button>
         </div>
         <div class="lessons-table-wrap">
           <table class="ltable">
@@ -2347,7 +2336,7 @@ function renderNewRequestForm() {
               <tr>
                 <th style="width:40px">#</th>
                 <th style="width:145px">Data</th>
-                <th style="width:140px">Tipo</th>
+                <th style="width:140px">Tipo (Ind./Turma)</th>
                 <th style="width:165px">Duração (15 em 15 min)</th>
                 <th>Observação (Turma / Aluno / Detalhe)</th>
                 <th style="width:110px">Valor</th>
@@ -2384,6 +2373,10 @@ function renderNewRequestForm() {
               }).join('')}
             </tbody>
           </table>
+        </div>
+        <div class="lessons-foot">
+          <button type="button" class="vc-btn vc-btn-sm vc-btn-primary" id="btn-add-lesson" onclick="addLessonRow()">+ Adicionar aula</button>
+          <span style="font-size:0.78rem;color:var(--muted);font-weight:600">Total das aulas lançadas: <strong class="mono" style="color:var(--navy)">${fmtHours(totals.totalH)} · ${fmtMoney(totals.totalV)}</strong></span>
         </div>
       </div>
     </div>
@@ -2429,7 +2422,7 @@ function renderNewRequestForm() {
         <div class="field-wrap">
           <label>Forma de Pagamento <span class="req-star">*</span></label>
           <select class="f-sel" onchange="state.form.payForm=this.value">
-            ${(cfg.payForms || ['Semanal (Quarta-feira)']).map(fm => `<option value="${esc(fm)}" ${f.payForm === fm ? 'selected' : ''}>${esc(fm)}</option>`).join('')}
+            ${(cfg.payForms || ['Quarta-feira (Padrão Semanal)']).map(fm => `<option value="${esc(fm)}" ${f.payForm === fm ? 'selected' : ''}>${esc(fm)}</option>`).join('')}
           </select>
         </div>
         <div class="field-wrap">
@@ -2476,32 +2469,56 @@ function renderNewRequestForm() {
       </div>
     </div>
 
-    <!-- ETAPA 4: ANEXOS (DANFE PDF OBRIGATÓRIO + BOLETO OPCIONAL) -->
+    <!-- ETAPA 4: ANEXOS (DANFE PDF OU EXCEÇÃO SEM NF + BOLETO OPCIONAL) -->
     <div class="card">
       <div class="card-eyebrow"><span class="step-num">${isTeacher ? '04' : '03'}</span> Anexos — Nota Fiscal (DANFE em PDF)</div>
 
-      <div class="callout danger" style="margin-bottom:16px">
-        <span class="callout-icon">📄</span>
+      <label class="group-option" style="margin-bottom:14px">
+        <input type="checkbox" id="cb-no-nf" ${f.noNfException ? 'checked' : ''} onchange="toggleNoNfException(this.checked)">
         <div>
-          <strong>ATENÇÃO: Envie a DANFE / PDF da Nota Fiscal (arquivo .PDF) — NÃO envie XML!</strong>
-          O sistema bloqueia automaticamente arquivos <code>.xml</code>. O PDF será arquivado no Google Drive dentro da pasta do lote correspondente.
+          <strong>Enviar esta solicitação sem Nota Fiscal (caso de exceção)</strong>
+          <span>Marque apenas se você tiver autorização/exceção para solicitar pagamento sem anexar a NF neste momento.</span>
         </div>
-      </div>
+      </label>
+
+      ${f.noNfException ? `
+        <div class="callout warn" style="margin-bottom:16px">
+          <span class="callout-icon">⏳</span>
+          <div>
+            <strong>Solicitação sem Nota Fiscal — sujeita à validação do financeiro</strong>
+            Sua solicitação será analisada pelo financeiro conforme os casos de exceção mapeados. Você poderá acompanhar aqui no portal (em <strong>Minhas Solicitações</strong>) se a exceção foi aprovada ou se precisará de algum complemento.
+          </div>
+        </div>
+        <div class="field-wrap" style="margin-bottom:16px">
+          <label>Motivo / Observação da exceção sem NF (opcional)</label>
+          <input class="f-inp" type="text" value="${esc(f.noNfReason)}" oninput="state.form.noNfReason=this.value" placeholder="Ex: Exceção autorizada / aguardando liberação de emissão">
+        </div>
+      ` : `
+        <div class="callout danger" style="margin-bottom:16px">
+          <span class="callout-icon">📄</span>
+          <div>
+            <strong>ATENÇÃO: Envie a DANFE / PDF da Nota Fiscal (arquivo .PDF) — NÃO envie XML!</strong>
+            O sistema bloqueia automaticamente arquivos <code>.xml</code>.
+          </div>
+        </div>
+      `}
 
       <div class="g2">
-        <div>
-          <label class="f-label" style="margin-bottom:8px">Nota Fiscal — DANFE em PDF <span class="req-star">*</span></label>
-          <div class="file-box ${f.nfFile ? 'ok' : (f.nfError ? 'err' : '')}">
-            <input type="file" accept="application/pdf,.pdf" onchange="onSelectNfFile(event)">
-            <div style="font-size:1.7rem;margin-bottom:6px">${f.nfFile ? '✅' : '📑'}</div>
-            ${f.nfFile
-              ? `<strong style="color:var(--green);display:block">${esc(f.nfFile.name)}</strong><span class="f-help">${(f.nfFile.size / 1024).toFixed(0)} KB · Clique para substituir</span>`
-              : `<strong style="color:var(--navy);display:block">Clique ou arraste o PDF da Nota Fiscal</strong><span class="f-help">Somente arquivo .PDF (DANFE / NFS-e) · Máx. 8 MB</span>`}
+        ${!f.noNfException ? `
+          <div>
+            <label class="f-label" style="margin-bottom:8px">Nota Fiscal — DANFE em PDF <span class="req-star">*</span></label>
+            <div class="file-box ${f.nfFile ? 'ok' : (f.nfError ? 'err' : '')}">
+              <input type="file" accept="application/pdf,.pdf" onchange="onSelectNfFile(event)">
+              <div style="font-size:1.7rem;margin-bottom:6px">${f.nfFile ? '✅' : '📑'}</div>
+              ${f.nfFile
+                ? `<strong style="color:var(--green);display:block">${esc(f.nfFile.name)}</strong><span class="f-help">${(f.nfFile.size / 1024).toFixed(0)} KB · Clique para substituir</span>`
+                : `<strong style="color:var(--navy);display:block">Clique ou arraste o PDF da Nota Fiscal</strong><span class="f-help">Somente arquivo .PDF (DANFE / NFS-e) · Máx. 8 MB</span>`}
+            </div>
+            ${f.nfError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">✗ ${esc(f.nfError)}</div>` : ''}
           </div>
-          ${f.nfError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">✗ ${esc(f.nfError)}</div>` : ''}
-        </div>
+        ` : ''}
 
-        <div>
+        <div class="${f.noNfException ? 'span-2' : ''}">
           <label class="f-label" style="margin-bottom:8px">Boleto Bancário ou PIX QR Code ${needsBoleto ? '<span class="req-star">*</span>' : '(se aplicável)'}</label>
           <div class="file-box ${f.boletoFile ? 'ok' : ''}">
             <input type="file" accept=".pdf,image/*" onchange="onSelectBoletoFile(event)">
@@ -2513,7 +2530,12 @@ function renderNewRequestForm() {
         </div>
       </div>
 
-      <div style="margin-top:20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+      <div class="delay-notice" style="margin-top:16px">
+        <span>⏳</span>
+        <div><strong>Importante ao enviar:</strong> ${DELAY_NOTICE_TEXT}</div>
+      </div>
+
+      <div style="margin-top:16px;display:flex;gap:12px;flex-wrap:wrap;align-items:center">
         <button class="btn-gen" id="btn-submit-req" type="submit" style="flex:1;min-width:240px">Enviar Solicitação de Pagamento →</button>
         <button class="vc-btn vc-btn-lg" type="button" onclick="initRequestForm(true);renderApp()">Limpar formulário</button>
       </div>
@@ -2521,15 +2543,24 @@ function renderNewRequestForm() {
   </form>`;
 }
 
+function toggleNoNfException(checked) {
+  state.form.noNfException = Boolean(checked);
+  if (checked) {
+    state.form.nfFile = null;
+    state.form.nfError = '';
+  }
+  renderApp();
+}
+
 function renderLiveDiffBox(hasDeclared, declared, calcVal, diff) {
   if (!hasDeclared) {
-    return `<div class="callout info"><span class="callout-icon">ℹ️</span><div><strong>Validação automática</strong>Informe o valor da NF acima para conferir automaticamente contra o cálculo das aulas (${fmtMoney(calcVal)}).</div></div>`;
+    return `<div class="callout info"><span class="callout-icon">ℹ️</span><div><strong>Validação automática</strong>Informe o valor acima para conferir automaticamente contra o cálculo das aulas (${fmtMoney(calcVal)}).</div></div>`;
   }
   if (Math.abs(diff) < 0.02) {
-    return `<div class="callout ok"><span class="callout-icon">✓</span><div><strong>Valor confere perfeitamente!</strong>Valor da NF (${fmtMoney(declared)}) = Valor calculado das aulas (${fmtMoney(calcVal)}).</div></div>`;
+    return `<div class="callout ok"><span class="callout-icon">✓</span><div><strong>Valor confere perfeitamente!</strong>Valor informado (${fmtMoney(declared)}) = Valor calculado das aulas (${fmtMoney(calcVal)}).</div></div>`;
   }
   const dir = diff > 0 ? 'a mais' : 'a menos';
-  return `<div class="callout danger"><span class="callout-icon">⚠️</span><div><strong>Divergência de ${fmtMoney(Math.abs(diff))} (${dir})</strong>NF informada: ${fmtMoney(declared)} · Calculado pelas aulas: ${fmtMoney(calcVal)}. Revise as durações/aulas antes de enviar (o financeiro será alertado se houver divergência).</div></div>`;
+  return `<div class="callout danger"><span class="callout-icon">⚠️</span><div><strong>Divergência de ${fmtMoney(Math.abs(diff))} (${dir})</strong>Informado: ${fmtMoney(declared)} · Calculado pelas aulas: ${fmtMoney(calcVal)}. Revise as durações/aulas antes de enviar (o financeiro será alertado se houver divergência).</div></div>`;
 }
 
 function onWeekChange(key) {
@@ -2672,9 +2703,9 @@ async function handleSubmitRequest(ev) {
     toast('Selecione pelo menos uma categoria.', 'err');
     return;
   }
-  if (!f.nfFile) {
-    state.form.nfError = 'É obrigatório anexar a DANFE / PDF da Nota Fiscal (.pdf).';
-    toast('Anexe a DANFE em PDF antes de enviar.', 'err');
+  if (!f.noNfException && !f.nfFile) {
+    state.form.nfError = 'É obrigatório anexar a DANFE / PDF da Nota Fiscal (.pdf) ou marcar a opção de exceção sem NF.';
+    toast('Anexe a DANFE em PDF ou marque a opção sem NF.', 'err');
     renderApp();
     return;
   }
@@ -2684,7 +2715,7 @@ async function handleSubmitRequest(ev) {
   }
 
   const btn = document.getElementById('btn-submit-req');
-  if (btn) { btn.disabled = true; btn.textContent = 'Enviando solicitação e salvando PDF no Drive…'; }
+  if (btn) { btn.disabled = true; btn.textContent = 'Enviando solicitação… aguarde a confirmação (até 4s)'; }
 
   try {
     const res = await apiCall('submitRequest', {
@@ -2705,11 +2736,15 @@ async function handleSubmitRequest(ev) {
       email: f.email,
       observations: f.observations,
       lessons: isTeacher ? f.lessons : [],
-      nfFile: f.nfFile,
+      nfFile: f.noNfException ? null : f.nfFile,
+      noNfException: Boolean(f.noNfException),
+      noNfReason: f.noNfReason || '',
       boletoFile: f.boletoFile
     });
 
-    toast(`Solicitação ${res.id} enviada! Resumo disparado para o financeiro.`, 'ok');
+    toast(f.noNfException
+      ? `Solicitação ${res.id} enviada sem NF (exceção)! Acompanhe a validação em Minhas Solicitações.`
+      : `Solicitação ${res.id} enviada e confirmada com sucesso!`, 'ok');
     initRequestForm(true);
     state.activeTab = 'my_requests';
     await refreshDashboard();
@@ -2725,7 +2760,7 @@ function renderMyRequestsList() {
     return `<div class="card" style="text-align:center;padding:48px 20px">
       <div style="font-size:2.4rem;margin-bottom:8px">📭</div>
       <h3 style="color:var(--navy);margin-bottom:6px">Nenhuma solicitação enviada ainda</h3>
-      <p style="color:var(--muted);margin-bottom:18px">Clique em "Nova Solicitação" para registrar suas aulas ou serviços e enviar a NF.</p>
+      <p style="color:var(--muted);margin-bottom:18px">Clique em "Nova Solicitação" para registrar suas aulas ou serviços.</p>
       <button class="vc-btn vc-btn-primary" type="button" onclick="setActiveTab('new_request')">+ Nova Solicitação</button>
     </div>`;
   }
@@ -2733,6 +2768,13 @@ function renderMyRequestsList() {
   return state.requests.map(r => {
     const currIdx = Math.max(0, STATUS_FLOW.indexOf(r.status));
     const hasDiff = r.lessonsCount > 0 && Math.abs(r.diffValue || 0) >= 0.02;
+    const noNfBadge = r.noNfException
+      ? (r.noNfApproval === 'Aprovada'
+          ? `<span class="badge b-pago">✓ Sem NF (Exceção aprovada)</span>`
+          : r.noNfApproval === 'Recusada'
+            ? `<span class="badge b-danger">✗ Sem NF (Recusada — enviar NF)</span>`
+            : `<span class="badge b-warn">⏳ Sem NF (Aguardando validação)</span>`)
+      : '';
     return `
     <div class="req-card">
       <div class="req-card-top">
@@ -2740,6 +2782,7 @@ function renderMyRequestsList() {
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
             <strong class="mono" style="color:var(--navy);font-size:0.92rem">${esc(r.id)}</strong>
             <span class="badge ${statusBadgeClass(r.status)}">● ${esc(r.status)}</span>
+            ${noNfBadge}
             ${r.isRetroactive ? `<span class="badge b-warn">⏱ Semana anterior</span>` : ''}
             ${hasDiff ? `<span class="badge b-danger">⚠ Divergência ${fmtMoney(Math.abs(r.diffValue))}</span>` : (r.lessonsCount > 0 ? `<span class="badge b-pago">✓ Valor confere</span>` : '')}
             ${r.batchName ? `<span class="badge b-navy">📦 ${esc(r.batchName)}</span>` : `<span class="badge b-enviado">Aguardando lote</span>`}
@@ -2761,6 +2804,20 @@ function renderMyRequestsList() {
           <div class="st-step ${idx < currIdx ? 'done' : (idx === currIdx ? 'curr' : '')}">${st}</div>
         `).join('')}
       </div>
+
+      ${r.noNfException ? `
+        <div class="callout ${r.noNfApproval === 'Aprovada' ? 'ok' : (r.noNfApproval === 'Recusada' ? 'danger' : 'warn')}" style="margin-top:10px;padding:10px 14px">
+          <span class="callout-icon">${r.noNfApproval === 'Aprovada' ? '✓' : (r.noNfApproval === 'Recusada' ? '✗' : '⏳')}</span>
+          <div>
+            <strong>Exceção sem Nota Fiscal: ${esc(r.noNfApproval || 'Aguardando validação')}</strong>
+            ${r.noNfApproval === 'Aprovada'
+              ? 'Exceção validada e liberada pelo financeiro.'
+              : r.noNfApproval === 'Recusada'
+                ? 'O financeiro solicitou o envio da Nota Fiscal para seguir com o pagamento.'
+                : 'Em análise pelo financeiro. Assim que validado, o status será atualizado aqui.'}
+          </div>
+        </div>
+      ` : ''}
 
       ${r.lessonsCount > 0 ? `
         <div style="margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--subtle);border:1px solid var(--line);font-size:0.81rem;display:flex;gap:16px;flex-wrap:wrap;align-items:center">
@@ -2912,8 +2969,13 @@ function renderRequesterProfileTab() {
         <textarea class="f-txt" id="prof-pix-reason">${esc(p.pixPfReason || '')}</textarea>
       </div>
 
+      <div class="delay-notice">
+        <span>⏳</span>
+        <div><strong>Ao atualizar seu cadastro:</strong> ${DELAY_NOTICE_TEXT}</div>
+      </div>
+
       <div style="display:flex;justify-content:flex-end">
-        <button class="vc-btn vc-btn-lg vc-btn-primary" type="submit">Salvar Alterações</button>
+        <button class="vc-btn vc-btn-lg vc-btn-primary" id="btn-save-prof" type="submit">Salvar Alterações</button>
       </div>
     </form>
   </div>`;
@@ -2921,6 +2983,8 @@ function renderRequesterProfileTab() {
 
 async function handleSaveProfile(ev) {
   ev.preventDefault();
+  const btn = document.getElementById('btn-save-prof');
+  if (btn) { btn.disabled = true; btn.textContent = 'Salvando… aguarde confirmação (até 4s)'; }
   try {
     const rateEl = document.getElementById('prof-rate');
     const pinEl = document.getElementById('prof-pin');
@@ -2936,10 +3000,11 @@ async function handleSaveProfile(ev) {
     });
     state.profile = res.profile;
     initRequestForm(true);
-    toast('Cadastro atualizado com sucesso!', 'ok');
+    toast('Cadastro atualizado e confirmado com sucesso!', 'ok');
     renderApp();
   } catch (e) {
     toast(e.message, 'err');
+    if (btn) { btn.disabled = false; btn.textContent = 'Salvar Alterações'; }
   }
 }
 
@@ -2992,6 +3057,7 @@ function getFilteredRequests() {
     if (fl.batch !== 'todos' && fl.batch !== 'sem_lote' && r.batchId !== fl.batch) return false;
     if (fl.type !== 'todos' && r.requesterType !== fl.type) return false;
     if (fl.flag === 'divergencia' && !(r.lessonsCount > 0 && Math.abs(r.diffValue || 0) >= 0.02)) return false;
+    if (fl.flag === 'sem_nf' && !r.noNfException) return false;
     if (fl.flag === 'retroativa' && !r.isRetroactive) return false;
     if (fl.flag === 'pix_pf' && r.pixAccountType !== 'PF') return false;
     if (fl.flag === 'sem_nibo' && r.launchedNibo) return false;
@@ -3051,6 +3117,7 @@ function renderTeamRequestsTab() {
         <select class="f-sel" onchange="state.filters.flag=this.value;renderApp()">
           <option value="todos">Todos os alertas</option>
           <option value="divergencia" ${state.filters.flag === 'divergencia' ? 'selected' : ''}>⚠ Com divergência</option>
+          <option value="sem_nf" ${state.filters.flag === 'sem_nf' ? 'selected' : ''}>📄 Sem NF (Exceção)</option>
           <option value="retroativa" ${state.filters.flag === 'retroativa' ? 'selected' : ''}>⏱ Semana anterior</option>
           <option value="pix_pf" ${state.filters.flag === 'pix_pf' ? 'selected' : ''}>💳 PIX conta PF</option>
           <option value="sem_nibo" ${state.filters.flag === 'sem_nibo' ? 'selected' : ''}>Não lançado no Nibo</option>
@@ -3059,7 +3126,7 @@ function renderTeamRequestsTab() {
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-        <span style="font-size:0.80rem;color:var(--muted)">Clique em <strong>Conferir</strong> para ver aulas, mover de lote com justificativa, anexar comprovante ou alterar status.</span>
+        <span style="font-size:0.80rem;color:var(--muted)">Clique em <strong>Conferir</strong> para ver aulas, aprovar exceções sem NF, mover de lote com justificativa, anexar comprovante ou alterar status.</span>
         <button class="vc-btn vc-btn-sm" type="button" onclick="exportRequestsCsv()">⬇ Exportar CSV (Planilha/Nibo)</button>
       </div>
 
@@ -3070,7 +3137,7 @@ function renderTeamRequestsTab() {
               <th>Protocolo / Data</th>
               <th>Solicitante</th>
               <th>Semana / Previsão</th>
-              <th>Valor NF × Aulas</th>
+              <th>Valor × Aulas</th>
               <th>Lote</th>
               <th>Status</th>
               <th>Coord.</th>
@@ -3091,6 +3158,7 @@ function renderTeamRequestsTab() {
                     <div style="font-weight:700;color:var(--navy)">${esc(r.requesterName)}</div>
                     <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px">
                       <span class="badge ${r.requesterType === 'teacher' ? 'b-lancado' : 'b-enviado'}" style="font-size:0.65rem;padding:2px 7px">${r.requesterType === 'teacher' ? 'Teacher' : 'Fornecedor'}</span>
+                      ${r.noNfException ? `<span class="badge ${r.noNfApproval === 'Aprovada' ? 'b-pago' : (r.noNfApproval === 'Recusada' ? 'b-danger' : 'b-warn')}" style="font-size:0.65rem;padding:2px 7px">${r.noNfApproval === 'Aprovada' ? 'Sem NF ✓' : 'Sem NF'}</span>` : ''}
                       ${r.pixAccountType === 'PF' ? `<span class="badge b-warn" style="font-size:0.65rem;padding:2px 7px">PIX PF</span>` : ''}
                       ${r.isRetroactive ? `<span class="badge b-warn" style="font-size:0.65rem;padding:2px 7px">Retroativa</span>` : ''}
                     </div>
@@ -3142,11 +3210,18 @@ function openAdminRequestModal(reqId) {
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
     </div>
     <div class="pm-body">
+      ${r.noNfException ? `
+        <div class="callout ${r.noNfApproval === 'Aprovada' ? 'ok' : (r.noNfApproval === 'Recusada' ? 'danger' : 'warn')}">
+          <span class="callout-icon">📄</span>
+          <div><strong>Solicitação enviada SEM Nota Fiscal (Exceção) — ${esc(r.noNfApproval || 'Aguardando validação')}</strong>
+          ${r.noNfReason ? `Motivo informado: ${esc(r.noNfReason)}` : 'Sem motivo adicional informado.'}</div>
+        </div>` : ''}
+
       ${hasDiff ? `
         <div class="callout danger">
           <span class="callout-icon">⚠️</span>
           <div><strong>Divergência detectada automaticamente: ${fmtMoney(r.diffValue)}</strong>
-          Valor informado na NF: <strong>${fmtMoney(r.declaredValue)}</strong> · Calculado pelas ${r.lessonsCount} aulas (${fmtHours(r.totalHours)}): <strong>${fmtMoney(r.calcValue)}</strong>.</div>
+          Valor informado: <strong>${fmtMoney(r.declaredValue)}</strong> · Calculado pelas ${r.lessonsCount} aulas (${fmtHours(r.totalHours)}): <strong>${fmtMoney(r.calcValue)}</strong>.</div>
         </div>` : ''}
 
       ${r.pixAccountType === 'PF' ? `
@@ -3226,6 +3301,16 @@ function openAdminRequestModal(reqId) {
             </select>
           </div>
         </div>
+        ${r.noNfException ? `
+          <div class="field-wrap" style="margin-bottom:12px">
+            <label>Validação da Exceção Sem Nota Fiscal</label>
+            <select class="f-sel" id="m-no-nf-approval">
+              <option value="Aguardando validação" ${r.noNfApproval === 'Aguardando validação' ? 'selected' : ''}>Aguardando validação</option>
+              <option value="Aprovada" ${r.noNfApproval === 'Aprovada' ? 'selected' : ''}>Aprovada ✓ (liberar pagamento sem NF)</option>
+              <option value="Recusada" ${r.noNfApproval === 'Recusada' ? 'selected' : ''}>Recusada (solicitar envio da NF)</option>
+            </select>
+          </div>
+        ` : ''}
         <div style="display:flex;justify-content:flex-end">
           <button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveAdminRequestChanges('${esc(r.id)}')">Salvar Status &amp; Conferência</button>
         </div>
@@ -3233,7 +3318,7 @@ function openAdminRequestModal(reqId) {
 
       <!-- LOTE & MOVIMENTAÇÃO COM JUSTIFICATIVA -->
       <div style="background:var(--subtle);border:1px solid var(--line);border-radius:16px;padding:16px">
-        <div class="card-eyebrow" style="margin-bottom:12px">Alocação / Troca de Lote (Move a NF de pasta no Drive)</div>
+        <div class="card-eyebrow" style="margin-bottom:12px">Alocação / Troca de Lote (Move a NF para Lotes/ no Drive)</div>
         <div class="g2" style="margin-bottom:10px">
           <div class="field-wrap">
             <label>Lote de Pagamento</label>
@@ -3305,13 +3390,15 @@ async function saveCoordReview(reqId) {
 
 async function saveAdminRequestChanges(reqId) {
   try {
+    const noNfEl = document.getElementById('m-no-nf-approval');
     await apiCall('updateRequest', {
       requestId: reqId,
       status: document.getElementById('m-status').value,
       paymentForecast: document.getElementById('m-forecast').value,
       launchedNibo: document.getElementById('m-nibo').value === 'true',
       coordStatus: document.getElementById('m-coord-status').value,
-      coordObs: document.getElementById('m-coord-obs').value
+      coordObs: document.getElementById('m-coord-obs').value,
+      noNfApproval: noNfEl ? noNfEl.value : undefined
     });
     toast('Solicitação atualizada!', 'ok');
     closeModal();
@@ -3363,8 +3450,8 @@ function renderTeamBatchesTab() {
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px">
         <div>
-          <div class="card-eyebrow" style="margin-bottom:4px">Lotes de Pagamento (Pasta dedicada no Google Drive por Lote)</div>
-          <p style="font-size:0.83rem;color:var(--muted)">Cada lote criado gera automaticamente uma subpasta no Google Drive. Ao vincular ou remanejar solicitações, os PDFs das NFs acompanham o lote.</p>
+          <div class="card-eyebrow" style="margin-bottom:4px">Lotes de Pagamento (Subpastas dentro de "Lotes" no Google Drive)</div>
+          <p style="font-size:0.83rem;color:var(--muted)">Cada lote criado gera automaticamente uma pasta dentro de <strong>Lotes/</strong> no Google Drive (padrão às quartas-feiras; exceções às sextas-feiras). Ao vincular ou remanejar solicitações, os PDFs acompanham o lote.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <span class="badge b-warn" style="padding:7px 12px">${unassigned.length} solicitação(ões) sem lote</span>
@@ -3454,20 +3541,25 @@ function openCreateBatchModal() {
   const weeks = generateWeekOptions(6);
   const w0 = weeks[0];
   const sugWed = w0.payWedIso;
+  const sugFri = getNextFridayIso();
   openModal(`
     <div class="pm-head">
-      <div><h2>Abrir Novo Lote de Pagamento</h2><p>Cria automaticamente uma pasta dedicada para as NFs no Google Drive</p></div>
+      <div><h2>Abrir Novo Lote de Pagamento</h2><p>Cria automaticamente uma pasta dentro de Lotes/ no Google Drive</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
     </div>
     <form onsubmit="handleCreateBatch(event)">
       <div class="pm-body">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="vc-btn vc-btn-sm active" type="button" onclick="fillBatchPreset('quarta','${sugWed}')">Quarta-feira padrão (${fmtDateBr(sugWed)})</button>
+          <button class="vc-btn vc-btn-sm vc-btn-amber" type="button" onclick="fillBatchPreset('sexta','${sugFri}')">Sexta-feira exceção (${fmtDateBr(sugFri)})</button>
+        </div>
         <div class="field-wrap">
           <label>Nome do Lote <span class="req-star">*</span></label>
           <input class="f-inp" id="nb-name" type="text" value="Lote Quarta ${fmtDateBr(sugWed)}" required>
         </div>
         <div class="g2">
           <div class="field-wrap">
-            <label>Data de Pagamento (Quarta-feira) <span class="req-star">*</span></label>
+            <label>Data de Pagamento <span class="req-star">*</span></label>
             <input class="f-inp mono" id="nb-date" type="date" value="${sugWed}" required>
           </div>
           <div class="field-wrap">
@@ -3479,15 +3571,26 @@ function openCreateBatchModal() {
         </div>
         <div class="field-wrap">
           <label>Observações do Lote</label>
-          <textarea class="f-txt" id="nb-obs" placeholder="Ex: Lote regular semanal + 2 solicitações diluídas"></textarea>
+          <textarea class="f-txt" id="nb-obs" placeholder="Ex: Lote regular semanal (quarta) ou lote de exceção (sexta)"></textarea>
         </div>
       </div>
       <div class="pm-foot">
         <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
-        <button class="vc-btn vc-btn-primary" type="submit">Criar Lote &amp; Pasta no Drive</button>
+        <button class="vc-btn vc-btn-primary" type="submit">Criar Lote em Lotes/ no Drive</button>
       </div>
     </form>
   `, true);
+}
+
+function fillBatchPreset(kind, isoDate) {
+  const nameEl = document.getElementById('nb-name');
+  const dateEl = document.getElementById('nb-date');
+  if (dateEl) dateEl.value = isoDate;
+  if (nameEl) {
+    nameEl.value = kind === 'sexta'
+      ? `Lote Sexta ${fmtDateBr(isoDate)} (Exceção)`
+      : `Lote Quarta ${fmtDateBr(isoDate)}`;
+  }
 }
 
 async function handleCreateBatch(ev) {

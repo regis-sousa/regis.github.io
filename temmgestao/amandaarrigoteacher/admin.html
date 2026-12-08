@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Painel Equipe — Temm Gestão</title>
+<script>
+  (function () {
+    var params = new URLSearchParams(window.location.search);
+    params.set('acesso', 'equipe');
+    window.location.replace('index.html?' + params.toString());
+  })();
+</script>
+</head>
+<body style="font-family:sans-serif;padding:24px;color:#071a34">
+  Redirecionando para o Painel Administrativo (Temm Gestão / Coordenadora)…
+  <a href="index.html?acesso=equipe">Clique aqui se não redirecionar automaticamente</a>.
+</body>
+</html>
