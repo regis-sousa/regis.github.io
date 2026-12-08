@@ -540,7 +540,7 @@ let state = {
   requesters: [],
   internalUsers: [],
 
-  // View Switcher (Admin pode ver 'admin'|'coord'|'sim_teacher'|'sim_fornecedor'; Coord/Requester com perm pode alternar 'requester'|'coord')
+  // View Switcher (Admin fica sempre em 'admin'; Coord/Requester com permissão configurada pode alternar 'requester'|'coord')
   activeView: 'requester',
   activeTab: 'new_request',
 
@@ -1176,7 +1176,9 @@ async function init() {
       const parsed = JSON.parse(saved);
       state.token = parsed.token;
       state.session = parsed.session;
-      state.activeView = parsed.activeView || (state.session.role === 'admin_temm' ? 'admin' : state.session.role === 'empresa_coord' ? 'coord' : 'requester');
+      state.activeView = state.session.role === 'admin_temm'
+        ? 'admin'
+        : (parsed.activeView || (state.session.role === 'empresa_coord' ? 'coord' : 'requester'));
       await refreshDashboard();
       return;
     }
@@ -1248,9 +1250,9 @@ function persistSession() {
 }
 
 async function switchView(view) {
-  state.activeView = view;
-  if (view === 'admin' || view === 'coord') state.activeTab = 'requests';
-  else state.activeTab = 'new_request';
+  if (state.session && state.session.role === 'admin_temm') return;
+  state.activeView = view === 'coord' ? 'coord' : 'requester';
+  state.activeTab = state.activeView === 'coord' ? 'requests' : 'new_request';
   state.form = null;
   persistSession();
   await refreshDashboard();
@@ -1261,11 +1263,21 @@ async function refreshDashboard() {
   if (state.session.mustChangePin) { renderApp(); return; }
   try {
     const isAdmin = state.session.role === 'admin_temm';
-    const hasCoordPerm = Boolean(isAdmin || state.session.role === 'empresa_coord' || (state.session.permissions && state.session.permissions.canCoordView));
+    const hasCoordPerm = Boolean(state.session.role === 'empresa_coord' || (state.session.permissions && state.session.permissions.canCoordView));
 
-    if (state.activeView === 'admin' || state.activeView === 'coord') {
-      if (!hasCoordPerm) { state.activeView = 'requester'; }
-      else {
+    if (isAdmin) {
+      state.activeView = 'admin';
+      const data = await apiCall('getTeamDashboard');
+      state.requests = data.requests || [];
+      state.batches = data.batches || [];
+      state.batchHistory = data.batchHistory || [];
+      state.requesters = data.requesters || [];
+      state.internalUsers = data.internalUsers || [];
+      state.config = data.config || state.config;
+    } else if (state.activeView === 'coord') {
+      if (!hasCoordPerm) {
+        state.activeView = 'requester';
+      } else {
         const data = await apiCall('getTeamDashboard');
         state.requests = data.requests || [];
         state.batches = data.batches || [];
@@ -1276,27 +1288,12 @@ async function refreshDashboard() {
       }
     }
 
-    if (state.activeView === 'requester' || state.activeView === 'sim_teacher' || state.activeView === 'sim_fornecedor') {
-      if (isAdmin && (state.activeView === 'sim_teacher' || state.activeView === 'sim_fornecedor')) {
-        // Garante lista de solicitantes carregada para o Admin simular/lançar
-        if (!state.requesters.length) {
-          const td = await apiCall('getTeamDashboard');
-          state.requesters = td.requesters || [];
-          state.config = td.config || state.config;
-        }
-        const kind = state.activeView === 'sim_teacher' ? 'teacher' : 'fornecedor';
-        const sample = state.requesters.find(r => r.tipo === kind) || { doc: '00000000000100', tipo: kind, name: kind === 'teacher' ? 'Simulação Teacher' : 'Simulação Fornecedor', hourlyRate: 65, email: state.session.email, phone: '(11) 99999-9999', pixKey: 'chave@exemplo.com', pixAccountType: 'PJ', defaultPayMethod: 'PIX', defaultPayForm: 'Quarta-feira (Padrão Semanal)', emailPrefs: DEFAULT_EMAIL_PREFS };
-        state.profile = sample;
-        const rd = await apiCall('getRequesterDashboard', { doc: sample.doc });
-        state.myRequests = rd.requests || [];
-        initRequestForm(false);
-      } else {
-        const rd = await apiCall('getRequesterDashboard', { doc: state.session.doc });
-        state.profile = rd.profile;
-        state.myRequests = rd.requests || [];
-        state.config = rd.config || state.config;
-        initRequestForm(false);
-      }
+    if (!isAdmin && state.activeView === 'requester') {
+      const rd = await apiCall('getRequesterDashboard', { doc: state.session.doc });
+      state.profile = rd.profile;
+      state.myRequests = rd.requests || [];
+      state.config = rd.config || state.config;
+      initRequestForm(false);
     }
     renderApp();
   } catch (e) {
@@ -1312,7 +1309,7 @@ function logout() {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   RENDER PRINCIPAL + VIEW SWITCHER
+   RENDER PRINCIPAL + VIEW SWITCHER (APENAS PARA PERFIS CONFIGURADOS)
    ════════════════════════════════════════════════════════════════════════════ */
 function renderApp() {
   updateModeBar();
@@ -1341,8 +1338,8 @@ function renderApp() {
   const isAdmin = state.session.role === 'admin_temm';
   const switcherHtml = renderViewSwitcherBar();
 
-  if (state.activeView === 'admin' || state.activeView === 'coord') {
-    const viewAsAdmin = isAdmin && state.activeView === 'admin';
+  if (isAdmin || state.activeView === 'coord') {
+    const viewAsAdmin = isAdmin;
     heroDesc.textContent = viewAsAdmin
       ? 'Painel Principal Temm Gestão — acesso total a solicitações, lançamentos em nome de terceiros, lotes (quarta/sexta), alertas de PIX, usuários e configurações.'
       : 'Visão Coordenação — exibindo apenas os módulos liberados nas suas permissões.';
@@ -1353,11 +1350,9 @@ function renderApp() {
     root.innerHTML = switcherHtml + renderTeamView(viewAsAdmin);
   } else {
     const isTeacher = state.profile && state.profile.tipo === 'teacher';
-    heroDesc.textContent = isAdmin
-      ? `Simulando visão de ${isTeacher ? 'Teacher' : 'Fornecedor'} (${state.profile ? state.profile.name : ''}). Use a barra acima para voltar ao Painel Admin.`
-      : (isTeacher
-          ? `Olá, ${state.profile.name}! Lance suas aulas (segunda a domingo), anexe a DANFE em PDF e acompanhe o status do pagamento.`
-          : `Olá, ${state.profile ? state.profile.name : state.session.name}! Envie solicitações de pagamento e acompanhe o status.`);
+    heroDesc.textContent = isTeacher
+      ? `Olá, ${state.profile.name}! Lance suas aulas (segunda a domingo), anexe a DANFE em PDF e acompanhe o status do pagamento.`
+      : `Olá, ${state.profile ? state.profile.name : state.session.name}! Envie solicitações de pagamento e acompanhe o status.`;
     heroCtrl.innerHTML = isTeacher
       ? `<span class="badge b-navy" style="font-size:0.80rem;padding:7px 14px">Valor/hora: ${fmtMoney(state.profile.hourlyRate)}/h</span>`
       : `<span class="badge b-cyan" style="font-size:0.80rem;padding:7px 14px">Fornecedor / Prestador</span>`;
@@ -1366,23 +1361,11 @@ function renderApp() {
 }
 
 function renderViewSwitcherBar() {
-  const isAdmin = state.session.role === 'admin_temm';
+  if (state.session.role === 'admin_temm') return '';
   const perms = state.session.permissions || {};
   const canCoord = Boolean(state.session.role === 'empresa_coord' || perms.canCoordView);
   const canReq = Boolean(state.session.role === 'requester' || state.session.doc);
 
-  if (isAdmin) {
-    return `
-      <div class="view-switcher-bar">
-        <div class="vs-title"><span>👁️</span> <span>Acesso Total · Alternar Visão do Portal:</span></div>
-        <div class="vs-pills">
-          <button class="vs-pill ${state.activeView === 'admin' ? 'active' : ''}" type="button" onclick="switchView('admin')">🛡️ Painel Admin</button>
-          <button class="vs-pill ${state.activeView === 'coord' ? 'active' : ''}" type="button" onclick="switchView('coord')">🎓 Visão Coordenação</button>
-          <button class="vs-pill ${state.activeView === 'sim_teacher' ? 'active' : ''}" type="button" onclick="switchView('sim_teacher')">👩‍🏫 Visão Teacher</button>
-          <button class="vs-pill ${state.activeView === 'sim_fornecedor' ? 'active' : ''}" type="button" onclick="switchView('sim_fornecedor')">🏢 Visão Fornecedor</button>
-        </div>
-      </div>`;
-  }
   if (canCoord && canReq) {
     return `
       <div class="view-switcher-bar">
@@ -1821,16 +1804,7 @@ function initRequestForm(forceReset) {
 function renderRequesterView() {
   const myReqs = state.myRequests || [];
   const openCount = myReqs.filter(r => r.status !== 'Pago').length;
-  const isSim = state.session.role === 'admin_temm';
   return `
-    ${isSim ? `
-      <div class="callout info" style="margin-bottom:16px">
-        <span class="callout-icon">👁️</span>
-        <div>
-          <strong>Modo de Visualização do Admin</strong>
-          Você está vendo exatamente como <strong>${esc(state.profile ? state.profile.name : '')}</strong> vê o portal. Para lançar uma solicitação real em nome de qualquer pessoa, use <strong>+ Lançar p/ Pessoa</strong> no Painel Admin.
-        </div>
-      </div>` : ''}
     <div class="portal-nav">
       <div class="nav-pills">
         <button class="vc-btn ${state.activeTab === 'new_request' ? 'active' : ''}" type="button" onclick="setActiveTab('new_request')">📝 Nova Solicitação</button>
@@ -2218,9 +2192,7 @@ async function handleSubmitRequest(ev) {
   if (btn) { btn.disabled = true; btn.textContent = 'Enviando solicitação… aguarde a confirmação (até 4s)'; }
 
   try {
-    const isAdminSim = state.session.role === 'admin_temm';
-    const res = await apiCall(isAdminSim ? 'adminSubmitRequest' : 'submitRequest', {
-      targetDoc: isAdminSim ? p.doc : undefined,
+    const res = await apiCall('submitRequest', {
       categories: f.selectedCategories,
       weekRef: isTeacher ? selWeek.label : '', monthRef: isTeacher ? selWeek.monthLabel : '',
       isRetroactive: isTeacher ? selWeek.isRetroactive : false, originalDueWed: isTeacher ? selWeek.payWedIso : '',
@@ -2404,7 +2376,6 @@ function renderRequesterProfileTab() {
 
 async function handleSaveProfile(ev) {
   ev.preventDefault();
-  if (state.session.role === 'admin_temm') { toast('Você está apenas simulando a visão. Para editar dados, use o painel Usuários & Permissões.', 'info'); return; }
   const btn = document.getElementById('btn-save-prof');
   if (btn) { btn.disabled = true; btn.textContent = 'Salvando… aguarde confirmação (até 4s)'; }
   try {
