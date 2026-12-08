@@ -1527,7 +1527,12 @@ function renderAuthView() {
           <button class="btn-gen" id="btn-req-login" type="submit">Entrar no Portal →</button>
           ${!isLiveMode() ? `<div class="f-help" style="text-align:center">Demo Teacher: <code class="mono">12.345.678/0001-90</code> · Demo Coord+Teacher: <code class="mono">55.544.433/0001-88</code> (PIN <code class="mono">1234</code>)</div>` : ''}
         </form>
-      ` : `
+      ` : (() => {
+        const d = state.regDraft || {};
+        const pixType = d.pixType || 'PJ';
+        const payMethods = cfg.payMethods || ['PIX'];
+        const payForms = cfg.payForms || ['Quarta-feira (Padrão Semanal)'];
+        return `
         <form onsubmit="handleReqRegister(event)" style="display:flex;flex-direction:column;gap:14px">
           <div>
             <label class="f-label" style="margin-bottom:8px">Qual é o seu perfil? <span class="req-star">*</span></label>
@@ -1550,24 +1555,24 @@ function renderAuthView() {
           </div>
 
           <div class="g2">
-            <div class="field-wrap"><label>CNPJ ou CPF <span class="req-star">*</span></label><input class="f-inp mono" id="reg-doc" type="text" inputmode="numeric" placeholder="00.000.000/0000-00" oninput="this.value=formatDoc(this.value)" required></div>
-            <div class="field-wrap"><label>Razão Social ou Nome Completo <span class="req-star">*</span></label><input class="f-inp" id="reg-name" type="text" placeholder="Ex: Maria Silva Idiomas MEI" required></div>
+            <div class="field-wrap"><label>CNPJ ou CPF <span class="req-star">*</span></label><input class="f-inp mono" id="reg-doc" type="text" inputmode="numeric" value="${esc(d.doc || '')}" placeholder="00.000.000/0000-00" oninput="this.value=formatDoc(this.value)" required></div>
+            <div class="field-wrap"><label>Razão Social ou Nome Completo <span class="req-star">*</span></label><input class="f-inp" id="reg-name" type="text" value="${esc(d.name || '')}" placeholder="Ex: Maria Silva Idiomas MEI" required></div>
           </div>
 
           <div class="g2">
-            <div class="field-wrap"><label>Criar PIN (4 a 8 dígitos) <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="Ex: 4829" required></div>
-            <div class="field-wrap"><label>Confirmar PIN <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin2" type="password" inputmode="numeric" minlength="4" maxlength="8" placeholder="Repita o PIN" required></div>
+            <div class="field-wrap"><label>Criar PIN (4 a 8 dígitos) <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin" type="password" inputmode="numeric" value="${esc(d.pin || '')}" minlength="4" maxlength="8" placeholder="Ex: 4829" required></div>
+            <div class="field-wrap"><label>Confirmar PIN <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin2" type="password" inputmode="numeric" value="${esc(d.pin2 || '')}" minlength="4" maxlength="8" placeholder="Repita o PIN" required></div>
           </div>
 
           <div class="g2">
-            <div class="field-wrap"><label>E-mail <span class="req-star">*</span></label><input class="f-inp" id="reg-email" type="email" autocomplete="email" placeholder="seu@email.com" required></div>
-            <div class="field-wrap"><label>Telefone com DDD <span class="req-star">*</span></label><input class="f-inp mono" id="reg-phone" type="tel" inputmode="tel" placeholder="(11) 99999-9999" oninput="this.value=formatPhone(this.value)" required></div>
+            <div class="field-wrap"><label>E-mail <span class="req-star">*</span></label><input class="f-inp" id="reg-email" type="email" autocomplete="email" value="${esc(d.email || '')}" placeholder="seu@email.com" required></div>
+            <div class="field-wrap"><label>Telefone com DDD <span class="req-star">*</span></label><input class="f-inp mono" id="reg-phone" type="tel" inputmode="tel" value="${esc(d.phone || '')}" placeholder="(11) 99999-9999" oninput="this.value=formatPhone(this.value)" required></div>
           </div>
 
           ${isTeacher ? `
             <div class="field-wrap">
               <label>Valor da hora-aula (R$) <span class="req-star">*</span></label>
-              <input class="f-inp mono" id="reg-rate" type="number" step="0.01" min="1" placeholder="Ex: 65.00" required>
+              <input class="f-inp mono" id="reg-rate" type="number" inputmode="decimal" step="0.01" min="1" value="${esc(d.rate || '')}" placeholder="Ex: 65.00" required>
               <span class="f-help">Mesmo valor para aula Individual e Turma.</span>
             </div>` : ''}
 
@@ -1580,26 +1585,26 @@ function renderAuthView() {
             <div class="field-wrap">
               <label>Tipo de Conta PIX <span class="req-star">*</span></label>
               <select class="f-sel" id="reg-pix-type" onchange="toggleRegPixPf()">
-                <option value="PJ" selected>Conta PJ (Recomendado)</option>
-                <option value="PF">Conta PF (Exceção — exige justificativa)</option>
+                <option value="PJ" ${pixType === 'PJ' ? 'selected' : ''}>Conta PJ (Recomendado)</option>
+                <option value="PF" ${pixType === 'PF' ? 'selected' : ''}>Conta PF (Exceção — exige justificativa)</option>
               </select>
             </div>
-            <div class="field-wrap"><label>Chave PIX <span class="req-star">*</span></label><input class="f-inp" id="reg-pix-key" type="text" placeholder="CNPJ, e-mail, telefone ou aleatória" required></div>
+            <div class="field-wrap"><label>Chave PIX <span class="req-star">*</span></label><input class="f-inp" id="reg-pix-key" type="text" value="${esc(d.pixKey || '')}" placeholder="CNPJ, e-mail, telefone ou aleatória" required></div>
           </div>
 
-          <div class="field-wrap hidden" id="reg-pix-pf-wrap">
+          <div class="field-wrap ${pixType === 'PF' ? '' : 'hidden'}" id="reg-pix-pf-wrap">
             <label>Justificativa / Autorização para Conta PF <span class="req-star">*</span></label>
-            <textarea class="f-txt" id="reg-pix-pf-reason" placeholder="Explique o motivo da exceção e quem autorizou"></textarea>
+            <textarea class="f-txt" id="reg-pix-pf-reason" placeholder="Explique o motivo da exceção e quem autorizou">${esc(d.pixPfReason || '')}</textarea>
           </div>
 
           <div class="g2">
             <div class="field-wrap">
               <label>Meio de Pagamento Padrão</label>
-              <select class="f-sel" id="reg-pay-method">${(cfg.payMethods || ['PIX']).map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}</select>
+              <select class="f-sel" id="reg-pay-method">${payMethods.map(m => `<option value="${esc(m)}" ${d.payMethod === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
             </div>
             <div class="field-wrap">
               <label>Forma de Pagamento Padrão</label>
-              <select class="f-sel" id="reg-pay-form">${(cfg.payForms || ['Quarta-feira (Padrão Semanal)']).map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('')}</select>
+              <select class="f-sel" id="reg-pay-form">${payForms.map(f => `<option value="${esc(f)}" ${d.payForm === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select>
               <span class="f-help">Padrão: quartas-feiras (exceções em lotes às sextas-feiras).</span>
             </div>
           </div>
@@ -1608,13 +1613,16 @@ function renderAuthView() {
           <div>
             <label class="f-label" style="margin-bottom:8px">Como prefere receber avisos por e-mail?</label>
             ${renderEmailPrefsCheckboxes('reg', ep)}
-            ${noneEmail ? `<div class="callout info" style="margin-top:8px"><span class="callout-icon">ℹ️</span><div><strong>Sem avisos por e-mail selecionados</strong>Recomendamos acessar o portal regularmente para acompanhar o status da sua solicitação e baixar seu comprovante.</div></div>` : ''}
+            <div id="reg-no-email-warn" class="callout info ${noneEmail ? '' : 'hidden'}" style="margin-top:8px">
+              <span class="callout-icon">ℹ️</span>
+              <div><strong>Sem avisos por e-mail selecionados</strong>Recomendamos acessar o portal regularmente para acompanhar o status da sua solicitação e baixar seu comprovante.</div>
+            </div>
           </div>
 
           <div class="delay-notice"><span>⏳</span><div><strong>Ao finalizar o cadastro:</strong> ${DELAY_NOTICE_TEXT}</div></div>
           <button class="btn-gen" id="btn-req-reg" type="submit">Concluir Cadastro e Entrar →</button>
-        </form>
-      `}
+        </form>`;
+      })()}
     </div>
   </div>`;
 }
@@ -1651,14 +1659,30 @@ function readEmailPrefs(prefix) {
 }
 
 function onEmailPrefChange(prefix) {
-  if (prefix === 'reg') {
-    state.regEmailPrefs = readEmailPrefs('reg');
-    renderApp();
-  } else {
-    const prefs = readEmailPrefs('prof');
-    const warn = document.getElementById('prof-no-email-warn');
-    if (warn) warn.classList.toggle('hidden', prefs.onReceived || prefs.onReviewed || prefs.onScheduled || prefs.onPaid);
-  }
+  const prefs = readEmailPrefs(prefix);
+  if (prefix === 'reg') state.regEmailPrefs = prefs;
+  const warn = document.getElementById(`${prefix}-no-email-warn`);
+  if (warn) warn.classList.toggle('hidden', prefs.onReceived || prefs.onReviewed || prefs.onScheduled || prefs.onPaid);
+}
+
+function captureRegDraft() {
+  const getVal = id => { const el = document.getElementById(id); return el ? el.value : undefined; };
+  const prev = state.regDraft || {};
+  state.regDraft = {
+    doc: getVal('reg-doc') ?? prev.doc ?? '',
+    name: getVal('reg-name') ?? prev.name ?? '',
+    pin: getVal('reg-pin') ?? prev.pin ?? '',
+    pin2: getVal('reg-pin2') ?? prev.pin2 ?? '',
+    email: getVal('reg-email') ?? prev.email ?? '',
+    phone: getVal('reg-phone') ?? prev.phone ?? '',
+    rate: getVal('reg-rate') ?? prev.rate ?? '',
+    pixType: getVal('reg-pix-type') ?? prev.pixType ?? 'PJ',
+    pixKey: getVal('reg-pix-key') ?? prev.pixKey ?? '',
+    pixPfReason: getVal('reg-pix-pf-reason') ?? prev.pixPfReason ?? '',
+    payMethod: getVal('reg-pay-method') ?? prev.payMethod ?? '',
+    payForm: getVal('reg-pay-form') ?? prev.payForm ?? ''
+  };
+  if (document.getElementById('reg-ep-rec')) state.regEmailPrefs = readEmailPrefs('reg');
 }
 
 function openForgotPinModal() {
@@ -1697,8 +1721,16 @@ function redirectForgotPinWhatsApp(waNum) {
   window.open(`https://wa.me/${waNum}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
 }
 
-function setAuthReqMode(m) { state.authReqMode = m; renderApp(); }
-function setRegType(t) { state.regType = t; renderApp(); }
+function setAuthReqMode(m) {
+  if (state.authReqMode === 'register') captureRegDraft();
+  state.authReqMode = m;
+  renderApp();
+}
+function setRegType(t) {
+  captureRegDraft();
+  state.regType = t;
+  renderApp();
+}
 function toggleRegPixPf() {
   const sel = document.getElementById('reg-pix-type'), wrap = document.getElementById('reg-pix-pf-wrap');
   if (sel && wrap) wrap.classList.toggle('hidden', sel.value !== 'PF');
@@ -1736,6 +1768,7 @@ async function handleReqRegister(ev) {
       defaultPayMethod: document.getElementById('reg-pay-method').value, defaultPayForm: document.getElementById('reg-pay-form').value,
       emailPrefs: readEmailPrefs('reg')
     });
+    state.regDraft = {};
     await onAuthenticated(res);
     toast('Cadastro concluído e confirmado com sucesso!', 'ok');
   } catch (e) {
