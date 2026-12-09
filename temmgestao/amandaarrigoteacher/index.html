@@ -242,7 +242,7 @@
   .toast.err { border-left-color: #fb7185; }
   @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
 
-  .filter-bar { display: grid; grid-template-columns: 1.5fr repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .filter-bar { display: grid; grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
   .config-chip { display: inline-flex; align-items: center; gap: 7px; background: var(--mist); border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 12px; font-size: 0.82rem; font-weight: 600; color: var(--navy); }
   .config-chip button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
   .config-chip button:hover { color: var(--red); }
@@ -280,16 +280,127 @@
   .req-val-box { text-align: right; }
   .form-submit-row { margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
 
+  /* ================= SUB-ABAS DE ETAPAS (PENDENTES / CONFERIDAS / ETC.) ================= */
+  .stage-tabs {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;
+    padding: 6px; background: var(--mist); border: 1px solid var(--line); border-radius: 14px;
+  }
+  .stage-tab {
+    display: inline-flex; align-items: center; gap: 6px;
+    height: 36px; padding: 0 13px; border-radius: 10px;
+    border: 1px solid transparent; background: transparent; color: var(--ink-2);
+    font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    transition: all 0.14s ease; white-space: nowrap;
+  }
+  .stage-tab:hover { background: rgba(255, 255, 255, 0.72); color: var(--blue); }
+  .stage-tab.active {
+    background: var(--surface); color: var(--blue); border-color: rgba(21, 89, 232, 0.28);
+    box-shadow: 0 3px 10px rgba(7, 26, 52, 0.08);
+  }
+  .stage-tab.active.is-pending { color: #b45309; border-color: #fcd34d; background: #fffbeb; }
+  .stage-cnt {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+    font-size: 0.70rem; font-weight: 800; background: var(--mist-2); color: var(--ink-2);
+  }
+  .stage-tab.active .stage-cnt { background: var(--blue); color: #ffffff; }
+  .stage-tab.active.is-pending .stage-cnt { background: #d97706; color: #ffffff; }
+
+  /* ================= LINHA DO TEMPO INTERATIVA (DETALHES DA SOLICITAÇÃO) ================= */
+  .timeline-box {
+    background: linear-gradient(135deg, #071a34 0%, #0d2a52 100%);
+    border-radius: 16px; padding: 16px 18px; color: #ffffff;
+    border: 1px solid rgba(0, 205, 212, 0.25);
+  }
+  .timeline-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 14px;
+  }
+  .timeline-head span { font-size: 0.70rem; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; color: var(--cyan); }
+  .timeline-steps {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px;
+  }
+  .tl-step {
+    position: relative; text-align: center; padding: 10px 6px 8px; border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05);
+    color: #9cb2ca; font-family: inherit; font-size: 0.72rem; font-weight: 700;
+    cursor: pointer; transition: all 0.15s ease; display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .tl-step:hover { border-color: var(--cyan); background: rgba(0, 205, 212, 0.14); color: #ffffff; }
+  .tl-step .tl-dot {
+    width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.72rem; font-weight: 800; background: rgba(255, 255, 255, 0.12); color: #cbd5e1;
+  }
+  .tl-step.done { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.14); color: #a7f3d0; }
+  .tl-step.done .tl-dot { background: #10b981; color: #ffffff; }
+  .tl-step.curr { border-color: var(--cyan); background: rgba(0, 205, 212, 0.22); color: #ffffff; box-shadow: 0 0 0 2px rgba(0, 205, 212, 0.28); }
+  .tl-step.curr .tl-dot { background: var(--cyan); color: #071a34; }
+  .tl-action-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .tl-cta-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    height: 40px; padding: 0 20px; border-radius: 999px; border: none;
+    background: var(--lime); color: #071a34; font-family: inherit;
+    font-size: 13.5px; font-weight: 800; cursor: pointer; transition: all 0.15s;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  }
+  .tl-cta-btn:hover:not(:disabled) { background: #e9f718; transform: translateY(-1px); }
+  .tl-cta-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .tl-back-btn {
+    height: 34px; padding: 0 13px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08);
+    color: #e2e8f0; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .tl-back-btn:hover { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
+
+  /* ================= RESUMO EM DESTAQUE NO MODAL ================= */
+  .req-summary-strip {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
+  }
+  .rss-card {
+    background: var(--subtle); border: 1px solid var(--line); border-radius: 14px;
+    padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+  }
+  .rss-card.accent { background: #f0f6ff; border-color: rgba(21, 89, 232, 0.25); }
+  .rss-lbl { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+  .rss-val { font-size: 1.05rem; font-weight: 800; color: var(--navy); word-break: break-word; }
+  .rss-sub { font-size: 0.74rem; color: var(--muted); line-height: 1.35; }
+
+  /* ================= BUSCA AUTOMÁTICA CNPJ ================= */
+  .cnpj-input-row { display: flex; gap: 6px; align-items: stretch; }
+  .cnpj-input-row .f-inp { flex: 1; min-width: 0; }
+  .cnpj-lookup-btn {
+    height: auto; min-height: 40px; padding: 0 12px; border-radius: 12px;
+    border: 1px solid var(--line-strong); background: var(--mist); color: var(--navy);
+    font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+    white-space: nowrap; transition: all 0.15s;
+  }
+  .cnpj-lookup-btn:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+  .cnpj-lookup-btn:disabled { opacity: 0.55; cursor: wait; }
+  .cnpj-status { font-size: 0.74rem; font-weight: 600; line-height: 1.35; margin-top: 2px; }
+  .cnpj-status.ok { color: var(--green); }
+  .cnpj-status.loading { color: var(--blue); }
+  .cnpj-status.warn { color: var(--amber); }
+
   html, body { overflow-x: hidden; }
   .callout > div, .delay-notice > div, .group-option > div { min-width: 0; word-break: break-word; }
 
   /* ================= RESPONSIVIDADE TABLET & CELULAR ================= */
   @media (max-width: 960px) {
-    .g3, .kv-grid, .filter-bar { grid-template-columns: 1fr 1fr; }
+    .g3, .kv-grid, .filter-bar, .req-summary-strip { grid-template-columns: 1fr 1fr; }
     .batch-grid { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
   }
 
   @media (max-width: 720px) {
+    .stage-tab { flex: 1 1 auto; justify-content: center; height: 34px; padding: 0 10px; font-size: 12px; }
+    .timeline-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+    .tl-step { padding: 8px 3px 6px; font-size: 0.62rem; }
+    .tl-step .tl-dot { width: 20px; height: 20px; font-size: 0.65rem; }
+    .tl-action-bar { flex-direction: column; align-items: stretch; }
+    .tl-cta-btn, .tl-back-btn { width: 100%; justify-content: center; }
+    .req-summary-strip { grid-template-columns: 1fr; }
     /* Header compacto e sem quebra de altura */
     .portal-header .header-inner {
       height: auto; min-height: 58px; padding: 10px 14px;
@@ -547,13 +658,15 @@ let state = {
   // Auth UI
   authReqMode: 'login',
   regType: 'teacher',
+  regDraft: {},
+  lastCnpjLookup: '',
   regEmailPrefs: Object.assign({}, DEFAULT_EMAIL_PREFS),
 
   // Form Nova Solicitação (também usado no Admin "Lançar para Pessoa")
   form: null,
 
-  // Admin filters
-  filters: { search: '', status: 'todos', batch: 'todos', type: 'todos', flag: 'todos' }
+  // Admin filters (aba padrão: Pendentes = status 'Enviado')
+  filters: { stageTab: 'pendentes', search: '', batch: 'todos', type: 'todos', flag: 'todos' }
 };
 
 function isLiveMode() { return Boolean(state.apiUrl && state.apiUrl.trim().startsWith('http')); }
@@ -561,18 +674,45 @@ function isLiveMode() { return Boolean(state.apiUrl && state.apiUrl.trim().start
 /* ════════════════════════════════════════════════════════════════════════════
    UTILITÁRIOS DE DATA (MESES + SEMANAS SEG-DOM + QUARTA PADRÃO / SEXTA EXCEÇÃO)
    ════════════════════════════════════════════════════════════════════════════ */
+const EN_MONTHS_MAP = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
+
 function toIsoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
-function fmtDateBr(iso) {
-  if (!iso) return '—';
-  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
-  return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso);
+function toInputDate(val) {
+  if (!val) return '';
+  if (val instanceof Date && !isNaN(val.getTime())) return toIsoDate(val);
+  const s = String(val).trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  // Trata strings JS Date vindas do Google Sheets (ex: "Wed Dec 09 2026 00:00:00 GMT-0300...")
+  const en = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})\b/i);
+  if (en) return `${en[3]}-${EN_MONTHS_MAP[en[1].toLowerCase()]}-${String(en[2]).padStart(2, '0')}`;
+  const d = new Date(s);
+  return isNaN(d.getTime()) ? '' : toIsoDate(d);
 }
-function fmtDateTimeBr(iso) {
-  if (!iso) return '—';
-  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
-  return m ? `${m[3]}/${m[2]}/${m[1]} às ${m[4]}:${m[5]}` : fmtDateBr(iso);
+function fmtDateBr(val) {
+  if (!val) return '—';
+  const iso = toInputDate(val);
+  if (iso) {
+    const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (m) return `${m[3]}/${m[2]}/${m[1]}`;
+  }
+  return String(val);
+}
+function fmtDateTimeBr(val) {
+  if (!val) return '—';
+  const s = String(val).trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/);
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]} às ${iso[4]}:${iso[5]}`;
+  const en = s.match(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+(\d{1,2})\s+(\d{4})\s+(\d{2}):(\d{2})/i);
+  if (en) {
+    const dt = `${String(en[2]).padStart(2, '0')}/${EN_MONTHS_MAP[en[1].toLowerCase()]}/${en[3]}`;
+    return (en[4] === '00' && en[5] === '00') ? dt : `${dt} às ${en[4]}:${en[5]}`;
+  }
+  return fmtDateBr(val);
 }
 
 function getNextWeekdayIso(targetDow) {
@@ -1071,11 +1211,19 @@ function demoApiHandler(action, p) {
   if (action === 'updateBatch') {
     const b = db.batches.find(x => x.id === p.batchId);
     if (!b) throw new Error('Lote não encontrado.');
-    if (p.name) b.name = p.name;
+    const prevName = b.name;
+    if (p.name) b.name = String(p.name).trim();
     if (p.paymentDate) b.paymentDate = p.paymentDate;
+    if (p.weekRef !== undefined) b.weekRef = p.weekRef;
     if (p.obs !== undefined) b.obs = p.obs;
     if (p.status) { b.status = p.status; if (p.status === 'Fechado' || p.status === 'Pago') b.closedAt = now; }
-    if (p.propagateRequestStatus) db.requests.forEach(r => { if (r.batchId === b.id) { r.status = p.propagateRequestStatus; r.updatedAt = now; } });
+    db.requests.forEach(r => {
+      if (r.batchId === b.id) {
+        if (p.name && b.name !== prevName) r.batchName = b.name;
+        if (p.propagateDate && p.paymentDate) r.paymentForecast = p.paymentDate;
+        if (p.propagateRequestStatus) { r.status = p.propagateRequestStatus; r.updatedAt = now; }
+      }
+    });
     saveDemoDb(db); return { ok: true };
   }
 
@@ -1538,7 +1686,14 @@ function renderAuthView() {
           </div>
 
           <div class="g2">
-            <div class="field-wrap"><label>CNPJ ou CPF <span class="req-star">*</span></label><input class="f-inp mono" id="reg-doc" type="text" inputmode="numeric" value="${esc(d.doc || '')}" placeholder="00.000.000/0000-00" oninput="this.value=formatDoc(this.value)" required></div>
+            <div class="field-wrap">
+              <label>CNPJ ou CPF <span class="req-star">*</span></label>
+              <div class="cnpj-input-row">
+                <input class="f-inp mono" id="reg-doc" type="text" inputmode="numeric" value="${esc(d.doc || '')}" placeholder="00.000.000/0000-00" oninput="onRegDocInput(this)" required>
+                <button type="button" class="cnpj-lookup-btn" id="btn-cnpj-lookup" title="Buscar Razão Social pelo CNPJ" onclick="lookupCnpjRazaoSocial(true)">🔍 Buscar</button>
+              </div>
+              <span class="cnpj-status" id="reg-cnpj-status">Digite o CNPJ (14 dígitos) para buscar a Razão Social automaticamente.</span>
+            </div>
             <div class="field-wrap"><label>Razão Social ou Nome Completo <span class="req-star">*</span></label><input class="f-inp" id="reg-name" type="text" value="${esc(d.name || '')}" placeholder="Ex: Maria Silva Idiomas MEI" required></div>
           </div>
 
@@ -1668,6 +1823,83 @@ function captureRegDraft() {
   if (document.getElementById('reg-ep-rec')) state.regEmailPrefs = readEmailPrefs('reg');
 }
 
+function onRegDocInput(el) {
+  el.value = formatDoc(el.value);
+  const digits = onlyDigits(el.value);
+  const st = document.getElementById('reg-cnpj-status');
+  if (digits.length === 14) {
+    if (digits !== state.lastCnpjLookup) lookupCnpjRazaoSocial(false);
+  } else if (st) {
+    st.className = 'cnpj-status';
+    st.textContent = digits.length === 11
+      ? 'CPF detectado — preencha seu Nome Completo ao lado.'
+      : 'Digite o CNPJ (14 dígitos) para buscar a Razão Social automaticamente.';
+  }
+}
+
+async function lookupCnpjRazaoSocial(force) {
+  const docEl = document.getElementById('reg-doc');
+  const nameEl = document.getElementById('reg-name');
+  const stEl = document.getElementById('reg-cnpj-status');
+  const btnEl = document.getElementById('btn-cnpj-lookup');
+  if (!docEl) return;
+
+  const digits = onlyDigits(docEl.value);
+  if (digits.length !== 14) {
+    if (force) toast('Informe um CNPJ completo (14 dígitos) para consultar a Razão Social.', 'info');
+    return;
+  }
+  if (!force && state.lastCnpjLookup === digits) return;
+  state.lastCnpjLookup = digits;
+
+  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '…'; }
+  if (stEl) { stEl.className = 'cnpj-status loading'; stEl.textContent = '⏳ Buscando Razão Social do CNPJ…'; }
+
+  let razao = '';
+  let emailFound = '';
+  let phoneFound = '';
+
+  try {
+    const r1 = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`);
+    if (r1.ok) {
+      const d1 = await r1.json();
+      razao = (d1.razao_social || d1.nome_fantasia || '').trim();
+      emailFound = (d1.email || '').trim();
+      phoneFound = onlyDigits(d1.ddd_telefone_1 || '');
+    }
+  } catch (e) {}
+
+  if (!razao) {
+    try {
+      const r2 = await fetch(`https://publica.cnpj.ws/cnpj/${digits}`);
+      if (r2.ok) {
+        const d2 = await r2.json();
+        razao = (d2.razao_social || (d2.estabelecimento && d2.estabelecimento.nome_fantasia) || '').trim();
+        if (d2.estabelecimento) {
+          emailFound = emailFound || (d2.estabelecimento.email || '').trim();
+          const ddd = d2.estabelecimento.ddd1 || '';
+          const tel = d2.estabelecimento.telefone1 || '';
+          phoneFound = phoneFound || onlyDigits(ddd + tel);
+        }
+      }
+    } catch (e) {}
+  }
+
+  if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🔍 Buscar'; }
+
+  if (razao) {
+    if (nameEl) nameEl.value = razao;
+    const emailEl = document.getElementById('reg-email');
+    if (emailEl && !emailEl.value.trim() && emailFound && emailFound.includes('@')) emailEl.value = emailFound.toLowerCase();
+    const phoneEl = document.getElementById('reg-phone');
+    if (phoneEl && !phoneEl.value.trim() && phoneFound.length >= 10) phoneEl.value = formatPhone(phoneFound);
+    if (stEl) { stEl.className = 'cnpj-status ok'; stEl.textContent = `✓ Razão Social encontrada e preenchida automaticamente!`; }
+    toast('Razão Social preenchida pelo CNPJ!', 'ok');
+  } else {
+    if (stEl) { stEl.className = 'cnpj-status warn'; stEl.textContent = 'Não foi possível consultar automaticamente — digite a Razão Social manualmente.'; }
+  }
+}
+
 function openForgotPinModal() {
   const cfg = state.config || loadDemoDb().config;
   const waNum = onlyDigits(cfg.whatsappSupport || '5511999999999');
@@ -1789,7 +2021,7 @@ function initRequestForm(forceReset) {
     selectedMonth: w0.ym,
     weekKey: w0.key,
     selectedCategories: isTeacher && cats.length ? [cats[0]] : [],
-    lessons: isTeacher ? [{ date: w0.monIso, type: 'Turma', durationMin: 60, obs: '' }] : [],
+    lessons: isTeacher ? [{ date: w0.monIso, type: '', durationMin: 60, obs: '' }] : [],
     serviceDate: isTeacher ? w0.monIso : toIsoDate(new Date()),
     dueDate: isTeacher ? w0.payWedIso : getNextWednesdayIso(),
     description: '', declaredValue: '',
@@ -1825,12 +2057,13 @@ function setActiveTab(tab) { state.activeTab = tab; renderApp(); }
 function computeLessonsTotals() {
   const rate = Number((state.profile && state.profile.hourlyRate) || 0);
   const lessons = (state.form && state.form.lessons) || [];
-  let indivMin = 0, turmaMin = 0, indivCnt = 0, turmaCnt = 0;
+  let indivMin = 0, turmaMin = 0, indivCnt = 0, turmaCnt = 0, totalMin = 0;
   lessons.forEach(l => {
     const m = Number(l.durationMin || 0);
-    if (l.type === 'Individual') { indivMin += m; indivCnt++; } else { turmaMin += m; turmaCnt++; }
+    totalMin += m;
+    if (l.type === 'Individual') { indivMin += m; indivCnt++; }
+    else if (l.type === 'Turma') { turmaMin += m; turmaCnt++; }
   });
-  const totalMin = indivMin + turmaMin;
   const indivH = indivMin / 60, turmaH = turmaMin / 60, totalH = totalMin / 60;
   const indivV = Math.round(indivH * rate * 100) / 100;
   const turmaV = Math.round(turmaH * rate * 100) / 100;
@@ -1956,7 +2189,8 @@ function renderNewRequestForm() {
                   <td class="mono lt-cell-idx" style="color:var(--muted)">${i + 1}</td>
                   <td class="lt-cell-date" data-label="Data *"><input class="lt-inp mono" type="date" value="${esc(l.date)}" onchange="updateLesson(${i},'date',this.value)" required></td>
                   <td class="lt-cell-type" data-label="Tipo *">
-                    <select class="lt-sel" onchange="updateLesson(${i},'type',this.value)">
+                    <select class="lt-sel" onchange="updateLesson(${i},'type',this.value)" required>
+                      <option value="" disabled ${!l.type ? 'selected' : ''}>Selecione…</option>
                       <option value="Individual" ${l.type === 'Individual' ? 'selected' : ''}>Individual</option>
                       <option value="Turma" ${l.type === 'Turma' ? 'selected' : ''}>Turma</option>
                     </select>
@@ -2131,7 +2365,7 @@ function addLessonRow() {
   const { allWeeks } = generateWeeksGroupedByMonth(26);
   const w = allWeeks.find(x => x.key === state.form.weekKey) || allWeeks[0];
   const last = state.form.lessons[state.form.lessons.length - 1];
-  state.form.lessons.push({ date: last ? last.date : w.monIso, type: last ? last.type : 'Turma', durationMin: last ? last.durationMin : 60, obs: '' });
+  state.form.lessons.push({ date: last ? last.date : w.monIso, type: last ? last.type : '', durationMin: last ? last.durationMin : 60, obs: '' });
   renderApp();
 }
 function duplicateLessonRow(i) { const s = state.form.lessons[i]; if (s) { state.form.lessons.splice(i + 1, 0, Object.assign({}, s)); renderApp(); } }
@@ -2179,8 +2413,8 @@ async function handleSubmitRequest(ev) {
   const selWeek = allWeeks.find(w => w.key === f.weekKey) || allWeeks[0];
 
   if (!f.selectedCategories.length) { toast('Selecione pelo menos uma categoria (obrigatório).', 'err'); return; }
-  if (isTeacher && (!f.lessons.length || f.lessons.some(l => !l.date || !String(l.obs || '').trim()))) {
-    toast('Preencha data e observação (turma/aluno) em todas as aulas (obrigatório).', 'err'); return;
+  if (isTeacher && (!f.lessons.length || f.lessons.some(l => !l.date || !l.type || !String(l.obs || '').trim()))) {
+    toast('Preencha data, tipo (Individual ou Turma) e observação em todas as aulas (obrigatório).', 'err'); return;
   }
   if (!f.noNfException && !f.nfFile) {
     state.form.nfError = 'É obrigatório anexar a DANFE em PDF ou marcar a exceção sem NF.';
@@ -2405,17 +2639,34 @@ function getEffectiveTeamPerms(viewAsAdmin) {
   return Object.assign({}, DEFAULT_PERMS, state.session.permissions || {});
 }
 
+const STAGE_TABS = [
+  { key: 'pendentes',  label: '⏳ Pendentes',  status: 'Enviado' },
+  { key: 'conferidas', label: '✓ Conferidas',  status: 'Em conferência' },
+  { key: 'lancadas',   label: '🧾 Lançadas',   status: 'Lançado' },
+  { key: 'agendadas',  label: '📅 Agendadas',  status: 'Agendado' },
+  { key: 'pagas',      label: '✅ Pagas',      status: 'Pago' },
+  { key: 'todas',      label: '📋 Todas',      status: 'todos' }
+];
+
+const STAGE_NEXT_CTA = {
+  'Enviado':        { next: 'Em conferência', label: '✓ Marcar como Conferido →',          nibo: undefined },
+  'Em conferência': { next: 'Lançado',        label: '🧾 Marcar como Lançado (Nibo) →',    nibo: true },
+  'Lançado':        { next: 'Agendado',       label: '📅 Marcar como Agendado →',          nibo: undefined },
+  'Agendado':       { next: 'Pago',           label: '✅ Marcar como Pago',                nibo: undefined }
+};
+
 function renderTeamView(viewAsAdmin) {
   const perms = getEffectiveTeamPerms(viewAsAdmin);
   const showSol = viewAsAdmin || perms.verSolicitacoes || perms.conferirAulas || perms.verPagamentos;
   const showBatches = viewAsAdmin || perms.verLotes;
+  const pendingCount = state.requests.filter(r => r.status === 'Enviado').length;
   const pixAlertCount = state.requests.filter(r => r.pixChanged && r.pixValidated !== 'Validado ✓').length;
   const divCount = state.requests.filter(r => r.lessonsCount > 0 && Math.abs(r.diffValue || 0) >= 0.02).length;
 
   return `
     <div class="portal-nav">
       <div class="nav-pills">
-        ${showSol ? `<button class="vc-btn ${state.activeTab === 'requests' ? 'active' : ''}" type="button" onclick="setActiveTab('requests')">📊 Solicitações <span class="pill-count">${state.requests.length}</span></button>` : ''}
+        ${showSol ? `<button class="vc-btn ${state.activeTab === 'requests' ? 'active' : ''}" type="button" onclick="setActiveTab('requests')">📊 Solicitações <span class="pill-count">${pendingCount > 0 ? pendingCount + ' pend.' : state.requests.length}</span></button>` : ''}
         ${showBatches ? `<button class="vc-btn ${state.activeTab === 'batches' ? 'active' : ''}" type="button" onclick="setActiveTab('batches')">📦 Lotes &amp; Drive <span class="pill-count">${state.batches.filter(b => b.status === 'Aberto').length}</span></button>` : ''}
         ${viewAsAdmin ? `
           <button class="vc-btn ${state.activeTab === 'users' ? 'active' : ''}" type="button" onclick="setActiveTab('users')">👥 Usuários &amp; Permissões</button>
@@ -2434,11 +2685,10 @@ function renderTeamView(viewAsAdmin) {
   `;
 }
 
-function getFilteredRequests() {
-  const fl = state.filters, q = fl.search.trim().toLowerCase();
+function getBaseFilteredRequests() {
+  const fl = state.filters, q = (fl.search || '').trim().toLowerCase();
   return state.requests.filter(r => {
     if (q && !`${r.id} ${r.requesterName} ${r.doc} ${(r.categories || []).join(' ')} ${r.weekRef} ${r.batchName}`.toLowerCase().includes(q)) return false;
-    if (fl.status !== 'todos' && r.status !== fl.status) return false;
     if (fl.batch === 'sem_lote' && r.batchId) return false;
     if (fl.batch !== 'todos' && fl.batch !== 'sem_lote' && r.batchId !== fl.batch) return false;
     if (fl.type !== 'todos' && r.requesterType !== fl.type) return false;
@@ -2452,28 +2702,74 @@ function getFilteredRequests() {
   });
 }
 
+function getFilteredRequests() {
+  const base = getBaseFilteredRequests();
+  const tabObj = STAGE_TABS.find(t => t.key === state.filters.stageTab) || STAGE_TABS[0];
+  if (tabObj.status === 'todos') return base;
+  return base.filter(r => r.status === tabObj.status);
+}
+
+function setRequestStageTab(key) {
+  state.filters.stageTab = key;
+  renderApp();
+}
+
 function renderTeamRequestsTab(viewAsAdmin, perms) {
+  const baseList = getBaseFilteredRequests();
   const list = getFilteredRequests();
   const totalVal = list.reduce((s, r) => s + Number(r.declaredValue || 0), 0);
-  const pendingCount = list.filter(r => r.status === 'Enviado' || r.status === 'Em conferência').length;
+  const pendingAll = baseList.filter(r => r.status === 'Enviado').length;
   const divCount = list.filter(r => r.lessonsCount > 0 && Math.abs(r.diffValue || 0) >= 0.02).length;
-  const paidVal = list.filter(r => r.status === 'Pago').reduce((s, r) => s + Number(r.declaredValue || 0), 0);
+  const paidVal = baseList.filter(r => r.status === 'Pago').reduce((s, r) => s + Number(r.declaredValue || 0), 0);
+  const curTab = state.filters.stageTab || 'pendentes';
+  const selectedBatch = state.filters.batch !== 'todos' && state.filters.batch !== 'sem_lote'
+    ? state.batches.find(b => b.id === state.filters.batch)
+    : null;
 
   return `
     <div class="exec-summary-band">
-      <div class="exec-stat"><div class="exec-stat-val">${list.length}</div><div class="exec-stat-lbl">Solicitações filtradas</div></div>
-      <div class="exec-stat"><div class="exec-stat-val amber">${pendingCount}</div><div class="exec-stat-lbl">A conferir</div></div>
+      <div class="exec-stat"><div class="exec-stat-val amber">${pendingAll}</div><div class="exec-stat-lbl">Pendentes p/ análise</div></div>
+      <div class="exec-stat"><div class="exec-stat-val">${list.length}</div><div class="exec-stat-lbl">Nesta etapa</div></div>
       <div class="exec-stat"><div class="exec-stat-val ${divCount > 0 ? 'red' : 'cyan'}">${divCount}</div><div class="exec-stat-lbl">Divergências</div></div>
-      ${perms.verPagamentos ? `<div class="exec-stat"><div class="exec-stat-val cyan">${fmtMoney(totalVal)}</div><div class="exec-stat-lbl">Total filtrado</div></div>` : ''}
+      ${perms.verPagamentos ? `<div class="exec-stat"><div class="exec-stat-val cyan">${fmtMoney(totalVal)}</div><div class="exec-stat-lbl">Total desta aba</div></div>` : ''}
       ${perms.verPagamentos ? `<div class="exec-stat"><div class="exec-stat-val lime">${fmtMoney(paidVal)}</div><div class="exec-stat-lbl">Total pago</div></div>` : ''}
     </div>
 
     <div class="card">
+      <!-- SUB-ABAS POR ETAPA DA LINHA DO TEMPO -->
+      <div class="stage-tabs">
+        ${STAGE_TABS.map(t => {
+          const cnt = t.status === 'todos' ? baseList.length : baseList.filter(r => r.status === t.status).length;
+          return `
+            <button type="button" class="stage-tab ${curTab === t.key ? 'active' : ''} ${t.key === 'pendentes' ? 'is-pending' : ''}" onclick="setRequestStageTab('${t.key}')">
+              <span>${t.label}</span>
+              <span class="stage-cnt">${cnt}</span>
+            </button>`;
+        }).join('')}
+      </div>
+
+      ${selectedBatch ? `
+        <div class="callout info" style="margin-bottom:12px;padding:10px 14px;align-items:center">
+          <span class="callout-icon">📦</span>
+          <div style="flex:1">
+            <strong>Filtrando pelo lote: ${esc(selectedBatch.name)}</strong>
+            Pagamento: <strong>${fmtDateBr(selectedBatch.paymentDate)}</strong> · Status: ${esc(selectedBatch.status)}
+          </div>
+          <button class="vc-btn vc-btn-xs" type="button" onclick="state.filters.batch='todos';renderApp()">Limpar filtro de lote</button>
+        </div>` : ''}
+
       <div class="filter-bar">
         <input class="f-inp" type="text" placeholder="🔍 Buscar nome, CNPJ, protocolo…" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value;renderApp()">
-        <select class="f-sel" onchange="state.filters.status=this.value;renderApp()"><option value="todos">Todos os status</option>${STATUS_FLOW.map(s => `<option value="${s}" ${state.filters.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select>
-        <select class="f-sel" onchange="state.filters.batch=this.value;renderApp()"><option value="todos">Todos os lotes</option><option value="sem_lote" ${state.filters.batch === 'sem_lote' ? 'selected' : ''}>Sem lote</option>${state.batches.map(b => `<option value="${b.id}" ${state.filters.batch === b.id ? 'selected' : ''}>${esc(b.name)}</option>`).join('')}</select>
-        <select class="f-sel" onchange="state.filters.type=this.value;renderApp()"><option value="todos">Todos os perfis</option><option value="teacher" ${state.filters.type === 'teacher' ? 'selected' : ''}>Apenas Teachers</option><option value="fornecedor" ${state.filters.type === 'fornecedor' ? 'selected' : ''}>Apenas Fornecedores</option></select>
+        <select class="f-sel" onchange="state.filters.batch=this.value;renderApp()">
+          <option value="todos">Todos os lotes</option>
+          <option value="sem_lote" ${state.filters.batch === 'sem_lote' ? 'selected' : ''}>Sem lote</option>
+          ${state.batches.map(b => `<option value="${b.id}" ${state.filters.batch === b.id ? 'selected' : ''}>${esc(b.name)} (${fmtDateBr(b.paymentDate)})</option>`).join('')}
+        </select>
+        <select class="f-sel" onchange="state.filters.type=this.value;renderApp()">
+          <option value="todos">Todos os perfis</option>
+          <option value="teacher" ${state.filters.type === 'teacher' ? 'selected' : ''}>Apenas Teachers</option>
+          <option value="fornecedor" ${state.filters.type === 'fornecedor' ? 'selected' : ''}>Apenas Fornecedores</option>
+        </select>
         <select class="f-sel" onchange="state.filters.flag=this.value;renderApp()">
           <option value="todos">Todos os alertas</option>
           <option value="pix_alterado" ${state.filters.flag === 'pix_alterado' ? 'selected' : ''}>🔑 PIX alterado</option>
@@ -2486,17 +2782,26 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-        <span style="font-size:0.80rem;color:var(--muted)">Clique em <strong>Conferir</strong> para detalhes, aulas, validação de PIX/Sem NF e lotes.</span>
+        <span style="font-size:0.80rem;color:var(--muted)">Abra uma solicitação para visualizar valores, NF e <strong>avançar na linha do tempo</strong> ou vincular a um lote.</span>
         ${viewAsAdmin ? `<button class="vc-btn vc-btn-sm" type="button" onclick="exportRequestsCsv()">⬇ Exportar CSV</button>` : ''}
       </div>
 
       <div class="data-table-wrap">
         <table class="ptable">
           <thead>
-            <tr><th>Protocolo / Data</th><th>Solicitante &amp; Alertas</th><th>Semana / Previsão</th>${perms.verPagamentos ? '<th>Valor × Aulas</th>' : '<th>Aulas</th>'}<th>Lote</th><th>Status</th><th>Coord.</th><th>Ação</th></tr>
+            <tr>
+              <th>Protocolo / Data</th>
+              <th>Solicitante &amp; Alertas</th>
+              <th>Semana / Previsão</th>
+              ${perms.verPagamentos ? '<th>Valor × Aulas</th>' : '<th>Aulas</th>'}
+              <th>NF</th>
+              <th>Lote</th>
+              <th>Etapa</th>
+              <th>Ação</th>
+            </tr>
           </thead>
           <tbody>
-            ${!list.length ? `<tr><td colspan="8" style="text-align:center;padding:34px;color:var(--muted)">Nenhuma solicitação encontrada.</td></tr>` : list.map(r => {
+            ${!list.length ? `<tr><td colspan="8" style="text-align:center;padding:36px;color:var(--muted)">Nenhuma solicitação nesta aba. ${curTab !== 'todas' && baseList.length > 0 ? `<button class="vc-btn vc-btn-xs" type="button" style="margin-left:8px" onclick="setRequestStageTab('todas')">Ver todas (${baseList.length})</button>` : ''}</td></tr>` : list.map(r => {
               const hasDiff = r.lessonsCount > 0 && Math.abs(r.diffValue || 0) >= 0.02;
               return `
                 <tr>
@@ -2506,7 +2811,6 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
                     <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px">
                       <span class="badge ${r.requesterType === 'teacher' ? 'b-lancado' : 'b-enviado'}" style="font-size:0.65rem;padding:2px 7px">${r.requesterType === 'teacher' ? 'Teacher' : 'Fornecedor'}</span>
                       ${r.pixChanged ? `<span class="badge ${r.pixValidated === 'Validado ✓' ? 'b-pago' : 'b-danger'}" style="font-size:0.65rem;padding:2px 7px">🔑 ${r.pixValidated === 'Validado ✓' ? 'PIX OK' : 'PIX ALTERADO'}</span>` : ''}
-                      ${r.noNfException ? `<span class="badge ${r.noNfApproval === 'Aprovada' ? 'b-pago' : 'b-warn'}" style="font-size:0.65rem;padding:2px 7px">${r.noNfApproval === 'Aprovada' ? 'Sem NF ✓' : 'Sem NF'}</span>` : ''}
                       ${r.pixAccountType === 'PF' ? `<span class="badge b-warn" style="font-size:0.65rem;padding:2px 7px">PIX PF</span>` : ''}
                       ${r.isRetroactive ? `<span class="badge b-warn" style="font-size:0.65rem;padding:2px 7px">Retroativa</span>` : ''}
                     </div>
@@ -2516,10 +2820,14 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
                     ${perms.verPagamentos ? `<div class="mono" style="font-weight:800;color:var(--navy)">${fmtMoney(r.declaredValue)}</div>` : ''}
                     ${r.lessonsCount > 0 ? `<div style="font-size:0.71rem;margin-top:2px;color:${hasDiff ? 'var(--red)' : 'var(--green)'};font-weight:700">${hasDiff && perms.verPagamentos ? `⚠ Dif: ${fmtMoney(r.diffValue)}` : `✓ ${fmtHours(r.totalHours)} (${fmtHours(r.indivHours)} Ind · ${fmtHours(r.turmaHours)} Tur)`}</div>` : `<div style="font-size:0.71rem;color:var(--muted)">${esc((r.categories || []).slice(0, 2).join(', '))}</div>`}
                   </td>
+                  <td>
+                    ${r.nfUrl
+                      ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')" title="Abrir PDF da NF">📄 PDF ↗</button>`
+                      : `<span class="badge ${r.noNfApproval === 'Aprovada' ? 'b-pago' : (r.noNfApproval === 'Recusada' ? 'b-danger' : 'b-warn')}" style="font-size:0.67rem">${r.noNfApproval === 'Aprovada' ? 'Sem NF ✓' : 'Sem NF'}</span>`}
+                  </td>
                   <td>${r.batchName ? `<span class="badge b-navy" style="font-size:0.68rem">${esc(r.batchName)}</span>` : `<span style="font-size:0.76rem;color:var(--muted)">Sem lote</span>`}</td>
-                  <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status)}</span></td>
-                  <td><span class="badge ${r.coordStatus === 'Conferido' ? 'b-pago' : (r.coordStatus === 'Divergência' ? 'b-danger' : 'b-enviado')}" style="font-size:0.68rem">${esc(r.coordStatus || 'Pendente')}</span></td>
-                  <td><button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAdminRequestModal('${esc(r.id)}',${viewAsAdmin})">Conferir</button></td>
+                  <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span></td>
+                  <td><button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAdminRequestModal('${esc(r.id)}',${viewAsAdmin})">${r.status === 'Enviado' && viewAsAdmin ? 'Analisar →' : 'Abrir'}</button></td>
                 </tr>`;
             }).join('')}
           </tbody>
@@ -2533,6 +2841,11 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
   const isAdmin = Boolean(viewAsAdmin && state.session.role === 'admin_temm');
   const perms = getEffectiveTeamPerms(isAdmin);
   const hasDiff = r.lessonsCount > 0 && Math.abs(r.diffValue || 0) >= 0.02;
+  const currIdx = Math.max(0, STATUS_FLOW.indexOf(r.status));
+  const nextCta = STAGE_NEXT_CTA[r.status] || null;
+  const prevStatus = currIdx > 0 ? STATUS_FLOW[currIdx - 1] : null;
+  const stageLabels = ['Pendente', 'Conferido', 'Lançado', 'Agendado', 'Pago'];
+  const forecastIso = toInputDate(r.paymentForecast || r.dueDate);
 
   openModal(`
     <div class="pm-head">
@@ -2540,6 +2853,39 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
     </div>
     <div class="pm-body">
+
+      ${isAdmin ? `
+        <!-- 1. LINHA DO TEMPO INTERATIVA DE ETAPAS -->
+        <div class="timeline-box">
+          <div class="timeline-head">
+            <span>Linha do Tempo da Solicitação</span>
+            <div style="font-size:0.74rem;color:#cbd5e1">Clique em avançar ou em qualquer etapa para atualizar</div>
+          </div>
+          <div class="timeline-steps">
+            ${STATUS_FLOW.map((st, idx) => {
+              const cls = idx < currIdx ? 'done' : (idx === currIdx ? 'curr' : '');
+              return `
+                <button type="button" class="tl-step ${cls}" title="Definir etapa como ${st}" onclick="setRequestStage('${esc(r.id)}','${st}',${st === 'Lançado'})">
+                  <span class="tl-dot">${idx < currIdx ? '✓' : (idx + 1)}</span>
+                  <span>${stageLabels[idx]}</span>
+                </button>`;
+            }).join('')}
+          </div>
+          <div class="tl-action-bar">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              ${prevStatus ? `<button type="button" class="tl-back-btn" onclick="setRequestStage('${esc(r.id)}','${prevStatus}')">← Voltar para ${stageLabels[currIdx - 1]}</button>` : `<span style="font-size:0.78rem;color:#cbd5e1">Etapa atual: <strong style="color:#ffffff">${stageLabels[currIdx]}</strong></span>`}
+              <button type="button" class="tl-back-btn" onclick="toggleNiboQuick('${esc(r.id)}',${!r.launchedNibo})">${r.launchedNibo ? '✓ Lançado no Nibo' : '○ Marcar Lançado no Nibo'}</button>
+            </div>
+            ${nextCta
+              ? `<button type="button" class="tl-cta-btn" id="btn-tl-advance" onclick="setRequestStage('${esc(r.id)}','${nextCta.next}',${nextCta.nibo === true})">${nextCta.label}</button>`
+              : `<span class="badge b-pago" style="padding:7px 14px;font-size:0.78rem">✅ Fluxo concluído (Pago)</span>`}
+          </div>
+        </div>` : `
+        <div class="status-stepper">
+          ${STATUS_FLOW.map((st, idx) => `<div class="st-step ${idx < currIdx ? 'done' : (idx === currIdx ? 'curr' : '')}">${stageLabels[idx]}</div>`).join('')}
+        </div>`}
+
+      <!-- 2. ALERTAS CRÍTICOS (SE HOUVER) -->
       ${r.pixChanged ? `
         <div class="callout ${r.pixValidated === 'Validado ✓' ? 'ok' : 'danger'}">
           <span class="callout-icon">🔑</span>
@@ -2553,7 +2899,15 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
       ${r.noNfException ? `
         <div class="callout ${r.noNfApproval === 'Aprovada' ? 'ok' : (r.noNfApproval === 'Recusada' ? 'danger' : 'warn')}">
           <span class="callout-icon">📄</span>
-          <div><strong>Solicitação enviada SEM Nota Fiscal (Exceção) — ${esc(r.noNfApproval || 'Aguardando validação')}</strong>${r.noNfReason ? `Motivo: ${esc(r.noNfReason)}` : 'Sem motivo adicional.'}</div>
+          <div style="flex:1">
+            <strong>Solicitação enviada SEM Nota Fiscal (Exceção) — ${esc(r.noNfApproval || 'Aguardando validação')}</strong>
+            ${r.noNfReason ? `Motivo: ${esc(r.noNfReason)}` : 'Sem motivo adicional.'}
+            ${isAdmin ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Aprovada' ? 'vc-btn-success' : ''}" type="button" onclick="quickUpdateRequestField('${esc(r.id)}',{noNfApproval:'Aprovada'},'Exceção sem NF aprovada!')">✓ Aprovar sem NF</button>
+                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Recusada' ? 'vc-btn-danger' : ''}" type="button" onclick="quickUpdateRequestField('${esc(r.id)}',{noNfApproval:'Recusada'},'Exceção recusada — solicitar NF.')">✗ Recusar (pedir NF)</button>
+              </div>` : ''}
+          </div>
         </div>` : ''}
 
       ${hasDiff && perms.verPagamentos ? `
@@ -2565,61 +2919,92 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
       ${r.isRetroactive ? `
         <div class="callout warn"><span class="callout-icon">⏱</span><div><strong>Solicitação Retroativa (${esc(r.monthRef || '')} · ${esc(r.weekRef)})</strong>Deveria ter sido paga em ${fmtDateBr(r.originalDueWed)}. Pode ser diluída em lotes distintos.</div></div>` : ''}
 
+      <!-- 3. RESUMO EM DESTAQUE: VALOR, PIX E NOTA FISCAL -->
+      <div class="req-summary-strip">
+        ${perms.verPagamentos ? `
+          <div class="rss-card accent">
+            <span class="rss-lbl">Valor da Solicitação</span>
+            <span class="rss-val mono" style="color:var(--blue)">${fmtMoney(r.declaredValue)}</span>
+            <span class="rss-sub">${r.lessonsCount > 0 ? `Calculado: ${fmtMoney(r.calcValue)} (${fmtHours(r.totalHours)})` : esc((r.categories || []).join(', '))}</span>
+          </div>
+          <div class="rss-card">
+            <span class="rss-lbl">Pagamento · PIX (${esc(r.pixAccountType)})</span>
+            <span class="rss-val mono" style="font-size:0.90rem">${esc(r.pixKey || '—')}</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px">
+              <span class="rss-sub">${esc(r.payMethod)}</span>
+              ${r.pixKey ? `<button class="vc-btn vc-btn-xs" type="button" onclick="copyText('${esc(r.pixKey)}','Chave PIX copiada!')">📋 Copiar</button>` : ''}
+            </div>
+          </div>` : ''}
+        <div class="rss-card">
+          <span class="rss-lbl">Nota Fiscal &amp; Anexos</span>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:2px">
+            ${r.nfUrl
+              ? `<button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">📄 Abrir DANFE / NF (PDF) ↗</button>`
+              : `<span class="badge b-warn" style="align-self:flex-start">⚠️ Sem NF anexada</span>`}
+            ${r.boletoUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.boletoUrl)}','${esc(r.boletoName || 'Boleto.pdf')}')">🧾 Abrir Boleto / QR ↗</button>` : ''}
+            ${r.receiptUrl && perms.verComprovantes ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Ver Comprovante ↗</button>` : ''}
+          </div>
+        </div>
+      </div>
+
       <div class="kv-grid">
         <div class="kv-item"><span>Categorias</span><strong>${esc((r.categories || []).join(', '))}</strong></div>
         <div class="kv-item"><span>Semana / Serviço</span><strong>${esc(r.weekRef || fmtDateBr(r.serviceDate))}</strong></div>
-        <div class="kv-item"><span>Vencimento / Previsão</span><strong>${fmtDateBr(r.dueDate)} / ${fmtDateBr(r.paymentForecast)}</strong></div>
-        ${perms.verPagamentos ? `<div class="kv-item"><span>Meio / Forma</span><strong>${esc(r.payMethod)} · ${esc(r.payForm)}</strong></div>` : ''}
-        ${perms.verPagamentos ? `<div class="kv-item"><span>Chave PIX (${esc(r.pixAccountType)})</span><strong class="mono">${esc(r.pixKey)}</strong></div>` : ''}
+        <div class="kv-item"><span>Vencimento / Previsão</span><strong>${fmtDateBr(r.dueDate)} · Prev: ${fmtDateBr(r.paymentForecast || r.dueDate)}</strong></div>
+        <div class="kv-item"><span>Lote Atual</span><strong>${esc(r.batchName || 'Sem lote')}</strong></div>
+        <div class="kv-item"><span>Forma de Pagamento</span><strong>${esc(r.payForm || '—')}</strong></div>
         <div class="kv-item"><span>Contato / E-mail</span><strong>${esc(r.contactPhone)}<br>${esc(r.email)}</strong></div>
       </div>
 
-      ${r.observations ? `<div><span class="f-label">Observações</span><div style="font-size:0.86rem">${esc(r.observations)}</div></div>` : ''}
-
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${r.nfUrl ? `<button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">📄 Abrir DANFE / NF (PDF) ↗</button>` : ''}
-        ${r.boletoUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(r.boletoUrl)}','${esc(r.boletoName || 'Boleto.pdf')}')">🧾 Abrir Boleto / QR ↗</button>` : ''}
-        ${r.receiptUrl && perms.verComprovantes ? `<button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Ver Comprovante ↗</button>` : ''}
-      </div>
+      ${r.observations ? `<div><span class="f-label">Observações do Solicitante</span><div style="font-size:0.86rem;background:var(--subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--line)">${esc(r.observations)}</div></div>` : ''}
 
       ${(r.lessons && r.lessons.length) ? renderLessonsReadonlyTable(r.lessons) : ''}
 
-      ${perms.conferirAulas ? `
+      <!-- COORDENAÇÃO (EXIBIDO APENAS PARA COORDENADORA, NUNCA PARA ADMIN) -->
+      ${!isAdmin && perms.conferirAulas ? `
         <div style="background:var(--subtle);border:1px solid var(--line);border-radius:16px;padding:16px">
           <div class="card-eyebrow" style="margin-bottom:12px">Conferência Pedagógica / Coordenadora</div>
           <div class="g2">
             <div class="field-wrap"><label>Status da Conferência</label><select class="f-sel" id="m-coord-status"><option value="Pendente" ${r.coordStatus === 'Pendente' ? 'selected' : ''}>Pendente</option><option value="Conferido" ${r.coordStatus === 'Conferido' ? 'selected' : ''}>Conferido ✓</option><option value="Divergência" ${r.coordStatus === 'Divergência' ? 'selected' : ''}>Divergência / Ajuste</option></select></div>
             <div class="field-wrap"><label>Observação da Coordenadora</label><input class="f-inp" id="m-coord-obs" type="text" value="${esc(r.coordObs || '')}" placeholder="Ex: Aulas batem com o diário"></div>
           </div>
-          ${!isAdmin ? `<div style="margin-top:12px;text-align:right"><button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveCoordReview('${esc(r.id)}')">Salvar Conferência</button></div>` : ''}
+          <div style="margin-top:12px;text-align:right"><button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveCoordReview('${esc(r.id)}')">Salvar Conferência</button></div>
         </div>` : ''}
 
       ${isAdmin ? `
-      <div style="background:#f0f6ff;border:1px solid rgba(21,89,232,0.22);border-radius:16px;padding:16px">
-        <div class="card-eyebrow" style="margin-bottom:12px">Controle Financeiro — Temm Gestão</div>
-        <div class="g3" style="margin-bottom:12px">
-          <div class="field-wrap"><label>Status da Solicitação</label><select class="f-sel" id="m-status">${STATUS_FLOW.map(st => `<option value="${st}" ${r.status === st ? 'selected' : ''}>${st}</option>`).join('')}</select></div>
-          <div class="field-wrap"><label>Previsão de Pagamento</label><input class="f-inp mono" id="m-forecast" type="date" value="${esc(r.paymentForecast || r.dueDate || '')}"></div>
-          <div class="field-wrap"><label>Lançado no Nibo?</label><select class="f-sel" id="m-nibo"><option value="false" ${!r.launchedNibo ? 'selected' : ''}>Não</option><option value="true" ${r.launchedNibo ? 'selected' : ''}>Sim ✓</option></select></div>
-        </div>
-        ${r.noNfException ? `
-          <div class="field-wrap" style="margin-bottom:12px"><label>Validação da Exceção Sem NF</label><select class="f-sel" id="m-no-nf-approval"><option value="Aguardando validação" ${r.noNfApproval === 'Aguardando validação' ? 'selected' : ''}>Aguardando validação</option><option value="Aprovada" ${r.noNfApproval === 'Aprovada' ? 'selected' : ''}>Aprovada ✓ (liberar pagamento)</option><option value="Recusada" ${r.noNfApproval === 'Recusada' ? 'selected' : ''}>Recusada (solicitar NF)</option></select></div>` : ''}
-        <div style="display:flex;justify-content:flex-end"><button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveAdminRequestChanges('${esc(r.id)}')">Salvar Status &amp; Notificar</button></div>
-      </div>
-
+      <!-- 4. ADICIONAR / ALTERAR LOTE E PREVISÃO DE PAGAMENTO -->
       <div style="background:var(--subtle);border:1px solid var(--line);border-radius:16px;padding:16px">
-        <div class="card-eyebrow" style="margin-bottom:12px">Alocação / Troca de Lote (Move NF para Lotes/ no Drive)</div>
+        <div class="card-eyebrow" style="margin-bottom:12px">Lote de Pagamento &amp; Previsão (Move NF para Lotes/ no Drive)</div>
         <div class="g2" style="margin-bottom:10px">
-          <div class="field-wrap"><label>Lote de Pagamento</label><select class="f-sel" id="m-batch-select"><option value="">— Sem lote —</option>${state.batches.map(b => `<option value="${b.id}" ${r.batchId === b.id ? 'selected' : ''}>${esc(b.name)} (${fmtDateBr(b.paymentDate)} · ${b.status})</option>`).join('')}</select></div>
-          <div class="field-wrap"><label>Justificativa ${r.batchId ? '<span class="req-star">(obrigatória p/ alterar)</span>' : '(opcional)'}</label><input class="f-inp" id="m-batch-just" type="text" placeholder="Ex: Diluição semanal / exceção sexta"></div>
+          <div class="field-wrap">
+            <label>Vincular a um Lote</label>
+            <select class="f-sel" id="m-batch-select">
+              <option value="">— Sem lote —</option>
+              ${state.batches.map(b => `<option value="${b.id}" ${r.batchId === b.id ? 'selected' : ''}>${esc(b.name)} (${fmtDateBr(b.paymentDate)} · ${b.status})</option>`).join('')}
+            </select>
+          </div>
+          <div class="field-wrap">
+            <label>Justificativa ${r.batchId ? '<span class="req-star">(obrigatória p/ trocar)</span>' : '(opcional)'}</label>
+            <input class="f-inp" id="m-batch-just" type="text" placeholder="Ex: Diluição semanal / exceção sexta">
+          </div>
         </div>
-        <div style="display:flex;justify-content:flex-end"><button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="saveBatchAssignment('${esc(r.id)}','${esc(r.batchId || '')}')">Atualizar Lote</button></div>
+        <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)">
+          <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
+            <div class="field-wrap" style="min-width:170px">
+              <label>Previsão de Pagamento</label>
+              <input class="f-inp mono" id="m-forecast" type="date" value="${esc(forecastIso)}">
+            </div>
+            <button class="vc-btn vc-btn-sm" type="button" onclick="saveForecastQuick('${esc(r.id)}')">Salvar data</button>
+          </div>
+          <button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="saveBatchAssignment('${esc(r.id)}','${esc(r.batchId || '')}')">📦 Salvar no Lote</button>
+        </div>
       </div>
 
+      <!-- 5. COMPROVANTE DE PAGAMENTO -->
       <div style="background:var(--green-soft);border:1px solid var(--green-border);border-radius:16px;padding:16px">
         <div class="card-eyebrow" style="margin-bottom:10px;color:var(--green)">Comprovante de Pagamento</div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-          <input class="f-inp" id="m-receipt-file" type="file" accept=".pdf,image/*" style="flex:1;min-width:220px">
+          <input class="f-inp" id="m-receipt-file" type="file" accept=".pdf,image/*" style="flex:1;min-width:200px">
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.80rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink)"><input type="checkbox" id="m-receipt-paid" checked> Marcar como Pago</label>
           <button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="uploadReceiptForRequest('${esc(r.id)}')">⬆ Anexar Comprovante</button>
         </div>
@@ -2628,36 +3013,77 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
     <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Fechar</button></div>`);
 }
 
+async function setRequestStage(reqId, newStatus, markNibo) {
+  const btn = document.getElementById('btn-tl-advance');
+  if (btn) { btn.disabled = true; btn.textContent = 'Atualizando etapa…'; }
+  try {
+    const payload = { requestId: reqId, status: newStatus };
+    if (markNibo === true) payload.launchedNibo = true;
+    await apiCall('updateRequest', payload);
+    const labelMap = { 'Enviado': 'Pendente', 'Em conferência': 'Conferido', 'Lançado': 'Lançado (Nibo)', 'Agendado': 'Agendado', 'Pago': 'Pago' };
+    toast(`Solicitação avançada para: ${labelMap[newStatus] || newStatus}!`, 'ok');
+    await refreshDashboard();
+    openAdminRequestModal(reqId, true);
+  } catch (e) {
+    toast(e.message, 'err');
+    openAdminRequestModal(reqId, true);
+  }
+}
+
+async function toggleNiboQuick(reqId, val) {
+  try {
+    await apiCall('updateRequest', { requestId: reqId, launchedNibo: Boolean(val) });
+    toast(val ? 'Marcado como lançado no Nibo ✓' : 'Desmarcado lançamento no Nibo.', 'ok');
+    await refreshDashboard();
+    openAdminRequestModal(reqId, true);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function quickUpdateRequestField(reqId, patch, successMsg) {
+  try {
+    await apiCall('updateRequest', Object.assign({ requestId: reqId }, patch));
+    toast(successMsg || 'Solicitação atualizada!', 'ok');
+    await refreshDashboard();
+    openAdminRequestModal(reqId, true);
+  } catch (e) { toast(e.message, 'err'); }
+}
+
+async function saveForecastQuick(reqId) {
+  const dt = (document.getElementById('m-forecast') || {}).value || '';
+  if (!dt) { toast('Informe uma data válida.', 'err'); return; }
+  await quickUpdateRequestField(reqId, { paymentForecast: dt }, `Previsão atualizada para ${fmtDateBr(dt)}!`);
+}
+
 async function validatePixChangeAction(reqId) {
-  try { await apiCall('validatePixChange', { requestId: reqId }); toast('Nova chave PIX validada!', 'ok'); closeModal(); await refreshDashboard(); } catch (e) { toast(e.message, 'err'); }
+  try {
+    await apiCall('validatePixChange', { requestId: reqId });
+    toast('Nova chave PIX validada!', 'ok');
+    await refreshDashboard();
+    openAdminRequestModal(reqId, true);
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function saveCoordReview(reqId) {
   try { await apiCall('coordReview', { requestId: reqId, coordStatus: document.getElementById('m-coord-status').value, coordObs: document.getElementById('m-coord-obs').value }); toast('Conferência salva!', 'ok'); closeModal(); await refreshDashboard(); } catch (e) { toast(e.message, 'err'); }
 }
-async function saveAdminRequestChanges(reqId) {
-  try {
-    const noNfEl = document.getElementById('m-no-nf-approval');
-    await apiCall('updateRequest', {
-      requestId: reqId, status: document.getElementById('m-status').value,
-      paymentForecast: document.getElementById('m-forecast').value, launchedNibo: document.getElementById('m-nibo').value === 'true',
-      coordStatus: document.getElementById('m-coord-status').value, coordObs: document.getElementById('m-coord-obs').value,
-      noNfApproval: noNfEl ? noNfEl.value : undefined
-    });
-    toast('Solicitação atualizada! E-mail enviado conforme preferência do solicitante.', 'ok'); closeModal(); await refreshDashboard();
-  } catch (e) { toast(e.message, 'err'); }
-}
 async function saveBatchAssignment(reqId, prevId) {
   const targetBatchId = document.getElementById('m-batch-select').value;
   const justification = document.getElementById('m-batch-just').value.trim();
-  if (prevId && prevId !== targetBatchId && !justification) { toast('Informe a justificativa obrigatória.', 'err'); return; }
-  try { await apiCall('assignBatch', { requestId: reqId, targetBatchId, justification }); toast('Lote atualizado!', 'ok'); closeModal(); await refreshDashboard(); } catch (e) { toast(e.message, 'err'); }
+  if (prevId && prevId !== targetBatchId && !justification) { toast('Informe a justificativa obrigatória para trocar de lote.', 'err'); return; }
+  try {
+    await apiCall('assignBatch', { requestId: reqId, targetBatchId, justification });
+    toast('Lote atualizado e NF movida para a pasta do lote!', 'ok');
+    await refreshDashboard();
+    openAdminRequestModal(reqId, true);
+  } catch (e) { toast(e.message, 'err'); }
 }
 async function uploadReceiptForRequest(reqId) {
   const file = (document.getElementById('m-receipt-file') || {}).files?.[0];
   if (!file) { toast('Selecione o arquivo do comprovante.', 'err'); return; }
   try {
     await apiCall('uploadReceipt', { requestId: reqId, markPaid: document.getElementById('m-receipt-paid').checked, file: { name: file.name, mimeType: file.type || 'application/pdf', base64: await readFileAsBase64(file) } });
-    toast('Comprovante anexado e disponibilizado!', 'ok'); closeModal(); await refreshDashboard();
+    toast('Comprovante anexado e disponibilizado!', 'ok');
+    await refreshDashboard();
+    openAdminRequestModal(reqId, true);
   } catch (e) { toast(e.message, 'err'); }
 }
 
@@ -2804,7 +3230,9 @@ function renderTeamBatchesTab(viewAsAdmin) {
               <div><div style="font-size:0.67rem;color:var(--muted);font-weight:700;text-transform:uppercase">Total</div><strong class="mono">${fmtMoney(total)}</strong></div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:8px;border-top:1px solid var(--mist-2)">
-              ${b.folderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.folderUrl)}','${esc(b.name)}')">📁 Pasta Drive ↗</button>` : ''}
+              <button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',${viewAsAdmin})">📋 Ver solicitações (${items.length})</button>
+              ${viewAsAdmin ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openEditBatchModal('${esc(b.id)}')">✏️ Editar</button>` : ''}
+              ${b.folderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.folderUrl)}','${esc(b.name)}')">📁 Drive ↗</button>` : ''}
               ${viewAsAdmin && b.status === 'Aberto' ? `<button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAddRequestsToBatchModal('${esc(b.id)}')">+ Vincular</button><button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado')">Fechar Lote</button>` : ''}
               ${viewAsAdmin && b.status === 'Fechado' ? `<button class="vc-btn vc-btn-xs" type="button" onclick="changeBatchStatus('${esc(b.id)}','Aberto')">Reabrir</button><button class="vc-btn vc-btn-xs vc-btn-cyan" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado','Agendado')">Agendar todas</button><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="changeBatchStatus('${esc(b.id)}','Pago','Pago')">Marcar Pago</button>` : ''}
             </div>
@@ -2822,6 +3250,146 @@ function renderTeamBatchesTab(viewAsAdmin) {
         </tbody>
       </table></div>
     </div>`;
+}
+
+function copyText(text, successMsg) {
+  if (!text) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => toast(successMsg || 'Copiado!', 'ok')).catch(() => fallbackCopyText(text, successMsg));
+  } else {
+    fallbackCopyText(text, successMsg);
+  }
+}
+function fallbackCopyText(text, successMsg) {
+  const ta = document.createElement('textarea');
+  ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select();
+  try { document.execCommand('copy'); toast(successMsg || 'Copiado!', 'ok'); } catch (e) {}
+  ta.remove();
+}
+
+function openBatchDetailsModal(batchId, viewAsAdmin) {
+  const b = state.batches.find(x => x.id === batchId); if (!b) return;
+  const items = state.requests.filter(r => r.batchId === b.id);
+  const total = items.reduce((s, r) => s + Number(r.declaredValue || 0), 0);
+  openModal(`
+    <div class="pm-head">
+      <div><h2>📦 ${esc(b.name)}</h2><p>Pagamento: ${fmtDateBr(b.paymentDate)} · Status: ${esc(b.status)} · ${items.length} solicitação(ões) · Total: ${fmtMoney(total)}</p></div>
+      <button class="pm-close" type="button" onclick="closeModal()">×</button>
+    </div>
+    <div class="pm-body">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${b.folderUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(b.folderUrl)}','${esc(b.name)}')">📁 Abrir Pasta Drive ↗</button>` : ''}
+          ${viewAsAdmin ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openEditBatchModal('${esc(b.id)}')">✏️ Editar Lote / Pasta</button>` : ''}
+          ${viewAsAdmin && b.status === 'Aberto' ? `<button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="openAddRequestsToBatchModal('${esc(b.id)}')">+ Vincular solicitações</button>` : ''}
+        </div>
+        <button class="vc-btn vc-btn-sm" type="button" onclick="jumpToBatchRequests('${esc(b.id)}')">Filtrar na aba Solicitações →</button>
+      </div>
+      ${b.obs ? `<div class="callout info" style="padding:10px 14px"><span class="callout-icon">📝</span><div><strong>Observações do lote</strong>${esc(b.obs)}</div></div>` : ''}
+
+      <div class="data-table-wrap">
+        <table class="ptable">
+          <thead><tr><th>Protocolo</th><th>Solicitante</th><th>Valor</th><th>NF</th><th>Etapa</th><th>Ação</th></tr></thead>
+          <tbody>
+            ${!items.length
+              ? `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted)">Nenhuma solicitação vinculada a este lote ainda.</td></tr>`
+              : items.map(r => `
+                <tr>
+                  <td class="mono" style="font-size:0.76rem;font-weight:700">${esc(r.id)}</td>
+                  <td><strong style="color:var(--navy)">${esc(r.requesterName)}</strong><div style="font-size:0.72rem;color:var(--muted)">${esc(r.weekRef || 'Avulsa')}</div></td>
+                  <td class="mono" style="font-weight:800;color:var(--navy)">${fmtMoney(r.declaredValue)}</td>
+                  <td>${r.nfUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">📄 PDF ↗</button>` : `<span class="badge b-warn" style="font-size:0.65rem">Sem NF</span>`}</td>
+                  <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span></td>
+                  <td><button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAdminRequestModal('${esc(r.id)}',${viewAsAdmin})">Abrir</button></td>
+                </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Fechar</button></div>`);
+}
+
+function jumpToBatchRequests(batchId) {
+  state.filters.batch = batchId;
+  state.filters.stageTab = 'todas';
+  state.activeTab = 'requests';
+  closeModal();
+  renderApp();
+}
+
+function openEditBatchModal(batchId) {
+  const b = state.batches.find(x => x.id === batchId); if (!b) return;
+  const itemsCount = state.requests.filter(r => r.batchId === b.id).length;
+  const { allWeeks } = generateWeeksGroupedByMonth(10);
+  const payDateIso = toInputDate(b.paymentDate);
+
+  openModal(`
+    <div class="pm-head">
+      <div><h2>✏️ Editar Lote de Pagamento</h2><p>Alterar nome ou data renomeia automaticamente a pasta no Google Drive</p></div>
+      <button class="pm-close" type="button" onclick="closeModal()">×</button>
+    </div>
+    <form onsubmit="handleEditBatch(event,'${esc(b.id)}')">
+      <div class="pm-body">
+        <div class="callout info" style="padding:10px 14px">
+          <span class="callout-icon">📁</span>
+          <div><strong>Sincronização automática com o Google Drive</strong>Ao salvar, a pasta dentro de <code>Lotes/</code> no Drive será renomeada automaticamente e todas as <strong>${itemsCount} solicitação(ões)</strong> vinculadas receberão o novo nome do lote.</div>
+        </div>
+        <div class="field-wrap">
+          <label>Nome do Lote <span class="req-star">*</span></label>
+          <input class="f-inp" id="eb-name" type="text" value="${esc(b.name)}" required>
+        </div>
+        <div class="g2">
+          <div class="field-wrap">
+            <label>Data de Pagamento <span class="req-star">*</span></label>
+            <input class="f-inp mono" id="eb-date" type="date" value="${esc(payDateIso)}" required>
+          </div>
+          <div class="field-wrap">
+            <label>Semana Referência</label>
+            <select class="f-sel" id="eb-week">
+              <option value="${esc(b.weekRef || '')}">${esc(b.weekRef || '— Selecionar semana —')}</option>
+              ${allWeeks.filter(w => w.label !== b.weekRef).map(w => `<option value="${esc(w.label)}">${esc(w.label)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        ${itemsCount > 0 ? `
+          <label class="group-option" style="margin:0">
+            <input type="checkbox" id="eb-prop-date" checked>
+            <div><strong>Atualizar a previsão de pagamento das ${itemsCount} solicitação(ões) deste lote</strong><span>Se você alterar a data acima, a previsão de pagamento de todas as solicitações vinculadas será atualizada junto.</span></div>
+          </label>` : ''}
+        <div class="field-wrap">
+          <label>Observações</label>
+          <textarea class="f-txt" id="eb-obs">${esc(b.obs || '')}</textarea>
+        </div>
+      </div>
+      <div class="pm-foot">
+        <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
+        <button class="vc-btn vc-btn-primary" id="btn-eb-save" type="submit">Salvar e Renomear Pasta no Drive</button>
+      </div>
+    </form>`, true);
+}
+
+async function handleEditBatch(ev, batchId) {
+  ev.preventDefault();
+  const btn = document.getElementById('btn-eb-save');
+  if (btn) { btn.disabled = true; btn.textContent = 'Salvando e renomeando pasta… (até 4s)'; }
+  try {
+    const propEl = document.getElementById('eb-prop-date');
+    await apiCall('updateBatch', {
+      batchId,
+      name: document.getElementById('eb-name').value.trim(),
+      paymentDate: document.getElementById('eb-date').value,
+      weekRef: document.getElementById('eb-week').value,
+      obs: document.getElementById('eb-obs').value,
+      propagateDate: propEl ? propEl.checked : false
+    });
+    toast('Lote atualizado e pasta renomeada no Google Drive!', 'ok');
+    closeModal();
+    await refreshDashboard();
+  } catch (e) {
+    toast(e.message, 'err');
+    if (btn) { btn.disabled = false; btn.textContent = 'Salvar e Renomear Pasta no Drive'; }
+  }
 }
 
 function openCreateBatchModal() {

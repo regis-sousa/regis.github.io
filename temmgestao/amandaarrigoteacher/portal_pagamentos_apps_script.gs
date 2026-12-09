@@ -324,7 +324,13 @@ function appendObjRow_(sh, obj) {
     'Chave PIX': true,
     'Chave PIX Anterior': true,
     'Telefone DDD': true,
-    'Contato para eventuais dúvidas': true
+    'Contato para eventuais dúvidas': true,
+    'Data do Serviço ou Pedido': true,
+    'Data de Vencimento / Pagar até': true,
+    'Previsão Pagamento': true,
+    'Quarta Original Prevista': true,
+    'Data Pagamento': true,
+    'Data Aula': true
   };
   const nextRow = sh.getLastRow() + 1;
   const row = headers.map(function (h) {
@@ -497,9 +503,41 @@ function nowIso_() {
   return Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'America/Sao_Paulo', "yyyy-MM-dd'T'HH:mm:ss");
 }
 
+function normDateStr_(v) {
+  if (!v) return '';
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    return Utilities.formatDate(v, Session.getScriptTimeZone() || 'America/Sao_Paulo', 'yyyy-MM-dd');
+  }
+  const s = String(v).trim();
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return iso[1] + '-' + iso[2] + '-' + iso[3];
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return br[3] + '-' + br[2] + '-' + br[1];
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) {
+    return Utilities.formatDate(parsed, Session.getScriptTimeZone() || 'America/Sao_Paulo', 'yyyy-MM-dd');
+  }
+  return s;
+}
+
+function normDateTimeStr_(v) {
+  if (!v) return '';
+  if (v instanceof Date && !isNaN(v.getTime())) {
+    return Utilities.formatDate(v, Session.getScriptTimeZone() || 'America/Sao_Paulo', "yyyy-MM-dd'T'HH:mm:ss");
+  }
+  const s = String(v).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s;
+  const parsed = new Date(s);
+  if (!isNaN(parsed.getTime())) {
+    return Utilities.formatDate(parsed, Session.getScriptTimeZone() || 'America/Sao_Paulo', "yyyy-MM-dd'T'HH:mm:ss");
+  }
+  return s;
+}
+
 function fmtDateBr_(iso) {
   if (!iso) return '';
-  const m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const n = normDateStr_(iso);
+  const m = String(n).match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? (m[3] + '/' + m[2] + '/' + m[1]) : String(iso);
 }
 
@@ -1100,7 +1138,7 @@ function handleUpdateRequest_(body) {
     setCellByName_(sh, row.headers, row.rowIndex, 'Lançado no Nibo?', body.launchedNibo ? 'Sim' : 'Não');
   }
   if (body.paymentForecast !== undefined) {
-    setCellByName_(sh, row.headers, row.rowIndex, 'Previsão Pagamento', String(body.paymentForecast));
+    setCellByName_(sh, row.headers, row.rowIndex, 'Previsão Pagamento', normDateStr_(body.paymentForecast));
   }
   if (body.coordStatus !== undefined) {
     setCellByName_(sh, row.headers, row.rowIndex, 'Conferência Coordenadora', String(body.coordStatus));
@@ -1122,7 +1160,7 @@ function handleUpdateRequest_(body) {
           id: reqId,
           status: body.status,
           declaredValue: Number(row.data['Valor'] || 0),
-          paymentForecast: String(body.paymentForecast !== undefined ? body.paymentForecast : row.data['Previsão Pagamento'] || ''),
+          paymentForecast: normDateStr_(body.paymentForecast !== undefined ? body.paymentForecast : row.data['Previsão Pagamento']),
           weekRef: String(row.data['Semana Referência'] || ''),
           receiptUrl: String(row.data['Comprovante URL'] || '')
         });
@@ -1158,7 +1196,7 @@ function handleValidatePixChange_(body) {
 function handleCreateBatch_(body) {
   const sess = requireSession_(body.token, ['admin_temm']);
   const name = String(body.name || '').trim();
-  const paymentDate = String(body.paymentDate || '').trim();
+  const paymentDate = normDateStr_(body.paymentDate);
   const weekRef = String(body.weekRef || '').trim();
   const obs = String(body.obs || '').trim();
 
@@ -1174,10 +1212,19 @@ function handleCreateBatch_(body) {
 
   const batchId = 'LOT-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss');
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.LOTES);
-  sh.appendRow([
-    batchId, name, paymentDate, weekRef, 'Aberto',
-    batchFolder.getId(), batchFolder.getUrl(), sess.name, nowIso_(), '', obs
-  ]);
+  appendObjRow_(sh, {
+    'Lote ID': batchId,
+    'Nome': name,
+    'Data Pagamento': paymentDate,
+    'Semana Referência': weekRef,
+    'Status': 'Aberto',
+    'Pasta Drive ID': batchFolder.getId(),
+    'Pasta Drive URL': batchFolder.getUrl(),
+    'Criado Por': sess.name,
+    'Criado Em': nowIso_(),
+    'Fechado Em': '',
+    'Observações': obs
+  });
 
   return {
     ok: true,
@@ -1195,10 +1242,15 @@ function handleUpdateBatch_(body) {
   if (!row) throw new Error('Lote não encontrado.');
 
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.LOTES);
+  const prevName = String(row.data['Nome'] || '');
+  const prevDate = normDateStr_(row.data['Data Pagamento']);
+  const newName = body.name !== undefined && String(body.name).trim() ? String(body.name).trim() : prevName;
+  const newDate = body.paymentDate !== undefined && String(body.paymentDate).trim() ? normDateStr_(body.paymentDate) : prevDate;
   const newStatus = body.status ? String(body.status) : String(row.data['Status']);
 
-  if (body.name) setCellByName_(sh, row.headers, row.rowIndex, 'Nome', String(body.name).trim());
-  if (body.paymentDate) setCellByName_(sh, row.headers, row.rowIndex, 'Data Pagamento', String(body.paymentDate));
+  if (body.name && newName !== prevName) setCellByName_(sh, row.headers, row.rowIndex, 'Nome', newName);
+  if (body.paymentDate && newDate !== prevDate) setCellByName_(sh, row.headers, row.rowIndex, 'Data Pagamento', newDate);
+  if (body.weekRef !== undefined) setCellByName_(sh, row.headers, row.rowIndex, 'Semana Referência', String(body.weekRef));
   if (body.obs !== undefined) setCellByName_(sh, row.headers, row.rowIndex, 'Observações', String(body.obs));
   if (body.status) {
     setCellByName_(sh, row.headers, row.rowIndex, 'Status', newStatus);
@@ -1207,11 +1259,26 @@ function handleUpdateBatch_(body) {
     }
   }
 
-  if (body.propagateDate && body.paymentDate) {
+  // Renomeia a pasta correspondente no Google Drive sempre que Nome ou Data de Pagamento forem alterados
+  const folderId = String(row.data['Pasta Drive ID'] || '');
+  if (folderId && (newName !== prevName || newDate !== prevDate)) {
+    try {
+      const folderName = sanitizeFilename_(newName) + (newDate ? ' (' + fmtDateBr_(newDate).replace(/\//g, '-') + ')' : '');
+      DriveApp.getFolderById(folderId).setName(folderName);
+    } catch (renameErr) {
+      Logger.log('Aviso ao renomear pasta do lote no Drive: ' + renameErr);
+    }
+  }
+
+  // Atualiza Lote Nome (e Previsão Pagamento se solicitado) em todas as solicitações vinculadas a este lote
+  const shouldSyncName = newName !== prevName;
+  const shouldSyncDate = Boolean(body.propagateDate && newDate);
+  if (shouldSyncName || shouldSyncDate) {
     const solSh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
     readTable_(SH.SOLICITACOES).forEach(function (r) {
       if (String(r.data['Lote ID']) === batchId) {
-        setCellByName_(solSh, r.headers, r.rowIndex, 'Previsão Pagamento', String(body.paymentDate));
+        if (shouldSyncName) setCellByName_(solSh, r.headers, r.rowIndex, 'Lote Nome', newName);
+        if (shouldSyncDate) setCellByName_(solSh, r.headers, r.rowIndex, 'Previsão Pagamento', newDate);
       }
     });
   }
@@ -1229,7 +1296,7 @@ function handleUpdateBatch_(body) {
               id: String(r.data['ID']),
               status: body.propagateRequestStatus,
               declaredValue: Number(r.data['Valor'] || 0),
-              paymentForecast: String(r.data['Previsão Pagamento'] || row.data['Data Pagamento'] || ''),
+              paymentForecast: normDateStr_(r.data['Previsão Pagamento'] || newDate || ''),
               weekRef: String(r.data['Semana Referência'] || ''),
               receiptUrl: String(r.data['Comprovante URL'] || '')
             });
@@ -1239,6 +1306,7 @@ function handleUpdateBatch_(body) {
     });
   }
 
+  SpreadsheetApp.flush();
   return { ok: true };
 }
 
@@ -1261,7 +1329,7 @@ function handleAssignBatch_(body) {
   const cfg = getConfigMap_();
   let targetFolderId = cfg.pasta_sem_lote_id;
   let targetBatchName = '';
-  let targetPaymentDate = String(reqRow.data['Previsão Pagamento'] || '');
+  let targetPaymentDate = normDateStr_(reqRow.data['Previsão Pagamento']);
 
   if (targetBatchId) {
     const batchRow = findById_(SH.LOTES, 'Lote ID', targetBatchId);
@@ -1271,7 +1339,7 @@ function handleAssignBatch_(body) {
     }
     targetBatchName = String(batchRow.data['Nome'] || '');
     targetFolderId = String(batchRow.data['Pasta Drive ID'] || cfg.pasta_sem_lote_id);
-    if (batchRow.data['Data Pagamento']) targetPaymentDate = String(batchRow.data['Data Pagamento']);
+    if (batchRow.data['Data Pagamento']) targetPaymentDate = normDateStr_(batchRow.data['Data Pagamento']);
   }
 
   const nfFileId = String(reqRow.data['NF Drive ID'] || '');
@@ -1586,7 +1654,7 @@ function getClosedBatchDates_() {
   const dates = {};
   readTable_(SH.LOTES).forEach(function (r) {
     const st = String(r.data['Status'] || '');
-    const dt = String(r.data['Data Pagamento'] || '').slice(0, 10);
+    const dt = normDateStr_(r.data['Data Pagamento']).slice(0, 10);
     if (dt && (st === 'Fechado' || st === 'Pago')) dates[dt] = true;
   });
   return Object.keys(dates);
@@ -1667,7 +1735,21 @@ function setCellByName_(sh, headers, rowIndex, colName, value) {
   const idx = headers.indexOf(colName);
   if (idx !== -1) {
     const cell = sh.getRange(rowIndex, idx + 1);
-    if (colName === 'CNPJ ou CPF' || colName === 'CPF CNPJ Vinculado' || colName === 'Chave PIX' || colName === 'Chave PIX Anterior' || colName === 'Telefone DDD' || colName === 'Contato para eventuais dúvidas') {
+    const textCols = {
+      'CNPJ ou CPF': true,
+      'CPF CNPJ Vinculado': true,
+      'Chave PIX': true,
+      'Chave PIX Anterior': true,
+      'Telefone DDD': true,
+      'Contato para eventuais dúvidas': true,
+      'Data do Serviço ou Pedido': true,
+      'Data de Vencimento / Pagar até': true,
+      'Previsão Pagamento': true,
+      'Quarta Original Prevista': true,
+      'Data Pagamento': true,
+      'Data Aula': true
+    };
+    if (textCols[colName]) {
       cell.setNumberFormat('@');
       cell.setValue(String(value === undefined || value === null ? '' : value));
     } else {
@@ -1737,7 +1819,7 @@ function formatRequesterProfile_(d) {
     pixAccountType: String(d['Tipo Conta PIX'] || 'PJ'),
     pixPfReason: String(d['Justificativa PIX PF'] || ''),
     previousPixKey: String(d['Chave PIX Anterior'] || ''),
-    pixChangedAt: String(d['PIX Alterado Em'] || ''),
+    pixChangedAt: normDateTimeStr_(d['PIX Alterado Em']),
     pixChangePending: isTrue_(d['PIX Alterado Pendente?']),
     defaultPayMethod: String(d['Meio Pagamento Padrão'] || 'PIX'),
     defaultPayForm: String(d['Forma Pagamento Padrão'] || 'Quarta-feira (Padrão Semanal)'),
@@ -1752,7 +1834,7 @@ function formatRequesterProfile_(d) {
 function formatRequestObj_(d) {
   return {
     id: String(d['ID'] || ''),
-    createdAt: String(d['Carimbo de data/hora'] || ''),
+    createdAt: normDateTimeStr_(d['Carimbo de data/hora']),
     categories: String(d['Categoria'] || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
     requesterName: String(d['Razão Social ou Nome Completo'] || ''),
     doc: onlyDigits_(d['CNPJ ou CPF']),
@@ -1760,9 +1842,9 @@ function formatRequestObj_(d) {
     weekRef: String(d['Semana Referência'] || ''),
     monthRef: String(d['Mês Referência'] || ''),
     isRetroactive: isTrue_(d['Semana Retroativa?']),
-    originalDueWed: String(d['Quarta Original Prevista'] || ''),
-    serviceDate: String(d['Data do Serviço ou Pedido'] || ''),
-    dueDate: String(d['Data de Vencimento / Pagar até'] || ''),
+    originalDueWed: normDateStr_(d['Quarta Original Prevista']),
+    serviceDate: normDateStr_(d['Data do Serviço ou Pedido']),
+    dueDate: normDateStr_(d['Data de Vencimento / Pagar até']),
     description: String(d['Descrição do Serviço'] || ''),
     declaredValue: Number(d['Valor'] || 0),
     calcValue: Number(d['Valor Calculado Aulas'] || 0),
@@ -1778,7 +1860,7 @@ function formatRequestObj_(d) {
     pixPfReason: String(d['Justificativa PIX PF'] || ''),
     pixChanged: isTrue_(d['PIX Alterado?']),
     prevPixKey: String(d['Chave PIX Anterior'] || ''),
-    pixChangedAt: String(d['PIX Alterado Em'] || ''),
+    pixChangedAt: normDateTimeStr_(d['PIX Alterado Em']),
     pixValidated: String(d['PIX Validado?'] || 'OK'),
     observations: String(d['Observações'] || ''),
     contactPhone: String(d['Contato para eventuais dúvidas'] || ''),
@@ -1792,12 +1874,12 @@ function formatRequestObj_(d) {
     status: String(d['Status'] || 'Enviado'),
     batchId: String(d['Lote ID'] || ''),
     batchName: String(d['Lote Nome'] || ''),
-    paymentForecast: String(d['Previsão Pagamento'] || ''),
+    paymentForecast: normDateStr_(d['Previsão Pagamento']),
     receiptUrl: String(d['Comprovante URL'] || ''),
     coordStatus: String(d['Conferência Coordenadora'] || 'Pendente'),
     coordObs: String(d['Obs Coordenadora'] || ''),
     createdByAdmin: String(d['Criado Por Admin'] || ''),
-    updatedAt: String(d['Atualizado em'] || '')
+    updatedAt: normDateTimeStr_(d['Atualizado em'])
   };
 }
 
@@ -1805,7 +1887,7 @@ function formatLessonObj_(d) {
   return {
     id: String(d['Aula ID'] || ''),
     requestId: String(d['Solicitacao ID'] || ''),
-    date: String(d['Data Aula'] || ''),
+    date: normDateStr_(d['Data Aula']),
     type: String(d['Tipo'] || 'Turma'),
     durationMin: Number(d['Duração (min)'] || 60),
     durationHours: Number(d['Duração (h)'] || 1),
@@ -1819,14 +1901,14 @@ function formatBatchObj_(d) {
   return {
     id: String(d['Lote ID'] || ''),
     name: String(d['Nome'] || ''),
-    paymentDate: String(d['Data Pagamento'] || ''),
+    paymentDate: normDateStr_(d['Data Pagamento']),
     weekRef: String(d['Semana Referência'] || ''),
     status: String(d['Status'] || 'Aberto'),
     folderId: String(d['Pasta Drive ID'] || ''),
     folderUrl: String(d['Pasta Drive URL'] || ''),
     createdBy: String(d['Criado Por'] || ''),
-    createdAt: String(d['Criado Em'] || ''),
-    closedAt: String(d['Fechado Em'] || ''),
+    createdAt: normDateTimeStr_(d['Criado Em']),
+    closedAt: normDateTimeStr_(d['Fechado Em']),
     obs: String(d['Observações'] || '')
   };
 }
@@ -1834,7 +1916,7 @@ function formatBatchObj_(d) {
 function formatBatchHistoryObj_(d) {
   return {
     id: String(d['Hist ID'] || ''),
-    date: String(d['Data/Hora'] || ''),
+    date: normDateTimeStr_(d['Data/Hora']),
     requestId: String(d['Solicitacao ID'] || ''),
     requesterName: String(d['Solicitante'] || ''),
     prevBatchId: String(d['Lote Anterior ID'] || ''),
