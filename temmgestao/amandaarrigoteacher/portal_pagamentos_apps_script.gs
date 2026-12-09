@@ -911,12 +911,19 @@ function createRequestInternal_(doc, body, createdByAdminName) {
   const calcValue = parsedLessons.length > 0 ? round2_(totalHours * rate) : declaredValue;
   const diffValue = parsedLessons.length > 0 ? round2_(declaredValue - calcValue) : 0;
 
+  const weekLabel = String(body.weekRef || '');
+  const monthRef = String(body.monthRef || '');
+  const isRetroactive = Boolean(body.isRetroactive);
+  const originalDueWed = normDateStr_(body.originalDueWed || '');
+  const dueDate = normDateStr_(body.dueDate || '');
+  const paymentForecast = dueDate || normDateStr_(body.expectedPayDate || '');
+
   const reqId = 'SOL-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss') + '-' + Math.floor(100 + Math.random() * 900);
 
   let savedNf = { id: '', url: '' };
   if (!noNfException && nfFile && nfFile.base64) {
     const semLoteFolder = DriveApp.getFolderById(cfg.pasta_sem_lote_id);
-    const safeName = sanitizeFilename_(profile.name) + '_' + reqId + '_NF.pdf';
+    const safeName = buildNfFilename_(paymentForecast, profile.name, declaredValue);
     savedNf = saveBase64File_(semLoteFolder, nfFile.base64, 'application/pdf', safeName);
   }
 
@@ -932,13 +939,6 @@ function createRequestInternal_(doc, body, createdByAdminName) {
   if (!desc && parsedLessons.length > 0) {
     desc = parsedLessons.length + ' aulas (' + totalHours + 'h total: ' + indivHours + 'h Individual + ' + turmaHours + 'h Turma)';
   }
-
-  const weekLabel = String(body.weekRef || '');
-  const monthRef = String(body.monthRef || '');
-  const isRetroactive = Boolean(body.isRetroactive);
-  const originalDueWed = String(body.originalDueWed || '');
-  const dueDate = String(body.dueDate || '');
-  const paymentForecast = dueDate || String(body.expectedPayDate || '');
 
   // Verifica se já existe lote FECHADO ou PAGO para a data escolhida
   const closedDates = getClosedBatchDates_();
@@ -1138,7 +1138,9 @@ function handleUpdateRequest_(body) {
     setCellByName_(sh, row.headers, row.rowIndex, 'Lançado no Nibo?', body.launchedNibo ? 'Sim' : 'Não');
   }
   if (body.paymentForecast !== undefined) {
-    setCellByName_(sh, row.headers, row.rowIndex, 'Previsão Pagamento', normDateStr_(body.paymentForecast));
+    const newFc = normDateStr_(body.paymentForecast);
+    setCellByName_(sh, row.headers, row.rowIndex, 'Previsão Pagamento', newFc);
+    renameNfFileIfPresent_(row.data['NF Drive ID'], newFc, row.data['Razão Social ou Nome Completo'], row.data['Valor']);
   }
   if (body.coordStatus !== undefined) {
     setCellByName_(sh, row.headers, row.rowIndex, 'Conferência Coordenadora', String(body.coordStatus));
@@ -1278,7 +1280,10 @@ function handleUpdateBatch_(body) {
     readTable_(SH.SOLICITACOES).forEach(function (r) {
       if (String(r.data['Lote ID']) === batchId) {
         if (shouldSyncName) setCellByName_(solSh, r.headers, r.rowIndex, 'Lote Nome', newName);
-        if (shouldSyncDate) setCellByName_(solSh, r.headers, r.rowIndex, 'Previsão Pagamento', newDate);
+        if (shouldSyncDate) {
+          setCellByName_(solSh, r.headers, r.rowIndex, 'Previsão Pagamento', newDate);
+          renameNfFileIfPresent_(r.data['NF Drive ID'], newDate, r.data['Razão Social ou Nome Completo'], r.data['Valor']);
+        }
       }
     });
   }
@@ -1347,6 +1352,9 @@ function handleAssignBatch_(body) {
     try {
       DriveApp.getFileById(nfFileId).moveTo(DriveApp.getFolderById(targetFolderId));
     } catch (moveErr) { Logger.log('Aviso ao mover NF: ' + moveErr); }
+  }
+  if (nfFileId && targetPaymentDate) {
+    renameNfFileIfPresent_(nfFileId, targetPaymentDate, reqRow.data['Razão Social ou Nome Completo'], reqRow.data['Valor']);
   }
 
   const shSol = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
@@ -1717,6 +1725,30 @@ function saveBase64File_(folder, base64Data, mimeType, filename) {
 function sanitizeFilename_(s) {
   return String(s || 'arquivo').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
+}
+function buildNfFilename_(payDate, personName, value) {
+  const dtBr = fmtDateBr_(payDate);
+  const datePart = dtBr ? dtBr.replace(/\//g, '-') : 'SEM-DATA';
+  const namePart = String(personName || 'SOLICITANTE')
+    .replace(/[\\/:*?"<>|]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toUpperCase()
+    .slice(0, 60);
+  const num = Number(value || 0);
+  const valPart = Math.abs(num - Math.round(num)) < 0.005
+    ? String(Math.round(num))
+    : num.toFixed(2).replace('.', ',');
+  return datePart + ' - ' + namePart + ' - ' + valPart + '.pdf';
+}
+function renameNfFileIfPresent_(nfFileId, payDate, personName, value) {
+  const id = String(nfFileId || '').trim();
+  if (!id) return;
+  try {
+    DriveApp.getFileById(id).setName(buildNfFilename_(payDate, personName, value));
+  } catch (e) {
+    Logger.log('Aviso ao renomear NF no Drive: ' + e);
+  }
 }
 function getExt_(filename) {
   const m = String(filename || '').match(/\.([a-zA-Z0-9]+)$/);
