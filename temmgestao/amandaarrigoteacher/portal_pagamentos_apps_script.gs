@@ -1660,6 +1660,26 @@ function getClosedBatchDates_() {
   return Object.keys(dates);
 }
 
+function getOpenBatchesPublic_() {
+  const list = [];
+  readTable_(SH.LOTES).forEach(function (r) {
+    const st = String(r.data['Status'] || '');
+    if (st === 'Aberto') {
+      list.push({
+        id: String(r.data['Lote ID'] || ''),
+        name: String(r.data['Nome'] || ''),
+        paymentDate: normDateStr_(r.data['Data Pagamento']),
+        weekRef: String(r.data['Semana Referência'] || ''),
+        obs: String(r.data['Observações'] || '')
+      });
+    }
+  });
+  list.sort(function (a, b) {
+    return String(a.paymentDate || '9999-99-99').localeCompare(String(b.paymentDate || '9999-99-99'));
+  });
+  return list;
+}
+
 function attachDetailsToRequests_(reqs) {
   const reqIds = {};
   reqs.forEach(function (q) { reqIds[q.id] = true; });
@@ -1787,6 +1807,7 @@ function safeParseJson_(s, fallback) {
 }
 
 function getPublicConfig_(cfg) {
+  const openBatches = getOpenBatchesPublic_();
   return {
     companyName: cfg.nome_empresa || DEFAULT_CONFIG.nome_empresa,
     categories: safeParseJson_(cfg.categorias_json, JSON.parse(DEFAULT_CONFIG.categorias_json)),
@@ -1795,7 +1816,9 @@ function getPublicConfig_(cfg) {
     lockHourlyRate: isTrue_(cfg.trava_valor_hora_teacher),
     pixPjAlert: cfg.alerta_pix_pj || DEFAULT_CONFIG.alerta_pix_pj,
     whatsappSupport: onlyDigits_(cfg.whatsapp_suporte || DEFAULT_CONFIG.whatsapp_suporte),
-    closedBatchDates: getClosedBatchDates_()
+    closedBatchDates: getClosedBatchDates_(),
+    openBatches: openBatches,
+    currentOpenBatch: openBatches.length ? openBatches[0] : null
   };
 }
 

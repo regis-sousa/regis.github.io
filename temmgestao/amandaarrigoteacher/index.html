@@ -384,6 +384,103 @@
   .cnpj-status.loading { color: var(--blue); }
   .cnpj-status.warn { color: var(--amber); }
 
+  /* ================= BANNER DO LOTE ABERTO & CALENDÁRIO SEMANAL ================= */
+  .open-batch-banner {
+    background: linear-gradient(135deg, #071a34 0%, #0e2e5c 100%);
+    color: #ffffff; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px;
+    border: 1px solid rgba(0, 205, 212, 0.32);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+  .obb-eyebrow { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; color: var(--cyan); margin-bottom: 3px; }
+  .obb-title { font-size: 0.96rem; font-weight: 800; color: #ffffff; line-height: 1.3; }
+  .obb-meta { font-size: 0.80rem; color: #cbd5e1; margin-top: 3px; line-height: 1.45; }
+  .obb-meta strong { color: var(--lime); }
+
+  .week-cal {
+    border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface);
+    overflow: hidden; margin-top: 6px;
+  }
+  .wcal-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 11px 14px; background: var(--subtle); border-bottom: 1px solid var(--line);
+  }
+  .wcal-nav { display: flex; align-items: center; gap: 6px; }
+  .wcal-nav-btn {
+    width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line-strong);
+    background: var(--surface); color: var(--navy); font-weight: 800; font-size: 14px;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all 0.14s;
+  }
+  .wcal-nav-btn:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
+  .wcal-month-title { font-size: 0.92rem; font-weight: 800; color: var(--navy); min-width: 145px; text-align: center; }
+
+  .wcal-body { padding: 10px 10px 12px; }
+  .wcal-dow-row {
+    display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+    gap: 4px; margin-bottom: 6px; text-align: center;
+  }
+  .wcal-dow {
+    font-size: 0.67rem; font-weight: 800; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted); padding: 4px 0;
+  }
+  .wcal-dow.wn-col { color: var(--blue); }
+
+  .wcal-rows { display: flex; flex-direction: column; gap: 5px; }
+  .wcal-row {
+    width: 100%; display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+    gap: 4px; align-items: center; padding: 6px 4px;
+    border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface);
+    cursor: pointer; font-family: inherit; transition: all 0.14s ease; text-align: center;
+  }
+  .wcal-row:hover { border-color: var(--blue); background: var(--mist); }
+  .wcal-row.is-batch { border-color: rgba(0, 205, 212, 0.55); background: rgba(0, 205, 212, 0.06); }
+  .wcal-row.selected {
+    border-color: var(--blue); background: var(--blue-soft);
+    box-shadow: 0 4px 14px rgba(21, 89, 232, 0.16);
+  }
+  .wcal-wn {
+    display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 3px 5px; border-radius: 8px; background: var(--mist); color: var(--navy);
+    font-family: 'Geist Mono', monospace; font-size: 0.72rem; font-weight: 800; line-height: 1.15;
+  }
+  .wcal-row.is-batch .wcal-wn { background: rgba(0, 205, 212, 0.22); color: #0e7490; }
+  .wcal-row.selected .wcal-wn { background: var(--blue); color: #ffffff; }
+  .wcal-batch-dot { font-size: 0.54rem; font-family: inherit; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; margin-top: 1px; }
+
+  .wcal-day {
+    font-size: 0.84rem; font-weight: 700; color: var(--navy);
+    height: 30px; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; font-family: 'Geist Mono', monospace;
+  }
+  .wcal-day.out { color: #94a3b8; font-weight: 500; }
+  .wcal-day.today { box-shadow: inset 0 0 0 1.5px var(--cyan); color: var(--blue); }
+  .wcal-row.selected .wcal-day { color: var(--blue); }
+  .wcal-row.selected .wcal-day.out { color: rgba(21, 89, 232, 0.58); }
+
+  .wcal-summary {
+    padding: 11px 14px; background: var(--subtle); border-top: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    font-size: 0.80rem; color: var(--ink-2);
+  }
+
+  /* ================= CARDS COMPACTOS — MINHAS SOLICITAÇÕES ================= */
+  .req-compact-list { display: flex; flex-direction: column; gap: 10px; }
+  .req-compact-card {
+    width: 100%; text-align: left; font-family: inherit;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    padding: 15px 18px; cursor: pointer; box-shadow: var(--shadow-sm);
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    transition: all 0.15s ease;
+  }
+  .req-compact-card:hover {
+    border-color: var(--blue); background: var(--subtle);
+    transform: translateY(-1px); box-shadow: 0 8px 22px rgba(7, 26, 52, 0.08);
+  }
+  .rcc-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+  .rcc-id { font-family: 'Geist Mono', monospace; font-size: 0.90rem; font-weight: 800; color: var(--navy); }
+  .rcc-right { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+  .rcc-val { font-family: 'Geist Mono', monospace; font-size: 1.05rem; font-weight: 800; color: var(--navy); }
+  .rcc-arrow { font-size: 0.80rem; font-weight: 700; color: var(--blue); white-space: nowrap; }
+
   html, body { overflow-x: hidden; }
   .callout > div, .delay-notice > div, .group-option > div { min-width: 0; word-break: break-word; }
 
@@ -394,6 +491,14 @@
   }
 
   @media (max-width: 720px) {
+    .wcal-dow-row, .wcal-row { grid-template-columns: 44px repeat(7, minmax(0, 1fr)); gap: 2px; }
+    .wcal-body { padding: 8px 6px 10px; }
+    .wcal-row { padding: 5px 2px; }
+    .wcal-wn { font-size: 0.66rem; padding: 3px 2px; }
+    .wcal-day { font-size: 0.76rem; height: 28px; }
+    .wcal-month-title { min-width: 118px; font-size: 0.84rem; }
+    .req-compact-card { padding: 13px 14px; flex-wrap: wrap; gap: 8px; }
+    .rcc-right { width: 100%; justify-content: space-between; padding-top: 6px; border-top: 1px solid var(--mist-2); }
     .stage-tab { flex: 1 1 auto; justify-content: center; height: 34px; padding: 0 10px; font-size: 12px; }
     .timeline-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
     .tl-step { padding: 8px 3px 6px; font-size: 0.62rem; }
@@ -665,6 +770,9 @@ let state = {
   // Form Nova Solicitação (também usado no Admin "Lançar para Pessoa")
   form: null,
 
+  // Aba de Minhas Solicitações (pendentes | concluidos)
+  myReqTab: 'pendentes',
+
   // Admin filters (aba padrão: Pendentes = status 'Enviado')
   filters: { stageTab: 'pendentes', search: '', batch: 'todos', type: 'todos', flag: 'todos' }
 };
@@ -672,12 +780,19 @@ let state = {
 function isLiveMode() { return Boolean(state.apiUrl && state.apiUrl.trim().startsWith('http')); }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   UTILITÁRIOS DE DATA (MESES + SEMANAS SEG-DOM + QUARTA PADRÃO / SEXTA EXCEÇÃO)
+   UTILITÁRIOS DE DATA (CALENDÁRIO SEMANAL SEG-DOM + Nº DA SEMANA + LOTE ATUAL)
    ════════════════════════════════════════════════════════════════════════════ */
 const EN_MONTHS_MAP = { jan: '01', feb: '02', mar: '03', apr: '04', may: '05', jun: '06', jul: '07', aug: '08', sep: '09', oct: '10', nov: '11', dec: '12' };
 
 function toIsoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function parseIsoLocal(iso) {
+  const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+  const d = new Date();
+  d.setHours(12, 0, 0, 0);
+  return d;
 }
 function toInputDate(val) {
   if (!val) return '';
@@ -725,55 +840,128 @@ function getNextWeekdayIso(targetDow) {
 function getNextWednesdayIso() { return getNextWeekdayIso(3); }
 function getNextFridayIso() { return getNextWeekdayIso(5); }
 
+function getMondayOfDate(dateInput) {
+  const d = dateInput instanceof Date
+    ? new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate(), 12, 0, 0)
+    : parseIsoLocal(toInputDate(dateInput));
+  const dow = d.getDay();
+  const diff = dow === 0 ? -6 : 1 - dow; // Segunda = 1 ... Domingo = 0 (-6)
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+
 function getLastClosedMonday() {
-  const today = new Date();
-  today.setHours(12, 0, 0, 0);
-  const dow = today.getDay();
-  const diffToCurMon = dow === 0 ? -6 : 1 - dow;
-  const curMon = new Date(today);
-  curMon.setDate(today.getDate() + diffToCurMon);
+  const curMon = getMondayOfDate(new Date());
   const lastMon = new Date(curMon);
   lastMon.setDate(curMon.getDate() - 7);
   return lastMon;
 }
 
-/**
- * Gera os últimos 6 meses com todas as semanas (Segunda a Domingo) agrupadas por mês!
- * Cada semana sabe se é a semana padrão atual de pagamento (i === 0) ou retroativa.
- */
+/** Número da semana ISO-8601 (semana começa na Segunda e termina no Domingo). */
+function getIsoWeekNumber(dateInput) {
+  const d = dateInput instanceof Date
+    ? new Date(dateInput.getFullYear(), dateInput.getMonth(), dateInput.getDate(), 12, 0, 0)
+    : parseIsoLocal(toInputDate(dateInput));
+  const dayNum = d.getDay() || 7;
+  d.setDate(d.getDate() + 4 - dayNum);
+  const yearStart = new Date(d.getFullYear(), 0, 1, 12, 0, 0);
+  return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+}
+
+function buildWeekObjFromMonday(monInput, refMonIso) {
+  const mon = getMondayOfDate(monInput);
+  const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+  const wed = new Date(mon); wed.setDate(mon.getDate() + 9); // Quarta posterior à semana de aulas
+  const thu = new Date(mon); thu.setDate(mon.getDate() + 3); // Quinta-feira define o mês ISO da semana
+  const monIso = toIsoDate(mon);
+  const sunIso = toIsoDate(sun);
+  const payWedIso = toIsoDate(wed);
+  const weekNum = getIsoWeekNumber(mon);
+  const ym = `${thu.getFullYear()}-${String(thu.getMonth() + 1).padStart(2, '0')}`;
+  const monthLabel = `${MONTH_NAMES_PT[thu.getMonth()]} / ${thu.getFullYear()}`;
+  const defaultRefMon = refMonIso || toIsoDate(getLastClosedMonday());
+  return {
+    key: `${monIso}_${sunIso}`,
+    monIso,
+    sunIso,
+    payWedIso,
+    weekNum,
+    ym,
+    monthLabel,
+    isRetroactive: monIso < defaultRefMon,
+    label: `Sem. ${weekNum} · Seg ${fmtDateBr(monIso)} a Dom ${fmtDateBr(sunIso)}`
+  };
+}
+
+/** Resolve o lote aberto atual (se existir) e sua semana Seg–Dom correspondente. */
+function resolveCurrentOpenBatch() {
+  const cfg = state.config || {};
+  const openBatches = Array.isArray(cfg.openBatches) ? cfg.openBatches : [];
+  const batch = cfg.currentOpenBatch || openBatches[0] || null;
+  if (!batch) {
+    const fallbackWeek = buildWeekObjFromMonday(getLastClosedMonday());
+    return { batch: null, openBatches: [], weekObj: fallbackWeek };
+  }
+  let monDate = null;
+  // 1) Tenta extrair a segunda-feira a partir do weekRef do lote (ex: "Seg 30/11/2026 a Dom 06/12/2026")
+  const brMatch = String(batch.weekRef || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+  if (brMatch) {
+    monDate = getMondayOfDate(`${brMatch[3]}-${brMatch[2]}-${brMatch[1]}`);
+  } else if (batch.paymentDate) {
+    // 2) Deriva a semana de aulas anterior à data de pagamento do lote
+    const payMon = getMondayOfDate(toInputDate(batch.paymentDate));
+    payMon.setDate(payMon.getDate() - 7);
+    monDate = payMon;
+  } else {
+    monDate = getLastClosedMonday();
+  }
+  const weekObj = buildWeekObjFromMonday(monDate, toIsoDate(monDate));
+  return { batch, openBatches, weekObj };
+}
+
+/** Gera as linhas semanais (Seg→Dom + nº semana ISO) para o mês (year, monthIdx 0..11). */
+function getCalendarMonthWeeks(year, monthIdx, refMonIso) {
+  const firstDay = new Date(year, monthIdx, 1, 12, 0, 0);
+  const lastDay = new Date(year, monthIdx + 1, 0, 12, 0, 0);
+  const startMon = getMondayOfDate(firstDay);
+  const todayIso = toIsoDate(new Date());
+  const rows = [];
+  let cursor = new Date(startMon);
+  while (cursor <= lastDay || rows.length < 4) {
+    const mon = new Date(cursor);
+    const weekObj = buildWeekObjFromMonday(mon, refMonIso);
+    const days = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(mon);
+      d.setDate(mon.getDate() + i);
+      const iso = toIsoDate(d);
+      days.push({
+        iso,
+        dayNum: d.getDate(),
+        inMonth: d.getMonth() === monthIdx,
+        isToday: iso === todayIso
+      });
+    }
+    rows.push({ weekObj, days });
+    cursor.setDate(cursor.getDate() + 7);
+    if (rows.length >= 6) break;
+  }
+  return rows;
+}
+
 function generateWeeksGroupedByMonth(totalWeeks = 26) {
   const lastMon = getLastClosedMonday();
+  const refIso = toIsoDate(lastMon);
   const allWeeks = [];
   const monthsMap = new Map();
-
   for (let i = 0; i < totalWeeks; i++) {
     const mon = new Date(lastMon);
     mon.setDate(lastMon.getDate() - i * 7);
-    const sun = new Date(mon);
-    sun.setDate(mon.getDate() + 6);
-    const wed = new Date(mon);
-    wed.setDate(mon.getDate() + 9); // Quarta posterior à semana de aulas
-
-    // Usa quinta-feira da semana para decidir a qual mês ela pertence (ISO week month)
-    const thu = new Date(mon);
-    thu.setDate(mon.getDate() + 3);
-    const ym = `${thu.getFullYear()}-${String(thu.getMonth() + 1).padStart(2, '0')}`;
-    const monthLabel = `${MONTH_NAMES_PT[thu.getMonth()]} / ${thu.getFullYear()}`;
-
-    const wObj = {
-      key: `${toIsoDate(mon)}_${toIsoDate(sun)}`,
-      monIso: toIsoDate(mon),
-      sunIso: toIsoDate(sun),
-      payWedIso: toIsoDate(wed),
-      ym,
-      monthLabel,
-      isRetroactive: i > 0,
-      weeksAgo: i,
-      label: `Seg ${fmtDateBr(toIsoDate(mon))} a Dom ${fmtDateBr(toIsoDate(sun))}`
-    };
+    const wObj = buildWeekObjFromMonday(mon, refIso);
+    wObj.weeksAgo = i;
     allWeeks.push(wObj);
-    if (!monthsMap.has(ym)) monthsMap.set(ym, { ym, label: monthLabel, weeks: [] });
-    monthsMap.get(ym).weeks.push(wObj);
+    if (!monthsMap.has(wObj.ym)) monthsMap.set(wObj.ym, { ym: wObj.ym, label: wObj.monthLabel, weeks: [] });
+    monthsMap.get(wObj.ym).weeks.push(wObj);
   }
   return { allWeeks, months: Array.from(monthsMap.values()) };
 }
@@ -994,6 +1182,20 @@ function saveDemoDb(db) { localStorage.setItem(LS_DEMO_KEY, JSON.stringify(db));
 function demoClosedBatchDates(db) {
   return [...new Set(db.batches.filter(b => b.status === 'Fechado' || b.status === 'Pago').map(b => String(b.paymentDate).slice(0, 10)).filter(Boolean))];
 }
+function demoOpenBatches(db) {
+  return db.batches
+    .filter(b => b.status === 'Aberto')
+    .map(b => ({ id: b.id, name: b.name, paymentDate: b.paymentDate, weekRef: b.weekRef || '', obs: b.obs || '' }))
+    .sort((a, b) => String(a.paymentDate || '9999-99-99').localeCompare(String(b.paymentDate || '9999-99-99')));
+}
+function demoPublicConfig(db) {
+  const openBatches = demoOpenBatches(db);
+  return Object.assign({}, db.config, {
+    closedBatchDates: demoClosedBatchDates(db),
+    openBatches,
+    currentOpenBatch: openBatches[0] || null
+  });
+}
 
 /* ════════════════════════════════════════════════════════════════════════════
    CAMADA DE API (PRODUÇÃO APPS SCRIPT OU DEMO LOCAL)
@@ -1015,7 +1217,7 @@ async function apiCall(action, payload = {}) {
 function demoApiHandler(action, p) {
   const db = loadDemoDb();
   const now = new Date().toISOString().slice(0, 19);
-  const pubCfg = Object.assign({}, db.config, { closedBatchDates: demoClosedBatchDates(db) });
+  const pubCfg = demoPublicConfig(db);
 
   if (action === 'getPublicConfig') return { ok: true, config: pubCfg };
 
@@ -1301,7 +1503,7 @@ function demoApiHandler(action, p) {
   if (action === 'saveConfig') {
     db.config = Object.assign({}, db.config, p.config || {});
     saveDemoDb(db);
-    return { ok: true, config: Object.assign({}, db.config, { closedBatchDates: demoClosedBatchDates(db) }) };
+    return { ok: true, config: demoPublicConfig(db) };
   }
 
   throw new Error('Ação demo não implementada: ' + action);
@@ -1316,7 +1518,7 @@ async function init() {
     const pub = await apiCall('getPublicConfig');
     state.config = pub.config;
   } catch (e) {
-    state.config = Object.assign({}, loadDemoDb().config, { closedBatchDates: demoClosedBatchDates(loadDemoDb()) });
+    state.config = demoPublicConfig(loadDemoDb());
   }
   try {
     const saved = sessionStorage.getItem(LS_SESS_KEY);
@@ -2012,24 +2214,30 @@ async function handleInternalLogin(ev) {
 function initRequestForm(forceReset) {
   if (state.form && !forceReset) return;
   const p = state.profile || {};
-  const { allWeeks } = generateWeeksGroupedByMonth(26);
-  const w0 = allWeeks[0];
+  const openInfo = resolveCurrentOpenBatch();
+  const w0 = openInfo.weekObj;
+  const monDate = parseIsoLocal(w0.monIso);
+  const thuDate = new Date(monDate); thuDate.setDate(monDate.getDate() + 3);
   const isTeacher = p.tipo === 'teacher';
   const cats = (state.config && state.config.categories) || [];
+  const defaultDue = openInfo.batch && openInfo.batch.paymentDate
+    ? toInputDate(openInfo.batch.paymentDate)
+    : (isTeacher ? w0.payWedIso : getNextWednesdayIso());
 
   state.form = {
-    selectedMonth: w0.ym,
-    weekKey: w0.key,
+    selectedMonIso: w0.monIso,
+    calYear: thuDate.getFullYear(),
+    calMonth: thuDate.getMonth(),
     selectedCategories: isTeacher && cats.length ? [cats[0]] : [],
     lessons: isTeacher ? [{ date: w0.monIso, type: '', durationMin: 60, obs: '' }] : [],
     serviceDate: isTeacher ? w0.monIso : toIsoDate(new Date()),
-    dueDate: isTeacher ? w0.payWedIso : getNextWednesdayIso(),
+    dueDate: defaultDue,
     description: '', declaredValue: '',
     payMethod: p.defaultPayMethod || 'PIX',
     payForm: p.defaultPayForm || 'Quarta-feira (Padrão Semanal)',
     pixKey: p.pixKey || '', pixAccountType: p.pixAccountType || 'PJ', pixPfReason: p.pixPfReason || '',
     contactPhone: p.phone || '', email: p.email || '', observations: '',
-    nfFile: null, nfError: '', noNfException: false, noNfReason: '', boletoFile: null
+    nfFile: null, nfError: '', noNfException: false, noNfReason: ''
   };
 }
 
@@ -2043,7 +2251,7 @@ function renderRequesterView() {
         <button class="vc-btn ${state.activeTab === 'my_requests' ? 'active' : ''}" type="button" onclick="setActiveTab('my_requests')">📋 Minhas Solicitações <span class="pill-count">${myReqs.length}</span></button>
         <button class="vc-btn ${state.activeTab === 'profile' ? 'active' : ''}" type="button" onclick="setActiveTab('profile')">👤 Meu Cadastro &amp; E-mails</button>
       </div>
-      <div style="font-size:0.80rem;color:var(--muted);font-weight:600">${openCount} solicitação(ões) em andamento</div>
+      <div style="font-size:0.80rem;color:var(--muted);font-weight:600">${openCount} pagamento(s) pendente(s)</div>
     </div>
 
     ${state.activeTab === 'new_request' ? renderNewRequestForm() : ''}
@@ -2075,66 +2283,107 @@ function renderNewRequestForm() {
   initRequestForm(false);
   const f = state.form, p = state.profile || {}, cfg = state.config || loadDemoDb().config;
   const isTeacher = p.tipo === 'teacher';
-  const { allWeeks, months } = generateWeeksGroupedByMonth(26);
-  const curMonthObj = months.find(m => m.ym === f.selectedMonth) || months[0];
-  const selWeek = allWeeks.find(w => w.key === f.weekKey) || curMonthObj.weeks[0];
+  const openInfo = resolveCurrentOpenBatch();
+  const batchWeek = openInfo.weekObj;
+  const selWeek = buildWeekObjFromMonday(f.selectedMonIso || batchWeek.monIso, batchWeek.monIso);
+  const calYear = typeof f.calYear === 'number' ? f.calYear : parseIsoLocal(selWeek.monIso).getFullYear();
+  const calMonth = typeof f.calMonth === 'number' ? f.calMonth : parseIsoLocal(selWeek.monIso).getMonth();
+  const calRows = getCalendarMonthWeeks(calYear, calMonth, batchWeek.monIso);
+  const isBatchWeekSelected = selWeek.monIso === batchWeek.monIso;
+
   const totals = computeLessonsTotals();
   const declared = parseFloat(f.declaredValue);
   const hasDeclared = !isNaN(declared) && declared > 0;
   const diff = hasDeclared && isTeacher ? Math.round((declared - totals.totalV) * 100) / 100 : 0;
-  const needsBoleto = /boleto|qr/i.test(f.payMethod);
   const closedForDue = isBatchClosedForDate(f.dueDate);
   const pixDiffFromProfile = Boolean(p.pixKey && f.pixKey && f.pixKey.trim() !== p.pixKey.trim());
 
   return `
   <form onsubmit="handleSubmitRequest(event)">
-    <!-- ETAPA 1: MÊS/SEMANA VISUAL & CATEGORIAS (OBRIGATÓRIO) -->
+    <!-- ETAPA 1: LOTE ABERTO, CALENDÁRIO SEMANAL (SEG A DOM + Nº SEMANA) & CATEGORIAS -->
     <div class="card">
       <div class="card-eyebrow"><span class="step-num">01</span> Período &amp; Categorias</div>
 
-      ${isTeacher ? `
-        <div class="callout info" style="margin-bottom:16px">
+      ${openInfo.batch ? `
+        <div class="open-batch-banner">
+          <div>
+            <div class="obb-eyebrow">📦 Lote de Pagamento Aberto no Momento</div>
+            <div class="obb-title">${esc(openInfo.batch.name)}</div>
+            <div class="obb-meta">
+              Semana das aulas: <strong>${esc(batchWeek.label)}</strong> · Pagamento previsto: <strong>${fmtDateBr(openInfo.batch.paymentDate)}</strong>
+              ${openInfo.openBatches.length > 1 ? `<br><span style="color:#9cb2ca">Outros lotes abertos: ${openInfo.openBatches.slice(1).map(b => `${esc(b.name)} (${fmtDateBr(b.paymentDate)})`).join(' · ')}</span>` : ''}
+            </div>
+          </div>
+          ${isTeacher && !isBatchWeekSelected ? `<button type="button" class="hdr-pill switch-btn" onclick="selectCurrentOpenBatchWeek()">↺ Usar semana do lote atual</button>` : `<span class="badge b-pago" style="padding:6px 12px">✓ Lote aberto</span>`}
+        </div>` : `
+        <div class="callout info" style="margin-bottom:14px">
           <span class="callout-icon">📅</span>
           <div>
             <strong>Regra de Pagamento Semanal (Quarta-feira padrão / Sexta-feira exceção)</strong>
-            O pagamento padrão ocorre na <strong>quarta-feira</strong> referente às aulas de <strong>segunda a domingo da semana anterior</strong>. Selecione abaixo o <strong>mês</strong> e a <strong>semana das aulas</strong>.
+            Semana padrão das aulas: <strong>${esc(batchWeek.label)}</strong> · Pagamento previsto na quarta-feira <strong>${fmtDateBr(batchWeek.payWedIso)}</strong>.
           </div>
-        </div>
+        </div>`}
 
+      ${isTeacher ? `
         <div class="field-wrap" style="margin-bottom:14px">
-          <label>Mês de referência das aulas <span class="req-star">*</span></label>
-          <div class="chips-wrap">
-            ${months.map(m => `
-              <button type="button" class="chip-toggle ${m.ym === curMonthObj.ym ? 'on' : ''}" onclick="onSelectLessonMonth('${m.ym}')">
-                <span>${esc(m.label)}</span>
-              </button>`).join('')}
+          <label>Selecione no calendário a semana das aulas (Segunda a Domingo) <span class="req-star">*</span></label>
+          <div class="week-cal">
+            <div class="wcal-head">
+              <div class="wcal-nav">
+                <button type="button" class="wcal-nav-btn" title="Mês anterior" onclick="shiftRequestCalMonth(-1)">◀</button>
+                <span class="wcal-month-title">${MONTH_NAMES_PT[calMonth]} / ${calYear}</span>
+                <button type="button" class="wcal-nav-btn" title="Próximo mês" onclick="shiftRequestCalMonth(1)">▶</button>
+              </div>
+              <button type="button" class="vc-btn vc-btn-xs" onclick="selectCurrentOpenBatchWeek()">📅 Semana do lote atual (Sem. ${batchWeek.weekNum})</button>
+            </div>
+            <div class="wcal-body">
+              <div class="wcal-dow-row">
+                <div class="wcal-dow wn-col">Sem</div>
+                <div class="wcal-dow">Seg</div>
+                <div class="wcal-dow">Ter</div>
+                <div class="wcal-dow">Qua</div>
+                <div class="wcal-dow">Qui</div>
+                <div class="wcal-dow">Sex</div>
+                <div class="wcal-dow">Sáb</div>
+                <div class="wcal-dow">Dom</div>
+              </div>
+              <div class="wcal-rows">
+                ${calRows.map(row => {
+                  const isSel = row.weekObj.monIso === selWeek.monIso;
+                  const isCurBatch = row.weekObj.monIso === batchWeek.monIso;
+                  return `
+                    <button type="button" class="wcal-row ${isCurBatch ? 'is-batch' : ''} ${isSel ? 'selected' : ''}" onclick="onSelectCalendarWeek('${row.weekObj.monIso}')">
+                      <span class="wcal-wn">
+                        <span>S${String(row.weekObj.weekNum).padStart(2, '0')}</span>
+                        ${isCurBatch ? `<span class="wcal-batch-dot">Atual</span>` : ''}
+                      </span>
+                      ${row.days.map(d => `<span class="wcal-day ${d.inMonth ? '' : 'out'} ${d.isToday ? 'today' : ''}">${String(d.dayNum).padStart(2, '0')}</span>`).join('')}
+                    </button>`;
+                }).join('')}
+              </div>
+            </div>
+            <div class="wcal-summary">
+              <div>
+                <strong>Semana selecionada:</strong> <span class="mono" style="color:var(--blue);font-weight:800">${esc(selWeek.label)}</span>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                ${isBatchWeekSelected && openInfo.batch
+                  ? `<span class="badge b-pago">✓ Lote atual · Pagto ${fmtDateBr(openInfo.batch.paymentDate)}</span>`
+                  : (selWeek.isRetroactive
+                      ? `<span class="badge b-warn">⏱ Retroativa · Quarta original: ${fmtDateBr(selWeek.payWedIso)}</span>`
+                      : `<span class="badge b-lancado">Quarta prevista: ${fmtDateBr(selWeek.payWedIso)}</span>`)}
+                ${isBatchClosedForDate(selWeek.payWedIso) ? `<span class="badge b-danger">🔒 Lote fechado</span>` : ''}
+              </div>
+            </div>
           </div>
-        </div>
-
-        <div class="field-wrap" style="margin-bottom:14px">
-          <label>Semana das aulas em ${esc(curMonthObj.label)} (Segunda a Domingo) <span class="req-star">*</span></label>
-          <div class="week-cards-grid">
-            ${curMonthObj.weeks.map(w => {
-              const on = w.key === selWeek.key;
-              const wClosed = isBatchClosedForDate(w.payWedIso);
-              return `
-                <button type="button" class="week-card-btn ${on ? 'on' : ''}" onclick="onWeekChange('${w.key}')">
-                  <span class="wc-range">${esc(w.label)}</span>
-                  <span class="wc-pay">Quarta prevista: ${fmtDateBr(w.payWedIso)}</span>
-                  <div style="margin-top:4px;display:flex;gap:4px;flex-wrap:wrap">
-                    ${w.isRetroactive ? `<span class="badge b-warn" style="font-size:0.65rem;padding:2px 7px">⏱ Retroativa</span>` : `<span class="badge b-pago" style="font-size:0.65rem;padding:2px 7px">Semana padrão</span>`}
-                    ${wClosed ? `<span class="badge b-danger" style="font-size:0.65rem;padding:2px 7px">🔒 Lote fechado</span>` : ''}
-                  </div>
-                </button>`;
-            }).join('')}
-          </div>
+          <span class="f-help">Clique em qualquer linha/dia do calendário para selecionar a semana completa (Segunda a Domingo). Por padrão já deixamos selecionada a semana do lote aberto atual.</span>
         </div>
 
         ${selWeek.isRetroactive ? `
           <div class="callout warn" style="margin-bottom:14px">
             <span class="callout-icon">⏱</span>
             <div>
-              <strong>Atenção — Solicitação Retroativa (${esc(selWeek.monthLabel)})</strong>
+              <strong>Atenção — Solicitação Retroativa (${esc(selWeek.monthLabel)} · Semana ${selWeek.weekNum})</strong>
               Estas aulas deveriam ter sido pagas na quarta-feira <strong>${fmtDateBr(selWeek.payWedIso)}</strong>. Por se tratar de um pagamento retroativo, o financeiro poderá distribuir os valores em <strong>lotes distintos</strong>. Acompanhe a validação e a previsão atualizada aqui no portal.
             </div>
           </div>` : ''}
@@ -2294,27 +2543,16 @@ function renderNewRequestForm() {
           <div><strong>ATENÇÃO: Envie a DANFE / PDF da Nota Fiscal (arquivo .PDF) — NÃO envie XML!</strong>O sistema bloqueia automaticamente arquivos <code>.xml</code>.</div>
         </div>`}
 
-      <div class="g2">
-        ${!f.noNfException ? `
-          <div>
-            <label class="f-label" style="margin-bottom:8px">Nota Fiscal — DANFE em PDF <span class="req-star">*</span></label>
-            <div class="file-box ${f.nfFile ? 'ok' : (f.nfError ? 'err' : '')}">
-              <input type="file" accept="application/pdf,.pdf" onchange="onSelectNfFile(event)">
-              <div style="font-size:1.7rem;margin-bottom:6px">${f.nfFile ? '✅' : '📑'}</div>
-              ${f.nfFile ? `<strong style="color:var(--green);display:block">${esc(f.nfFile.name)}</strong><span class="f-help">${(f.nfFile.size / 1024).toFixed(0)} KB · Clique para substituir</span>` : `<strong style="color:var(--navy);display:block">Clique ou arraste o PDF da Nota Fiscal</strong><span class="f-help">Somente arquivo .PDF · Máx. 8 MB</span>`}
-            </div>
-            ${f.nfError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">✗ ${esc(f.nfError)}</div>` : ''}
-          </div>` : ''}
-
-        <div class="${f.noNfException ? 'span-2' : ''}">
-          <label class="f-label" style="margin-bottom:8px">Boleto Bancário ou PIX QR Code ${needsBoleto ? '<span class="req-star">*</span>' : '(se aplicável)'}</label>
-          <div class="file-box ${f.boletoFile ? 'ok' : ''}">
-            <input type="file" accept=".pdf,image/*" onchange="onSelectBoletoFile(event)">
-            <div style="font-size:1.7rem;margin-bottom:6px">${f.boletoFile ? '✅' : '🧾'}</div>
-            ${f.boletoFile ? `<strong style="color:var(--green);display:block">${esc(f.boletoFile.name)}</strong><span class="f-help">${(f.boletoFile.size / 1024).toFixed(0)} KB · Clique para substituir</span>` : `<strong style="color:var(--navy);display:block">Anexar Boleto ou PIX QR Code</strong><span class="f-help">PDF ou imagem · Opcional para PIX chave</span>`}
+      ${!f.noNfException ? `
+        <div>
+          <label class="f-label" style="margin-bottom:8px">Nota Fiscal — DANFE em PDF <span class="req-star">*</span></label>
+          <div class="file-box ${f.nfFile ? 'ok' : (f.nfError ? 'err' : '')}">
+            <input type="file" accept="application/pdf,.pdf" onchange="onSelectNfFile(event)">
+            <div style="font-size:1.7rem;margin-bottom:6px">${f.nfFile ? '✅' : '📑'}</div>
+            ${f.nfFile ? `<strong style="color:var(--green);display:block">${esc(f.nfFile.name)}</strong><span class="f-help">${(f.nfFile.size / 1024).toFixed(0)} KB · Clique para substituir</span>` : `<strong style="color:var(--navy);display:block">Clique ou arraste o PDF da Nota Fiscal</strong><span class="f-help">Somente arquivo .PDF · Máx. 8 MB</span>`}
           </div>
-        </div>
-      </div>
+          ${f.nfError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">✗ ${esc(f.nfError)}</div>` : ''}
+        </div>` : ''}
 
       <div class="delay-notice" style="margin-top:16px"><span>⏳</span><div><strong>Importante ao enviar:</strong> ${DELAY_NOTICE_TEXT}</div></div>
 
@@ -2326,28 +2564,37 @@ function renderNewRequestForm() {
   </form>`;
 }
 
-function onSelectLessonMonth(ym) {
-  const { months } = generateWeeksGroupedByMonth(26);
-  const mObj = months.find(m => m.ym === ym) || months[0];
-  state.form.selectedMonth = ym;
-  if (mObj.weeks.length) {
-    const w = mObj.weeks[0];
-    state.form.weekKey = w.key;
-    state.form.serviceDate = w.monIso;
-    state.form.dueDate = w.isRetroactive ? getNextWednesdayIso() : w.payWedIso;
-  }
+function shiftRequestCalMonth(delta) {
+  if (!state.form) return;
+  const d = new Date(state.form.calYear, state.form.calMonth + delta, 1, 12, 0, 0);
+  state.form.calYear = d.getFullYear();
+  state.form.calMonth = d.getMonth();
   renderApp();
 }
 
-function onWeekChange(key) {
-  const { allWeeks } = generateWeeksGroupedByMonth(26);
-  const w = allWeeks.find(x => x.key === key) || allWeeks[0];
-  state.form.weekKey = w.key;
-  state.form.selectedMonth = w.ym;
+function onSelectCalendarWeek(monIso) {
+  if (!state.form) return;
+  const openInfo = resolveCurrentOpenBatch();
+  const batchWeek = openInfo.weekObj;
+  const w = buildWeekObjFromMonday(monIso, batchWeek.monIso);
+  const monDate = parseIsoLocal(w.monIso);
+  const thuDate = new Date(monDate); thuDate.setDate(monDate.getDate() + 3);
+  state.form.selectedMonIso = w.monIso;
+  state.form.calYear = thuDate.getFullYear();
+  state.form.calMonth = thuDate.getMonth();
   state.form.serviceDate = w.monIso;
-  state.form.dueDate = w.isRetroactive ? getNextWednesdayIso() : w.payWedIso;
+  if (openInfo.batch && w.monIso === batchWeek.monIso && openInfo.batch.paymentDate) {
+    state.form.dueDate = toInputDate(openInfo.batch.paymentDate);
+  } else {
+    state.form.dueDate = w.isRetroactive ? getNextWednesdayIso() : w.payWedIso;
+  }
   if (state.form.lessons.length === 1 && !state.form.lessons[0].obs) state.form.lessons[0].date = w.monIso;
   renderApp();
+}
+
+function selectCurrentOpenBatchWeek() {
+  const openInfo = resolveCurrentOpenBatch();
+  onSelectCalendarWeek(openInfo.weekObj.monIso);
 }
 
 function toggleFormCategory(cat) {
@@ -2362,10 +2609,10 @@ function toggleNoNfException(checked) {
   renderApp();
 }
 function addLessonRow() {
-  const { allWeeks } = generateWeeksGroupedByMonth(26);
-  const w = allWeeks.find(x => x.key === state.form.weekKey) || allWeeks[0];
+  const openInfo = resolveCurrentOpenBatch();
+  const selMon = (state.form && state.form.selectedMonIso) || openInfo.weekObj.monIso;
   const last = state.form.lessons[state.form.lessons.length - 1];
-  state.form.lessons.push({ date: last ? last.date : w.monIso, type: last ? last.type : '', durationMin: last ? last.durationMin : 60, obs: '' });
+  state.form.lessons.push({ date: last ? last.date : selMon, type: last ? last.type : '', durationMin: last ? last.durationMin : 60, obs: '' });
   renderApp();
 }
 function duplicateLessonRow(i) { const s = state.form.lessons[i]; if (s) { state.form.lessons.splice(i + 1, 0, Object.assign({}, s)); renderApp(); } }
@@ -2399,18 +2646,12 @@ async function onSelectNfFile(ev) {
   state.form.nfFile = { name: file.name, size: file.size, mimeType: 'application/pdf', base64: await readFileAsBase64(file) };
   state.form.nfError = ''; toast('PDF da Nota Fiscal anexado!', 'ok'); renderApp();
 }
-async function onSelectBoletoFile(ev) {
-  const file = ev.target.files && ev.target.files[0]; if (!file) return;
-  if (file.size > 8 * 1024 * 1024) { toast('Máximo 8 MB.', 'err'); return; }
-  state.form.boletoFile = { name: file.name, size: file.size, mimeType: file.type || 'application/pdf', base64: await readFileAsBase64(file) };
-  toast('Boleto/QR Code anexado!', 'ok'); renderApp();
-}
 
 async function handleSubmitRequest(ev) {
   ev.preventDefault();
   const f = state.form, p = state.profile || {}, isTeacher = p.tipo === 'teacher';
-  const { allWeeks } = generateWeeksGroupedByMonth(26);
-  const selWeek = allWeeks.find(w => w.key === f.weekKey) || allWeeks[0];
+  const openInfo = resolveCurrentOpenBatch();
+  const selWeek = buildWeekObjFromMonday(f.selectedMonIso || openInfo.weekObj.monIso, openInfo.weekObj.monIso);
 
   if (!f.selectedCategories.length) { toast('Selecione pelo menos uma categoria (obrigatório).', 'err'); return; }
   if (isTeacher && (!f.lessons.length || f.lessons.some(l => !l.date || !l.type || !String(l.obs || '').trim()))) {
@@ -2420,7 +2661,6 @@ async function handleSubmitRequest(ev) {
     state.form.nfError = 'É obrigatório anexar a DANFE em PDF ou marcar a exceção sem NF.';
     toast('Anexe a DANFE em PDF ou marque sem NF.', 'err'); renderApp(); return;
   }
-  if (/boleto|qr/i.test(f.payMethod) && !f.boletoFile) { toast('Anexe o Boleto Bancário ou PIX QR Code.', 'err'); return; }
 
   const btn = document.getElementById('btn-submit-req');
   if (btn) { btn.disabled = true; btn.textContent = 'Enviando solicitação… aguarde a confirmação (até 4s)'; }
@@ -2430,14 +2670,13 @@ async function handleSubmitRequest(ev) {
       categories: f.selectedCategories,
       weekRef: isTeacher ? selWeek.label : '', monthRef: isTeacher ? selWeek.monthLabel : '',
       isRetroactive: isTeacher ? selWeek.isRetroactive : false, originalDueWed: isTeacher ? selWeek.payWedIso : '',
-      expectedPayDate: isTeacher ? selWeek.payWedIso : f.dueDate,
+      expectedPayDate: f.dueDate || selWeek.payWedIso,
       serviceDate: f.serviceDate, dueDate: f.dueDate, description: f.description,
       declaredValue: Number(f.declaredValue), payMethod: f.payMethod, payForm: f.payForm,
       pixKey: f.pixKey, pixAccountType: f.pixAccountType, pixPfReason: f.pixPfReason,
       contactPhone: f.contactPhone, email: f.email, observations: f.observations,
       lessons: isTeacher ? f.lessons : [],
-      nfFile: f.noNfException ? null : f.nfFile, noNfException: Boolean(f.noNfException), noNfReason: f.noNfReason || '',
-      boletoFile: f.boletoFile
+      nfFile: f.noNfException ? null : f.nfFile, noNfException: Boolean(f.noNfException), noNfReason: f.noNfReason || ''
     });
 
     if (res.hitClosedBatch) {
@@ -2446,6 +2685,7 @@ async function handleSubmitRequest(ev) {
       toast(`Solicitação ${res.id} enviada e confirmada com sucesso!`, 'ok');
     }
     initRequestForm(true);
+    state.myReqTab = 'pendentes';
     state.activeTab = 'my_requests';
     await refreshDashboard();
   } catch (e) {
@@ -2454,10 +2694,12 @@ async function handleSubmitRequest(ev) {
   }
 }
 
-/* ── MINHAS SOLICITAÇÕES ── */
+/* ── MINHAS SOLICITAÇÕES (PENDENTES / CONCLUÍDOS + CARDS COMPACTOS CLICÁVEIS) ── */
+function setMyReqTab(tab) { state.myReqTab = tab; renderApp(); }
+
 function renderMyRequestsList() {
-  const list = state.myRequests || [];
-  if (!list.length) {
+  const all = state.myRequests || [];
+  if (!all.length) {
     return `<div class="card" style="text-align:center;padding:48px 20px">
       <div style="font-size:2.4rem;margin-bottom:8px">📭</div>
       <h3 style="color:var(--navy);margin-bottom:6px">Nenhuma solicitação enviada ainda</h3>
@@ -2465,73 +2707,94 @@ function renderMyRequestsList() {
       <button class="vc-btn vc-btn-primary" type="button" onclick="setActiveTab('new_request')">+ Nova Solicitação</button>
     </div>`;
   }
-  return list.map(r => {
-    const currIdx = Math.max(0, STATUS_FLOW.indexOf(r.status));
-    const hasDiff = r.lessonsCount > 0 && Math.abs(r.diffValue || 0) >= 0.02;
-    const noNfBadge = r.noNfException ? (r.noNfApproval === 'Aprovada' ? `<span class="badge b-pago">✓ Sem NF aprovada</span>` : r.noNfApproval === 'Recusada' ? `<span class="badge b-danger">✗ Sem NF recusada</span>` : `<span class="badge b-warn">⏳ Sem NF em validação</span>`) : '';
-    return `
-    <div class="req-card">
-      <div class="req-card-top">
-        <div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">
-            <strong class="mono" style="color:var(--navy);font-size:0.92rem">${esc(r.id)}</strong>
-            <span class="badge ${statusBadgeClass(r.status)}">● ${esc(r.status)}</span>
-            ${noNfBadge}
-            ${r.isRetroactive ? `<span class="badge b-warn">⏱ Retroativa (${esc(r.monthRef || '')})</span>` : ''}
-            ${hasDiff ? `<span class="badge b-danger">⚠ Divergência ${fmtMoney(Math.abs(r.diffValue))}</span>` : (r.lessonsCount > 0 ? `<span class="badge b-pago">✓ Valor confere</span>` : '')}
-            ${r.batchName ? `<span class="badge b-navy">📦 ${esc(r.batchName)}</span>` : `<span class="badge b-enviado">Aguardando lote</span>`}
-          </div>
-          <div style="font-size:0.81rem;color:var(--muted)">
-            Enviado em ${fmtDateTimeBr(r.createdAt)} · Categorias: <strong>${esc((r.categories || []).join(', '))}</strong>
-            ${r.weekRef ? ` · ${esc(r.weekRef)}` : ''}
-          </div>
-        </div>
-        <div class="req-val-box">
-          <div style="font-size:1.25rem;font-weight:800;color:var(--navy)" class="mono">${fmtMoney(r.declaredValue)}</div>
-          <div style="font-size:0.76rem;color:var(--muted)">Previsão de pagamento: <strong style="color:var(--blue)">${fmtDateBr(r.paymentForecast || r.dueDate)}</strong></div>
-        </div>
+
+  const pendentes = all.filter(r => r.status !== 'Pago');
+  const concluidos = all.filter(r => r.status === 'Pago');
+  const curTab = state.myReqTab || 'pendentes';
+  const shown = curTab === 'concluidos' ? concluidos : pendentes;
+
+  return `
+    <div class="card">
+      <div class="stage-tabs" style="margin-bottom:16px">
+        <button type="button" class="stage-tab is-pending ${curTab === 'pendentes' ? 'active' : ''}" onclick="setMyReqTab('pendentes')">
+          <span>⏳ Pagamentos Pendentes</span>
+          <span class="stage-cnt">${pendentes.length}</span>
+        </button>
+        <button type="button" class="stage-tab ${curTab === 'concluidos' ? 'active' : ''}" onclick="setMyReqTab('concluidos')">
+          <span>✅ Pagamentos Concluídos</span>
+          <span class="stage-cnt">${concluidos.length}</span>
+        </button>
       </div>
 
-      <div class="status-stepper">
-        ${STATUS_FLOW.map((st, idx) => `<div class="st-step ${idx < currIdx ? 'done' : (idx === currIdx ? 'curr' : '')}">${st}</div>`).join('')}
-      </div>
-
-      ${r.status === 'Pago' ? `<div class="callout ok" style="margin-top:10px;padding:10px 14px"><span class="callout-icon">🏦</span><div><strong>Pagamento liquidado</strong>${BANK_PAID_NOTE}</div></div>` : ''}
-
-      ${r.noNfException ? `
-        <div class="callout ${r.noNfApproval === 'Aprovada' ? 'ok' : (r.noNfApproval === 'Recusada' ? 'danger' : 'warn')}" style="margin-top:10px;padding:10px 14px">
-          <span class="callout-icon">${r.noNfApproval === 'Aprovada' ? '✓' : (r.noNfApproval === 'Recusada' ? '✗' : '⏳')}</span>
-          <div><strong>Exceção sem Nota Fiscal: ${esc(r.noNfApproval || 'Aguardando validação')}</strong>${r.noNfApproval === 'Aprovada' ? 'Exceção liberada pelo financeiro.' : r.noNfApproval === 'Recusada' ? 'O financeiro solicitou o envio da NF.' : 'Em análise pelo financeiro.'}</div>
-        </div>` : ''}
-
-      ${(r.batchHistory && r.batchHistory.some(h => h.prevBatchId)) ? `
-        <div class="callout warn" style="margin-top:10px;padding:10px 14px">
-          <span class="callout-icon">🔄</span>
-          <div><strong>Movimentação de Lote</strong>${r.batchHistory.filter(h => h.prevBatchId).map(h => `<div>${fmtDateTimeBr(h.date)}: ${esc(h.prevBatchName)} → <strong>${esc(h.newBatchName)}</strong> — <em>${esc(h.justification)}</em></div>`).join('')}</div>
-        </div>` : ''}
-
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--mist-2)">
-        <button class="vc-btn vc-btn-sm" type="button" onclick="openRequesterDetailModal('${esc(r.id)}')">Ver detalhes &amp; aulas</button>
-        ${r.nfUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'Nota_Fiscal.pdf')}')">📄 Ver NF (PDF)</button>` : ''}
-        ${r.receiptUrl ? `<button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Baixar Comprovante</button>` : ''}
-      </div>
+      ${!shown.length ? `
+        <div style="text-align:center;padding:34px 16px;color:var(--muted)">
+          ${curTab === 'pendentes' ? 'Nenhum pagamento pendente no momento.' : 'Nenhum pagamento concluído ainda.'}
+        </div>` : `
+        <div class="req-compact-list">
+          ${shown.map(r => `
+            <button type="button" class="req-compact-card" onclick="openRequesterDetailModal('${esc(r.id)}')">
+              <div class="rcc-left">
+                <span class="rcc-id">${esc(r.id)}</span>
+                <span class="badge ${statusBadgeClass(r.status)}">● ${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span>
+              </div>
+              <div class="rcc-right">
+                <span class="rcc-val">${fmtMoney(r.declaredValue)}</span>
+                <span class="rcc-arrow">Detalhes ›</span>
+              </div>
+            </button>`).join('')}
+        </div>`}
     </div>`;
-  }).join('');
 }
 
 function openRequesterDetailModal(reqId) {
   const r = (state.myRequests || []).find(x => x.id === reqId); if (!r) return;
+  const currIdx = Math.max(0, STATUS_FLOW.indexOf(r.status));
+  const hasDiff = r.lessonsCount > 0 && Math.abs(r.diffValue || 0) >= 0.02;
   openModal(`
-    <div class="pm-head"><div><h2>Solicitação ${esc(r.id)}</h2><p>${esc(r.requesterName)} · ${esc(r.status)}</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
+    <div class="pm-head">
+      <div><h2>Solicitação ${esc(r.id)}</h2><p>${esc(r.requesterName)} · Enviado em ${fmtDateTimeBr(r.createdAt)}</p></div>
+      <button class="pm-close" type="button" onclick="closeModal()">×</button>
+    </div>
     <div class="pm-body">
+      <div class="status-stepper">
+        ${STATUS_FLOW.map((st, idx) => `<div class="st-step ${idx < currIdx ? 'done' : (idx === currIdx ? 'curr' : '')}">${st === 'Enviado' ? 'Pendente' : st}</div>`).join('')}
+      </div>
+
+      ${r.status === 'Pago' ? `<div class="callout ok"><span class="callout-icon">🏦</span><div><strong>Pagamento liquidado</strong>${BANK_PAID_NOTE}</div></div>` : ''}
+
+      ${r.noNfException ? `
+        <div class="callout ${r.noNfApproval === 'Aprovada' ? 'ok' : (r.noNfApproval === 'Recusada' ? 'danger' : 'warn')}">
+          <span class="callout-icon">${r.noNfApproval === 'Aprovada' ? '✓' : (r.noNfApproval === 'Recusada' ? '✗' : '⏳')}</span>
+          <div><strong>Exceção sem Nota Fiscal: ${esc(r.noNfApproval || 'Aguardando validação')}</strong>${r.noNfApproval === 'Aprovada' ? 'Exceção liberada pelo financeiro.' : r.noNfApproval === 'Recusada' ? 'O financeiro solicitou o envio da NF.' : 'Em análise pelo financeiro.'}</div>
+        </div>` : ''}
+
+      ${hasDiff ? `<div class="callout danger"><span class="callout-icon">⚠️</span><div><strong>Divergência de ${fmtMoney(Math.abs(r.diffValue))}</strong>Informado: ${fmtMoney(r.declaredValue)} · Calculado pelas aulas: ${fmtMoney(r.calcValue)}.</div></div>` : ''}
+
+      ${(r.batchHistory && r.batchHistory.some(h => h.prevBatchId)) ? `
+        <div class="callout warn">
+          <span class="callout-icon">🔄</span>
+          <div><strong>Movimentação de Lote</strong>${r.batchHistory.filter(h => h.prevBatchId).map(h => `<div>${fmtDateTimeBr(h.date)}: ${esc(h.prevBatchName)} → <strong>${esc(h.newBatchName)}</strong> — <em>${esc(h.justification)}</em></div>`).join('')}</div>
+        </div>` : ''}
+
       <div class="kv-grid">
+        <div class="kv-item"><span>Status Atual</span><strong>${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</strong></div>
+        <div class="kv-item"><span>Valor Informado</span><strong class="mono">${fmtMoney(r.declaredValue)}</strong></div>
+        <div class="kv-item"><span>Previsão de Pagamento</span><strong style="color:var(--blue)">${fmtDateBr(r.paymentForecast || r.dueDate)}</strong></div>
         <div class="kv-item"><span>Categorias</span><strong>${esc((r.categories || []).join(', '))}</strong></div>
         <div class="kv-item"><span>Semana / Mês</span><strong>${esc(r.weekRef || 'Avulsa')} ${r.monthRef ? `(${esc(r.monthRef)})` : ''}</strong></div>
-        <div class="kv-item"><span>Previsão Pagamento</span><strong>${fmtDateBr(r.paymentForecast || r.dueDate)}</strong></div>
-        <div class="kv-item"><span>Valor Informado</span><strong>${fmtMoney(r.declaredValue)}</strong></div>
-        <div class="kv-item"><span>Lote</span><strong>${esc(r.batchName || 'Sem lote')}</strong></div>
-        <div class="kv-item"><span>PIX (${esc(r.pixAccountType)})</span><strong>${esc(r.pixKey)}</strong></div>
+        <div class="kv-item"><span>Lote</span><strong>${esc(r.batchName || 'Aguardando lote')}</strong></div>
+        <div class="kv-item"><span>PIX (${esc(r.pixAccountType)})</span><strong class="mono">${esc(r.pixKey)}</strong></div>
+        <div class="kv-item"><span>Meio / Forma</span><strong>${esc(r.payMethod)} · ${esc(r.payForm)}</strong></div>
       </div>
+
+      ${r.observations ? `<div><span class="f-label">Observações</span><div style="font-size:0.86rem;background:var(--subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--line)">${esc(r.observations)}</div></div>` : ''}
+
+      ${(r.nfUrl || r.receiptUrl) ? `
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${r.nfUrl ? `<button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'Nota_Fiscal.pdf')}')">📄 Ver Nota Fiscal (PDF) ↗</button>` : ''}
+          ${r.receiptUrl ? `<button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Baixar Comprovante ↗</button>` : ''}
+        </div>` : ''}
+
       ${(r.lessons && r.lessons.length) ? renderLessonsReadonlyTable(r.lessons) : ''}
     </div>
     <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Fechar</button></div>`);
@@ -2941,7 +3204,6 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
             ${r.nfUrl
               ? `<button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">📄 Abrir DANFE / NF (PDF) ↗</button>`
               : `<span class="badge b-warn" style="align-self:flex-start">⚠️ Sem NF anexada</span>`}
-            ${r.boletoUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.boletoUrl)}','${esc(r.boletoName || 'Boleto.pdf')}')">🧾 Abrir Boleto / QR ↗</button>` : ''}
             ${r.receiptUrl && perms.verComprovantes ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Ver Comprovante ↗</button>` : ''}
           </div>
         </div>
