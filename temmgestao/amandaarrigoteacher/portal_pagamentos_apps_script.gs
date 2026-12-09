@@ -20,8 +20,8 @@
 /* ════════════════════════════════════════════════════════════════════════════
    CONFIGURAÇÃO INICIAL (usada na 1ª execução de setupPlanilhaInicial)
    ════════════════════════════════════════════════════════════════════════════ */
-const INITIAL_ADMIN_EMAIL = 'financeiro@temmgestao.com';
-const INITIAL_ADMIN_NAME  = 'Admin Temm Gestão';
+const INITIAL_ADMIN_EMAIL = 'regis.sousa@temmgestao.com';
+const INITIAL_ADMIN_NAME  = 'Regis Sousa — Temm Gestão';
 const INITIAL_ADMIN_PIN   = '1234'; // Troque pelo painel após o 1º login
 const ROOT_FOLDER_NAME    = 'Temm Gestao - Portal de Pagamentos';
 const TOKEN_TTL_SECONDS   = 21600; // 6 horas
