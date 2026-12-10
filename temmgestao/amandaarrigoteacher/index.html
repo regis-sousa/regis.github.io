@@ -225,7 +225,7 @@
   }
 
   /* ================= BOTÕES COMPACTOS (FUNDO SUAVE + BORDA FINA 1px) ================= */
-  .vc-btn, .btn-gen, .hdr-pill, .wa-btn, .cnpj-lookup-btn, .tl-cta-btn, .tl-back-btn, .tl-step, .vs-pill, .mode-btn {
+  .vc-btn, .btn-gen, .btn-dark, .hdr-pill, .wa-btn, .cnpj-lookup-btn, .tl-cta-btn, .tl-back-btn, .tl-step, .vs-pill, .mode-btn {
     position: relative;
     overflow: hidden;
     font-family: inherit;
@@ -379,6 +379,8 @@
 
   /* ================= CARREGAMENTO DENTRO DO BOTÃO (.btn-loading) ================= */
   .btn-loading, .btn-loading:disabled {
+    position: relative !important;
+    overflow: hidden !important;
     opacity: 1 !important;
     pointer-events: none !important;
     cursor: wait !important;
