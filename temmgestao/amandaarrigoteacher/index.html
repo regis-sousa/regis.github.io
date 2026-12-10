@@ -2373,8 +2373,8 @@ async function handleForcePinChange(ev) {
       const res = await apiCall('changeOwnPin', { newPin: p1 });
       state.session = res.session;
       persistSession();
-      toast('Novo PIN salvo com sucesso!', 'ok');
       await refreshDashboard();
+      toast('Novo PIN salvo com sucesso!', 'ok');
     } catch (e) {
       toast(e.message, 'err');
     }
@@ -3258,15 +3258,16 @@ async function handleSubmitRequest(ev) {
         nfFile: f.noNfException ? null : f.nfFile, noNfException: Boolean(f.noNfException), noNfReason: f.noNfReason || ''
       });
 
-      if (res.hitClosedBatch) {
-        toast(`Solicitação ${res.id} enviada! O lote de ${fmtDateBr(f.dueDate)} já estava fechado — será tratada no próximo fluxo (quarta ou exceção sexta).`, 'warn', 6500);
-      } else {
-        toast(`Solicitação ${res.id} enviada e confirmada com sucesso!`, 'ok');
-      }
+      const dueDateSnapshot = f.dueDate;
       initRequestForm(true);
       state.myReqTab = 'pendentes';
       state.activeTab = 'my_requests';
       await refreshDashboard();
+      if (res.hitClosedBatch) {
+        toast(`Solicitação ${res.id} enviada! O lote de ${fmtDateBr(dueDateSnapshot)} já estava fechado — será tratada no próximo fluxo (quarta ou exceção sexta).`, 'warn', 6500);
+      } else {
+        toast(`Solicitação ${res.id} enviada e confirmada com sucesso!`, 'ok');
+      }
     } catch (e) {
       await temmErrorDialog({ eyebrow: 'Erro no envio', title: 'Não foi possível enviar a solicitação', message: e.message });
     }
@@ -3480,8 +3481,8 @@ async function handleSaveProfile(ev) {
       });
       state.profile = res.profile;
       initRequestForm(true);
-      toast(res.pixChanged ? 'Cadastro salvo! Alteração de chave PIX registrada para conferência do financeiro.' : 'Cadastro e preferências salvos!', 'ok');
       renderApp();
+      toast(res.pixChanged ? 'Cadastro salvo! Alteração de chave PIX registrada para conferência do financeiro.' : 'Cadastro e preferências salvos!', 'ok');
     } catch (e) {
       toast(e.message, 'err');
     }
@@ -3877,12 +3878,12 @@ async function setRequestStage(reqId, newStatus, markNibo, triggerBtn) {
       if (markNibo === true) payload.launchedNibo = true;
       await apiCall('updateRequest', payload);
       const labelMap = { 'Enviado': 'Pendente', 'Em conferência': 'Conferido', 'Lançado': 'Lançado (Nibo)', 'Agendado': 'Agendado', 'Pago': 'Pago' };
-      toast(`Solicitação avançada para: ${labelMap[newStatus] || newStatus}!`, 'ok');
       await refreshDashboard();
       openAdminRequestModal(reqId, true);
+      toast(`Solicitação avançada para: ${labelMap[newStatus] || newStatus}!`, 'ok');
     } catch (e) {
-      toast(e.message, 'err');
       openAdminRequestModal(reqId, true);
+      toast(e.message, 'err');
     }
   });
 }
@@ -3891,9 +3892,9 @@ async function toggleNiboQuick(reqId, val, triggerBtn) {
   await withBtnLoading(triggerBtn, 'Salvando...', async () => {
     try {
       await apiCall('updateRequest', { requestId: reqId, launchedNibo: Boolean(val) });
-      toast(val ? 'Marcado como lançado no Nibo ✓' : 'Desmarcado lançamento no Nibo.', 'ok');
       await refreshDashboard();
       openAdminRequestModal(reqId, true);
+      toast(val ? 'Marcado como lançado no Nibo ✓' : 'Desmarcado lançamento no Nibo.', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -3902,9 +3903,9 @@ async function quickUpdateRequestField(reqId, patch, successMsg, triggerBtn, loa
   await withBtnLoading(triggerBtn, loadingLabel, async () => {
     try {
       await apiCall('updateRequest', Object.assign({ requestId: reqId }, patch));
-      toast(successMsg || 'Solicitação atualizada!', 'ok');
       await refreshDashboard();
       openAdminRequestModal(reqId, true);
+      toast(successMsg || 'Solicitação atualizada!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -3919,9 +3920,9 @@ async function validatePixChangeAction(reqId, triggerBtn) {
   await withBtnLoading(triggerBtn, 'Validando...', async () => {
     try {
       await apiCall('validatePixChange', { requestId: reqId });
-      toast('Nova chave PIX validada!', 'ok');
       await refreshDashboard();
       openAdminRequestModal(reqId, true);
+      toast('Nova chave PIX validada!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -3929,7 +3930,9 @@ async function saveCoordReview(reqId, triggerBtn) {
   await withBtnLoading(triggerBtn, 'Salvando...', async () => {
     try {
       await apiCall('coordReview', { requestId: reqId, coordStatus: document.getElementById('m-coord-status').value, coordObs: document.getElementById('m-coord-obs').value });
-      toast('Conferência salva!', 'ok'); closeModal(); await refreshDashboard();
+      await refreshDashboard();
+      closeModal();
+      toast('Conferência salva!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -3940,9 +3943,9 @@ async function saveBatchAssignment(reqId, prevId, triggerBtn) {
   await withBtnLoading(triggerBtn, 'Salvando lote...', async () => {
     try {
       await apiCall('assignBatch', { requestId: reqId, targetBatchId, justification });
-      toast('Lote atualizado e NF movida para a pasta do lote!', 'ok');
       await refreshDashboard();
       openAdminRequestModal(reqId, true);
+      toast('Lote atualizado e NF movida para a pasta do lote!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -3952,9 +3955,9 @@ async function uploadReceiptForRequest(reqId, triggerBtn) {
   await withBtnLoading(triggerBtn, 'Enviando...', async () => {
     try {
       await apiCall('uploadReceipt', { requestId: reqId, markPaid: document.getElementById('m-receipt-paid').checked, file: { name: file.name, mimeType: file.type || 'application/pdf', base64: await readFileAsBase64(file) } });
-      toast('Comprovante anexado e disponibilizado!', 'ok');
       await refreshDashboard();
       openAdminRequestModal(reqId, true);
+      toast('Comprovante anexado e disponibilizado!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -4059,8 +4062,9 @@ async function handleAdminCreateRequest(ev) {
         description: document.getElementById('ar-desc').value, observations: 'Criado pelo Admin Financeiro',
         lessons, noNfException: noNf, noNfReason: noNf ? 'Lançado pelo financeiro sem anexo de NF' : '', nfFile
       });
+      await refreshDashboard();
+      closeModal();
       toast(`Solicitação ${res.id} criada para ${r.name}!`, 'ok');
-      closeModal(); await refreshDashboard();
     } catch (e) {
       toast(e.message, 'err');
     }
@@ -4253,9 +4257,9 @@ async function handleEditBatch(ev, batchId) {
         obs: document.getElementById('eb-obs').value,
         propagateDate: propEl ? propEl.checked : false
       });
-      toast('Lote atualizado e pasta renomeada no Google Drive!', 'ok');
-      closeModal();
       await refreshDashboard();
+      closeModal();
+      toast('Lote atualizado e pasta renomeada no Google Drive!', 'ok');
     } catch (e) {
       toast(e.message, 'err');
     }
@@ -4292,7 +4296,9 @@ async function handleCreateBatch(ev) {
   await withBtnLoading('btn-nb-create', 'Criando lote...', async () => {
     try {
       await apiCall('createBatch', { name: document.getElementById('nb-name').value, paymentDate: document.getElementById('nb-date').value, weekRef: document.getElementById('nb-week').value, obs: document.getElementById('nb-obs').value });
-      toast('Lote criado dentro de Lotes/ no Drive!', 'ok'); closeModal(); await refreshDashboard();
+      await refreshDashboard();
+      closeModal();
+      toast('Lote criado dentro de Lotes/ no Drive!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -4316,7 +4322,9 @@ async function confirmBulkAssignBatch(batchId, triggerBtn) {
   await withBtnLoading(triggerBtn, 'Vinculando...', async () => {
     try {
       for (const id of ids) await apiCall('assignBatch', { requestId: id, targetBatchId: batchId, justification: 'Vinculação em lote' });
-      toast(`${ids.length} vinculada(s)!`, 'ok'); closeModal(); await refreshDashboard();
+      await refreshDashboard();
+      closeModal();
+      toast(`${ids.length} vinculada(s)!`, 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -4324,7 +4332,8 @@ async function changeBatchStatus(batchId, status, prop, triggerBtn) {
   await withBtnLoading(triggerBtn, 'Atualizando...', async () => {
     try {
       await apiCall('updateBatch', { batchId, status, propagateRequestStatus: prop });
-      toast(`Lote atualizado para "${status}"!`, 'ok'); await refreshDashboard();
+      await refreshDashboard();
+      toast(`Lote atualizado para "${status}"!`, 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -4463,7 +4472,9 @@ async function handleSaveInternalUser(ev) {
         permissions: role === 'admin_temm' ? { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true } : readPermCheckboxes('iu', true),
         notifyEmail: document.getElementById('iu-notify').checked, active: document.getElementById('iu-active').checked
       });
-      toast('Usuário salvo!', 'ok'); closeModal(); await refreshDashboard();
+      await refreshDashboard();
+      closeModal();
+      toast('Usuário salvo!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -4479,7 +4490,11 @@ async function deleteInternalUser(email, triggerBtn) {
   });
   if (!ok) return;
   await withBtnLoading(triggerBtn, 'Excluindo...', async () => {
-    try { await apiCall('deleteInternalUser', { email }); toast('Usuário removido.', 'ok'); await refreshDashboard(); } catch (e) { toast(e.message, 'err'); }
+    try {
+      await apiCall('deleteInternalUser', { email });
+      await refreshDashboard();
+      toast('Usuário removido.', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
   });
 }
 
@@ -4529,7 +4544,9 @@ async function handleAdminSaveRequester(ev, doc) {
         rateLocked: document.getElementById('er-lock').checked, active: document.getElementById('er-active').checked,
         permissions: readPermCheckboxes('er', canCoord)
       });
-      toast('Usuário e permissões salvos!', 'ok'); closeModal(); await refreshDashboard();
+      await refreshDashboard();
+      closeModal();
+      toast('Usuário e permissões salvos!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -4639,12 +4656,12 @@ async function addConfigItem(listKey, inputId, triggerBtn) {
   const val = (document.getElementById(inputId).value || '').trim(); if (!val) return;
   const list = (state.config[listKey] || []).slice(); if (!list.includes(val)) list.push(val);
   await withBtnLoading(triggerBtn, 'Salvando...', async () => {
-    try { const res = await apiCall('saveConfig', { config: { [listKey]: list } }); state.config = res.config; toast('Atualizado!', 'ok'); renderApp(); } catch (e) { toast(e.message, 'err'); }
+    try { const res = await apiCall('saveConfig', { config: { [listKey]: list } }); state.config = res.config; renderApp(); toast('Atualizado!', 'ok'); } catch (e) { toast(e.message, 'err'); }
   });
 }
 async function removeConfigItem(listKey, idx) {
   const list = (state.config[listKey] || []).slice(); list.splice(idx, 1);
-  try { const res = await apiCall('saveConfig', { config: { [listKey]: list } }); state.config = res.config; toast('Removido.', 'ok'); renderApp(); } catch (e) { toast(e.message, 'err'); }
+  try { const res = await apiCall('saveConfig', { config: { [listKey]: list } }); state.config = res.config; renderApp(); toast('Removido.', 'ok'); } catch (e) { toast(e.message, 'err'); }
 }
 async function handleSaveGeneralConfig(ev) {
   ev.preventDefault();
@@ -4713,16 +4730,18 @@ async function saveApiUrl(url, triggerBtn) {
   await withBtnLoading(triggerBtn, url ? 'Conectando...' : 'Aplicando...', async () => {
     state.apiUrl = url;
     if (url) localStorage.setItem(LS_API_KEY, url); else localStorage.removeItem(LS_API_KEY);
+    let connectedOk = false;
     if (url) {
       try {
         await apiCall('getPublicConfig');
-        toast('Conectado ao Google Apps Script!', 'ok');
+        connectedOk = true;
       } catch (e) {
         await temmErrorDialog({ eyebrow: 'Falha na conexão', title: 'Erro ao conectar ao Apps Script', message: 'Verifique se a URL /exec está publicada com acesso para "Qualquer pessoa".', details: e.message });
       }
     }
     closeModal(); logout(); updateModeBar();
-    init();
+    await init();
+    if (connectedOk) toast('Conectado ao Google Apps Script!', 'ok');
   });
 }
 
