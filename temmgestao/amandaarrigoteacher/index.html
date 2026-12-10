@@ -8,37 +8,432 @@
 <link rel="icon" type="image/png" href="../image/logo-temm-sem-fundo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800;900&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../temm-theme.css">
 <style>
+  /* ================= SISTEMA VISUAL TEMM GESTÃO (IDENTIDADE & TOKENS) ================= */
+  :root {
+    --navy: #071a34;
+    --navy-2: #0b2447;
+    --navy-card: #10294b;
+    --blue: #1559e8;
+    --blue-hover: #0e4fd4;
+    --blue-soft: #eaf1ff;
+    --blue-soft-hover: #dce8ff;
+    --blue-border: #b9d0fc;
+    --cyan: #00cdd4;
+    --cyan-soft: #e4fbfc;
+    --cyan-border: #8be6ea;
+    --lime: #d8e600;
+    --green: #18a957;
+    --green-text: #0f7a4b;
+    --green-soft: #e6f9f0;
+    --green-soft-hover: #d4f4e5;
+    --green-border: #9be2c0;
+    --red: #b42318;
+    --red-dim: #991b1b;
+    --red-soft: #fff1f1;
+    --red-soft-hover: #ffe2e2;
+    --red-border: #f5c2c2;
+    --mist: #f3f7fb;
+    --mist-2: #e8f0f7;
+    --surface: #ffffff;
+    --subtle: #f8fbfe;
+    --ink: #10233e;
+    --ink-2: #334155;
+    --muted: #64748b;
+    --line: #dce6ef;
+    --line-strong: #cbd8e4;
+    --radius: 16px;
+    --shadow-sm: 0 6px 18px rgba(7, 26, 52, .05);
+    --shadow-modal: 0 28px 68px rgba(7, 26, 52, .24);
+  }
+
+  body {
+    font-family: 'Geist', 'Inter', system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(circle at 88% 4%, rgba(0, 205, 212, .10), transparent 34%),
+      linear-gradient(180deg, #f8fbfe 0%, #f3f7fb 100%);
+    background-attachment: fixed;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .hero-copy h1, .pm-head h2, .dialog-title {
+    letter-spacing: -0.03em;
+  }
+
   /* ================= HEADER ESCURO TEMM (LOGO SEM FUNDO AZUL) ================= */
   .portal-header {
     position: sticky; top: 0; z-index: 60;
-    background: #071a34;
+    background: linear-gradient(90deg, #071a34 0%, #0b2447 100%);
     border-bottom: 2px solid var(--cyan);
-    box-shadow: 0 10px 28px rgba(7, 26, 52, 0.18);
+    box-shadow: 0 10px 28px rgba(7, 26, 52, 0.16);
   }
-  .portal-header .header-inner { height: 74px; }
+  .portal-header .header-inner { height: 70px; }
   .portal-logo-wrap {
     display: inline-flex; align-items: center; text-decoration: none;
     background: transparent !important; padding: 0; border: none; box-shadow: none;
   }
   .portal-logo-wrap img { height: 32px; width: auto; display: block; background: transparent; }
   .portal-header .brand-divider { background: rgba(255, 255, 255, 0.18); }
-  .portal-header .brand-title strong { color: #ffffff; }
+  .portal-header .brand-title strong { color: #ffffff; letter-spacing: -0.03em; }
   .portal-header .brand-title span { color: #9cb2ca; }
-  .hdr-pill {
-    display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px;
-    border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18);
-    background: rgba(255, 255, 255, 0.08); color: #eef5fc;
-    font-family: inherit; font-size: 13px; font-weight: 600; text-decoration: none;
-    cursor: pointer; transition: all 0.15s ease; white-space: nowrap;
+
+  /* ================= CABEÇALHO DESTAQUE (CARD GRADIENTE ESCURO) ================= */
+  .hero-band {
+    background: transparent;
+    border-bottom: none;
+    padding: 18px 24px 0;
+    max-width: 1480px;
+    width: 100%;
+    margin: 0 auto;
   }
-  .hdr-pill:hover { background: rgba(0, 205, 212, 0.18); border-color: var(--cyan); color: #ffffff; }
-  .hdr-pill.user-chip { background: rgba(0, 205, 212, 0.15); border-color: rgba(0, 205, 212, 0.42); color: #ffffff; cursor: default; }
-  .hdr-pill.switch-btn { background: rgba(216, 230, 0, 0.16); border-color: rgba(216, 230, 0, 0.55); color: #f7fee7; }
-  .hdr-pill.switch-btn:hover { background: var(--lime); border-color: var(--lime); color: var(--navy); }
-  .hdr-pill.danger:hover { background: rgba(225, 29, 72, 0.25); border-color: #fb7185; }
+  .hero-inner {
+    position: relative;
+    overflow: hidden;
+    max-width: none;
+    margin: 0;
+    padding: 26px 28px;
+    border-radius: 18px;
+    background:
+      radial-gradient(circle at 92% 10%, rgba(0, 205, 212, .22), transparent 40%),
+      linear-gradient(135deg, #071a34 0%, #0b2447 100%);
+    border: 1px solid rgba(0, 205, 212, .22);
+    box-shadow: 0 14px 34px rgba(7, 26, 52, .14);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+  }
+  .hero-copy { position: relative; z-index: 1; }
+  .hero-controls { position: relative; z-index: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hero-copy .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--cyan);
+    font-size: 0.70rem;
+    font-weight: 800;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .hero-copy .eyebrow::before {
+    content: '';
+    width: 22px;
+    height: 2px;
+    background: var(--cyan);
+    border-radius: 999px;
+    flex-shrink: 0;
+  }
+  .eyebrow-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 0 3px rgba(216, 230, 0, .20);
+    flex-shrink: 0;
+  }
+  .hero-copy h1 {
+    font-size: clamp(1.65rem, 2.5vw, 2.25rem);
+    font-weight: 800;
+    color: #ffffff;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  .hero-copy h1 em { color: var(--cyan); font-style: normal; }
+  .hero-copy p {
+    margin-top: 8px;
+    color: #b7cce0;
+    font-size: 0.90rem;
+    max-width: 700px;
+    line-height: 1.5;
+  }
+  .hero-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    min-height: 34px; padding: 0 13px; border-radius: 10px;
+    background: #10294b; border: 1px solid rgba(0, 205, 212, .38);
+    color: #8df2f5; font-size: 12.5px; font-weight: 700; white-space: nowrap;
+  }
+  .hero-chip .hc-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); }
+
+  /* ================= SUPERFÍCIES E CARDS (MODO CLARO) ================= */
+  .main-wrap { padding: 20px 24px 58px; }
+  .temm-card, .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 22px 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 6px 18px rgba(7, 26, 52, .05);
+  }
+  .temm-card:hover, .card:hover { border-color: #c9d9e8; }
+
+  /* ================= CARDS DE KPI (BRANCOS + FAIXA SUPERIOR 3px EM DEGRADÊ) ================= */
+  .exec-summary-band {
+    background: transparent;
+    border-radius: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .exec-stat {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 16px 18px;
+    text-align: left;
+    box-shadow: 0 6px 18px rgba(7, 26, 52, .05);
+  }
+  .exec-stat::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #1559e8, #00cdd4);
+  }
+  .exec-stat:nth-child(4n+1)::before { background: linear-gradient(90deg, #1559e8, #00cdd4); }
+  .exec-stat:nth-child(4n+2)::before { background: linear-gradient(90deg, #00cdd4, #18a957); }
+  .exec-stat:nth-child(4n+3)::before { background: linear-gradient(90deg, #ff7a6b, #b42318); }
+  .exec-stat:nth-child(4n+4)::before { background: linear-gradient(90deg, #071a34, #1559e8); }
+  .exec-stat-val {
+    font-size: 1.48rem;
+    font-weight: 800;
+    color: var(--navy);
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+  .exec-stat-val.cyan { color: #008b92; }
+  .exec-stat-val.blue { color: var(--blue); }
+  .exec-stat-val.lime { color: var(--green-text); }
+  .exec-stat-val.red { color: var(--red); }
+  .exec-stat-val.amber { color: #b45309; }
+  .exec-stat-lbl {
+    font-size: 0.69rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--muted);
+    margin-top: 5px;
+  }
+
+  /* ================= BOTÕES COMPACTOS (FUNDO SUAVE + BORDA FINA 1px) ================= */
+  .vc-btn, .btn-gen, .hdr-pill, .wa-btn, .cnpj-lookup-btn, .tl-cta-btn, .tl-back-btn, .tl-step, .vs-pill, .mode-btn {
+    position: relative;
+    overflow: hidden;
+    font-family: inherit;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .btn-lbl {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  /* Secundário padrão */
+  .vc-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 36px; height: auto; padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid #cbd8e4;
+    background: #f3f7fb;
+    color: #10233e;
+    font-size: 12.5px; font-weight: 700; letter-spacing: -0.01em;
+    text-decoration: none; cursor: pointer; white-space: nowrap;
+    box-shadow: none;
+  }
+  .vc-btn:hover:not(:disabled) {
+    background: #e6eef7; border-color: #b4c6d8; color: #071a34; transform: none;
+  }
+  .vc-btn:active:not(:disabled) { transform: scale(0.99); }
+  .vc-btn:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; }
+
+  /* Primário (azul suave + borda #b9d0fc + texto #1559e8) */
+  .vc-btn-primary, .btn-gen {
+    background: #eaf1ff;
+    border: 1px solid #b9d0fc;
+    color: #1559e8;
+    box-shadow: none;
+  }
+  .vc-btn-primary:hover:not(:disabled), .btn-gen:hover:not(:disabled) {
+    background: #dce8ff;
+    border-color: #1559e8;
+    color: #0e4fd4;
+    transform: none;
+    box-shadow: none;
+  }
+  .vc-btn-primary:disabled, .btn-gen:disabled {
+    background: #eaf1ff; border-color: #b9d0fc; color: #1559e8; opacity: 0.6;
+  }
+  .btn-gen {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; min-height: 40px; height: auto; padding: 0 18px;
+    border-radius: 10px; font-size: 13px; font-weight: 700;
+    cursor: pointer; white-space: nowrap;
+  }
+
+  /* Destaque ciano/marinho suave (substitui chapado escuro em superfícies claras) */
+  .vc-btn-navy, .vc-btn-cyan {
+    background: #e4fbfc;
+    border: 1px solid #8be6ea;
+    color: #071a34;
+  }
+  .vc-btn-navy:hover:not(:disabled), .vc-btn-cyan:hover:not(:disabled) {
+    background: #cff7f9;
+    border-color: #00cdd4;
+    color: #071a34;
+    transform: none;
+  }
+
+  /* Sucesso / Confirmação */
+  .vc-btn-success, .wa-btn {
+    background: #e6f9f0;
+    border: 1px solid #9be2c0;
+    color: #0f7a4b;
+  }
+  .vc-btn-success:hover:not(:disabled), .wa-btn:hover:not(:disabled) {
+    background: #d4f4e5;
+    border-color: #18a957;
+    color: #0b613b;
+  }
+  .wa-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 36px; height: auto; padding: 0 14px;
+    border-radius: 10px; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; text-decoration: none; white-space: nowrap;
+  }
+
+  /* Perigo / Ação destrutiva */
+  .vc-btn-danger {
+    background: #fff1f1;
+    border: 1px solid #f5c2c2;
+    color: #b42318;
+  }
+  .vc-btn-danger:hover:not(:disabled) {
+    background: #ffe2e2;
+    border-color: #b42318;
+    color: #991b1b;
+  }
+
+  /* Aviso / Atenção */
+  .vc-btn-amber {
+    background: #fffbeb;
+    border: 1px solid #fcd34d;
+    color: #92400e;
+  }
+  .vc-btn-amber:hover:not(:disabled) {
+    background: #fef3c7;
+    border-color: #d97706;
+    color: #78350f;
+  }
+
+  /* Botão ativo (abas de navegação) */
+  .vc-btn.active {
+    background: #eaf1ff;
+    border-color: #1559e8;
+    color: #1559e8;
+    box-shadow: 0 2px 8px rgba(21, 89, 232, .12);
+  }
+  .vc-btn.active:hover:not(:disabled) {
+    background: #dce8ff; border-color: #1559e8; color: #0e4fd4;
+  }
+  .vc-btn.active .pill-count { background: #1559e8; color: #ffffff; }
+
+  /* Botões no cabeçalho escuro (ex.: Atualizar, Lançar, Novo Lote, Header) */
+  .btn-dark, .hdr-pill {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 34px; height: auto; padding: 0 14px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 205, 212, .38);
+    background: #10294b;
+    color: #8df2f5;
+    font-size: 12.5px; font-weight: 700; text-decoration: none;
+    cursor: pointer; white-space: nowrap;
+  }
+  .btn-dark:hover:not(:disabled), .hdr-pill:hover:not(:disabled) {
+    background: #16365f; border-color: #00cdd4; color: #ffffff;
+  }
+  .btn-dark.btn-dark-lime { border-color: rgba(216, 230, 0, .48); color: #eef886; }
+  .btn-dark.btn-dark-lime:hover:not(:disabled) { background: #16365f; border-color: #d8e600; color: #ffffff; }
+  .hdr-pill.user-chip { background: rgba(16, 41, 75, .92); border-color: rgba(0, 205, 212, .28); color: #e4fbfc; cursor: default; }
+  .hdr-pill.user-chip:hover { background: rgba(16, 41, 75, .92); border-color: rgba(0, 205, 212, .28); color: #e4fbfc; }
+  .hdr-pill.switch-btn { background: rgba(216, 230, 0, .12); border-color: rgba(216, 230, 0, .46); color: #eef886; }
+  .hdr-pill.switch-btn:hover { background: rgba(216, 230, 0, .24); border-color: var(--lime); color: #ffffff; }
+  .hdr-pill.danger { background: rgba(180, 35, 24, .18); border-color: rgba(245, 194, 194, .42); color: #fecaca; }
+  .hdr-pill.danger:hover { background: rgba(180, 35, 24, .34); border-color: #ff9c95; color: #ffffff; }
+
+  /* Tamanhos compactos */
+  .vc-btn-lg { min-height: 40px; padding: 0 18px; font-size: 13px; }
+  .vc-btn-sm { min-height: 34px; padding: 0 12px; font-size: 12.5px; gap: 6px; }
+  .vc-btn-xs { min-height: 30px; padding: 0 11px; font-size: 12px; gap: 5px; }
+
+  /* ================= CARREGAMENTO DENTRO DO BOTÃO (.btn-loading) ================= */
+  .btn-loading, .btn-loading:disabled {
+    opacity: 1 !important;
+    pointer-events: none !important;
+    cursor: wait !important;
+  }
+  .btn-loading::before {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0; left: 0;
+    width: 0%;
+    z-index: 1;
+    pointer-events: none;
+    background: linear-gradient(90deg, rgba(21, 89, 232, .12), rgba(0, 205, 212, .20));
+    animation: btnProgressFill 4.2s cubic-bezier(.18, .62, .24, 1) forwards;
+  }
+  .btn-dark.btn-loading::before,
+  .hdr-pill.btn-loading::before,
+  .tl-cta-btn.btn-loading::before,
+  .tl-back-btn.btn-loading::before,
+  .tl-step.btn-loading::before,
+  .vs-pill.btn-loading::before,
+  .mode-btn.btn-loading::before {
+    background: linear-gradient(90deg, rgba(0, 205, 212, .18), rgba(21, 89, 232, .32));
+  }
+  .vc-btn-success.btn-loading::before, .wa-btn.btn-loading::before {
+    background: linear-gradient(90deg, rgba(0, 205, 212, .14), rgba(24, 169, 87, .22));
+  }
+  .vc-btn-danger.btn-loading::before {
+    background: linear-gradient(90deg, rgba(229, 139, 139, .18), rgba(180, 35, 24, .22));
+  }
+  .btn-loading::after {
+    content: '';
+    position: absolute;
+    left: 0; bottom: 0;
+    height: 3px;
+    width: 38%;
+    border-radius: 999px;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(90deg, #1559e8, #00cdd4, #d8e600);
+    animation: btnBottomSweep 1.15s ease-in-out infinite;
+  }
+  .vc-btn-success.btn-loading::after, .wa-btn.btn-loading::after {
+    background: linear-gradient(90deg, #00cdd4, #18a957, #d8e600);
+  }
+  .vc-btn-danger.btn-loading::after {
+    background: linear-gradient(90deg, #e58b8b, #b42318, #ff9c95);
+  }
+  @keyframes btnProgressFill {
+    0% { width: 0%; }
+    100% { width: 92%; }
+  }
+  @keyframes btnBottomSweep {
+    0% { transform: translateX(-110%); }
+    100% { transform: translateX(360%); }
+  }
 
   /* ================= BARRA DE MODO (OCULTA QUANDO CONECTADO) ================= */
   .mode-bar { background: #0b2447; color: #cbd5e1; font-size: 12.5px; border-bottom: 1px solid rgba(255, 255, 255, 0.1); }
@@ -47,29 +442,29 @@
   .mode-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--lime); box-shadow: 0 0 0 3px rgba(216, 230, 0, 0.22); }
   .mode-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
   .mode-btn {
-    height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.08); color: #ffffff; font-family: inherit;
-    font-size: 11.5px; font-weight: 600; cursor: pointer; transition: all 0.15s;
+    min-height: 30px; padding: 0 11px; border-radius: 10px;
+    border: 1px solid rgba(0, 205, 212, .35); background: #10294b; color: #8df2f5;
+    font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
-  .mode-btn:hover { background: var(--cyan); border-color: var(--cyan); color: var(--navy); }
-  .mode-btn.accent { background: var(--blue); border-color: var(--blue); }
+  .mode-btn:hover { background: #16365f; border-color: var(--cyan); color: #ffffff; }
+  .mode-btn.accent { border-color: rgba(216, 230, 0, .55); color: #eef886; }
 
-  /* ================= BARRA DE TROCA DE VISÃO (ADMIN / COORD) ================= */
+  /* ================= BARRA DE TROCA DE VISÃO ================= */
   .view-switcher-bar {
-    background: linear-gradient(90deg, #071a34 0%, #0e2e5c 100%);
-    border-radius: 16px; padding: 12px 16px; margin-bottom: 18px;
+    background: linear-gradient(135deg, #071a34 0%, #0b2447 100%);
+    border-radius: 14px; padding: 12px 16px; margin-bottom: 18px;
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
     color: #e2e8f0; border: 1px solid rgba(0, 205, 212, 0.25);
   }
   .vs-title { font-size: 0.78rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
   .vs-pills { display: flex; gap: 6px; flex-wrap: wrap; }
   .vs-pill {
-    height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22);
-    background: rgba(255, 255, 255, 0.07); color: #e2e8f0; font-family: inherit;
-    font-size: 12.5px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    min-height: 34px; padding: 0 13px; border-radius: 10px;
+    border: 1px solid rgba(0, 205, 212, .34); background: #10294b; color: #8df2f5;
+    font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
-  .vs-pill:hover { border-color: var(--cyan); color: #ffffff; }
-  .vs-pill.active { background: var(--cyan); border-color: var(--cyan); color: var(--navy); }
+  .vs-pill:hover { background: #16365f; border-color: var(--cyan); color: #ffffff; }
+  .vs-pill.active { background: rgba(0, 205, 212, .22); border-color: var(--cyan); color: #ffffff; }
 
   /* ================= INPUTS & LAYOUT ================= */
   .field-wrap { display: flex; flex-direction: column; gap: 6px; }
@@ -81,7 +476,7 @@
   .req-star { color: var(--red); margin-left: 1px; }
   .f-inp, .f-sel, .f-txt {
     width: 100%; background: var(--surface); border: 1px solid var(--line-strong);
-    border-radius: 12px; padding: 10px 13px; color: var(--ink);
+    border-radius: 11px; padding: 10px 13px; color: var(--ink);
     font-family: inherit; font-size: 0.88rem; font-weight: 500; outline: none;
     transition: border-color 0.15s, box-shadow 0.15s;
   }
@@ -103,12 +498,12 @@
   .callout > div > strong:first-child { display: block; font-size: 0.85rem; margin-bottom: 2px; }
   .callout.warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
   .callout.warn > div > strong:first-child { color: #78350f; }
-  .callout.danger { background: var(--red-soft); border-color: var(--red-border); color: #9f1239; }
+  .callout.danger { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
   .callout.danger > div > strong:first-child { color: var(--red-dim); }
-  .callout.info { background: var(--blue-soft); border-color: rgba(21, 89, 232, 0.25); color: #1e3a8a; }
-  .callout.ok { background: var(--green-soft); border-color: var(--green-border); color: #065f46; }
+  .callout.info { background: var(--blue-soft); border-color: var(--blue-border); color: #163d8f; }
+  .callout.ok { background: var(--green-soft); border-color: var(--green-border); color: var(--green-text); }
 
-  /* ================= AUTH SCREEN (LIMPA E CENTRALIZADA) ================= */
+  /* ================= AUTH SCREEN ================= */
   .auth-wrap { max-width: 640px; margin: 0 auto; }
   .lessons-foot {
     padding: 12px 16px; border-top: 1px solid var(--line); background: var(--subtle);
@@ -116,26 +511,10 @@
   }
   .delay-notice {
     display: flex; align-items: flex-start; gap: 9px; padding: 11px 14px;
-    border-radius: 12px; background: #f8fafc; border: 1px solid var(--line);
+    border-radius: 12px; background: var(--mist); border: 1px solid var(--line);
     color: var(--ink-2); font-size: 0.78rem; line-height: 1.48;
   }
   .delay-notice strong { color: var(--navy); }
-
-  /* ================= SELETOR VISUAL DE SEMANAS POR MÊS ================= */
-  .week-cards-grid {
-    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 8px;
-  }
-  .week-card-btn {
-    text-align: left; padding: 12px 14px; border-radius: 14px;
-    border: 1.5px solid var(--line-strong); background: var(--surface);
-    cursor: pointer; font-family: inherit; transition: all 0.15s;
-    display: flex; flex-direction: column; gap: 4px;
-  }
-  .week-card-btn:hover { border-color: var(--blue); background: var(--subtle); }
-  .week-card-btn.on { border-color: var(--blue); background: var(--blue-soft); box-shadow: 0 5px 16px rgba(21, 89, 232, 0.12); }
-  .week-card-btn .wc-range { font-weight: 800; font-size: 0.84rem; color: var(--navy); }
-  .week-card-btn.on .wc-range { color: var(--blue); }
-  .week-card-btn .wc-pay { font-size: 0.74rem; color: var(--muted); font-family: 'Geist Mono', monospace; }
 
   /* ================= PREFERÊNCIAS DE E-MAIL & PERMISSÕES ================= */
   .check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -149,20 +528,20 @@
   .check-card span { color: var(--muted); font-size: 0.74rem; display: block; margin-top: 2px; }
 
   /* ================= PORTAL NAV & CHIPS ================= */
-  .portal-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+  .portal-nav { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
   .nav-pills { display: flex; gap: 8px; flex-wrap: wrap; }
   .chips-wrap { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip-toggle {
-    display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 999px;
-    border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2);
-    font-size: 13px; font-weight: 600; cursor: pointer; user-select: none; transition: all 0.15s;
+    display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 10px;
+    border: 1px solid var(--line-strong); background: var(--mist); color: var(--ink);
+    font-size: 12.5px; font-weight: 700; cursor: pointer; user-select: none; transition: all 0.15s;
   }
-  .chip-toggle:hover { border-color: var(--blue); color: var(--blue); background: var(--mist); }
-  .chip-toggle.on { background: var(--blue); border-color: var(--blue); color: #ffffff; box-shadow: 0 5px 14px rgba(21, 89, 232, 0.22); }
+  .chip-toggle:hover { border-color: var(--blue-border); color: var(--blue); background: var(--blue-soft); }
+  .chip-toggle.on { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); box-shadow: none; }
   .chip-check { width: 16px; height: 16px; border-radius: 50%; border: 1.5px solid currentColor; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 800; }
 
   /* ================= TABELA DE AULAS ================= */
-  .lessons-box { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; background: var(--surface); }
+  .lessons-box { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--surface); }
   .lessons-head { background: var(--subtle); padding: 12px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .lessons-table-wrap { overflow-x: auto; }
   table.ltable { width: 100%; border-collapse: collapse; font-size: 0.84rem; }
@@ -171,27 +550,27 @@
   table.ltable tr:last-child td { border-bottom: none; }
   .lt-inp, .lt-sel { width: 100%; padding: 7px 9px; border: 1px solid var(--line-strong); border-radius: 9px; font-family: inherit; font-size: 0.82rem; background: #fff; color: var(--ink); outline: none; }
   .lt-inp:focus, .lt-sel:focus { border-color: var(--blue); box-shadow: 0 0 0 2px var(--blue-soft); }
-  .row-icon-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; transition: all 0.14s; }
-  .row-icon-btn:hover { border-color: var(--blue); color: var(--blue); background: var(--mist); }
+  .row-icon-btn { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--mist); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; transition: all 0.14s; }
+  .row-icon-btn:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
   .row-icon-btn.del:hover { border-color: var(--red); color: var(--red); background: var(--red-soft); }
 
   /* ================= BADGES & STEPPER ================= */
   .badge { display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; font-size: 0.71rem; font-weight: 700; border: 1px solid; white-space: nowrap; }
-  .b-enviado  { background: #f1f5f9; border-color: #cbd5e1; color: #334155; }
+  .b-enviado  { background: var(--mist); border-color: var(--line-strong); color: var(--ink-2); }
   .b-conf     { background: #fffbeb; border-color: #fcd34d; color: #b45309; }
-  .b-lancado  { background: var(--blue-soft); border-color: rgba(21,89,232,0.3); color: var(--blue); }
-  .b-agendado { background: var(--cyan-soft); border-color: rgba(0,205,212,0.45); color: #0e7490; }
-  .b-pago     { background: var(--green-soft); border-color: var(--green-border); color: var(--green); }
+  .b-lancado  { background: var(--blue-soft); border-color: var(--blue-border); color: var(--blue); }
+  .b-agendado { background: var(--cyan-soft); border-color: var(--cyan-border); color: #0e7490; }
+  .b-pago     { background: var(--green-soft); border-color: var(--green-border); color: var(--green-text); }
   .b-danger   { background: var(--red-soft); border-color: var(--red-border); color: var(--red); }
-  .b-warn     { background: var(--amber-soft); border-color: var(--amber-border); color: var(--amber); }
-  .b-navy     { background: #071a34; border-color: #071a34; color: #ffffff; }
-  .b-cyan     { background: rgba(0, 205, 212, 0.14); border-color: rgba(0, 205, 212, 0.45); color: #0e7490; }
+  .b-warn     { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+  .b-navy     { background: var(--navy); border-color: var(--navy); color: #ffffff; }
+  .b-cyan     { background: var(--cyan-soft); border-color: var(--cyan-border); color: #0e7490; }
 
   .status-stepper { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 14px 0 8px; }
   .st-step { text-align: center; position: relative; padding-top: 22px; font-size: 0.70rem; font-weight: 700; color: var(--muted); }
   .st-step::before { content: ''; position: absolute; top: 7px; left: 0; right: 0; height: 3px; background: var(--line); border-radius: 3px; }
   .st-step::after { content: ''; position: absolute; top: 2px; left: 50%; transform: translateX(-50%); width: 13px; height: 13px; border-radius: 50%; background: var(--surface); border: 2.5px solid var(--line-strong); }
-  .st-step.done { color: var(--green); }
+  .st-step.done { color: var(--green-text); }
   .st-step.done::before { background: var(--green); }
   .st-step.done::after { background: var(--green); border-color: var(--green); }
   .st-step.curr { color: var(--blue); }
@@ -199,103 +578,197 @@
   .st-step.curr::after { background: var(--blue); border-color: var(--blue); box-shadow: 0 0 0 4px var(--blue-soft); }
 
   /* ================= TABELAS, CARDS & UPLOAD ================= */
-  .data-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+  .data-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
   table.ptable { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
   table.ptable th { text-align: left; padding: 11px 13px; font-size: 0.67rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); background: var(--mist); border-bottom: 1px solid var(--line); white-space: nowrap; }
   table.ptable td { padding: 11px 13px; border-bottom: 1px solid var(--mist-2); vertical-align: middle; }
   table.ptable tbody tr:hover td { background: var(--subtle); }
   table.ptable tr:last-child td { border-bottom: none; }
 
-  .req-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; margin-bottom: 14px; box-shadow: var(--shadow-sm); }
+  .req-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px 20px; margin-bottom: 14px; box-shadow: var(--shadow-sm); }
   .req-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
 
   .batch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
-  .batch-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-sm); position: relative; overflow: hidden; }
-  .batch-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3.5px; background: var(--blue); }
-  .batch-card.closed::before { background: var(--amber-bright); }
-  .batch-card.paid::before { background: var(--green); }
+  .batch-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow-sm); position: relative; overflow: hidden; }
+  .batch-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #1559e8, #00cdd4); }
+  .batch-card.closed::before { background: linear-gradient(90deg, #f59e0b, #d97706); }
+  .batch-card.paid::before { background: linear-gradient(90deg, #00cdd4, #18a957); }
 
   .file-box { border: 2px dashed var(--line-strong); border-radius: 14px; padding: 18px 16px; background: var(--subtle); text-align: center; position: relative; cursor: pointer; transition: all 0.16s; }
-  .file-box:hover { border-color: var(--blue); background: rgba(21, 89, 232, 0.04); }
+  .file-box:hover { border-color: var(--blue); background: var(--blue-soft); }
   .file-box.ok { border-color: var(--green); background: var(--green-soft); }
   .file-box.err { border-color: var(--red); background: var(--red-soft); }
   .file-box input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
 
-  /* ================= MODAL ================= */
-  .portal-modal { width: min(880px, 100%); max-height: 90vh; background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 26px 70px rgba(7, 26, 52, 0.30); display: flex; flex-direction: column; overflow: hidden; }
+  /* ================= MODAIS & BACKDROP ================= */
+  .modal-backdrop {
+    background: rgba(7, 26, 52, .48) !important;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+  .portal-modal {
+    width: min(880px, 100%); max-height: 90vh;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 18px;
+    box-shadow: var(--shadow-modal); display: flex; flex-direction: column; overflow: hidden;
+  }
   .portal-modal.sm { width: min(560px, 100%); }
-  .pm-head { padding: 18px 24px; background: var(--navy); color: #ffffff; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .pm-head h2 { font-size: 1.08rem; font-weight: 800; letter-spacing: -0.02em; }
+  .pm-head { padding: 18px 24px; background: linear-gradient(135deg, #071a34 0%, #0b2447 100%); color: #ffffff; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .pm-head h2 { font-size: 1.06rem; font-weight: 800; letter-spacing: -0.03em; }
   .pm-head p { font-size: 0.78rem; color: #9cb2ca; margin-top: 2px; }
-  .pm-close { width: 34px; height: 34px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08); color: #ffffff; font-size: 1.2rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
-  .pm-close:hover { background: rgba(255,255,255,0.2); }
-  .pm-body { padding: 22px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
-  .pm-foot { padding: 14px 24px; border-top: 1px solid var(--line); background: var(--subtle); display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+  .pm-close { width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(0, 205, 212, .35); background: #10294b; color: #8df2f5; font-size: 1.15rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s; }
+  .pm-close:hover { background: #16365f; border-color: var(--cyan); color: #ffffff; }
+  .pm-body { padding: 20px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; }
+  .pm-foot { padding: 14px 24px; border-top: 1px solid var(--line); background: var(--subtle); display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
-  .kv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; background: var(--subtle); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+  .kv-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; background: var(--mist); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
   .kv-item span { display: block; font-size: 0.67rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 2px; }
   .kv-item strong { font-size: 0.85rem; color: var(--navy); word-break: break-word; }
 
-  .toast-wrap { position: fixed; bottom: 22px; right: 22px; z-index: 12000; display: flex; flex-direction: column; gap: 8px; max-width: 380px; }
-  .toast { background: var(--navy); color: #ffffff; padding: 13px 18px; border-radius: 14px; font-size: 0.85rem; font-weight: 600; box-shadow: 0 16px 36px rgba(7, 26, 52, 0.28); border-left: 4px solid var(--cyan); animation: slideIn 0.2s ease; }
-  .toast.ok { border-left-color: #10b981; }
-  .toast.err { border-left-color: #fb7185; }
-  @keyframes slideIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  /* ================= TOASTS CUSTOMIZADOS (CANTO SUPERIOR DIREITO) ================= */
+  .toast-wrap {
+    position: fixed; top: 18px; right: 18px; z-index: 12500;
+    display: flex; flex-direction: column; gap: 10px;
+    width: min(390px, calc(100vw - 24px)); pointer-events: none;
+  }
+  .toast {
+    pointer-events: auto;
+    position: relative; overflow: hidden;
+    display: flex; align-items: flex-start; gap: 11px;
+    background: linear-gradient(135deg, #071a34, #0b2447);
+    color: #ffffff;
+    padding: 13px 14px 16px;
+    border-radius: 14px;
+    border: 1px solid rgba(0, 205, 212, .55);
+    box-shadow: 0 18px 40px rgba(7, 26, 52, .30);
+    font-size: 0.83rem; font-weight: 600; line-height: 1.42;
+    animation: toastIn 0.22s cubic-bezier(.22, .68, .28, 1);
+    transition: opacity 0.22s ease, transform 0.22s ease;
+  }
+  .toast.closing { opacity: 0; transform: translateX(18px); }
+  .toast.ok   { border-color: rgba(0, 205, 212, .75); }
+  .toast.info { border-color: rgba(0, 205, 212, .55); }
+  .toast.warn { border-color: rgba(216, 230, 0, .75); }
+  .toast.err  { border-color: rgba(255, 118, 118, .78); }
+  .toast-ico {
+    width: 28px; height: 28px; border-radius: 9px; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 0.85rem; font-weight: 800;
+    background: rgba(0, 205, 212, .16); border: 1px solid rgba(0, 205, 212, .42); color: #00cdd4;
+  }
+  .toast.warn .toast-ico { background: rgba(216, 230, 0, .16); border-color: rgba(216, 230, 0, .48); color: #d8e600; }
+  .toast.err  .toast-ico { background: rgba(255, 118, 118, .18); border-color: rgba(255, 118, 118, .48); color: #ff8a80; }
+  .toast-msg { flex: 1; min-width: 0; word-break: break-word; padding-top: 3px; }
+  .toast-x {
+    background: transparent; border: none; color: rgba(255, 255, 255, .52);
+    font-size: 1.05rem; line-height: 1; padding: 2px 5px; border-radius: 6px;
+    cursor: pointer; flex-shrink: 0; transition: color 0.15s, background 0.15s;
+  }
+  .toast-x:hover { color: #ffffff; background: rgba(255, 255, 255, .10); }
+  .toast-bar {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+    background: linear-gradient(90deg, #1559e8, #00cdd4, #d8e600);
+    transform-origin: left center;
+    animation: toastCountdown var(--toast-ms, 4200ms) linear forwards;
+  }
+  .toast:hover .toast-bar { animation-play-state: paused; }
+  @keyframes toastIn { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } }
+  @keyframes toastCountdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+
+  /* ================= DIÁLOGOS CUSTOMIZADOS (CONFIRMAÇÃO & ERRO DETALHADO) ================= */
+  .dialog-backdrop {
+    position: fixed; inset: 0; z-index: 11500;
+    background: rgba(7, 26, 52, .48);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; padding: 18px;
+  }
+  .dialog-backdrop.show { display: flex; }
+  .dialog-card {
+    position: relative; overflow: hidden;
+    width: min(460px, 100%);
+    background: #ffffff;
+    border: 1px solid #dce6ef;
+    border-radius: 18px;
+    box-shadow: 0 28px 68px rgba(7, 26, 52, .24);
+    animation: dialogPop 0.18s cubic-bezier(.22, .68, .28, 1);
+  }
+  .dialog-top-bar {
+    height: 4px; width: 100%;
+    background: linear-gradient(90deg, #1559e8, #00cdd4, #d8e600);
+  }
+  .dialog-card.is-danger .dialog-top-bar {
+    background: linear-gradient(90deg, #e58b8b, #b42318, #ff9c95);
+  }
+  .dialog-body { padding: 20px 22px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .dialog-eyebrow {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-size: 0.68rem; font-weight: 800; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--blue);
+  }
+  .dialog-eyebrow::before { content: ''; width: 16px; height: 2px; border-radius: 2px; background: var(--cyan); }
+  .dialog-card.is-danger .dialog-eyebrow { color: var(--red); }
+  .dialog-card.is-danger .dialog-eyebrow::before { background: var(--red); }
+  .dialog-title { font-size: 1.08rem; font-weight: 800; color: var(--navy); letter-spacing: -0.03em; line-height: 1.25; }
+  .dialog-msg-box {
+    background: #f3f7fb; border: 1px solid #dce6ef; border-radius: 12px;
+    padding: 13px 15px; font-size: 0.85rem; color: var(--ink); line-height: 1.55;
+    word-break: break-word;
+  }
+  .dialog-details {
+    background: #fff1f1; border: 1px solid #f5c2c2; border-radius: 10px;
+    padding: 10px 12px; font-family: 'Geist Mono', monospace; font-size: 0.74rem;
+    color: var(--red); max-height: 130px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .dialog-foot {
+    padding: 13px 22px 18px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+  }
+  @keyframes dialogPop { from { opacity: 0; transform: scale(0.96) translateY(6px); } to { opacity: 1; transform: scale(1) translateY(0); } }
 
   .filter-bar { display: grid; grid-template-columns: 1.6fr repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
-  .config-chip { display: inline-flex; align-items: center; gap: 7px; background: var(--mist); border: 1px solid var(--line-strong); border-radius: 999px; padding: 6px 12px; font-size: 0.82rem; font-weight: 600; color: var(--navy); }
+  .config-chip { display: inline-flex; align-items: center; gap: 7px; background: var(--mist); border: 1px solid var(--line-strong); border-radius: 10px; padding: 6px 11px; font-size: 0.80rem; font-weight: 700; color: var(--navy); }
   .config-chip button { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; line-height: 1; padding: 0 2px; }
   .config-chip button:hover { color: var(--red); }
-
-  .wa-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    height: 44px; padding: 0 20px; border-radius: 999px; border: none;
-    background: #16a34a; color: #ffffff; font-family: inherit; font-size: 14px; font-weight: 700;
-    cursor: pointer; text-decoration: none; transition: background 0.15s;
-  }
-  .wa-btn:hover { background: #15803d; }
 
   /* ================= AJUSTES FINOS DE ORGANIZAÇÃO (AUTH, PERFIL E BOTÕES) ================= */
   .auth-mode-tabs {
     display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
-    margin-bottom: 18px; padding: 5px; border-radius: 14px;
+    margin-bottom: 18px; padding: 5px; border-radius: 12px;
     background: var(--mist); border: 1px solid var(--line);
   }
   .auth-mode-tabs .vc-btn {
-    width: 100%; height: 38px; border-radius: 10px; border-color: transparent;
+    width: 100%; min-height: 36px; border-radius: 9px; border-color: transparent;
     background: transparent; color: var(--ink-2); justify-content: center;
   }
-  .auth-mode-tabs .vc-btn:hover { background: rgba(255, 255, 255, 0.7); color: var(--blue); border-color: transparent; }
+  .auth-mode-tabs .vc-btn:hover { background: rgba(255, 255, 255, 0.75); color: var(--blue); border-color: transparent; }
   .auth-mode-tabs .vc-btn.active {
-    background: var(--surface); color: var(--blue); border-color: rgba(21, 89, 232, 0.25);
-    box-shadow: 0 3px 10px rgba(7, 26, 52, 0.08);
+    background: var(--surface); color: var(--blue); border-color: var(--blue-border);
+    box-shadow: 0 3px 10px rgba(7, 26, 52, 0.06);
   }
 
-  .type-btn { width: 100%; align-items: flex-start; }
+  .type-btn { width: 100%; align-items: flex-start; border-radius: 14px; }
   .type-btn .tb-lbl { display: flex; flex-direction: column; gap: 3px; min-width: 0; line-height: 1.25; }
   .type-btn .tb-title { display: block; font-size: 0.90rem; font-weight: 700; line-height: 1.25; }
   .type-btn .tb-sub { display: block; font-size: 0.75rem; color: var(--muted); font-weight: 500; line-height: 1.35; margin-top: 0; }
   .type-btn.on .tb-sub { color: rgba(21, 89, 232, 0.85); }
 
   .req-val-box { text-align: right; }
-  .form-submit-row { margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+  .form-submit-row { margin-top: 16px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 
-  /* ================= SUB-ABAS DE ETAPAS (PENDENTES / CONFERIDAS / ETC.) ================= */
+  /* ================= SUB-ABAS DE ETAPAS ================= */
   .stage-tabs {
     display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px;
-    padding: 6px; background: var(--mist); border: 1px solid var(--line); border-radius: 14px;
+    padding: 6px; background: var(--mist); border: 1px solid var(--line); border-radius: 12px;
   }
   .stage-tab {
     display: inline-flex; align-items: center; gap: 6px;
-    height: 36px; padding: 0 13px; border-radius: 10px;
+    min-height: 34px; padding: 0 12px; border-radius: 9px;
     border: 1px solid transparent; background: transparent; color: var(--ink-2);
-    font-family: inherit; font-size: 13px; font-weight: 700; cursor: pointer;
+    font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
     transition: all 0.14s ease; white-space: nowrap;
   }
-  .stage-tab:hover { background: rgba(255, 255, 255, 0.72); color: var(--blue); }
+  .stage-tab:hover { background: rgba(255, 255, 255, 0.75); color: var(--blue); }
   .stage-tab.active {
-    background: var(--surface); color: var(--blue); border-color: rgba(21, 89, 232, 0.28);
-    box-shadow: 0 3px 10px rgba(7, 26, 52, 0.08);
+    background: var(--surface); color: var(--blue); border-color: var(--blue-border);
+    box-shadow: 0 3px 10px rgba(7, 26, 52, 0.06);
   }
   .stage-tab.active.is-pending { color: #b45309; border-color: #fcd34d; background: #fffbeb; }
   .stage-cnt {
@@ -308,62 +781,61 @@
 
   /* ================= LINHA DO TEMPO INTERATIVA (DETALHES DA SOLICITAÇÃO) ================= */
   .timeline-box {
-    background: linear-gradient(135deg, #071a34 0%, #0d2a52 100%);
+    background:
+      radial-gradient(circle at 92% 8%, rgba(0, 205, 212, .18), transparent 44%),
+      linear-gradient(135deg, #071a34 0%, #0b2447 100%);
     border-radius: 16px; padding: 16px 18px; color: #ffffff;
-    border: 1px solid rgba(0, 205, 212, 0.25);
+    border: 1px solid rgba(0, 205, 212, 0.28);
   }
   .timeline-head {
     display: flex; align-items: center; justify-content: space-between;
     gap: 10px; flex-wrap: wrap; margin-bottom: 14px;
   }
   .timeline-head span { font-size: 0.70rem; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; color: var(--cyan); }
-  .timeline-steps {
-    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px;
-  }
+  .timeline-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
   .tl-step {
-    position: relative; text-align: center; padding: 10px 6px 8px; border-radius: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.05);
-    color: #9cb2ca; font-family: inherit; font-size: 0.72rem; font-weight: 700;
-    cursor: pointer; transition: all 0.15s ease; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    text-align: center; padding: 10px 6px 8px; border-radius: 11px;
+    border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(16, 41, 75, .7);
+    color: #9cb2ca; font-size: 0.72rem; font-weight: 700;
+    cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px;
   }
-  .tl-step:hover { border-color: var(--cyan); background: rgba(0, 205, 212, 0.14); color: #ffffff; }
+  .tl-step:hover { border-color: var(--cyan); background: #16365f; color: #ffffff; }
   .tl-step .tl-dot {
     width: 24px; height: 24px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
     font-size: 0.72rem; font-weight: 800; background: rgba(255, 255, 255, 0.12); color: #cbd5e1;
   }
-  .tl-step.done { border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.14); color: #a7f3d0; }
-  .tl-step.done .tl-dot { background: #10b981; color: #ffffff; }
-  .tl-step.curr { border-color: var(--cyan); background: rgba(0, 205, 212, 0.22); color: #ffffff; box-shadow: 0 0 0 2px rgba(0, 205, 212, 0.28); }
+  .tl-step.done { border-color: rgba(24, 169, 87, 0.55); background: rgba(24, 169, 87, 0.18); color: #a7f3d0; }
+  .tl-step.done .tl-dot { background: #18a957; color: #ffffff; }
+  .tl-step.curr { border-color: var(--cyan); background: rgba(0, 205, 212, 0.22); color: #ffffff; box-shadow: 0 0 0 2px rgba(0, 205, 212, 0.25); }
   .tl-step.curr .tl-dot { background: var(--cyan); color: #071a34; }
   .tl-action-bar {
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
     padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.12);
   }
   .tl-cta-btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    height: 40px; padding: 0 20px; border-radius: 999px; border: none;
-    background: var(--lime); color: #071a34; font-family: inherit;
-    font-size: 13.5px; font-weight: 800; cursor: pointer; transition: all 0.15s;
-    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    min-height: 36px; padding: 0 16px; border-radius: 10px;
+    border: 1px solid rgba(216, 230, 0, .58);
+    background: #10294b; color: #eef886;
+    font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
-  .tl-cta-btn:hover:not(:disabled) { background: #e9f718; transform: translateY(-1px); }
+  .tl-cta-btn:hover:not(:disabled) { background: #16365f; border-color: var(--lime); color: #ffffff; }
   .tl-cta-btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .tl-back-btn {
-    height: 34px; padding: 0 13px; border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.22); background: rgba(255, 255, 255, 0.08);
-    color: #e2e8f0; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 34px; padding: 0 12px; border-radius: 10px;
+    border: 1px solid rgba(0, 205, 212, .38); background: #10294b;
+    color: #8df2f5; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
-  .tl-back-btn:hover { background: rgba(255, 255, 255, 0.18); color: #ffffff; }
+  .tl-back-btn:hover:not(:disabled) { background: #16365f; border-color: var(--cyan); color: #ffffff; }
 
   /* ================= RESUMO EM DESTAQUE NO MODAL ================= */
-  .req-summary-strip {
-    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px;
-  }
+  .req-summary-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
   .rss-card {
     background: var(--subtle); border: 1px solid var(--line); border-radius: 14px;
     padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
   }
-  .rss-card.accent { background: #f0f6ff; border-color: rgba(21, 89, 232, 0.25); }
+  .rss-card.accent { background: var(--blue-soft); border-color: var(--blue-border); }
   .rss-lbl { font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
   .rss-val { font-size: 1.05rem; font-weight: 800; color: var(--navy); word-break: break-word; }
   .rss-sub { font-size: 0.74rem; color: var(--muted); line-height: 1.35; }
@@ -372,33 +844,34 @@
   .cnpj-input-row { display: flex; gap: 6px; align-items: stretch; }
   .cnpj-input-row .f-inp { flex: 1; min-width: 0; }
   .cnpj-lookup-btn {
-    height: auto; min-height: 40px; padding: 0 12px; border-radius: 12px;
-    border: 1px solid var(--line-strong); background: var(--mist); color: var(--navy);
-    font-family: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
-    white-space: nowrap; transition: all 0.15s;
+    min-height: 36px; padding: 0 13px; border-radius: 10px;
+    border: 1px solid var(--blue-border); background: var(--blue-soft); color: var(--blue);
+    font-size: 12.5px; font-weight: 700; cursor: pointer; white-space: nowrap;
   }
-  .cnpj-lookup-btn:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
-  .cnpj-lookup-btn:disabled { opacity: 0.55; cursor: wait; }
+  .cnpj-lookup-btn:hover:not(:disabled) { background: var(--blue-soft-hover); border-color: var(--blue); color: var(--blue-hover); }
+  .cnpj-lookup-btn:disabled { opacity: 0.6; cursor: wait; }
   .cnpj-status { font-size: 0.74rem; font-weight: 600; line-height: 1.35; margin-top: 2px; }
-  .cnpj-status.ok { color: var(--green); }
+  .cnpj-status.ok { color: var(--green-text); }
   .cnpj-status.loading { color: var(--blue); }
-  .cnpj-status.warn { color: var(--amber); }
+  .cnpj-status.warn { color: #b45309; }
 
   /* ================= BANNER DO LOTE ABERTO & CALENDÁRIO SEMANAL ================= */
   .open-batch-banner {
-    background: linear-gradient(135deg, #071a34 0%, #0e2e5c 100%);
-    color: #ffffff; border-radius: 16px; padding: 14px 16px; margin-bottom: 14px;
-    border: 1px solid rgba(0, 205, 212, 0.32);
+    background:
+      radial-gradient(circle at 92% 10%, rgba(0, 205, 212, .20), transparent 42%),
+      linear-gradient(135deg, #071a34 0%, #0b2447 100%);
+    color: #ffffff; border-radius: 16px; padding: 14px 18px; margin-bottom: 14px;
+    border: 1px solid rgba(0, 205, 212, 0.30);
     display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   }
   .obb-eyebrow { font-size: 0.66rem; font-weight: 800; letter-spacing: 0.11em; text-transform: uppercase; color: var(--cyan); margin-bottom: 3px; }
-  .obb-title { font-size: 0.96rem; font-weight: 800; color: #ffffff; line-height: 1.3; }
+  .obb-title { font-size: 0.96rem; font-weight: 800; color: #ffffff; line-height: 1.3; letter-spacing: -0.02em; }
   .obb-meta { font-size: 0.80rem; color: #cbd5e1; margin-top: 3px; line-height: 1.45; }
   .obb-meta strong { color: var(--lime); }
 
   .week-cal {
-    border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface);
-    overflow: hidden; margin-top: 6px;
+    border: 1px solid var(--line); border-radius: 14px; background: var(--surface);
+    overflow: hidden; margin-top: 6px; box-shadow: 0 4px 12px rgba(7, 26, 52, .04);
   }
   .wcal-head {
     display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
@@ -407,54 +880,41 @@
   .wcal-nav { display: flex; align-items: center; gap: 6px; }
   .wcal-nav-btn {
     width: 34px; height: 34px; border-radius: 10px; border: 1px solid var(--line-strong);
-    background: var(--surface); color: var(--navy); font-weight: 800; font-size: 14px;
+    background: var(--mist); color: var(--navy); font-weight: 800; font-size: 13px;
     cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: all 0.14s;
   }
   .wcal-nav-btn:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-soft); }
-  .wcal-month-title { font-size: 0.92rem; font-weight: 800; color: var(--navy); min-width: 145px; text-align: center; }
+  .wcal-month-title { font-size: 0.92rem; font-weight: 800; color: var(--navy); min-width: 145px; text-align: center; letter-spacing: -0.02em; }
 
   .wcal-body { padding: 10px 10px 12px; }
-  .wcal-dow-row {
-    display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr));
-    gap: 4px; margin-bottom: 6px; text-align: center;
-  }
-  .wcal-dow {
-    font-size: 0.67rem; font-weight: 800; text-transform: uppercase;
-    letter-spacing: 0.06em; color: var(--muted); padding: 4px 0;
-  }
+  .wcal-dow-row { display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; text-align: center; }
+  .wcal-dow { font-size: 0.67rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 4px 0; }
   .wcal-dow.wn-col { color: var(--blue); }
 
   .wcal-rows { display: flex; flex-direction: column; gap: 5px; }
   .wcal-row {
     width: 100%; display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr));
     gap: 4px; align-items: center; padding: 6px 4px;
-    border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface);
+    border-radius: 11px; border: 1.5px solid var(--line); background: var(--surface);
     cursor: pointer; font-family: inherit; transition: all 0.14s ease; text-align: center;
   }
-  .wcal-row:hover { border-color: var(--blue); background: var(--mist); }
-  .wcal-row.is-batch { border-color: rgba(0, 205, 212, 0.55); background: rgba(0, 205, 212, 0.06); }
-  .wcal-row.selected {
-    border-color: var(--blue); background: var(--blue-soft);
-    box-shadow: 0 4px 14px rgba(21, 89, 232, 0.16);
-  }
+  .wcal-row:hover { border-color: var(--blue-border); background: var(--mist); }
+  .wcal-row.is-batch { border-color: var(--cyan-border); background: var(--cyan-soft); }
+  .wcal-row.selected { border-color: var(--blue); background: var(--blue-soft); box-shadow: 0 4px 12px rgba(21, 89, 232, 0.12); }
   .wcal-wn {
     display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 3px 5px; border-radius: 8px; background: var(--mist); color: var(--navy);
     font-family: 'Geist Mono', monospace; font-size: 0.72rem; font-weight: 800; line-height: 1.15;
   }
-  .wcal-row.is-batch .wcal-wn { background: rgba(0, 205, 212, 0.22); color: #0e7490; }
+  .wcal-row.is-batch .wcal-wn { background: rgba(0, 205, 212, 0.24); color: #075966; }
   .wcal-row.selected .wcal-wn { background: var(--blue); color: #ffffff; }
   .wcal-batch-dot { font-size: 0.54rem; font-family: inherit; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; margin-top: 1px; }
 
-  .wcal-day {
-    font-size: 0.84rem; font-weight: 700; color: var(--navy);
-    height: 30px; display: inline-flex; align-items: center; justify-content: center;
-    border-radius: 8px; font-family: 'Geist Mono', monospace;
-  }
+  .wcal-day { font-size: 0.84rem; font-weight: 700; color: var(--navy); height: 30px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-family: 'Geist Mono', monospace; }
   .wcal-day.out { color: #94a3b8; font-weight: 500; }
   .wcal-day.today { box-shadow: inset 0 0 0 1.5px var(--cyan); color: var(--blue); }
   .wcal-row.selected .wcal-day { color: var(--blue); }
-  .wcal-row.selected .wcal-day.out { color: rgba(21, 89, 232, 0.58); }
+  .wcal-row.selected .wcal-day.out { color: rgba(21, 89, 232, 0.55); }
 
   .wcal-summary {
     padding: 11px 14px; background: var(--subtle); border-top: 1px solid var(--line);
@@ -466,13 +926,13 @@
   .req-compact-list { display: flex; flex-direction: column; gap: 10px; }
   .req-compact-card {
     width: 100%; text-align: left; font-family: inherit;
-    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
     padding: 15px 18px; cursor: pointer; box-shadow: var(--shadow-sm);
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
     transition: all 0.15s ease;
   }
   .req-compact-card:hover {
-    border-color: var(--blue); background: var(--subtle);
+    border-color: var(--blue-border); background: var(--subtle);
     transform: translateY(-1px); box-shadow: 0 8px 22px rgba(7, 26, 52, 0.08);
   }
   .rcc-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
@@ -499,74 +959,61 @@
     .wcal-month-title { min-width: 118px; font-size: 0.84rem; }
     .req-compact-card { padding: 13px 14px; flex-wrap: wrap; gap: 8px; }
     .rcc-right { width: 100%; justify-content: space-between; padding-top: 6px; border-top: 1px solid var(--mist-2); }
-    .stage-tab { flex: 1 1 auto; justify-content: center; height: 34px; padding: 0 10px; font-size: 12px; }
+    .stage-tab { flex: 1 1 auto; justify-content: center; min-height: 34px; padding: 0 10px; font-size: 12px; }
     .timeline-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
     .tl-step { padding: 8px 3px 6px; font-size: 0.62rem; }
     .tl-step .tl-dot { width: 20px; height: 20px; font-size: 0.65rem; }
     .tl-action-bar { flex-direction: column; align-items: stretch; }
     .tl-cta-btn, .tl-back-btn { width: 100%; justify-content: center; }
     .req-summary-strip { grid-template-columns: 1fr; }
-    /* Header compacto e sem quebra de altura */
-    .portal-header .header-inner {
-      height: auto; min-height: 58px; padding: 10px 14px;
-      gap: 8px 10px; flex-wrap: wrap;
-    }
+
+    .portal-header .header-inner { height: auto; min-height: 58px; padding: 10px 14px; gap: 8px 10px; flex-wrap: wrap; }
     .portal-logo-wrap img { height: 26px; }
     .portal-header .brand-divider, .portal-header .brand-title { display: none; }
     .header-right { gap: 6px; margin-left: auto; justify-content: flex-end; }
-    .hdr-pill { height: 32px; padding: 0 11px; font-size: 12px; gap: 5px; }
+    .hdr-pill { min-height: 32px; padding: 0 11px; font-size: 12px; gap: 5px; }
     .hdr-pill.user-chip { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
 
-    /* Hero e containers otimizados para tela pequena */
-    .hero-band { padding: 18px 0 16px; }
-    .hero-inner { padding: 0 14px; gap: 12px; }
+    .hero-band { padding: 12px 12px 0; }
+    .hero-inner { padding: 18px 16px; border-radius: 16px; gap: 12px; }
     .hero-copy .eyebrow { font-size: 0.64rem; letter-spacing: 0.08em; }
-    .hero-copy h1 { font-size: 1.55rem; line-height: 1.15; }
-    .hero-copy p { font-size: 0.86rem; line-height: 1.48; }
+    .hero-copy h1 { font-size: 1.50rem; line-height: 1.15; }
+    .hero-copy p { font-size: 0.85rem; line-height: 1.48; }
     .hero-controls { width: 100%; }
-    .hero-controls .vc-btn { flex: 1; justify-content: center; }
+    .hero-controls .vc-btn, .hero-controls .btn-dark { flex: 1; justify-content: center; }
 
     .main-wrap { padding: 14px 12px 44px; }
     .card, .temm-card { padding: 16px 14px; border-radius: 16px; margin-bottom: 14px; }
     .card-eyebrow { font-size: 0.66rem; letter-spacing: 0.09em; margin-bottom: 12px; flex-wrap: wrap; }
     .card-eyebrow::after { display: none; }
 
-    /* Evita zoom automático no iOS Safari ao tocar em campos */
     .f-inp, .f-sel, .f-txt, .lt-inp, .lt-sel { font-size: 16px; padding: 10px 12px; }
     .f-inp, .f-sel { min-height: 44px; }
 
-    /* Grids em 1 coluna */
-    .g2, .g3, .kv-grid, .filter-bar, .check-grid, .week-cards-grid, .batch-grid { grid-template-columns: 1fr; gap: 11px; }
+    .g2, .g3, .kv-grid, .filter-bar, .check-grid, .batch-grid { grid-template-columns: 1fr; gap: 11px; }
     .span-2 { grid-column: span 1; }
     .type-grid { grid-template-columns: 1fr; gap: 10px; }
     .type-btn { padding: 13px 14px; }
 
-    /* Resumo de estatísticas em 2 colunas limpas */
-    .exec-summary-band {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      padding: 12px; gap: 8px; border-radius: 14px; margin-bottom: 14px;
-    }
-    .exec-stat { padding: 11px 8px; }
-    .exec-stat-val { font-size: 1.16rem; }
+    .exec-summary-band { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .exec-stat { padding: 13px 12px; }
+    .exec-stat-val { font-size: 1.18rem; }
     .exec-stat-lbl { font-size: 0.62rem; letter-spacing: 0.05em; }
 
-    /* Navegação e barra de troca de visão */
     .view-switcher-bar { padding: 11px 12px; border-radius: 14px; margin-bottom: 14px; gap: 8px; }
     .vs-title { font-size: 0.74rem; }
     .vs-pills { width: 100%; }
-    .vs-pill { flex: 1 1 auto; text-align: center; justify-content: center; height: 34px; font-size: 12px; padding: 0 10px; }
+    .vs-pill { flex: 1 1 auto; text-align: center; justify-content: center; min-height: 34px; font-size: 12px; padding: 0 10px; }
 
     .portal-nav { gap: 8px; margin-bottom: 14px; }
     .nav-pills { width: 100%; gap: 6px; }
-    .nav-pills .vc-btn { flex: 1 1 auto; height: 36px; padding: 0 12px; font-size: 12.5px; }
+    .nav-pills .vc-btn { flex: 1 1 auto; min-height: 36px; padding: 0 12px; font-size: 12.5px; }
 
-    /* Chips de mês e categoria confortáveis ao toque */
     .chips-wrap { gap: 6px; }
-    .chip-toggle { padding: 7px 12px; font-size: 12.5px; white-space: normal; text-align: left; }
+    .chip-toggle { padding: 7px 11px; font-size: 12px; white-space: normal; text-align: left; }
 
-    /* Tabela de aulas transformada em cards verticais no celular */
     .lessons-head { padding: 12px; }
-    .lessons-head .vc-btn { width: 100%; justify-content: center; white-space: normal; height: auto; min-height: 38px; padding: 8px 12px; }
+    .lessons-head .vc-btn { width: 100%; justify-content: center; white-space: normal; min-height: 38px; padding: 8px 12px; }
     .lessons-table-wrap { overflow-x: visible; }
     table.ltable thead { display: none; }
     table.ltable, table.ltable tbody { display: block; width: 100%; }
@@ -583,57 +1030,43 @@
       text-transform: uppercase; letter-spacing: 0.06em;
       color: var(--muted); margin-bottom: 4px;
     }
-    table.ltable td.lt-cell-idx {
-      grid-column: 1 / 2; display: flex; align-items: center;
-      font-weight: 800; color: var(--navy); font-size: 0.80rem;
-    }
+    table.ltable td.lt-cell-idx { grid-column: 1 / 2; display: flex; align-items: center; font-weight: 800; color: var(--navy); font-size: 0.80rem; }
     table.ltable td.lt-cell-idx::before { content: 'Aula #'; display: inline; margin: 0 4px 0 0; color: var(--blue); }
-    table.ltable td.lt-cell-act {
-      grid-column: 2 / 3; display: flex; justify-content: flex-end; align-items: center;
-    }
+    table.ltable td.lt-cell-act { grid-column: 2 / 3; display: flex; justify-content: flex-end; align-items: center; }
     table.ltable td.lt-cell-act::before { display: none; }
     table.ltable td.lt-cell-date { grid-column: 1 / 2; }
     table.ltable td.lt-cell-type { grid-column: 2 / 3; }
     table.ltable td.lt-cell-dur { grid-column: 1 / 2; }
-    table.ltable td.lt-cell-val {
-      grid-column: 2 / 3; display: flex; flex-direction: column; justify-content: center;
-      background: var(--subtle); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px;
-    }
+    table.ltable td.lt-cell-val { grid-column: 2 / 3; display: flex; flex-direction: column; justify-content: center; background: var(--subtle); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
     table.ltable td.lt-cell-obs { grid-column: 1 / -1; }
     .row-icon-btn { width: 34px; height: 34px; font-size: 14px; }
     .lessons-foot { padding: 12px; flex-direction: column; align-items: stretch; text-align: center; }
-    .lessons-foot .vc-btn { width: 100%; height: 42px; }
+    .lessons-foot .vc-btn { width: 100%; min-height: 40px; }
 
-    /* Cards de solicitação & stepper */
     .req-card { padding: 14px; border-radius: 16px; }
-    .req-val-box {
-      text-align: left; width: 100%;
-      padding-top: 8px; border-top: 1px solid var(--mist-2);
-      display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap;
-    }
+    .req-val-box { text-align: left; width: 100%; padding-top: 8px; border-top: 1px solid var(--mist-2); display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
     .status-stepper { gap: 3px; margin: 12px 0 6px; }
     .st-step { font-size: 0.60rem; line-height: 1.2; padding-top: 20px; }
 
-    /* Alertas, uploads e botões finais */
     .callout { padding: 11px 12px; font-size: 0.80rem; gap: 9px; border-radius: 12px; }
     .delay-notice { padding: 10px 12px; font-size: 0.76rem; }
     .file-box { padding: 16px 12px; }
     .form-submit-row { flex-direction: column; align-items: stretch; gap: 8px; }
     .form-submit-row .btn-gen, .form-submit-row .vc-btn { width: 100%; min-width: 0 !important; }
-    .btn-gen { height: 48px; font-size: 14.5px; }
+    .btn-gen { min-height: 44px; font-size: 13.5px; }
 
-    /* Modais confortáveis no celular */
     .modal-backdrop { padding: 10px; }
-    .portal-modal { max-height: 92vh; border-radius: 18px; }
+    .portal-modal { max-height: 92vh; border-radius: 16px; }
     .pm-head { padding: 14px 16px; }
     .pm-head h2 { font-size: 0.98rem; }
     .pm-body { padding: 14px 16px; gap: 12px; }
     .pm-foot { padding: 12px 16px; flex-direction: column-reverse; align-items: stretch; gap: 8px; }
     .pm-foot .vc-btn, .pm-foot .wa-btn { width: 100%; justify-content: center; }
 
-    /* Toast & footer */
-    .toast-wrap { left: 12px; right: 12px; bottom: 12px; max-width: none; }
-    .toast { padding: 12px 14px; font-size: 0.82rem; }
+    .toast-wrap { top: 12px; left: 12px; right: 12px; width: auto; }
+    .toast { padding: 12px 13px 15px; font-size: 0.80rem; }
+    .dialog-foot { flex-direction: column-reverse; align-items: stretch; }
+    .dialog-foot .vc-btn { width: 100%; }
     .site-footer { padding: 16px 14px; }
     .footer-inner { justify-content: center; text-align: center; gap: 10px; }
   }
@@ -681,7 +1114,7 @@
 <section class="hero-band">
   <div class="hero-inner">
     <div class="hero-copy">
-      <div class="eyebrow">AMANDA ARRIGO TEACHER · PAGAMENTOS ÀS QUARTAS-FEIRAS</div>
+      <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>AMANDA ARRIGO TEACHER · PAGAMENTOS ÀS QUARTAS-FEIRAS</div>
       <h1>Portal de <em>Pagamentos</em></h1>
       <p id="hero-desc">Faça login com seu CPF/CNPJ e PIN para enviar sua solicitação de pagamento e acompanhar o status.</p>
     </div>
@@ -705,6 +1138,10 @@
 
 <div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this) closeModal()">
   <div class="portal-modal" id="modal-box"></div>
+</div>
+
+<div class="dialog-backdrop" id="dialog-backdrop" onclick="if(event.target===this) resolveActiveDialog(false)">
+  <div class="dialog-card" id="dialog-box"></div>
 </div>
 
 <div class="toast-wrap" id="toast-wrap"></div>
@@ -1002,14 +1439,142 @@ function esc(s) {
 function statusBadgeClass(st) {
   return { 'Enviado': 'b-enviado', 'Em conferência': 'b-conf', 'Lançado': 'b-lancado', 'Agendado': 'b-agendado', 'Pago': 'b-pago' }[st] || 'b-enviado';
 }
-function toast(msg, type = 'info') {
+function toast(msg, type = 'info', duration = 4200) {
   const wrap = document.getElementById('toast-wrap');
+  if (!wrap) return;
+  const normType = (type === 'ok' || type === 'warn' || type === 'err') ? type : 'info';
+  const icons = { ok: '✓', warn: '!', err: '✕', info: 'i' };
   const el = document.createElement('div');
-  el.className = 'toast ' + type;
-  el.textContent = msg;
+  el.className = 'toast ' + normType;
+  el.style.setProperty('--toast-ms', duration + 'ms');
+  el.innerHTML = `
+    <span class="toast-ico" aria-hidden="true">${icons[normType]}</span>
+    <div class="toast-msg">${esc(msg)}</div>
+    <button class="toast-x" type="button" aria-label="Fechar">×</button>
+    <div class="toast-bar"></div>`;
   wrap.appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; }, 3800);
-  setTimeout(() => el.remove(), 4100);
+
+  let remaining = duration;
+  let startedAt = Date.now();
+  let timer = null;
+  let closed = false;
+
+  const dismiss = () => {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    el.classList.add('closing');
+    setTimeout(() => el.remove(), 220);
+  };
+  const startTimer = () => {
+    startedAt = Date.now();
+    clearTimeout(timer);
+    timer = setTimeout(dismiss, Math.max(250, remaining));
+  };
+
+  el.querySelector('.toast-x').addEventListener('click', dismiss);
+  el.addEventListener('mouseenter', () => {
+    clearTimeout(timer);
+    remaining = Math.max(250, remaining - (Date.now() - startedAt));
+  });
+  el.addEventListener('mouseleave', () => {
+    if (!closed) startTimer();
+  });
+  startTimer();
+}
+
+let _activeDialogResolver = null;
+function resolveActiveDialog(result) {
+  const bd = document.getElementById('dialog-backdrop');
+  if (bd) bd.classList.remove('show');
+  if (_activeDialogResolver) {
+    const fn = _activeDialogResolver;
+    _activeDialogResolver = null;
+    fn(Boolean(result));
+  }
+}
+
+function temmConfirm({ eyebrow = 'Confirmação', title = 'Confirmar ação', message = '', confirmLabel = 'Confirmar', cancelLabel = 'Cancelar', danger = false } = {}) {
+  return new Promise(resolve => {
+    if (_activeDialogResolver) resolveActiveDialog(false);
+    _activeDialogResolver = resolve;
+    const bd = document.getElementById('dialog-backdrop');
+    const box = document.getElementById('dialog-box');
+    box.className = 'dialog-card' + (danger ? ' is-danger' : '');
+    box.innerHTML = `
+      <div class="dialog-top-bar"></div>
+      <div class="dialog-body">
+        <div class="dialog-eyebrow">${esc(eyebrow)}</div>
+        <div class="dialog-title">${esc(title)}</div>
+        <div class="dialog-msg-box">${esc(message)}</div>
+      </div>
+      <div class="dialog-foot">
+        <button class="vc-btn" type="button" onclick="resolveActiveDialog(false)">${esc(cancelLabel)}</button>
+        <button class="vc-btn ${danger ? 'vc-btn-danger' : 'vc-btn-primary'}" id="dialog-confirm-btn" type="button" onclick="resolveActiveDialog(true)">${esc(confirmLabel)}</button>
+      </div>`;
+    bd.classList.add('show');
+    setTimeout(() => { const b = document.getElementById('dialog-confirm-btn'); if (b) b.focus(); }, 30);
+  });
+}
+
+function temmErrorDialog({ eyebrow = 'Erro na operação', title = 'Não foi possível concluir', message = '', details = '' } = {}) {
+  return new Promise(resolve => {
+    if (_activeDialogResolver) resolveActiveDialog(false);
+    _activeDialogResolver = () => resolve();
+    const bd = document.getElementById('dialog-backdrop');
+    const box = document.getElementById('dialog-box');
+    box.className = 'dialog-card is-danger';
+    box.innerHTML = `
+      <div class="dialog-top-bar"></div>
+      <div class="dialog-body">
+        <div class="dialog-eyebrow">${esc(eyebrow)}</div>
+        <div class="dialog-title">${esc(title)}</div>
+        <div class="dialog-msg-box">${esc(message)}</div>
+        ${details ? `<div class="dialog-details">${esc(details)}</div>` : ''}
+      </div>
+      <div class="dialog-foot">
+        <button class="vc-btn vc-btn-danger" id="dialog-ok-btn" type="button" onclick="resolveActiveDialog(true)">Entendi</button>
+      </div>`;
+    bd.classList.add('show');
+    setTimeout(() => { const b = document.getElementById('dialog-ok-btn'); if (b) b.focus(); }, 30);
+  });
+}
+
+function resolveButtonEl(btnOrEvent) {
+  if (!btnOrEvent) return null;
+  if (typeof btnOrEvent === 'string') return document.getElementById(btnOrEvent);
+  if (btnOrEvent instanceof HTMLElement) return btnOrEvent;
+  if (btnOrEvent.submitter instanceof HTMLElement) return btnOrEvent.submitter;
+  if (btnOrEvent.currentTarget instanceof HTMLElement) {
+    if (btnOrEvent.currentTarget.tagName === 'FORM') {
+      return btnOrEvent.currentTarget.querySelector('button[type="submit"], button:not([type])');
+    }
+    return btnOrEvent.currentTarget;
+  }
+  return null;
+}
+
+async function withBtnLoading(btnOrEvent, loadingLabel, asyncFn) {
+  const btn = resolveButtonEl(btnOrEvent);
+  if (btn && btn.classList.contains('btn-loading')) return;
+  let origHtml = '';
+  let origDisabled = false;
+  if (btn) {
+    origHtml = btn.innerHTML;
+    origDisabled = btn.disabled;
+    btn.disabled = true;
+    btn.classList.add('btn-loading');
+    btn.innerHTML = `<span class="btn-lbl">${esc(loadingLabel || 'Processando...')}</span>`;
+  }
+  try {
+    return await asyncFn();
+  } finally {
+    if (btn && btn.isConnected) {
+      btn.classList.remove('btn-loading');
+      btn.innerHTML = origHtml;
+      btn.disabled = origDisabled;
+    }
+  }
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -1514,12 +2079,8 @@ function demoApiHandler(action, p) {
    ════════════════════════════════════════════════════════════════════════════ */
 async function init() {
   updateModeBar();
-  try {
-    const pub = await apiCall('getPublicConfig');
-    state.config = pub.config;
-  } catch (e) {
-    state.config = demoPublicConfig(loadDemoDb());
-  }
+  if (!state.config) state.config = demoPublicConfig(loadDemoDb());
+  let hasSavedSession = false;
   try {
     const saved = sessionStorage.getItem(LS_SESS_KEY);
     if (saved) {
@@ -1529,14 +2090,24 @@ async function init() {
       state.activeView = state.session.role === 'admin_temm'
         ? 'admin'
         : (parsed.activeView || (state.session.role === 'empresa_coord' ? 'coord' : 'requester'));
-      await refreshDashboard();
-      return;
+      hasSavedSession = true;
     }
   } catch (e) {
     sessionStorage.removeItem(LS_SESS_KEY);
     state.token = null; state.session = null;
   }
+
+  if (hasSavedSession) {
+    await refreshDashboard();
+    return;
+  }
+
+  // Renderiza a tela de login imediatamente (0ms) e sincroniza configurações em segundo plano
   renderApp();
+  try {
+    const pub = await apiCall('getPublicConfig');
+    if (pub && pub.config) state.config = pub.config;
+  } catch (e) {}
 }
 
 function updateModeBar() {
@@ -1562,8 +2133,16 @@ function updateModeBar() {
   }
 }
 
-function resetDemoData() {
-  if (!confirm('Resetar os dados de demonstração?')) return;
+async function resetDemoData() {
+  const ok = await temmConfirm({
+    eyebrow: 'Modo Demonstração',
+    title: 'Resetar dados de demonstração?',
+    message: 'Todas as alterações de teste feitas localmente serão apagadas e o banco de demonstração voltará ao estado inicial.',
+    confirmLabel: 'Resetar dados',
+    cancelLabel: 'Cancelar',
+    danger: true
+  });
+  if (!ok) return;
   localStorage.removeItem(LS_DEMO_KEY);
   logout();
   toast('Dados de demonstração restaurados.', 'ok');
@@ -1599,35 +2178,27 @@ function persistSession() {
   }
 }
 
-async function switchView(view) {
+async function switchView(view, triggerBtn) {
   if (state.session && state.session.role === 'admin_temm') return;
-  state.activeView = view === 'coord' ? 'coord' : 'requester';
-  state.activeTab = state.activeView === 'coord' ? 'requests' : 'new_request';
-  state.form = null;
-  persistSession();
-  await refreshDashboard();
+  await withBtnLoading(triggerBtn, 'Carregando...', async () => {
+    state.activeView = view === 'coord' ? 'coord' : 'requester';
+    state.activeTab = state.activeView === 'coord' ? 'requests' : 'new_request';
+    state.form = null;
+    persistSession();
+    await refreshDashboard();
+  });
 }
 
-async function refreshDashboard() {
+async function refreshDashboard(triggerBtn, notifyDone = false) {
   if (!state.session) { renderApp(); return; }
   if (state.session.mustChangePin) { renderApp(); return; }
-  try {
-    const isAdmin = state.session.role === 'admin_temm';
-    const hasCoordPerm = Boolean(state.session.role === 'empresa_coord' || (state.session.permissions && state.session.permissions.canCoordView));
+  await withBtnLoading(triggerBtn, 'Atualizando...', async () => {
+    try {
+      const isAdmin = state.session.role === 'admin_temm';
+      const hasCoordPerm = Boolean(state.session.role === 'empresa_coord' || (state.session.permissions && state.session.permissions.canCoordView));
 
-    if (isAdmin) {
-      state.activeView = 'admin';
-      const data = await apiCall('getTeamDashboard');
-      state.requests = data.requests || [];
-      state.batches = data.batches || [];
-      state.batchHistory = data.batchHistory || [];
-      state.requesters = data.requesters || [];
-      state.internalUsers = data.internalUsers || [];
-      state.config = data.config || state.config;
-    } else if (state.activeView === 'coord') {
-      if (!hasCoordPerm) {
-        state.activeView = 'requester';
-      } else {
+      if (isAdmin) {
+        state.activeView = 'admin';
         const data = await apiCall('getTeamDashboard');
         state.requests = data.requests || [];
         state.batches = data.batches || [];
@@ -1635,21 +2206,34 @@ async function refreshDashboard() {
         state.requesters = data.requesters || [];
         state.internalUsers = data.internalUsers || [];
         state.config = data.config || state.config;
+      } else if (state.activeView === 'coord') {
+        if (!hasCoordPerm) {
+          state.activeView = 'requester';
+        } else {
+          const data = await apiCall('getTeamDashboard');
+          state.requests = data.requests || [];
+          state.batches = data.batches || [];
+          state.batchHistory = data.batchHistory || [];
+          state.requesters = data.requesters || [];
+          state.internalUsers = data.internalUsers || [];
+          state.config = data.config || state.config;
+        }
       }
-    }
 
-    if (!isAdmin && state.activeView === 'requester') {
-      const rd = await apiCall('getRequesterDashboard', { doc: state.session.doc });
-      state.profile = rd.profile;
-      state.myRequests = rd.requests || [];
-      state.config = rd.config || state.config;
-      initRequestForm(false);
+      if (!isAdmin && state.activeView === 'requester') {
+        const rd = await apiCall('getRequesterDashboard', { doc: state.session.doc });
+        state.profile = rd.profile;
+        state.myRequests = rd.requests || [];
+        state.config = rd.config || state.config;
+        initRequestForm(false);
+      }
+      renderApp();
+      if (notifyDone) toast('Dados atualizados com sucesso!', 'ok');
+    } catch (e) {
+      toast(e.message, 'err');
+      if (String(e.message).toLowerCase().includes('sessão')) logout();
     }
-    renderApp();
-  } catch (e) {
-    toast(e.message, 'err');
-    if (String(e.message).toLowerCase().includes('sessão')) logout();
-  }
+  });
 }
 
 function logout() {
@@ -1694,9 +2278,9 @@ function renderApp() {
       ? 'Painel Principal Temm Gestão — acesso total a solicitações, lançamentos em nome de terceiros, lotes (quarta/sexta), alertas de PIX, usuários e configurações.'
       : 'Visão Coordenação — exibindo apenas os módulos liberados nas suas permissões.';
     heroCtrl.innerHTML = `
-      <button class="vc-btn" type="button" onclick="refreshDashboard()">↻ Atualizar</button>
-      ${viewAsAdmin ? `<button class="vc-btn vc-btn-navy" type="button" onclick="openAdminCreateRequestModal()">+ Lançar p/ Pessoa</button>` : ''}
-      ${viewAsAdmin ? `<button class="vc-btn vc-btn-primary" type="button" onclick="openCreateBatchModal()">+ Abrir Novo Lote</button>` : ''}`;
+      <button class="btn-dark" type="button" onclick="refreshDashboard(this,true)"><span class="btn-lbl">↻ Atualizar</span></button>
+      ${viewAsAdmin ? `<button class="btn-dark" type="button" onclick="openAdminCreateRequestModal()"><span class="btn-lbl">+ Lançar p/ Pessoa</span></button>` : ''}
+      ${viewAsAdmin ? `<button class="btn-dark btn-dark-lime" type="button" onclick="openCreateBatchModal()"><span class="btn-lbl">+ Abrir Novo Lote</span></button>` : ''}`;
     root.innerHTML = switcherHtml + renderTeamView(viewAsAdmin);
   } else {
     const isTeacher = state.profile && state.profile.tipo === 'teacher';
@@ -1704,8 +2288,8 @@ function renderApp() {
       ? `Olá, ${state.profile.name}! Lance suas aulas (segunda a domingo), anexe a DANFE em PDF e acompanhe o status do pagamento.`
       : `Olá, ${state.profile ? state.profile.name : state.session.name}! Envie solicitações de pagamento e acompanhe o status.`;
     heroCtrl.innerHTML = isTeacher
-      ? `<span class="badge b-navy" style="font-size:0.80rem;padding:7px 14px">Valor/hora: ${fmtMoney(state.profile.hourlyRate)}/h</span>`
-      : `<span class="badge b-cyan" style="font-size:0.80rem;padding:7px 14px">Fornecedor / Prestador</span>`;
+      ? `<span class="hero-chip"><span class="hc-dot"></span>Valor/hora: ${fmtMoney(state.profile.hourlyRate)}/h</span>`
+      : `<span class="hero-chip"><span class="hc-dot"></span>Fornecedor / Prestador</span>`;
     root.innerHTML = switcherHtml + renderRequesterView();
   }
 }
@@ -1721,8 +2305,8 @@ function renderViewSwitcherBar() {
       <div class="view-switcher-bar">
         <div class="vs-title"><span>⇄</span> <span>Você tem acesso à área de solicitações e à Visão Coordenação:</span></div>
         <div class="vs-pills">
-          <button class="vs-pill ${state.activeView === 'requester' ? 'active' : ''}" type="button" onclick="switchView('requester')">📝 Minhas Solicitações / Enviar</button>
-          <button class="vs-pill ${state.activeView === 'coord' ? 'active' : ''}" type="button" onclick="switchView('coord')">🎓 Visão Coordenação</button>
+          <button class="vs-pill ${state.activeView === 'requester' ? 'active' : ''}" type="button" onclick="switchView('requester',this)">📝 Minhas Solicitações / Enviar</button>
+          <button class="vs-pill ${state.activeView === 'coord' ? 'active' : ''}" type="button" onclick="switchView('coord',this)">🎓 Visão Coordenação</button>
         </div>
       </div>`;
   }
@@ -1743,7 +2327,7 @@ function renderHeader() {
   const roleLabel = isAdmin ? 'Admin Master' : (state.activeView === 'coord' ? 'Coordenação' : (state.profile && state.profile.tipo === 'teacher' ? 'Teacher' : 'Fornecedor'));
   hr.innerHTML = `
     <span class="hdr-pill user-chip">● ${esc(state.session.name)} · ${roleLabel}</span>
-    ${canSwitchCoord ? `<button class="hdr-pill switch-btn" type="button" onclick="switchView('${state.activeView === 'coord' ? 'requester' : 'coord'}')">⇄ ${state.activeView === 'coord' ? 'Enviar Solicitação' : 'Visão Coordenação'}</button>` : ''}
+    ${canSwitchCoord ? `<button class="hdr-pill switch-btn" type="button" onclick="switchView('${state.activeView === 'coord' ? 'requester' : 'coord'}',this)">⇄ ${state.activeView === 'coord' ? 'Enviar Solicitação' : 'Visão Coordenação'}</button>` : ''}
     ${isAdmin ? `<a href="../index.html" class="hdr-pill">Hub</a>` : ''}
     <button class="hdr-pill danger" type="button" onclick="logout()">Sair</button>`;
 }
@@ -1784,18 +2368,17 @@ async function handleForcePinChange(ev) {
   const p1 = document.getElementById('fp-pin1').value.trim();
   const p2 = document.getElementById('fp-pin2').value.trim();
   if (p1 !== p2) { toast('Os PINs não conferem.', 'err'); return; }
-  const btn = document.getElementById('btn-force-pin');
-  if (btn) { btn.disabled = true; btn.textContent = 'Salvando novo PIN… aguarde (até 4s)'; }
-  try {
-    const res = await apiCall('changeOwnPin', { newPin: p1 });
-    state.session = res.session;
-    persistSession();
-    toast('Novo PIN salvo com sucesso!', 'ok');
-    await refreshDashboard();
-  } catch (e) {
-    toast(e.message, 'err');
-    if (btn) { btn.disabled = false; btn.textContent = 'Salvar Novo PIN e Entrar →'; }
-  }
+  await withBtnLoading('btn-force-pin', 'Salvando novo PIN...', async () => {
+    try {
+      const res = await apiCall('changeOwnPin', { newPin: p1 });
+      state.session = res.session;
+      persistSession();
+      toast('Novo PIN salvo com sucesso!', 'ok');
+      await refreshDashboard();
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -2043,51 +2626,49 @@ async function lookupCnpjRazaoSocial(force) {
   const docEl = document.getElementById('reg-doc');
   const nameEl = document.getElementById('reg-name');
   const stEl = document.getElementById('reg-cnpj-status');
-  const btnEl = document.getElementById('btn-cnpj-lookup');
   if (!docEl) return;
 
   const digits = onlyDigits(docEl.value);
   if (digits.length !== 14) {
-    if (force) toast('Informe um CNPJ completo (14 dígitos) para consultar a Razão Social.', 'info');
+    if (force) toast('Informe um CNPJ completo (14 dígitos) para consultar a Razão Social.', 'warn');
     return;
   }
   if (!force && state.lastCnpjLookup === digits) return;
   state.lastCnpjLookup = digits;
 
-  if (btnEl) { btnEl.disabled = true; btnEl.textContent = '…'; }
   if (stEl) { stEl.className = 'cnpj-status loading'; stEl.textContent = '⏳ Buscando Razão Social do CNPJ…'; }
 
   let razao = '';
   let emailFound = '';
   let phoneFound = '';
 
-  try {
-    const r1 = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`);
-    if (r1.ok) {
-      const d1 = await r1.json();
-      razao = (d1.razao_social || d1.nome_fantasia || '').trim();
-      emailFound = (d1.email || '').trim();
-      phoneFound = onlyDigits(d1.ddd_telefone_1 || '');
-    }
-  } catch (e) {}
-
-  if (!razao) {
+  await withBtnLoading('btn-cnpj-lookup', 'Buscando...', async () => {
     try {
-      const r2 = await fetch(`https://publica.cnpj.ws/cnpj/${digits}`);
-      if (r2.ok) {
-        const d2 = await r2.json();
-        razao = (d2.razao_social || (d2.estabelecimento && d2.estabelecimento.nome_fantasia) || '').trim();
-        if (d2.estabelecimento) {
-          emailFound = emailFound || (d2.estabelecimento.email || '').trim();
-          const ddd = d2.estabelecimento.ddd1 || '';
-          const tel = d2.estabelecimento.telefone1 || '';
-          phoneFound = phoneFound || onlyDigits(ddd + tel);
-        }
+      const r1 = await fetch(`https://brasilapi.com.br/api/cnpj/v1/${digits}`);
+      if (r1.ok) {
+        const d1 = await r1.json();
+        razao = (d1.razao_social || d1.nome_fantasia || '').trim();
+        emailFound = (d1.email || '').trim();
+        phoneFound = onlyDigits(d1.ddd_telefone_1 || '');
       }
     } catch (e) {}
-  }
 
-  if (btnEl) { btnEl.disabled = false; btnEl.textContent = '🔍 Buscar'; }
+    if (!razao) {
+      try {
+        const r2 = await fetch(`https://publica.cnpj.ws/cnpj/${digits}`);
+        if (r2.ok) {
+          const d2 = await r2.json();
+          razao = (d2.razao_social || (d2.estabelecimento && d2.estabelecimento.nome_fantasia) || '').trim();
+          if (d2.estabelecimento) {
+            emailFound = emailFound || (d2.estabelecimento.email || '').trim();
+            const ddd = d2.estabelecimento.ddd1 || '';
+            const tel = d2.estabelecimento.telefone1 || '';
+            phoneFound = phoneFound || onlyDigits(ddd + tel);
+          }
+        }
+      } catch (e) {}
+    }
+  });
 
   if (razao) {
     if (nameEl) nameEl.value = razao;
@@ -2155,16 +2736,15 @@ function toggleRegPixPf() {
 
 async function handleReqLogin(ev) {
   ev.preventDefault();
-  const btn = document.getElementById('btn-req-login');
-  if (btn) { btn.disabled = true; btn.textContent = 'Entrando… aguarde alguns instantes (até 4s)'; }
-  try {
-    const res = await apiCall('loginRequester', { doc: document.getElementById('login-doc').value, pin: document.getElementById('login-pin').value });
-    await onAuthenticated(res);
-    toast('Login confirmado! Bem-vinda(o).', 'ok');
-  } catch (e) {
-    toast(e.message, 'err');
-    if (btn) { btn.disabled = false; btn.textContent = 'Entrar no Portal →'; }
-  }
+  await withBtnLoading('btn-req-login', 'Entrando...', async () => {
+    try {
+      const res = await apiCall('loginRequester', { doc: document.getElementById('login-doc').value, pin: document.getElementById('login-pin').value });
+      await onAuthenticated(res);
+      toast('Login confirmado! Bem-vinda(o).', 'ok');
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  });
 }
 
 async function handleReqRegister(ev) {
@@ -2173,39 +2753,37 @@ async function handleReqRegister(ev) {
   if (pin !== pin2) { toast('Os PINs digitados não conferem.', 'err'); return; }
   const pixType = document.getElementById('reg-pix-type').value;
   const pixPfReason = (document.getElementById('reg-pix-pf-reason') || {}).value || '';
-  if (pixType === 'PF' && !pixPfReason.trim()) { toast('Pagamentos para conta PF exigem justificativa de exceção.', 'err'); return; }
-  const btn = document.getElementById('btn-req-reg');
-  if (btn) { btn.disabled = true; btn.textContent = 'Salvando cadastro… aguarde confirmação (até 4s)'; }
-  try {
-    const res = await apiCall('registerRequester', {
-      tipo: state.regType, doc: document.getElementById('reg-doc').value, name: document.getElementById('reg-name').value,
-      pin, email: document.getElementById('reg-email').value, phone: document.getElementById('reg-phone').value,
-      hourlyRate: state.regType === 'teacher' ? Number(document.getElementById('reg-rate').value) : 0,
-      pixAccountType: pixType, pixKey: document.getElementById('reg-pix-key').value, pixPfReason,
-      defaultPayMethod: document.getElementById('reg-pay-method').value, defaultPayForm: document.getElementById('reg-pay-form').value,
-      emailPrefs: readEmailPrefs('reg')
-    });
-    state.regDraft = {};
-    await onAuthenticated(res);
-    toast('Cadastro concluído e confirmado com sucesso!', 'ok');
-  } catch (e) {
-    toast(e.message, 'err');
-    if (btn) { btn.disabled = false; btn.textContent = 'Concluir Cadastro e Entrar →'; }
-  }
+  if (pixType === 'PF' && !pixPfReason.trim()) { toast('Pagamentos para conta PF exigem justificativa de exceção.', 'warn'); return; }
+  await withBtnLoading('btn-req-reg', 'Salvando cadastro...', async () => {
+    try {
+      const res = await apiCall('registerRequester', {
+        tipo: state.regType, doc: document.getElementById('reg-doc').value, name: document.getElementById('reg-name').value,
+        pin, email: document.getElementById('reg-email').value, phone: document.getElementById('reg-phone').value,
+        hourlyRate: state.regType === 'teacher' ? Number(document.getElementById('reg-rate').value) : 0,
+        pixAccountType: pixType, pixKey: document.getElementById('reg-pix-key').value, pixPfReason,
+        defaultPayMethod: document.getElementById('reg-pay-method').value, defaultPayForm: document.getElementById('reg-pay-form').value,
+        emailPrefs: readEmailPrefs('reg')
+      });
+      state.regDraft = {};
+      await onAuthenticated(res);
+      toast('Cadastro concluído e confirmado com sucesso!', 'ok');
+    } catch (e) {
+      await temmErrorDialog({ eyebrow: 'Erro no cadastro', title: 'Não foi possível concluir o cadastro', message: e.message });
+    }
+  });
 }
 
 async function handleInternalLogin(ev) {
   ev.preventDefault();
-  const btn = document.getElementById('btn-int-login');
-  if (btn) { btn.disabled = true; btn.textContent = 'Autenticando… aguarde alguns instantes (até 4s)'; }
-  try {
-    const res = await apiCall('loginInternal', { email: document.getElementById('int-email').value, pin: document.getElementById('int-pin').value });
-    await onAuthenticated(res);
-    toast(`Bem-vindo(a), ${res.session.name}!`, 'ok');
-  } catch (e) {
-    toast(e.message, 'err');
-    if (btn) { btn.disabled = false; btn.textContent = 'Entrar no Painel →'; }
-  }
+  await withBtnLoading('btn-int-login', 'Entrando...', async () => {
+    try {
+      const res = await apiCall('loginInternal', { email: document.getElementById('int-email').value, pin: document.getElementById('int-pin').value });
+      await onAuthenticated(res);
+      toast(`Bem-vindo(a), ${res.session.name}!`, 'ok');
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -2416,7 +2994,7 @@ function renderNewRequestForm() {
       <div class="exec-summary-band">
         <div class="exec-stat"><div class="exec-stat-val">${fmtHours(totals.totalH)}</div><div class="exec-stat-lbl">${totals.count} aula(s) no total</div></div>
         <div class="exec-stat"><div class="exec-stat-val cyan">${fmtHours(totals.indivH)}</div><div class="exec-stat-lbl">Individuais (${totals.indivCnt}) · ${fmtMoney(totals.indivV)}</div></div>
-        <div class="exec-stat"><div class="exec-stat-val" style="color:#93c5fd">${fmtHours(totals.turmaH)}</div><div class="exec-stat-lbl">Turmas (${totals.turmaCnt}) · ${fmtMoney(totals.turmaV)}</div></div>
+        <div class="exec-stat"><div class="exec-stat-val blue">${fmtHours(totals.turmaH)}</div><div class="exec-stat-lbl">Turmas (${totals.turmaCnt}) · ${fmtMoney(totals.turmaV)}</div></div>
         <div class="exec-stat"><div class="exec-stat-val lime">${fmtMoney(totals.totalV)}</div><div class="exec-stat-lbl">Calculado (${fmtMoney(totals.rate)}/h)</div></div>
       </div>
 
@@ -2656,45 +3234,43 @@ async function handleSubmitRequest(ev) {
   const openInfo = resolveCurrentOpenBatch();
   const selWeek = buildWeekObjFromMonday(f.selectedMonIso || openInfo.weekObj.monIso, openInfo.weekObj.monIso);
 
-  if (!f.selectedCategories.length) { toast('Selecione pelo menos uma categoria (obrigatório).', 'err'); return; }
+  if (!f.selectedCategories.length) { toast('Selecione pelo menos uma categoria (obrigatório).', 'warn'); return; }
   if (isTeacher && (!f.lessons.length || f.lessons.some(l => !l.date || !l.type))) {
-    toast('Preencha data e tipo (Individual ou Turma) em todas as aulas (obrigatório).', 'err'); return;
+    toast('Preencha data e tipo (Individual ou Turma) em todas as aulas (obrigatório).', 'warn'); return;
   }
   if (!f.noNfException && !f.nfFile) {
     state.form.nfError = 'É obrigatório anexar a DANFE em PDF ou marcar a exceção sem NF.';
-    toast('Anexe a DANFE em PDF ou marque sem NF.', 'err'); renderApp(); return;
+    toast('Anexe a DANFE em PDF ou marque sem NF.', 'warn'); renderApp(); return;
   }
 
-  const btn = document.getElementById('btn-submit-req');
-  if (btn) { btn.disabled = true; btn.textContent = 'Enviando solicitação… aguarde a confirmação (até 4s)'; }
+  await withBtnLoading('btn-submit-req', 'Enviando solicitação...', async () => {
+    try {
+      const res = await apiCall('submitRequest', {
+        categories: f.selectedCategories,
+        weekRef: isTeacher ? selWeek.label : '', monthRef: isTeacher ? selWeek.monthLabel : '',
+        isRetroactive: isTeacher ? selWeek.isRetroactive : false, originalDueWed: isTeacher ? selWeek.payWedIso : '',
+        expectedPayDate: f.dueDate || selWeek.payWedIso,
+        serviceDate: f.serviceDate, dueDate: f.dueDate, description: f.description,
+        declaredValue: Number(f.declaredValue), payMethod: f.payMethod, payForm: f.payForm,
+        pixKey: f.pixKey, pixAccountType: f.pixAccountType, pixPfReason: f.pixPfReason,
+        contactPhone: f.contactPhone, email: f.email, observations: f.observations,
+        lessons: isTeacher ? f.lessons : [],
+        nfFile: f.noNfException ? null : f.nfFile, noNfException: Boolean(f.noNfException), noNfReason: f.noNfReason || ''
+      });
 
-  try {
-    const res = await apiCall('submitRequest', {
-      categories: f.selectedCategories,
-      weekRef: isTeacher ? selWeek.label : '', monthRef: isTeacher ? selWeek.monthLabel : '',
-      isRetroactive: isTeacher ? selWeek.isRetroactive : false, originalDueWed: isTeacher ? selWeek.payWedIso : '',
-      expectedPayDate: f.dueDate || selWeek.payWedIso,
-      serviceDate: f.serviceDate, dueDate: f.dueDate, description: f.description,
-      declaredValue: Number(f.declaredValue), payMethod: f.payMethod, payForm: f.payForm,
-      pixKey: f.pixKey, pixAccountType: f.pixAccountType, pixPfReason: f.pixPfReason,
-      contactPhone: f.contactPhone, email: f.email, observations: f.observations,
-      lessons: isTeacher ? f.lessons : [],
-      nfFile: f.noNfException ? null : f.nfFile, noNfException: Boolean(f.noNfException), noNfReason: f.noNfReason || ''
-    });
-
-    if (res.hitClosedBatch) {
-      toast(`Solicitação ${res.id} enviada! O lote de ${fmtDateBr(f.dueDate)} já estava fechado — será tratada no próximo fluxo (quarta ou exceção sexta).`, 'info');
-    } else {
-      toast(`Solicitação ${res.id} enviada e confirmada com sucesso!`, 'ok');
+      if (res.hitClosedBatch) {
+        toast(`Solicitação ${res.id} enviada! O lote de ${fmtDateBr(f.dueDate)} já estava fechado — será tratada no próximo fluxo (quarta ou exceção sexta).`, 'warn', 6500);
+      } else {
+        toast(`Solicitação ${res.id} enviada e confirmada com sucesso!`, 'ok');
+      }
+      initRequestForm(true);
+      state.myReqTab = 'pendentes';
+      state.activeTab = 'my_requests';
+      await refreshDashboard();
+    } catch (e) {
+      await temmErrorDialog({ eyebrow: 'Erro no envio', title: 'Não foi possível enviar a solicitação', message: e.message });
     }
-    initRequestForm(true);
-    state.myReqTab = 'pendentes';
-    state.activeTab = 'my_requests';
-    await refreshDashboard();
-  } catch (e) {
-    toast(e.message, 'err');
-    if (btn) { btn.disabled = false; btn.textContent = 'Enviar Solicitação de Pagamento →'; }
-  }
+  });
 }
 
 /* ── MINHAS SOLICITAÇÕES (PENDENTES / CONCLUÍDOS + CARDS COMPACTOS CLICÁVEIS) ── */
@@ -2892,25 +3468,24 @@ function renderRequesterProfileTab() {
 
 async function handleSaveProfile(ev) {
   ev.preventDefault();
-  const btn = document.getElementById('btn-save-prof');
-  if (btn) { btn.disabled = true; btn.textContent = 'Salvando… aguarde confirmação (até 4s)'; }
-  try {
-    const rateEl = document.getElementById('prof-rate'), pinEl = document.getElementById('prof-pin');
-    const res = await apiCall('updateRequesterProfile', {
-      name: document.getElementById('prof-name').value, email: document.getElementById('prof-email').value,
-      phone: document.getElementById('prof-phone').value, pixAccountType: document.getElementById('prof-pix-type').value,
-      pixKey: document.getElementById('prof-pix-key').value, pixPfReason: (document.getElementById('prof-pix-reason') || {}).value || '',
-      hourlyRate: rateEl && !rateEl.disabled ? Number(rateEl.value) : undefined,
-      emailPrefs: readEmailPrefs('prof'), newPin: pinEl ? pinEl.value.trim() : ''
-    });
-    state.profile = res.profile;
-    initRequestForm(true);
-    toast(res.pixChanged ? 'Cadastro salvo! Alteração de chave PIX registrada para conferência do financeiro.' : 'Cadastro e preferências salvos!', 'ok');
-    renderApp();
-  } catch (e) {
-    toast(e.message, 'err');
-    if (btn) { btn.disabled = false; btn.textContent = 'Salvar Alterações'; }
-  }
+  await withBtnLoading('btn-save-prof', 'Salvando...', async () => {
+    try {
+      const rateEl = document.getElementById('prof-rate'), pinEl = document.getElementById('prof-pin');
+      const res = await apiCall('updateRequesterProfile', {
+        name: document.getElementById('prof-name').value, email: document.getElementById('prof-email').value,
+        phone: document.getElementById('prof-phone').value, pixAccountType: document.getElementById('prof-pix-type').value,
+        pixKey: document.getElementById('prof-pix-key').value, pixPfReason: (document.getElementById('prof-pix-reason') || {}).value || '',
+        hourlyRate: rateEl && !rateEl.disabled ? Number(rateEl.value) : undefined,
+        emailPrefs: readEmailPrefs('prof'), newPin: pinEl ? pinEl.value.trim() : ''
+      });
+      state.profile = res.profile;
+      initRequestForm(true);
+      toast(res.pixChanged ? 'Cadastro salvo! Alteração de chave PIX registrada para conferência do financeiro.' : 'Cadastro e preferências salvos!', 'ok');
+      renderApp();
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -3147,7 +3722,7 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
             ${STATUS_FLOW.map((st, idx) => {
               const cls = idx < currIdx ? 'done' : (idx === currIdx ? 'curr' : '');
               return `
-                <button type="button" class="tl-step ${cls}" title="Definir etapa como ${st}" onclick="setRequestStage('${esc(r.id)}','${st}',${st === 'Lançado'})">
+                <button type="button" class="tl-step ${cls}" title="Definir etapa como ${st}" onclick="setRequestStage('${esc(r.id)}','${st}',${st === 'Lançado'},this)">
                   <span class="tl-dot">${idx < currIdx ? '✓' : (idx + 1)}</span>
                   <span>${stageLabels[idx]}</span>
                 </button>`;
@@ -3155,11 +3730,11 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
           </div>
           <div class="tl-action-bar">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              ${prevStatus ? `<button type="button" class="tl-back-btn" onclick="setRequestStage('${esc(r.id)}','${prevStatus}')">← Voltar para ${stageLabels[currIdx - 1]}</button>` : `<span style="font-size:0.78rem;color:#cbd5e1">Etapa atual: <strong style="color:#ffffff">${stageLabels[currIdx]}</strong></span>`}
-              <button type="button" class="tl-back-btn" onclick="toggleNiboQuick('${esc(r.id)}',${!r.launchedNibo})">${r.launchedNibo ? '✓ Lançado no Nibo' : '○ Marcar Lançado no Nibo'}</button>
+              ${prevStatus ? `<button type="button" class="tl-back-btn" onclick="setRequestStage('${esc(r.id)}','${prevStatus}',false,this)">← Voltar para ${stageLabels[currIdx - 1]}</button>` : `<span style="font-size:0.78rem;color:#cbd5e1">Etapa atual: <strong style="color:#ffffff">${stageLabels[currIdx]}</strong></span>`}
+              <button type="button" class="tl-back-btn" onclick="toggleNiboQuick('${esc(r.id)}',${!r.launchedNibo},this)">${r.launchedNibo ? '✓ Lançado no Nibo' : '○ Marcar Lançado no Nibo'}</button>
             </div>
             ${nextCta
-              ? `<button type="button" class="tl-cta-btn" id="btn-tl-advance" onclick="setRequestStage('${esc(r.id)}','${nextCta.next}',${nextCta.nibo === true})">${nextCta.label}</button>`
+              ? `<button type="button" class="tl-cta-btn" id="btn-tl-advance" onclick="setRequestStage('${esc(r.id)}','${nextCta.next}',${nextCta.nibo === true},this)">${nextCta.label}</button>`
               : `<span class="badge b-pago" style="padding:7px 14px;font-size:0.78rem">✅ Fluxo concluído (Pago)</span>`}
           </div>
         </div>` : `
@@ -3174,7 +3749,7 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
           <div style="flex:1">
             <strong>${r.pixValidated === 'Validado ✓' ? 'Alteração de Chave PIX Validada ✓' : 'ATENÇÃO: Chave PIX alterada pelo solicitante!'}</strong>
             Anterior: <code class="mono">${esc(r.prevPixKey || '—')}</code> → Nova: <code class="mono">${esc(r.pixKey)}</code> ${r.pixChangedAt ? `(em ${fmtDateTimeBr(r.pixChangedAt)})` : ''}
-            ${isAdmin && r.pixValidated !== 'Validado ✓' ? `<div style="margin-top:8px"><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="validatePixChangeAction('${esc(r.id)}')">✓ Confirmar e Validar Nova Chave PIX</button></div>` : ''}
+            ${isAdmin && r.pixValidated !== 'Validado ✓' ? `<div style="margin-top:8px"><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="validatePixChangeAction('${esc(r.id)}',this)">✓ Confirmar e Validar Nova Chave PIX</button></div>` : ''}
           </div>
         </div>` : ''}
 
@@ -3186,8 +3761,8 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
             ${r.noNfReason ? `Motivo: ${esc(r.noNfReason)}` : 'Sem motivo adicional.'}
             ${isAdmin ? `
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Aprovada' ? 'vc-btn-success' : ''}" type="button" onclick="quickUpdateRequestField('${esc(r.id)}',{noNfApproval:'Aprovada'},'Exceção sem NF aprovada!')">✓ Aprovar sem NF</button>
-                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Recusada' ? 'vc-btn-danger' : ''}" type="button" onclick="quickUpdateRequestField('${esc(r.id)}',{noNfApproval:'Recusada'},'Exceção recusada — solicitar NF.')">✗ Recusar (pedir NF)</button>
+                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Aprovada' ? 'vc-btn-success' : ''}" type="button" onclick="quickUpdateRequestField('${esc(r.id)}',{noNfApproval:'Aprovada'},'Exceção sem NF aprovada!',this,'Aprovando...')">✓ Aprovar sem NF</button>
+                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Recusada' ? 'vc-btn-danger' : ''}" type="button" onclick="quickUpdateRequestField('${esc(r.id)}',{noNfApproval:'Recusada'},'Exceção recusada — solicitar NF.',this,'Recusando...')">✗ Recusar (pedir NF)</button>
               </div>` : ''}
           </div>
         </div>` : ''}
@@ -3243,18 +3818,18 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
 
       <!-- COORDENAÇÃO (EXIBIDO APENAS PARA COORDENADORA, NUNCA PARA ADMIN) -->
       ${!isAdmin && perms.conferirAulas ? `
-        <div style="background:var(--subtle);border:1px solid var(--line);border-radius:16px;padding:16px">
+        <div style="background:var(--subtle);border:1px solid var(--line);border-radius:14px;padding:16px">
           <div class="card-eyebrow" style="margin-bottom:12px">Conferência Pedagógica / Coordenadora</div>
           <div class="g2">
             <div class="field-wrap"><label>Status da Conferência</label><select class="f-sel" id="m-coord-status"><option value="Pendente" ${r.coordStatus === 'Pendente' ? 'selected' : ''}>Pendente</option><option value="Conferido" ${r.coordStatus === 'Conferido' ? 'selected' : ''}>Conferido ✓</option><option value="Divergência" ${r.coordStatus === 'Divergência' ? 'selected' : ''}>Divergência / Ajuste</option></select></div>
             <div class="field-wrap"><label>Observação da Coordenadora</label><input class="f-inp" id="m-coord-obs" type="text" value="${esc(r.coordObs || '')}" placeholder="Ex: Aulas batem com o diário"></div>
           </div>
-          <div style="margin-top:12px;text-align:right"><button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveCoordReview('${esc(r.id)}')">Salvar Conferência</button></div>
+          <div style="margin-top:12px;text-align:right"><button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveCoordReview('${esc(r.id)}',this)">Salvar Conferência</button></div>
         </div>` : ''}
 
       ${isAdmin ? `
       <!-- 4. ADICIONAR / ALTERAR LOTE E PREVISÃO DE PAGAMENTO -->
-      <div style="background:var(--subtle);border:1px solid var(--line);border-radius:16px;padding:16px">
+      <div style="background:var(--subtle);border:1px solid var(--line);border-radius:14px;padding:16px">
         <div class="card-eyebrow" style="margin-bottom:12px">Lote de Pagamento &amp; Previsão (Move NF para Lotes/ no Drive)</div>
         <div class="g2" style="margin-bottom:10px">
           <div class="field-wrap">
@@ -3275,103 +3850,118 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
               <label>Programar Dia Previsto (mesmo sem lote)</label>
               <input class="f-inp mono" id="m-forecast" type="date" value="${esc(forecastIso)}">
             </div>
-            <button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveForecastQuick('${esc(r.id)}')">📅 Programar data</button>
+            <button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveForecastQuick('${esc(r.id)}',this)">📅 Programar data</button>
           </div>
-          <button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="saveBatchAssignment('${esc(r.id)}','${esc(r.batchId || '')}')">📦 Salvar no Lote</button>
+          <button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="saveBatchAssignment('${esc(r.id)}','${esc(r.batchId || '')}',this)">📦 Salvar no Lote</button>
         </div>
         <div class="f-help" style="margin-top:8px">Para diluir pagamentos em dias que ainda não têm lote aberto, basta programar a data acima — a Teacher/Fornecedor verá imediatamente o dia previsto no portal e o PDF da NF será renomeado automaticamente no Drive.</div>
       </div>
 
       <!-- 5. COMPROVANTE DE PAGAMENTO -->
-      <div style="background:var(--green-soft);border:1px solid var(--green-border);border-radius:16px;padding:16px">
-        <div class="card-eyebrow" style="margin-bottom:10px;color:var(--green)">Comprovante de Pagamento</div>
+      <div style="background:var(--green-soft);border:1px solid var(--green-border);border-radius:14px;padding:16px">
+        <div class="card-eyebrow" style="margin-bottom:10px;color:var(--green-text)">Comprovante de Pagamento</div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <input class="f-inp" id="m-receipt-file" type="file" accept=".pdf,image/*" style="flex:1;min-width:200px">
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.80rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink)"><input type="checkbox" id="m-receipt-paid" checked> Marcar como Pago</label>
-          <button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="uploadReceiptForRequest('${esc(r.id)}')">⬆ Anexar Comprovante</button>
+          <button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="uploadReceiptForRequest('${esc(r.id)}',this)">⬆ Anexar Comprovante</button>
         </div>
       </div>` : ''}
     </div>
     <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Fechar</button></div>`);
 }
 
-async function setRequestStage(reqId, newStatus, markNibo) {
-  const btn = document.getElementById('btn-tl-advance');
-  if (btn) { btn.disabled = true; btn.textContent = 'Atualizando etapa…'; }
-  try {
-    const payload = { requestId: reqId, status: newStatus };
-    if (markNibo === true) payload.launchedNibo = true;
-    await apiCall('updateRequest', payload);
-    const labelMap = { 'Enviado': 'Pendente', 'Em conferência': 'Conferido', 'Lançado': 'Lançado (Nibo)', 'Agendado': 'Agendado', 'Pago': 'Pago' };
-    toast(`Solicitação avançada para: ${labelMap[newStatus] || newStatus}!`, 'ok');
-    await refreshDashboard();
-    openAdminRequestModal(reqId, true);
-  } catch (e) {
-    toast(e.message, 'err');
-    openAdminRequestModal(reqId, true);
-  }
+async function setRequestStage(reqId, newStatus, markNibo, triggerBtn) {
+  await withBtnLoading(triggerBtn || 'btn-tl-advance', 'Atualizando...', async () => {
+    try {
+      const payload = { requestId: reqId, status: newStatus };
+      if (markNibo === true) payload.launchedNibo = true;
+      await apiCall('updateRequest', payload);
+      const labelMap = { 'Enviado': 'Pendente', 'Em conferência': 'Conferido', 'Lançado': 'Lançado (Nibo)', 'Agendado': 'Agendado', 'Pago': 'Pago' };
+      toast(`Solicitação avançada para: ${labelMap[newStatus] || newStatus}!`, 'ok');
+      await refreshDashboard();
+      openAdminRequestModal(reqId, true);
+    } catch (e) {
+      toast(e.message, 'err');
+      openAdminRequestModal(reqId, true);
+    }
+  });
 }
 
-async function toggleNiboQuick(reqId, val) {
-  try {
-    await apiCall('updateRequest', { requestId: reqId, launchedNibo: Boolean(val) });
-    toast(val ? 'Marcado como lançado no Nibo ✓' : 'Desmarcado lançamento no Nibo.', 'ok');
-    await refreshDashboard();
-    openAdminRequestModal(reqId, true);
-  } catch (e) { toast(e.message, 'err'); }
+async function toggleNiboQuick(reqId, val, triggerBtn) {
+  await withBtnLoading(triggerBtn, 'Salvando...', async () => {
+    try {
+      await apiCall('updateRequest', { requestId: reqId, launchedNibo: Boolean(val) });
+      toast(val ? 'Marcado como lançado no Nibo ✓' : 'Desmarcado lançamento no Nibo.', 'ok');
+      await refreshDashboard();
+      openAdminRequestModal(reqId, true);
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
 
-async function quickUpdateRequestField(reqId, patch, successMsg) {
-  try {
-    await apiCall('updateRequest', Object.assign({ requestId: reqId }, patch));
-    toast(successMsg || 'Solicitação atualizada!', 'ok');
-    await refreshDashboard();
-    openAdminRequestModal(reqId, true);
-  } catch (e) { toast(e.message, 'err'); }
+async function quickUpdateRequestField(reqId, patch, successMsg, triggerBtn, loadingLabel = 'Salvando...') {
+  await withBtnLoading(triggerBtn, loadingLabel, async () => {
+    try {
+      await apiCall('updateRequest', Object.assign({ requestId: reqId }, patch));
+      toast(successMsg || 'Solicitação atualizada!', 'ok');
+      await refreshDashboard();
+      openAdminRequestModal(reqId, true);
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
 
-async function saveForecastQuick(reqId) {
+async function saveForecastQuick(reqId, triggerBtn) {
   const dt = (document.getElementById('m-forecast') || {}).value || '';
-  if (!dt) { toast('Informe uma data válida.', 'err'); return; }
-  await quickUpdateRequestField(reqId, { paymentForecast: dt }, `Previsão atualizada para ${fmtDateBr(dt)}!`);
+  if (!dt) { toast('Informe uma data válida.', 'warn'); return; }
+  await quickUpdateRequestField(reqId, { paymentForecast: dt }, `Previsão atualizada para ${fmtDateBr(dt)}!`, triggerBtn, 'Programando...');
 }
 
-async function validatePixChangeAction(reqId) {
-  try {
-    await apiCall('validatePixChange', { requestId: reqId });
-    toast('Nova chave PIX validada!', 'ok');
-    await refreshDashboard();
-    openAdminRequestModal(reqId, true);
-  } catch (e) { toast(e.message, 'err'); }
+async function validatePixChangeAction(reqId, triggerBtn) {
+  await withBtnLoading(triggerBtn, 'Validando...', async () => {
+    try {
+      await apiCall('validatePixChange', { requestId: reqId });
+      toast('Nova chave PIX validada!', 'ok');
+      await refreshDashboard();
+      openAdminRequestModal(reqId, true);
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
-async function saveCoordReview(reqId) {
-  try { await apiCall('coordReview', { requestId: reqId, coordStatus: document.getElementById('m-coord-status').value, coordObs: document.getElementById('m-coord-obs').value }); toast('Conferência salva!', 'ok'); closeModal(); await refreshDashboard(); } catch (e) { toast(e.message, 'err'); }
+async function saveCoordReview(reqId, triggerBtn) {
+  await withBtnLoading(triggerBtn, 'Salvando...', async () => {
+    try {
+      await apiCall('coordReview', { requestId: reqId, coordStatus: document.getElementById('m-coord-status').value, coordObs: document.getElementById('m-coord-obs').value });
+      toast('Conferência salva!', 'ok'); closeModal(); await refreshDashboard();
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
-async function saveBatchAssignment(reqId, prevId) {
+async function saveBatchAssignment(reqId, prevId, triggerBtn) {
   const targetBatchId = document.getElementById('m-batch-select').value;
   const justification = document.getElementById('m-batch-just').value.trim();
-  if (prevId && prevId !== targetBatchId && !justification) { toast('Informe a justificativa obrigatória para trocar de lote.', 'err'); return; }
-  try {
-    await apiCall('assignBatch', { requestId: reqId, targetBatchId, justification });
-    toast('Lote atualizado e NF movida para a pasta do lote!', 'ok');
-    await refreshDashboard();
-    openAdminRequestModal(reqId, true);
-  } catch (e) { toast(e.message, 'err'); }
+  if (prevId && prevId !== targetBatchId && !justification) { toast('Informe a justificativa obrigatória para trocar de lote.', 'warn'); return; }
+  await withBtnLoading(triggerBtn, 'Salvando lote...', async () => {
+    try {
+      await apiCall('assignBatch', { requestId: reqId, targetBatchId, justification });
+      toast('Lote atualizado e NF movida para a pasta do lote!', 'ok');
+      await refreshDashboard();
+      openAdminRequestModal(reqId, true);
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
-async function uploadReceiptForRequest(reqId) {
+async function uploadReceiptForRequest(reqId, triggerBtn) {
   const file = (document.getElementById('m-receipt-file') || {}).files?.[0];
-  if (!file) { toast('Selecione o arquivo do comprovante.', 'err'); return; }
-  try {
-    await apiCall('uploadReceipt', { requestId: reqId, markPaid: document.getElementById('m-receipt-paid').checked, file: { name: file.name, mimeType: file.type || 'application/pdf', base64: await readFileAsBase64(file) } });
-    toast('Comprovante anexado e disponibilizado!', 'ok');
-    await refreshDashboard();
-    openAdminRequestModal(reqId, true);
-  } catch (e) { toast(e.message, 'err'); }
+  if (!file) { toast('Selecione o arquivo do comprovante.', 'warn'); return; }
+  await withBtnLoading(triggerBtn, 'Enviando...', async () => {
+    try {
+      await apiCall('uploadReceipt', { requestId: reqId, markPaid: document.getElementById('m-receipt-paid').checked, file: { name: file.name, mimeType: file.type || 'application/pdf', base64: await readFileAsBase64(file) } });
+      toast('Comprovante anexado e disponibilizado!', 'ok');
+      await refreshDashboard();
+      openAdminRequestModal(reqId, true);
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
 
 /* ── ADMIN: LANÇAR SOLICITAÇÃO PARA UMA PESSOA ESPECÍFICA ── */
 function openAdminCreateRequestModal() {
-  if (!state.requesters.length) { toast('Nenhum solicitante cadastrado ainda.', 'err'); return; }
+  if (!state.requesters.length) { toast('Nenhum solicitante cadastrado ainda.', 'warn'); return; }
   const cfg = state.config || loadDemoDb().config;
   const sugWed = getNextWednesdayIso();
   openModal(`
@@ -3440,13 +4030,13 @@ async function handleAdminCreateRequest(ev) {
   const doc = document.getElementById('ar-doc').value;
   const r = state.requesters.find(x => x.doc === doc);
   const cats = Array.from(document.querySelectorAll('#ar-cats label.on input')).map(i => i.value);
-  if (!cats.length) { toast('Selecione ao menos uma categoria.', 'err'); return; }
+  if (!cats.length) { toast('Selecione ao menos uma categoria.', 'warn'); return; }
 
   const noNf = document.getElementById('ar-nonf').checked;
   let nfFile = null;
   if (!noNf) {
     const f = (document.getElementById('ar-nf-file') || {}).files?.[0];
-    if (!f) { toast('Anexe o PDF da NF ou marque sem NF.', 'err'); return; }
+    if (!f) { toast('Anexe o PDF da NF ou marque sem NF.', 'warn'); return; }
     nfFile = { name: f.name, mimeType: 'application/pdf', base64: await readFileAsBase64(f) };
   }
 
@@ -3460,22 +4050,21 @@ async function handleAdminCreateRequest(ev) {
     if (!lessons.length) lessons.push({ date: sdate, type: 'Turma', durationMin: 60, obs: document.getElementById('ar-desc').value });
   }
 
-  const btn = document.getElementById('btn-ar-submit');
-  if (btn) { btn.disabled = true; btn.textContent = 'Criando… aguarde (até 4s)'; }
-  try {
-    const res = await apiCall('adminSubmitRequest', {
-      targetDoc: doc, categories: cats,
-      serviceDate: document.getElementById('ar-sdate').value, dueDate: document.getElementById('ar-ddate').value,
-      declaredValue: Number(document.getElementById('ar-val').value),
-      description: document.getElementById('ar-desc').value, observations: 'Criado pelo Admin Financeiro',
-      lessons, noNfException: noNf, noNfReason: noNf ? 'Lançado pelo financeiro sem anexo de NF' : '', nfFile
-    });
-    toast(`Solicitação ${res.id} criada para ${r.name}!`, 'ok');
-    closeModal(); await refreshDashboard();
-  } catch (e) {
-    toast(e.message, 'err');
-    if (btn) { btn.disabled = false; btn.textContent = 'Criar Solicitação →'; }
-  }
+  await withBtnLoading('btn-ar-submit', 'Criando...', async () => {
+    try {
+      const res = await apiCall('adminSubmitRequest', {
+        targetDoc: doc, categories: cats,
+        serviceDate: document.getElementById('ar-sdate').value, dueDate: document.getElementById('ar-ddate').value,
+        declaredValue: Number(document.getElementById('ar-val').value),
+        description: document.getElementById('ar-desc').value, observations: 'Criado pelo Admin Financeiro',
+        lessons, noNfException: noNf, noNfReason: noNf ? 'Lançado pelo financeiro sem anexo de NF' : '', nfFile
+      });
+      toast(`Solicitação ${res.id} criada para ${r.name}!`, 'ok');
+      closeModal(); await refreshDashboard();
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -3515,8 +4104,8 @@ function renderTeamBatchesTab(viewAsAdmin) {
               <button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',${viewAsAdmin})">📋 Ver solicitações (${items.length})</button>
               ${viewAsAdmin ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openEditBatchModal('${esc(b.id)}')">✏️ Editar</button>` : ''}
               ${b.folderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.folderUrl)}','${esc(b.name)}')">📁 Drive ↗</button>` : ''}
-              ${viewAsAdmin && b.status === 'Aberto' ? `<button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAddRequestsToBatchModal('${esc(b.id)}')">+ Vincular</button><button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado')">Fechar Lote</button>` : ''}
-              ${viewAsAdmin && b.status === 'Fechado' ? `<button class="vc-btn vc-btn-xs" type="button" onclick="changeBatchStatus('${esc(b.id)}','Aberto')">Reabrir</button><button class="vc-btn vc-btn-xs vc-btn-cyan" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado','Agendado')">Agendar todas</button><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="changeBatchStatus('${esc(b.id)}','Pago','Pago')">Marcar Pago</button>` : ''}
+              ${viewAsAdmin && b.status === 'Aberto' ? `<button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAddRequestsToBatchModal('${esc(b.id)}')">+ Vincular</button><button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado',undefined,this)">Fechar Lote</button>` : ''}
+              ${viewAsAdmin && b.status === 'Fechado' ? `<button class="vc-btn vc-btn-xs" type="button" onclick="changeBatchStatus('${esc(b.id)}','Aberto',undefined,this)">Reabrir</button><button class="vc-btn vc-btn-xs vc-btn-cyan" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado','Agendado',this)">Agendar todas</button><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="changeBatchStatus('${esc(b.id)}','Pago','Pago',this)">Marcar Pago</button>` : ''}
             </div>
           </div>`;
         }).join('')}
@@ -3653,25 +4242,24 @@ function openEditBatchModal(batchId) {
 
 async function handleEditBatch(ev, batchId) {
   ev.preventDefault();
-  const btn = document.getElementById('btn-eb-save');
-  if (btn) { btn.disabled = true; btn.textContent = 'Salvando e renomeando pasta… (até 4s)'; }
-  try {
-    const propEl = document.getElementById('eb-prop-date');
-    await apiCall('updateBatch', {
-      batchId,
-      name: document.getElementById('eb-name').value.trim(),
-      paymentDate: document.getElementById('eb-date').value,
-      weekRef: document.getElementById('eb-week').value,
-      obs: document.getElementById('eb-obs').value,
-      propagateDate: propEl ? propEl.checked : false
-    });
-    toast('Lote atualizado e pasta renomeada no Google Drive!', 'ok');
-    closeModal();
-    await refreshDashboard();
-  } catch (e) {
-    toast(e.message, 'err');
-    if (btn) { btn.disabled = false; btn.textContent = 'Salvar e Renomear Pasta no Drive'; }
-  }
+  await withBtnLoading('btn-eb-save', 'Salvando...', async () => {
+    try {
+      const propEl = document.getElementById('eb-prop-date');
+      await apiCall('updateBatch', {
+        batchId,
+        name: document.getElementById('eb-name').value.trim(),
+        paymentDate: document.getElementById('eb-date').value,
+        weekRef: document.getElementById('eb-week').value,
+        obs: document.getElementById('eb-obs').value,
+        propagateDate: propEl ? propEl.checked : false
+      });
+      toast('Lote atualizado e pasta renomeada no Google Drive!', 'ok');
+      closeModal();
+      await refreshDashboard();
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  });
 }
 
 function openCreateBatchModal() {
@@ -3692,7 +4280,7 @@ function openCreateBatchModal() {
         </div>
         <div class="field-wrap"><label>Observações</label><textarea class="f-txt" id="nb-obs"></textarea></div>
       </div>
-      <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button><button class="vc-btn vc-btn-primary" type="submit">Criar Lote em Lotes/ no Drive</button></div>
+      <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button><button class="vc-btn vc-btn-primary" id="btn-nb-create" type="submit">Criar Lote em Lotes/ no Drive</button></div>
     </form>`, true);
 }
 function fillBatchPreset(kind, iso) {
@@ -3701,10 +4289,12 @@ function fillBatchPreset(kind, iso) {
 }
 async function handleCreateBatch(ev) {
   ev.preventDefault();
-  try {
-    await apiCall('createBatch', { name: document.getElementById('nb-name').value, paymentDate: document.getElementById('nb-date').value, weekRef: document.getElementById('nb-week').value, obs: document.getElementById('nb-obs').value });
-    toast('Lote criado dentro de Lotes/ no Drive!', 'ok'); closeModal(); await refreshDashboard();
-  } catch (e) { toast(e.message, 'err'); }
+  await withBtnLoading('btn-nb-create', 'Criando lote...', async () => {
+    try {
+      await apiCall('createBatch', { name: document.getElementById('nb-name').value, paymentDate: document.getElementById('nb-date').value, weekRef: document.getElementById('nb-week').value, obs: document.getElementById('nb-obs').value });
+      toast('Lote criado dentro de Lotes/ no Drive!', 'ok'); closeModal(); await refreshDashboard();
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
 function openAddRequestsToBatchModal(batchId) {
   const b = state.batches.find(x => x.id === batchId);
@@ -3718,15 +4308,25 @@ function openAddRequestsToBatchModal(batchId) {
         <strong class="mono" style="color:var(--blue)">${fmtMoney(r.declaredValue)}</strong>
       </label>`).join('')}
     </div>
-    <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button><button class="vc-btn vc-btn-primary" type="button" onclick="confirmBulkAssignBatch('${esc(batchId)}')">Vincular Selecionadas</button></div>`, true);
+    <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button><button class="vc-btn vc-btn-primary" type="button" onclick="confirmBulkAssignBatch('${esc(batchId)}',this)">Vincular Selecionadas</button></div>`, true);
 }
-async function confirmBulkAssignBatch(batchId) {
+async function confirmBulkAssignBatch(batchId, triggerBtn) {
   const ids = Array.from(document.querySelectorAll('.bulk-batch-cb:checked')).map(cb => cb.value);
-  if (!ids.length) { toast('Selecione ao menos uma.', 'err'); return; }
-  try { for (const id of ids) await apiCall('assignBatch', { requestId: id, targetBatchId: batchId, justification: 'Vinculação em lote' }); toast(`${ids.length} vinculada(s)!`, 'ok'); closeModal(); await refreshDashboard(); } catch (e) { toast(e.message, 'err'); }
+  if (!ids.length) { toast('Selecione ao menos uma.', 'warn'); return; }
+  await withBtnLoading(triggerBtn, 'Vinculando...', async () => {
+    try {
+      for (const id of ids) await apiCall('assignBatch', { requestId: id, targetBatchId: batchId, justification: 'Vinculação em lote' });
+      toast(`${ids.length} vinculada(s)!`, 'ok'); closeModal(); await refreshDashboard();
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
-async function changeBatchStatus(batchId, status, prop) {
-  try { await apiCall('updateBatch', { batchId, status, propagateRequestStatus: prop }); toast(`Lote atualizado para "${status}"!`, 'ok'); await refreshDashboard(); } catch (e) { toast(e.message, 'err'); }
+async function changeBatchStatus(batchId, status, prop, triggerBtn) {
+  await withBtnLoading(triggerBtn, 'Atualizando...', async () => {
+    try {
+      await apiCall('updateBatch', { batchId, status, propagateRequestStatus: prop });
+      toast(`Lote atualizado para "${status}"!`, 'ok'); await refreshDashboard();
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -3763,7 +4363,7 @@ function renderTeamUsersTab() {
             <td>${u.role === 'admin_temm' ? '<span class="badge b-navy">🛡️ Acesso Total (Admin)</span>' : summarizePerms(u.permissions)}</td>
             <td>${u.notifyEmail ? '<span class="badge b-pago">Sim ✓</span>' : '<span style="color:var(--muted)">Não</span>'}</td>
             <td><span class="badge ${u.active ? 'b-pago' : 'b-danger'}">${u.active ? 'Ativo' : 'Inativo'}</span></td>
-            <td><div style="display:flex;gap:6px"><button class="vc-btn vc-btn-xs" type="button" onclick="openInternalUserModal('${esc(u.email)}')">Permissões</button>${u.email !== state.session.email ? `<button class="vc-btn vc-btn-xs vc-btn-danger" type="button" onclick="deleteInternalUser('${esc(u.email)}')">Excluir</button>` : ''}</div></td>
+            <td><div style="display:flex;gap:6px"><button class="vc-btn vc-btn-xs" type="button" onclick="openInternalUserModal('${esc(u.email)}')">Permissões</button>${u.email !== state.session.email ? `<button class="vc-btn vc-btn-xs vc-btn-danger" type="button" onclick="deleteInternalUser('${esc(u.email)}',this)">Excluir</button>` : ''}</div></td>
           </tr>`).join('')}
         </tbody>
       </table></div>
@@ -3783,7 +4383,7 @@ function renderTeamUsersTab() {
             <td>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button class="vc-btn vc-btn-xs" type="button" onclick="openEditRequesterModal('${esc(r.doc)}')">Permissões / Editar</button>
-                <button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}')">🎲 Reset PIN</button>
+                <button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}',this)">🎲 Reset PIN</button>
               </div>
             </td>
           </tr>`).join('')}
@@ -3848,27 +4448,39 @@ function openInternalUserModal(email = '') {
           <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer"><input type="checkbox" id="iu-active" ${!u || u.active ? 'checked' : ''}> Ativo</label>
         </div>
       </div>
-      <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button><button class="vc-btn vc-btn-primary" type="submit">Salvar Usuário</button></div>
+      <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button><button class="vc-btn vc-btn-primary" id="btn-iu-save" type="submit">Salvar Usuário</button></div>
     </form>`);
 }
 
 async function handleSaveInternalUser(ev) {
   ev.preventDefault();
   const role = document.getElementById('iu-role').value;
-  try {
-    await apiCall('saveInternalUser', {
-      name: document.getElementById('iu-name').value, email: document.getElementById('iu-email').value,
-      role, pin: document.getElementById('iu-pin').value, linkedDoc: document.getElementById('iu-doc').value,
-      permissions: role === 'admin_temm' ? { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true } : readPermCheckboxes('iu', true),
-      notifyEmail: document.getElementById('iu-notify').checked, active: document.getElementById('iu-active').checked
-    });
-    toast('Usuário salvo!', 'ok'); closeModal(); await refreshDashboard();
-  } catch (e) { toast(e.message, 'err'); }
+  await withBtnLoading('btn-iu-save', 'Salvando...', async () => {
+    try {
+      await apiCall('saveInternalUser', {
+        name: document.getElementById('iu-name').value, email: document.getElementById('iu-email').value,
+        role, pin: document.getElementById('iu-pin').value, linkedDoc: document.getElementById('iu-doc').value,
+        permissions: role === 'admin_temm' ? { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true } : readPermCheckboxes('iu', true),
+        notifyEmail: document.getElementById('iu-notify').checked, active: document.getElementById('iu-active').checked
+      });
+      toast('Usuário salvo!', 'ok'); closeModal(); await refreshDashboard();
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
 
-async function deleteInternalUser(email) {
-  if (!confirm(`Excluir ${email}?`)) return;
-  try { await apiCall('deleteInternalUser', { email }); toast('Removido.', 'ok'); await refreshDashboard(); } catch (e) { toast(e.message, 'err'); }
+async function deleteInternalUser(email, triggerBtn) {
+  const ok = await temmConfirm({
+    eyebrow: 'Ação destrutiva',
+    title: 'Excluir usuário interno?',
+    message: `Tem certeza que deseja remover o acesso de "${email}"? Esta ação revoga imediatamente o login deste usuário.`,
+    confirmLabel: 'Excluir usuário',
+    cancelLabel: 'Cancelar',
+    danger: true
+  });
+  if (!ok) return;
+  await withBtnLoading(triggerBtn, 'Excluindo...', async () => {
+    try { await apiCall('deleteInternalUser', { email }); toast('Usuário removido.', 'ok'); await refreshDashboard(); } catch (e) { toast(e.message, 'err'); }
+  });
 }
 
 function openEditRequesterModal(doc) {
@@ -3899,9 +4511,9 @@ function openEditRequesterModal(doc) {
         </div>
       </div>
       <div class="pm-foot">
-        <button class="vc-btn vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}')">🎲 Gerar PIN Temporário</button>
+        <button class="vc-btn vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}',this)">🎲 Gerar PIN Temporário</button>
         <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
-        <button class="vc-btn vc-btn-primary" type="submit">Salvar Permissões</button>
+        <button class="vc-btn vc-btn-primary" id="btn-er-save" type="submit">Salvar Permissões</button>
       </div>
     </form>`);
 }
@@ -3909,44 +4521,56 @@ function openEditRequesterModal(doc) {
 async function handleAdminSaveRequester(ev, doc) {
   ev.preventDefault();
   const canCoord = document.getElementById('er-can-coord').checked;
-  try {
-    await apiCall('adminUpdateRequester', {
-      doc, name: document.getElementById('er-name').value, tipo: document.getElementById('er-tipo').value,
-      hourlyRate: Number(document.getElementById('er-rate').value),
-      rateLocked: document.getElementById('er-lock').checked, active: document.getElementById('er-active').checked,
-      permissions: readPermCheckboxes('er', canCoord)
-    });
-    toast('Usuário e permissões salvos!', 'ok'); closeModal(); await refreshDashboard();
-  } catch (e) { toast(e.message, 'err'); }
+  await withBtnLoading('btn-er-save', 'Salvando...', async () => {
+    try {
+      await apiCall('adminUpdateRequester', {
+        doc, name: document.getElementById('er-name').value, tipo: document.getElementById('er-tipo').value,
+        hourlyRate: Number(document.getElementById('er-rate').value),
+        rateLocked: document.getElementById('er-lock').checked, active: document.getElementById('er-active').checked,
+        permissions: readPermCheckboxes('er', canCoord)
+      });
+      toast('Usuário e permissões salvos!', 'ok'); closeModal(); await refreshDashboard();
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
 
-async function triggerRandomPinReset(doc) {
-  if (!confirm('Gerar um novo PIN temporário aleatório para este usuário? Ao entrar, o portal pedirá para ele criar um novo PIN pessoal.')) return;
-  try {
-    const res = await apiCall('adminResetRequesterPin', { doc });
-    const portalLink = `${window.location.origin}${window.location.pathname}`;
-    const readyMsg = `Olá, ${res.name}! Seu acesso ao Portal de Pagamentos foi redefinido.\n\nUse este PIN temporário para entrar: *${res.tempPin}*\n\nComo acessar e trocar seu PIN:\n1. Abra o portal: ${portalLink}\n2. Informe seu CPF/CNPJ e digite o PIN temporário *${res.tempPin}*.\n3. Assim que entrar, o sistema pedirá automaticamente para você criar um novo PIN pessoal (4 a 8 dígitos).`;
-    const phoneDigits = onlyDigits(res.phone);
-    const waDirect = phoneDigits ? `https://wa.me/${phoneDigits.startsWith('55') ? phoneDigits : '55' + phoneDigits}?text=${encodeURIComponent(readyMsg)}` : '';
+async function triggerRandomPinReset(doc, triggerBtn) {
+  const ok = await temmConfirm({
+    eyebrow: 'Redefinição de PIN',
+    title: 'Gerar PIN temporário aleatório?',
+    message: 'Um novo PIN temporário será gerado para este usuário. Ao entrar no portal, ele será solicitado automaticamente a criar um novo PIN pessoal.',
+    confirmLabel: 'Gerar PIN temporário',
+    cancelLabel: 'Cancelar',
+    danger: false
+  });
+  if (!ok) return;
+  await withBtnLoading(triggerBtn, 'Gerando PIN...', async () => {
+    try {
+      const res = await apiCall('adminResetRequesterPin', { doc });
+      const portalLink = `${window.location.origin}${window.location.pathname}`;
+      const readyMsg = `Olá, ${res.name}! Seu acesso ao Portal de Pagamentos foi redefinido.\n\nUse este PIN temporário para entrar: *${res.tempPin}*\n\nComo acessar e trocar seu PIN:\n1. Abra o portal: ${portalLink}\n2. Informe seu CPF/CNPJ e digite o PIN temporário *${res.tempPin}*.\n3. Assim que entrar, o sistema pedirá automaticamente para você criar um novo PIN pessoal (4 a 8 dígitos).`;
+      const phoneDigits = onlyDigits(res.phone);
+      const waDirect = phoneDigits ? `https://wa.me/${phoneDigits.startsWith('55') ? phoneDigits : '55' + phoneDigits}?text=${encodeURIComponent(readyMsg)}` : '';
 
-    openModal(`
-      <div class="pm-head"><div><h2>PIN Temporário Aleatório Gerado ✓</h2><p>${esc(res.name)} · Troca obrigatória no próximo acesso</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
-      <div class="pm-body">
-        <div style="text-align:center;padding:18px;border-radius:16px;background:#071a34;color:#ffffff">
-          <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--cyan);font-weight:700">PIN Temporário</div>
-          <div class="mono" style="font-size:2.1rem;font-weight:800;letter-spacing:0.22em;color:var(--lime);margin-top:4px">${esc(res.tempPin)}</div>
+      openModal(`
+        <div class="pm-head"><div><h2>PIN Temporário Aleatório Gerado ✓</h2><p>${esc(res.name)} · Troca obrigatória no próximo acesso</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
+        <div class="pm-body">
+          <div style="text-align:center;padding:18px;border-radius:16px;background:linear-gradient(135deg,#071a34,#0b2447);color:#ffffff">
+            <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--cyan);font-weight:700">PIN Temporário</div>
+            <div class="mono" style="font-size:2.1rem;font-weight:800;letter-spacing:0.22em;color:var(--lime);margin-top:4px">${esc(res.tempPin)}</div>
+          </div>
+          <div class="field-wrap">
+            <label>Mensagem pronta com instruções de troca de PIN</label>
+            <textarea class="f-txt" id="reset-msg-box" style="min-height:135px" readonly>${esc(readyMsg)}</textarea>
+          </div>
         </div>
-        <div class="field-wrap">
-          <label>Mensagem pronta com instruções de troca de PIN</label>
-          <textarea class="f-txt" id="reset-msg-box" style="min-height:135px" readonly>${esc(readyMsg)}</textarea>
-        </div>
-      </div>
-      <div class="pm-foot">
-        <button class="vc-btn" type="button" onclick="navigator.clipboard.writeText('${esc(res.tempPin)}');toast('PIN copiado!','ok')">Copiar só PIN</button>
-        <button class="vc-btn vc-btn-primary" type="button" onclick="navigator.clipboard.writeText(document.getElementById('reset-msg-box').value);toast('Mensagem completa copiada!','ok')">📋 Copiar PIN + Mensagem</button>
-        ${waDirect ? `<a class="wa-btn" href="${waDirect}" target="_blank" rel="noopener">💬 Enviar no WhatsApp ↗</a>` : ''}
-      </div>`, true);
-  } catch (e) { toast(e.message, 'err'); }
+        <div class="pm-foot">
+          <button class="vc-btn" type="button" onclick="copyText('${esc(res.tempPin)}','PIN copiado!')">Copiar só PIN</button>
+          <button class="vc-btn vc-btn-primary" type="button" onclick="copyText(document.getElementById('reset-msg-box').value,'Mensagem completa copiada!')">📋 Copiar PIN + Mensagem</button>
+          ${waDirect ? `<a class="wa-btn" href="${waDirect}" target="_blank" rel="noopener">💬 Enviar no WhatsApp ↗</a>` : ''}
+        </div>`, true);
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -3962,7 +4586,7 @@ function renderTeamConfigTab() {
       </div>
       <div style="display:flex;gap:8px;max-width:460px">
         <input class="f-inp" id="new-cat-inp" type="text" placeholder="Nova categoria">
-        <button class="vc-btn vc-btn-primary" type="button" onclick="addConfigItem('categories','new-cat-inp')">+ Adicionar</button>
+        <button class="vc-btn vc-btn-primary" type="button" onclick="addConfigItem('categories','new-cat-inp',this)">+ Adicionar</button>
       </div>
     </div>
 
@@ -3970,12 +4594,12 @@ function renderTeamConfigTab() {
       <div class="card">
         <div class="card-eyebrow">Meios de Pagamento</div>
         <div class="chips-wrap" style="margin-bottom:12px">${(cfg.payMethods || []).map((m, i) => `<span class="config-chip">${esc(m)} <button type="button" onclick="removeConfigItem('payMethods',${i})">×</button></span>`).join('')}</div>
-        <div style="display:flex;gap:8px"><input class="f-inp" id="new-pm-inp" type="text" placeholder="Novo meio"><button class="vc-btn" type="button" onclick="addConfigItem('payMethods','new-pm-inp')">+ Add</button></div>
+        <div style="display:flex;gap:8px"><input class="f-inp" id="new-pm-inp" type="text" placeholder="Novo meio"><button class="vc-btn" type="button" onclick="addConfigItem('payMethods','new-pm-inp',this)">+ Add</button></div>
       </div>
       <div class="card">
         <div class="card-eyebrow">Formas de Pagamento</div>
         <div class="chips-wrap" style="margin-bottom:12px">${(cfg.payForms || []).map((f, i) => `<span class="config-chip">${esc(f)} <button type="button" onclick="removeConfigItem('payForms',${i})">×</button></span>`).join('')}</div>
-        <div style="display:flex;gap:8px"><input class="f-inp" id="new-pf-inp" type="text" placeholder="Nova forma"><button class="vc-btn" type="button" onclick="addConfigItem('payForms','new-pf-inp')">+ Add</button></div>
+        <div style="display:flex;gap:8px"><input class="f-inp" id="new-pf-inp" type="text" placeholder="Nova forma"><button class="vc-btn" type="button" onclick="addConfigItem('payForms','new-pf-inp',this)">+ Add</button></div>
       </div>
     </div>
 
@@ -4005,16 +4629,18 @@ function renderTeamConfigTab() {
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
           <button class="vc-btn" type="button" onclick="openApiConfigModal()">⚙ Conexão Google Apps Script</button>
-          <button class="vc-btn vc-btn-lg vc-btn-primary" type="submit">Salvar Configurações</button>
+          <button class="vc-btn vc-btn-lg vc-btn-primary" id="btn-cfg-save" type="submit">Salvar Configurações</button>
         </div>
       </form>
     </div>`;
 }
 
-async function addConfigItem(listKey, inputId) {
+async function addConfigItem(listKey, inputId, triggerBtn) {
   const val = (document.getElementById(inputId).value || '').trim(); if (!val) return;
   const list = (state.config[listKey] || []).slice(); if (!list.includes(val)) list.push(val);
-  try { const res = await apiCall('saveConfig', { config: { [listKey]: list } }); state.config = res.config; toast('Atualizado!', 'ok'); renderApp(); } catch (e) { toast(e.message, 'err'); }
+  await withBtnLoading(triggerBtn, 'Salvando...', async () => {
+    try { const res = await apiCall('saveConfig', { config: { [listKey]: list } }); state.config = res.config; toast('Atualizado!', 'ok'); renderApp(); } catch (e) { toast(e.message, 'err'); }
+  });
 }
 async function removeConfigItem(listKey, idx) {
   const list = (state.config[listKey] || []).slice(); list.splice(idx, 1);
@@ -4022,18 +4648,20 @@ async function removeConfigItem(listKey, idx) {
 }
 async function handleSaveGeneralConfig(ev) {
   ev.preventDefault();
-  try {
-    const res = await apiCall('saveConfig', {
-      config: {
-        whatsappSupport: onlyDigits(document.getElementById('cfg-whatsapp').value),
-        notifyEmailActive: document.getElementById('cfg-email-on').checked,
-        notifyEmails: document.getElementById('cfg-emails').value,
-        rootDriveFolderId: document.getElementById('cfg-drive-id').value.trim(),
-        lockHourlyRate: document.getElementById('cfg-lock-rate').value === 'true'
-      }
-    });
-    state.config = res.config; toast('Configurações salvas!', 'ok');
-  } catch (e) { toast(e.message, 'err'); }
+  await withBtnLoading('btn-cfg-save', 'Salvando...', async () => {
+    try {
+      const res = await apiCall('saveConfig', {
+        config: {
+          whatsappSupport: onlyDigits(document.getElementById('cfg-whatsapp').value),
+          notifyEmailActive: document.getElementById('cfg-email-on').checked,
+          notifyEmails: document.getElementById('cfg-emails').value,
+          rootDriveFolderId: document.getElementById('cfg-drive-id').value.trim(),
+          lockHourlyRate: document.getElementById('cfg-lock-rate').value === 'true'
+        }
+      });
+      state.config = res.config; toast('Configurações salvas!', 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -4062,7 +4690,7 @@ function openApiConfigModal() {
     <div class="pm-body">
       <div class="callout info"><span class="callout-icon">📘</span><div><strong>Acesso permanente de qualquer navegador:</strong>Implantando no Apps Script e fixando a URL <code>/exec</code> em <code>DEFAULT_API_URL</code> no código do site, todo mundo entra direto em produção sem modo demo.</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="copyAppsScriptCode()">📋 Copiar código Apps Script (.gs)</button>
+        <button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="copyAppsScriptCode(this)">📋 Copiar código Apps Script (.gs)</button>
         <a class="vc-btn vc-btn-sm" href="portal_pagamentos_apps_script.gs" target="_blank" rel="noopener">Abrir .gs ↗</a>
       </div>
       <div class="field-wrap">
@@ -4071,20 +4699,31 @@ function openApiConfigModal() {
       </div>
     </div>
     <div class="pm-foot">
-      <button class="vc-btn" type="button" onclick="saveApiUrl('')">Usar Modo Demo</button>
-      <button class="vc-btn vc-btn-primary" type="button" onclick="saveApiUrl(document.getElementById('api-url-inp').value.trim())">Salvar &amp; Conectar</button>
+      <button class="vc-btn" type="button" onclick="saveApiUrl('',this)">Usar Modo Demo</button>
+      <button class="vc-btn vc-btn-primary" type="button" onclick="saveApiUrl(document.getElementById('api-url-inp').value.trim(),this)">Salvar &amp; Conectar</button>
     </div>`, true);
 }
 
-async function copyAppsScriptCode() {
-  try { const r = await fetch('portal_pagamentos_apps_script.gs'); await navigator.clipboard.writeText(await r.text()); toast('Código Apps Script copiado!', 'ok'); } catch (e) { toast('Use "Abrir .gs".', 'err'); }
+async function copyAppsScriptCode(triggerBtn) {
+  await withBtnLoading(triggerBtn, 'Copiando...', async () => {
+    try { const r = await fetch('portal_pagamentos_apps_script.gs'); await navigator.clipboard.writeText(await r.text()); toast('Código Apps Script copiado!', 'ok'); } catch (e) { toast('Use "Abrir .gs".', 'err'); }
+  });
 }
-async function saveApiUrl(url) {
-  state.apiUrl = url;
-  if (url) localStorage.setItem(LS_API_KEY, url); else localStorage.removeItem(LS_API_KEY);
-  closeModal(); logout(); updateModeBar();
-  if (url) { try { await apiCall('getPublicConfig'); toast('Conectado ao Google Apps Script!', 'ok'); } catch (e) { toast('Erro ao conectar: ' + e.message, 'err'); } }
-  init();
+async function saveApiUrl(url, triggerBtn) {
+  await withBtnLoading(triggerBtn, url ? 'Conectando...' : 'Aplicando...', async () => {
+    state.apiUrl = url;
+    if (url) localStorage.setItem(LS_API_KEY, url); else localStorage.removeItem(LS_API_KEY);
+    if (url) {
+      try {
+        await apiCall('getPublicConfig');
+        toast('Conectado ao Google Apps Script!', 'ok');
+      } catch (e) {
+        await temmErrorDialog({ eyebrow: 'Falha na conexão', title: 'Erro ao conectar ao Apps Script', message: 'Verifique se a URL /exec está publicada com acesso para "Qualquer pessoa".', details: e.message });
+      }
+    }
+    closeModal(); logout(); updateModeBar();
+    init();
+  });
 }
 
 function openModal(html, small = false) {
@@ -4094,7 +4733,13 @@ function openModal(html, small = false) {
   bd.classList.add('show');
 }
 function closeModal() { document.getElementById('modal-backdrop').classList.remove('show'); }
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    const dbd = document.getElementById('dialog-backdrop');
+    if (dbd && dbd.classList.contains('show')) { resolveActiveDialog(false); return; }
+    closeModal();
+  }
+});
 
 init();
 </script>
