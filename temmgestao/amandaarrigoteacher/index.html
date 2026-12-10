@@ -674,6 +674,30 @@
   @keyframes toastIn { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } }
   @keyframes toastCountdown { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
+  /* ================= INDICADOR SUTIL DE SINCRONIZAÇÃO EM SEGUNDO PLANO ================= */
+  .sync-pill {
+    position: fixed; bottom: 18px; right: 18px; z-index: 12000;
+    display: inline-flex; align-items: center; gap: 9px;
+    padding: 9px 14px; border-radius: 999px;
+    background: linear-gradient(135deg, #071a34, #0b2447);
+    border: 1px solid rgba(0, 205, 212, .52);
+    color: #e6f7fb; font-size: 0.76rem; font-weight: 700; letter-spacing: 0.01em;
+    box-shadow: 0 12px 28px rgba(7, 26, 52, .26);
+    opacity: 0; transform: translateY(10px); pointer-events: none;
+    transition: opacity 0.18s ease, transform 0.18s ease;
+  }
+  .sync-pill.show { opacity: 1; transform: translateY(0); }
+  .sync-pill .sp-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: #00cdd4; box-shadow: 0 0 0 0 rgba(0, 205, 212, .7);
+    animation: spPulse 1.2s ease-in-out infinite;
+  }
+  @keyframes spPulse {
+    0% { box-shadow: 0 0 0 0 rgba(0, 205, 212, .65); background: #00cdd4; }
+    50% { box-shadow: 0 0 0 6px rgba(0, 205, 212, 0); background: #d8e600; }
+    100% { box-shadow: 0 0 0 0 rgba(0, 205, 212, 0); background: #00cdd4; }
+  }
+
   /* ================= DIÁLOGOS CUSTOMIZADOS (CONFIRMAÇÃO & ERRO DETALHADO) ================= */
   .dialog-backdrop {
     position: fixed; inset: 0; z-index: 11500;
@@ -1144,6 +1168,7 @@
   <div class="dialog-card" id="dialog-box"></div>
 </div>
 
+<div class="sync-pill" id="sync-pill" aria-live="polite"><span class="sp-dot"></span><span id="sync-pill-text">Sincronizando...</span></div>
 <div class="toast-wrap" id="toast-wrap"></div>
 
 <script>
@@ -1156,7 +1181,7 @@ const LS_DEMO_KEY     = 'temm_portal_demo_db_v3';
 const LS_SESS_KEY     = 'temm_portal_session_v1';
 const IS_TEAM_PORTAL  = new URLSearchParams(window.location.search).get('acesso') === 'equipe';
 
-const DELAY_NOTICE_TEXT = 'Por questões técnicas, após clicar em cadastrar, enviar ou atualizar, o processamento pode levar até cerca de 4 segundos. Por favor, aguarde a confirmação na tela — estamos trabalhando continuamente para reduzir esse tempo.';
+const DELAY_NOTICE_TEXT = 'Por questões técnicas, ao cadastrar ou enviar anexos em PDF para o Google Drive, o processamento pode levar alguns segundos. Por favor, aguarde a confirmação na tela — estamos trabalhando continuamente para reduzir esse tempo.';
 const PIX_PJ_WARNING = 'A recomendação é que o PIX seja de conta PJ. Pagamentos para conta PF podem ser recusados, salvo em exceção justificada e autorizada.';
 const BANK_PAID_NOTE = 'O banco processa pagamentos entre 05h e 07h. A atualização de status e o envio dos comprovantes aqui no portal podem ser realizados até as 17h.';
 
@@ -1211,10 +1236,103 @@ let state = {
   myReqTab: 'pendentes',
 
   // Admin filters (aba padrão: Pendentes = status 'Enviado')
-  filters: { stageTab: 'pendentes', search: '', batch: 'todos', type: 'todos', flag: 'todos' }
+  filters: { stageTab: 'pendentes', search: '', batch: 'todos', type: 'todos', flag: 'todos' },
+
+  // Controle de sincronização otimista em segundo plano & modal aberto
+  pendingSyncCount: 0,
+  openModalReqId: null,
+  openModalIsAdmin: false
 };
 
 function isLiveMode() { return Boolean(state.apiUrl && state.apiUrl.trim().startsWith('http')); }
+
+/* ── INDICADOR DE SINCRONIZAÇÃO EM SEGUNDO PLANO & MERGE EM MEMÓRIA ── */
+function beginBgSync(label) {
+  state.pendingSyncCount = (state.pendingSyncCount || 0) + 1;
+  const pill = document.getElementById('sync-pill');
+  const txt = document.getElementById('sync-pill-text');
+  if (txt) txt.textContent = label || 'Sincronizando...';
+  if (pill) pill.classList.add('show');
+}
+function endBgSync() {
+  state.pendingSyncCount = Math.max(0, (state.pendingSyncCount || 0) - 1);
+  if (state.pendingSyncCount === 0) {
+    const pill = document.getElementById('sync-pill');
+    if (pill) pill.classList.remove('show');
+  }
+}
+
+/**
+ * Mescla uma solicitação retornada pela API diretamente na memória do navegador,
+ * preservando `.lessons` e `.batchHistory` já carregados (evitando refreshDashboard).
+ */
+function mergeRequestInState(updatedReq, historyEntry, prependIfMissing = false) {
+  if (!updatedReq || !updatedReq.id) return;
+  const applyToList = (list) => {
+    if (!Array.isArray(list)) return;
+    const idx = list.findIndex(x => x.id === updatedReq.id);
+    if (idx >= 0) {
+      const prev = list[idx];
+      const merged = Object.assign({}, prev, updatedReq);
+      if (updatedReq.lessons === undefined && prev.lessons !== undefined) merged.lessons = prev.lessons;
+      if (updatedReq.batchHistory === undefined && prev.batchHistory !== undefined) merged.batchHistory = prev.batchHistory.slice();
+      if (historyEntry) {
+        merged.batchHistory = Array.isArray(merged.batchHistory) ? merged.batchHistory.slice() : [];
+        if (!merged.batchHistory.some(h => h.id === historyEntry.id)) merged.batchHistory.unshift(historyEntry);
+      }
+      list[idx] = merged;
+    } else if (prependIfMissing) {
+      const created = Object.assign({}, updatedReq);
+      if (historyEntry) created.batchHistory = [historyEntry];
+      list.unshift(created);
+    }
+  };
+  applyToList(state.requests);
+  applyToList(state.myRequests);
+  if (historyEntry && Array.isArray(state.batchHistory)) {
+    if (!state.batchHistory.some(h => h.id === historyEntry.id)) {
+      state.batchHistory.unshift(historyEntry);
+    }
+  }
+}
+
+function upsertBatchInState(batchObj) {
+  if (!batchObj || !batchObj.id) return;
+  const idx = state.batches.findIndex(b => b.id === batchObj.id);
+  if (idx >= 0) state.batches[idx] = Object.assign({}, state.batches[idx], batchObj);
+  else state.batches.unshift(batchObj);
+  state.batches.sort((a, b) => String(b.paymentDate || b.createdAt || '').localeCompare(String(a.paymentDate || a.createdAt || '')));
+}
+
+function recomputeConfigBatchesFromState() {
+  if (!state.config) return;
+  const closedDates = [...new Set(state.batches.filter(b => b.status === 'Fechado' || b.status === 'Pago').map(b => String(b.paymentDate || '').slice(0, 10)).filter(Boolean))];
+  const openBatches = state.batches
+    .filter(b => b.status === 'Aberto')
+    .map(b => ({ id: b.id, name: b.name, paymentDate: b.paymentDate, weekRef: b.weekRef || '', obs: b.obs || '' }))
+    .sort((a, b) => String(a.paymentDate || '9999-99-99').localeCompare(String(b.paymentDate || '9999-99-99')));
+  state.config = Object.assign({}, state.config, {
+    closedBatchDates: closedDates,
+    openBatches,
+    currentOpenBatch: openBatches[0] || null
+  });
+}
+
+function upsertInternalUserInState(userObj) {
+  if (!userObj || !userObj.email) return;
+  const em = String(userObj.email).toLowerCase();
+  const idx = state.internalUsers.findIndex(u => String(u.email).toLowerCase() === em);
+  if (idx >= 0) state.internalUsers[idx] = Object.assign({}, state.internalUsers[idx], userObj);
+  else state.internalUsers.push(userObj);
+}
+
+function upsertRequesterInState(reqProfile) {
+  if (!reqProfile || !reqProfile.doc) return;
+  const d = onlyDigits(reqProfile.doc);
+  const idx = state.requesters.findIndex(r => onlyDigits(r.doc) === d);
+  if (idx >= 0) state.requesters[idx] = Object.assign({}, state.requesters[idx], reqProfile);
+  else state.requesters.push(reqProfile);
+}
 
 /* ════════════════════════════════════════════════════════════════════════════
    UTILITÁRIOS DE DATA (CALENDÁRIO SEMANAL SEG-DOM + Nº DA SEMANA + LOTE ATUAL)
@@ -1598,6 +1716,8 @@ function createInitialDemoDb() {
       payMethods: ['PIX', 'Boleto Bancário', 'PIX QR Code', 'Transferência / TED'],
       payForms: ['Quarta-feira (Padrão Semanal)', 'Sexta-feira (Lote de Exceção)', 'À Vista', 'Quinzenal', 'Mensal', 'Parcelado'],
       notifyEmailActive: true,
+      asyncEmailActive: true,
+      emailQueueTriggerReady: true,
       notifyEmails: 'financeiro@temmgestao.com, diretoria@temmgestao.com',
       whatsappSupport: '5511999999999',
       lockHourlyRate: true,
@@ -1929,11 +2049,11 @@ function demoApiHandler(action, p) {
       batchId: '', batchName: '', paymentForecast: p.dueDate || p.expectedPayDate || '',
       receiptUrl: '', coordStatus: 'Pendente', coordObs: '',
       createdByAdmin: action === 'adminSubmitRequest' ? state.session.name : '',
-      updatedAt: now, lessons: parsedLessons
+      updatedAt: now, lessons: parsedLessons, batchHistory: []
     };
     db.requests.unshift(newSol);
     saveDemoDb(db);
-    return { ok: true, id: reqId, hitClosedBatch };
+    return { ok: true, id: reqId, hitClosedBatch, request: newSol };
   }
 
   if (action === 'getTeamDashboard') {
@@ -1945,7 +2065,7 @@ function demoApiHandler(action, p) {
     const r = db.requests.find(x => x.id === p.requestId);
     if (!r) throw new Error('Solicitação não encontrada.');
     r.coordStatus = p.coordStatus; r.coordObs = p.coordObs || ''; r.updatedAt = now;
-    saveDemoDb(db); return { ok: true };
+    saveDemoDb(db); return { ok: true, request: r };
   }
 
   if (action === 'updateRequest') {
@@ -1957,7 +2077,7 @@ function demoApiHandler(action, p) {
     if (p.coordStatus !== undefined) r.coordStatus = p.coordStatus;
     if (p.coordObs !== undefined) r.coordObs = p.coordObs;
     if (p.noNfApproval !== undefined) r.noNfApproval = p.noNfApproval;
-    r.updatedAt = now; saveDemoDb(db); return { ok: true };
+    r.updatedAt = now; saveDemoDb(db); return { ok: true, request: r };
   }
 
   if (action === 'validatePixChange') {
@@ -1966,13 +2086,13 @@ function demoApiHandler(action, p) {
     r.pixValidated = 'Validado ✓'; r.updatedAt = now;
     const req = db.requesters.find(x => x.doc === r.doc);
     if (req) req.pixChangePending = false;
-    saveDemoDb(db); return { ok: true };
+    saveDemoDb(db); return { ok: true, request: r, doc: r.doc };
   }
 
   if (action === 'createBatch') {
     const id = 'LOT-' + Date.now().toString().slice(-6);
     const batch = { id, name: p.name, paymentDate: p.paymentDate, weekRef: p.weekRef || '', status: 'Aberto', folderId: 'demo_' + id, folderUrl: '#drive-demo-' + id, createdBy: state.session.name, createdAt: now, closedAt: '', obs: p.obs || '' };
-    db.batches.unshift(batch); saveDemoDb(db); return { ok: true, batch };
+    db.batches.unshift(batch); saveDemoDb(db); return { ok: true, batch, config: demoPublicConfig(db) };
   }
 
   if (action === 'updateBatch') {
@@ -1984,14 +2104,17 @@ function demoApiHandler(action, p) {
     if (p.weekRef !== undefined) b.weekRef = p.weekRef;
     if (p.obs !== undefined) b.obs = p.obs;
     if (p.status) { b.status = p.status; if (p.status === 'Fechado' || p.status === 'Pago') b.closedAt = now; }
+    const updatedRequests = [];
     db.requests.forEach(r => {
       if (r.batchId === b.id) {
-        if (p.name && b.name !== prevName) r.batchName = b.name;
-        if (p.propagateDate && p.paymentDate) r.paymentForecast = p.paymentDate;
-        if (p.propagateRequestStatus) { r.status = p.propagateRequestStatus; r.updatedAt = now; }
+        let changed = false;
+        if (p.name && b.name !== prevName) { r.batchName = b.name; changed = true; }
+        if (p.propagateDate && p.paymentDate) { r.paymentForecast = p.paymentDate; changed = true; }
+        if (p.propagateRequestStatus) { r.status = p.propagateRequestStatus; r.updatedAt = now; changed = true; }
+        if (changed) updatedRequests.push(r);
       }
     });
-    saveDemoDb(db); return { ok: true };
+    saveDemoDb(db); return { ok: true, batch: b, updatedRequests, config: demoPublicConfig(db) };
   }
 
   if (action === 'assignBatch') {
@@ -2007,10 +2130,38 @@ function demoApiHandler(action, p) {
       targetName = b.name; if (b.paymentDate) r.paymentForecast = b.paymentDate;
     }
     r.batchId = targetId; r.batchName = targetName; r.updatedAt = now;
+    let historyEntry = null;
     if (prevId !== targetId) {
-      db.batchHistory.unshift({ id: 'HST-' + Date.now(), date: now, requestId: r.id, requesterName: r.requesterName, prevBatchId: prevId, prevBatchName: prevName, newBatchId: targetId, newBatchName: targetName || 'Sem lote', justification: String(p.justification || '').trim() || 'Alocação inicial no lote', by: state.session.name, role: state.session.role });
+      historyEntry = { id: 'HST-' + Date.now(), date: now, requestId: r.id, requesterName: r.requesterName, prevBatchId: prevId, prevBatchName: prevName, newBatchId: targetId, newBatchName: targetName || 'Sem lote', justification: String(p.justification || '').trim() || 'Alocação inicial no lote', by: state.session.name, role: state.session.role };
+      db.batchHistory.unshift(historyEntry);
     }
-    saveDemoDb(db); return { ok: true };
+    saveDemoDb(db); return { ok: true, batchName: targetName, paymentForecast: r.paymentForecast, request: r, historyEntry };
+  }
+
+  if (action === 'assignBatchBulk') {
+    const ids = Array.isArray(p.requestIds) ? p.requestIds : [];
+    const targetId = p.targetBatchId || '';
+    const b = db.batches.find(x => x.id === targetId);
+    if (!b) throw new Error('Lote não encontrado.');
+    if (b.status === 'Fechado' && !p.forceClosed) throw new Error('Este lote está fechado.');
+    const updatedRequests = [];
+    const historyEntries = [];
+    ids.forEach((id, idx) => {
+      const r = db.requests.find(x => x.id === id);
+      if (!r) return;
+      const prevId = r.batchId || '', prevName = r.batchName || 'Sem lote';
+      r.batchId = targetId; r.batchName = b.name;
+      if (b.paymentDate) r.paymentForecast = b.paymentDate;
+      r.updatedAt = now;
+      updatedRequests.push(r);
+      if (prevId !== targetId) {
+        const h = { id: 'HST-' + (Date.now() + idx), date: now, requestId: r.id, requesterName: r.requesterName, prevBatchId: prevId, prevBatchName: prevName, newBatchId: targetId, newBatchName: b.name, justification: String(p.justification || '').trim() || 'Vinculação em lote', by: state.session.name, role: state.session.role };
+        db.batchHistory.unshift(h);
+        historyEntries.push(h);
+      }
+    });
+    saveDemoDb(db);
+    return { ok: true, count: updatedRequests.length, updatedRequests, historyEntries };
   }
 
   if (action === 'uploadReceipt') {
@@ -2018,7 +2169,7 @@ function demoApiHandler(action, p) {
     if (!r) throw new Error('Solicitação não encontrada.');
     r.receiptUrl = p.file.base64; r.receiptName = p.file.name;
     if (p.markPaid !== false) r.status = 'Pago';
-    r.updatedAt = now; saveDemoDb(db); return { ok: true };
+    r.updatedAt = now; saveDemoDb(db); return { ok: true, receiptUrl: r.receiptUrl, request: r };
   }
 
   if (action === 'saveInternalUser') {
@@ -2027,20 +2178,23 @@ function demoApiHandler(action, p) {
     const perms = p.role === 'admin_temm'
       ? { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true }
       : Object.assign({}, DEFAULT_PERMS, { canCoordView: true }, p.permissions || {});
+    let savedUser;
     if (ex) {
       ex.name = p.name; ex.role = p.role; ex.permissions = perms; ex.linkedDoc = onlyDigits(p.linkedDoc || '');
       if (p.pin && p.pin.length >= 4) ex.pin = p.pin;
       ex.notifyEmail = Boolean(p.notifyEmail); ex.active = p.active !== false;
+      savedUser = ex;
     } else {
       if (!p.pin || p.pin.length < 4) throw new Error('Defina um PIN de pelo menos 4 caracteres.');
-      db.internalUsers.push({ email, name: p.name, role: p.role, pin: p.pin, mustChangePin: false, linkedDoc: onlyDigits(p.linkedDoc || ''), permissions: perms, notifyEmail: Boolean(p.notifyEmail), active: true, createdAt: now });
+      savedUser = { email, name: p.name, role: p.role, pin: p.pin, mustChangePin: false, linkedDoc: onlyDigits(p.linkedDoc || ''), permissions: perms, notifyEmail: Boolean(p.notifyEmail), active: true, createdAt: now };
+      db.internalUsers.push(savedUser);
     }
-    saveDemoDb(db); return { ok: true };
+    saveDemoDb(db); return { ok: true, internalUser: savedUser };
   }
 
   if (action === 'deleteInternalUser') {
     db.internalUsers = db.internalUsers.filter(u => u.email.toLowerCase() !== String(p.email).toLowerCase());
-    saveDemoDb(db); return { ok: true };
+    saveDemoDb(db); return { ok: true, email: String(p.email || '').toLowerCase() };
   }
 
   if (action === 'adminUpdateRequester') {
@@ -2053,7 +2207,7 @@ function demoApiHandler(action, p) {
     if (p.active !== undefined) req.active = Boolean(p.active);
     if (p.permissions !== undefined) req.permissions = Object.assign({}, DEFAULT_PERMS, p.permissions);
     if (p.resetPin && String(p.resetPin).length >= 4) { req.pin = String(p.resetPin); req.mustChangePin = p.forceChangePin !== false; }
-    saveDemoDb(db); return { ok: true };
+    saveDemoDb(db); return { ok: true, requester: req };
   }
 
   if (action === 'adminResetRequesterPin') {
@@ -2069,6 +2223,10 @@ function demoApiHandler(action, p) {
     db.config = Object.assign({}, db.config, p.config || {});
     saveDemoDb(db);
     return { ok: true, config: demoPublicConfig(db) };
+  }
+
+  if (action === 'processEmailQueueNow') {
+    return { ok: true, sent: 0, failed: 0, pending: 0 };
   }
 
   throw new Error('Ação demo não implementada: ' + action);
@@ -3259,10 +3417,24 @@ async function handleSubmitRequest(ev) {
       });
 
       const dueDateSnapshot = f.dueDate;
-      initRequestForm(true);
-      state.myReqTab = 'pendentes';
-      state.activeTab = 'my_requests';
-      await refreshDashboard();
+      if (res.request) {
+        if (state.profile && f.pixKey && state.profile.pixKey && f.pixKey.trim() !== state.profile.pixKey.trim()) {
+          state.profile.previousPixKey = state.profile.pixKey;
+          state.profile.pixKey = f.pixKey.trim();
+          state.profile.pixChangePending = true;
+        }
+        if (Array.isArray(state.myRequests)) state.myRequests.unshift(res.request);
+        if (Array.isArray(state.requests) && state.requests.length) state.requests.unshift(res.request);
+        initRequestForm(true);
+        state.myReqTab = 'pendentes';
+        state.activeTab = 'my_requests';
+        renderApp();
+      } else {
+        initRequestForm(true);
+        state.myReqTab = 'pendentes';
+        state.activeTab = 'my_requests';
+        await refreshDashboard();
+      }
       if (res.hitClosedBatch) {
         toast(`Solicitação ${res.id} enviada! O lote de ${fmtDateBr(dueDateSnapshot)} já estava fechado — será tratada no próximo fluxo (quarta ou exceção sexta).`, 'warn', 6500);
       } else {
@@ -3869,94 +4041,170 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
       </div>` : ''}
     </div>
     <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Fechar</button></div>`);
+  state.openModalReqId = reqId;
+  state.openModalIsAdmin = isAdmin;
 }
 
-async function setRequestStage(reqId, newStatus, markNibo, triggerBtn) {
-  await withBtnLoading(triggerBtn || 'btn-tl-advance', 'Atualizando...', async () => {
-    try {
-      const payload = { requestId: reqId, status: newStatus };
-      if (markNibo === true) payload.launchedNibo = true;
-      await apiCall('updateRequest', payload);
-      const labelMap = { 'Enviado': 'Pendente', 'Em conferência': 'Conferido', 'Lançado': 'Lançado (Nibo)', 'Agendado': 'Agendado', 'Pago': 'Pago' };
-      await refreshDashboard();
-      openAdminRequestModal(reqId, true);
-      toast(`Solicitação avançada para: ${labelMap[newStatus] || newStatus}!`, 'ok');
-    } catch (e) {
-      openAdminRequestModal(reqId, true);
-      toast(e.message, 'err');
+function setRequestStage(reqId, newStatus, markNibo) {
+  const r = state.requests.find(x => x.id === reqId);
+  if (!r) return;
+  const prevSnapshot = Object.assign({}, r);
+  const payload = { requestId: reqId, status: newStatus };
+  const localPatch = { status: newStatus };
+  if (markNibo === true) { payload.launchedNibo = true; localPatch.launchedNibo = true; }
+
+  // Atualização otimista instantânea (< 0,2s)
+  mergeRequestInState(Object.assign({ id: reqId }, localPatch));
+  renderApp();
+  if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+
+  beginBgSync('Salvando etapa...');
+  apiCall('updateRequest', payload).then(res => {
+    if (res && res.request) {
+      mergeRequestInState(res.request);
+      renderApp();
+      if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
     }
-  });
+  }).catch(e => {
+    // Rollback automático em caso de erro
+    mergeRequestInState(prevSnapshot);
+    renderApp();
+    if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+    toast(`Erro ao salvar etapa (alteração revertida): ${e.message}`, 'err', 6000);
+  }).finally(endBgSync);
 }
 
-async function toggleNiboQuick(reqId, val, triggerBtn) {
-  await withBtnLoading(triggerBtn, 'Salvando...', async () => {
-    try {
-      await apiCall('updateRequest', { requestId: reqId, launchedNibo: Boolean(val) });
-      await refreshDashboard();
-      openAdminRequestModal(reqId, true);
-      toast(val ? 'Marcado como lançado no Nibo ✓' : 'Desmarcado lançamento no Nibo.', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
-  });
+function toggleNiboQuick(reqId, val) {
+  const r = state.requests.find(x => x.id === reqId);
+  if (!r) return;
+  const prevSnapshot = Object.assign({}, r);
+  const nextVal = Boolean(val);
+
+  mergeRequestInState({ id: reqId, launchedNibo: nextVal });
+  renderApp();
+  if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+
+  beginBgSync('Atualizando Nibo...');
+  apiCall('updateRequest', { requestId: reqId, launchedNibo: nextVal }).then(res => {
+    if (res && res.request) mergeRequestInState(res.request);
+  }).catch(e => {
+    mergeRequestInState(prevSnapshot);
+    renderApp();
+    if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+    toast(`Erro ao atualizar Nibo (revertido): ${e.message}`, 'err', 6000);
+  }).finally(endBgSync);
 }
 
-async function quickUpdateRequestField(reqId, patch, successMsg, triggerBtn, loadingLabel = 'Salvando...') {
-  await withBtnLoading(triggerBtn, loadingLabel, async () => {
-    try {
-      await apiCall('updateRequest', Object.assign({ requestId: reqId }, patch));
-      await refreshDashboard();
-      openAdminRequestModal(reqId, true);
-      toast(successMsg || 'Solicitação atualizada!', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
-  });
+function quickUpdateRequestField(reqId, patch, successMsg, triggerBtn, loadingLabel = 'Salvando...') {
+  const r = state.requests.find(x => x.id === reqId);
+  if (!r) return;
+  const prevSnapshot = Object.assign({}, r);
+
+  // Atualização otimista instantânea
+  mergeRequestInState(Object.assign({ id: reqId }, patch));
+  renderApp();
+  if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+
+  beginBgSync(loadingLabel || 'Sincronizando...');
+  apiCall('updateRequest', Object.assign({ requestId: reqId }, patch)).then(res => {
+    if (res && res.request) {
+      mergeRequestInState(res.request);
+      renderApp();
+      if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+    }
+  }).catch(e => {
+    mergeRequestInState(prevSnapshot);
+    renderApp();
+    if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+    toast(`Erro ao salvar alteração (revertido): ${e.message}`, 'err', 6000);
+  }).finally(endBgSync);
 }
 
-async function saveForecastQuick(reqId, triggerBtn) {
+function saveForecastQuick(reqId, triggerBtn) {
   const dt = (document.getElementById('m-forecast') || {}).value || '';
   if (!dt) { toast('Informe uma data válida.', 'warn'); return; }
-  await quickUpdateRequestField(reqId, { paymentForecast: dt }, `Previsão atualizada para ${fmtDateBr(dt)}!`, triggerBtn, 'Programando...');
+  quickUpdateRequestField(reqId, { paymentForecast: dt }, `Previsão atualizada para ${fmtDateBr(dt)}!`, triggerBtn, 'Salvando previsão...');
 }
 
-async function validatePixChangeAction(reqId, triggerBtn) {
-  await withBtnLoading(triggerBtn, 'Validando...', async () => {
-    try {
-      await apiCall('validatePixChange', { requestId: reqId });
-      await refreshDashboard();
-      openAdminRequestModal(reqId, true);
-      toast('Nova chave PIX validada!', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
-  });
+function validatePixChangeAction(reqId) {
+  const r = state.requests.find(x => x.id === reqId);
+  if (!r) return;
+  const prevSnapshot = Object.assign({}, r);
+  const reqProfile = state.requesters.find(x => onlyDigits(x.doc) === onlyDigits(r.doc));
+  const prevPending = reqProfile ? reqProfile.pixChangePending : undefined;
+
+  mergeRequestInState({ id: reqId, pixValidated: 'Validado ✓' });
+  if (reqProfile) reqProfile.pixChangePending = false;
+  renderApp();
+  if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+
+  beginBgSync('Validando PIX...');
+  apiCall('validatePixChange', { requestId: reqId }).then(res => {
+    if (res && res.request) mergeRequestInState(res.request);
+  }).catch(e => {
+    mergeRequestInState(prevSnapshot);
+    if (reqProfile && prevPending !== undefined) reqProfile.pixChangePending = prevPending;
+    renderApp();
+    if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+    toast(`Erro ao validar PIX (revertido): ${e.message}`, 'err', 6000);
+  }).finally(endBgSync);
 }
-async function saveCoordReview(reqId, triggerBtn) {
-  await withBtnLoading(triggerBtn, 'Salvando...', async () => {
-    try {
-      await apiCall('coordReview', { requestId: reqId, coordStatus: document.getElementById('m-coord-status').value, coordObs: document.getElementById('m-coord-obs').value });
-      await refreshDashboard();
-      closeModal();
-      toast('Conferência salva!', 'ok');
-    } catch (e) { toast(e.message, 'err'); }
-  });
+
+function saveCoordReview(reqId) {
+  const r = state.requests.find(x => x.id === reqId);
+  if (!r) return;
+  const prevSnapshot = Object.assign({}, r);
+  const coordStatus = document.getElementById('m-coord-status').value;
+  const coordObs = document.getElementById('m-coord-obs').value;
+
+  mergeRequestInState({ id: reqId, coordStatus, coordObs });
+  closeModal();
+  renderApp();
+
+  beginBgSync('Salvando conferência...');
+  apiCall('coordReview', { requestId: reqId, coordStatus, coordObs }).then(res => {
+    if (res && res.request) mergeRequestInState(res.request);
+  }).catch(e => {
+    mergeRequestInState(prevSnapshot);
+    renderApp();
+    toast(`Erro ao salvar conferência (revertido): ${e.message}`, 'err', 6000);
+  }).finally(endBgSync);
 }
+
 async function saveBatchAssignment(reqId, prevId, triggerBtn) {
   const targetBatchId = document.getElementById('m-batch-select').value;
   const justification = document.getElementById('m-batch-just').value.trim();
   if (prevId && prevId !== targetBatchId && !justification) { toast('Informe a justificativa obrigatória para trocar de lote.', 'warn'); return; }
   await withBtnLoading(triggerBtn, 'Salvando lote...', async () => {
     try {
-      await apiCall('assignBatch', { requestId: reqId, targetBatchId, justification });
-      await refreshDashboard();
-      openAdminRequestModal(reqId, true);
+      const res = await apiCall('assignBatch', { requestId: reqId, targetBatchId, justification });
+      if (res && res.request) {
+        mergeRequestInState(res.request, res.historyEntry || null);
+        renderApp();
+        if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+      } else {
+        await refreshDashboard();
+        openAdminRequestModal(reqId, true);
+      }
       toast('Lote atualizado e NF movida para a pasta do lote!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
+
 async function uploadReceiptForRequest(reqId, triggerBtn) {
   const file = (document.getElementById('m-receipt-file') || {}).files?.[0];
   if (!file) { toast('Selecione o arquivo do comprovante.', 'warn'); return; }
   await withBtnLoading(triggerBtn, 'Enviando...', async () => {
     try {
-      await apiCall('uploadReceipt', { requestId: reqId, markPaid: document.getElementById('m-receipt-paid').checked, file: { name: file.name, mimeType: file.type || 'application/pdf', base64: await readFileAsBase64(file) } });
-      await refreshDashboard();
-      openAdminRequestModal(reqId, true);
+      const res = await apiCall('uploadReceipt', { requestId: reqId, markPaid: document.getElementById('m-receipt-paid').checked, file: { name: file.name, mimeType: file.type || 'application/pdf', base64: await readFileAsBase64(file) } });
+      if (res && res.request) {
+        mergeRequestInState(res.request);
+        renderApp();
+        if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+      } else {
+        await refreshDashboard();
+        openAdminRequestModal(reqId, true);
+      }
       toast('Comprovante anexado e disponibilizado!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
@@ -4062,8 +4310,14 @@ async function handleAdminCreateRequest(ev) {
         description: document.getElementById('ar-desc').value, observations: 'Criado pelo Admin Financeiro',
         lessons, noNfException: noNf, noNfReason: noNf ? 'Lançado pelo financeiro sem anexo de NF' : '', nfFile
       });
-      await refreshDashboard();
-      closeModal();
+      if (res && res.request) {
+        state.requests.unshift(res.request);
+        closeModal();
+        renderApp();
+      } else {
+        await refreshDashboard();
+        closeModal();
+      }
       toast(`Solicitação ${res.id} criada para ${r.name}!`, 'ok');
     } catch (e) {
       toast(e.message, 'err');
@@ -4249,7 +4503,7 @@ async function handleEditBatch(ev, batchId) {
   await withBtnLoading('btn-eb-save', 'Salvando...', async () => {
     try {
       const propEl = document.getElementById('eb-prop-date');
-      await apiCall('updateBatch', {
+      const res = await apiCall('updateBatch', {
         batchId,
         name: document.getElementById('eb-name').value.trim(),
         paymentDate: document.getElementById('eb-date').value,
@@ -4257,8 +4511,16 @@ async function handleEditBatch(ev, batchId) {
         obs: document.getElementById('eb-obs').value,
         propagateDate: propEl ? propEl.checked : false
       });
-      await refreshDashboard();
-      closeModal();
+      if (res && res.batch) {
+        upsertBatchInState(res.batch);
+        if (Array.isArray(res.updatedRequests)) res.updatedRequests.forEach(r => mergeRequestInState(r));
+        if (res.config) state.config = res.config; else recomputeConfigBatchesFromState();
+        closeModal();
+        renderApp();
+      } else {
+        await refreshDashboard();
+        closeModal();
+      }
       toast('Lote atualizado e pasta renomeada no Google Drive!', 'ok');
     } catch (e) {
       toast(e.message, 'err');
@@ -4295,9 +4557,16 @@ async function handleCreateBatch(ev) {
   ev.preventDefault();
   await withBtnLoading('btn-nb-create', 'Criando lote...', async () => {
     try {
-      await apiCall('createBatch', { name: document.getElementById('nb-name').value, paymentDate: document.getElementById('nb-date').value, weekRef: document.getElementById('nb-week').value, obs: document.getElementById('nb-obs').value });
-      await refreshDashboard();
-      closeModal();
+      const res = await apiCall('createBatch', { name: document.getElementById('nb-name').value, paymentDate: document.getElementById('nb-date').value, weekRef: document.getElementById('nb-week').value, obs: document.getElementById('nb-obs').value });
+      if (res && res.batch) {
+        upsertBatchInState(res.batch);
+        if (res.config) state.config = res.config; else recomputeConfigBatchesFromState();
+        closeModal();
+        renderApp();
+      } else {
+        await refreshDashboard();
+        closeModal();
+      }
       toast('Lote criado dentro de Lotes/ no Drive!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
@@ -4321,21 +4590,68 @@ async function confirmBulkAssignBatch(batchId, triggerBtn) {
   if (!ids.length) { toast('Selecione ao menos uma.', 'warn'); return; }
   await withBtnLoading(triggerBtn, 'Vinculando...', async () => {
     try {
-      for (const id of ids) await apiCall('assignBatch', { requestId: id, targetBatchId: batchId, justification: 'Vinculação em lote' });
-      await refreshDashboard();
-      closeModal();
-      toast(`${ids.length} vinculada(s)!`, 'ok');
+      let res;
+      try {
+        // 1 única chamada em lote ao Apps Script (ao invés de N chamadas)
+        res = await apiCall('assignBatchBulk', { requestIds: ids, targetBatchId: batchId, justification: 'Vinculação em lote' });
+      } catch (bulkErr) {
+        if (String(bulkErr.message || '').includes('não reconhecida')) {
+          for (const id of ids) await apiCall('assignBatch', { requestId: id, targetBatchId: batchId, justification: 'Vinculação em lote' });
+          await refreshDashboard();
+          closeModal();
+          toast(`${ids.length} vinculada(s)!`, 'ok');
+          return;
+        }
+        throw bulkErr;
+      }
+      if (res && Array.isArray(res.updatedRequests)) {
+        const histByReq = {};
+        (res.historyEntries || []).forEach(h => { histByReq[h.requestId] = h; });
+        res.updatedRequests.forEach(r => mergeRequestInState(r, histByReq[r.id] || null));
+        closeModal();
+        renderApp();
+      } else {
+        await refreshDashboard();
+        closeModal();
+      }
+      toast(`${ids.length} solicitação(ões) vinculada(s) ao lote!`, 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
-async function changeBatchStatus(batchId, status, prop, triggerBtn) {
-  await withBtnLoading(triggerBtn, 'Atualizando...', async () => {
-    try {
-      await apiCall('updateBatch', { batchId, status, propagateRequestStatus: prop });
-      await refreshDashboard();
-      toast(`Lote atualizado para "${status}"!`, 'ok');
-    } catch (e) { toast(e.message, 'err'); }
-  });
+function changeBatchStatus(batchId, status, prop) {
+  const b = state.batches.find(x => x.id === batchId);
+  if (!b) return;
+  const prevBatchSnapshot = Object.assign({}, b);
+  const prevConfigSnapshot = state.config ? Object.assign({}, state.config) : null;
+  const linkedSnapshots = [];
+
+  // Atualização otimista instantânea (< 0,2s)
+  b.status = status;
+  if (prop) {
+    state.requests.forEach(r => {
+      if (r.batchId === batchId) {
+        linkedSnapshots.push(Object.assign({}, r));
+        r.status = prop;
+      }
+    });
+  }
+  recomputeConfigBatchesFromState();
+  renderApp();
+
+  beginBgSync(`Atualizando lote (${status})...`);
+  apiCall('updateBatch', { batchId, status, propagateRequestStatus: prop }).then(res => {
+    if (res && res.batch) upsertBatchInState(res.batch);
+    if (res && Array.isArray(res.updatedRequests)) res.updatedRequests.forEach(r => mergeRequestInState(r));
+    if (res && res.config) state.config = res.config;
+    renderApp();
+  }).catch(e => {
+    // Rollback automático se falhar no servidor
+    upsertBatchInState(prevBatchSnapshot);
+    linkedSnapshots.forEach(snap => mergeRequestInState(snap));
+    if (prevConfigSnapshot) state.config = prevConfigSnapshot;
+    renderApp();
+    toast(`Erro ao atualizar lote (alteração revertida): ${e.message}`, 'err', 6000);
+  }).finally(endBgSync);
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -4466,14 +4782,20 @@ async function handleSaveInternalUser(ev) {
   const role = document.getElementById('iu-role').value;
   await withBtnLoading('btn-iu-save', 'Salvando...', async () => {
     try {
-      await apiCall('saveInternalUser', {
+      const res = await apiCall('saveInternalUser', {
         name: document.getElementById('iu-name').value, email: document.getElementById('iu-email').value,
         role, pin: document.getElementById('iu-pin').value, linkedDoc: document.getElementById('iu-doc').value,
         permissions: role === 'admin_temm' ? { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true } : readPermCheckboxes('iu', true),
         notifyEmail: document.getElementById('iu-notify').checked, active: document.getElementById('iu-active').checked
       });
-      await refreshDashboard();
-      closeModal();
+      if (res && res.internalUser) {
+        upsertInternalUserInState(res.internalUser);
+        closeModal();
+        renderApp();
+      } else {
+        await refreshDashboard();
+        closeModal();
+      }
       toast('Usuário salvo!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
@@ -4492,7 +4814,8 @@ async function deleteInternalUser(email, triggerBtn) {
   await withBtnLoading(triggerBtn, 'Excluindo...', async () => {
     try {
       await apiCall('deleteInternalUser', { email });
-      await refreshDashboard();
+      state.internalUsers = state.internalUsers.filter(u => String(u.email).toLowerCase() !== String(email).toLowerCase());
+      renderApp();
       toast('Usuário removido.', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
@@ -4538,14 +4861,20 @@ async function handleAdminSaveRequester(ev, doc) {
   const canCoord = document.getElementById('er-can-coord').checked;
   await withBtnLoading('btn-er-save', 'Salvando...', async () => {
     try {
-      await apiCall('adminUpdateRequester', {
+      const res = await apiCall('adminUpdateRequester', {
         doc, name: document.getElementById('er-name').value, tipo: document.getElementById('er-tipo').value,
         hourlyRate: Number(document.getElementById('er-rate').value),
         rateLocked: document.getElementById('er-lock').checked, active: document.getElementById('er-active').checked,
         permissions: readPermCheckboxes('er', canCoord)
       });
-      await refreshDashboard();
-      closeModal();
+      if (res && res.requester) {
+        upsertRequesterInState(res.requester);
+        closeModal();
+        renderApp();
+      } else {
+        await refreshDashboard();
+        closeModal();
+      }
       toast('Usuário e permissões salvos!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
@@ -4595,6 +4924,8 @@ async function triggerRandomPinReset(doc, triggerBtn) {
    ════════════════════════════════════════════════════════════════════════════ */
 function renderTeamConfigTab() {
   const cfg = state.config || loadDemoDb().config;
+  const asyncOn = cfg.asyncEmailActive !== false;
+  const triggerOk = Boolean(cfg.emailQueueTriggerReady);
   return `
     <div class="card">
       <div class="card-eyebrow">Categorias da Solicitação (Obrigatório · Multi-seleção)</div>
@@ -4639,6 +4970,22 @@ function renderTeamConfigTab() {
           <input type="checkbox" id="cfg-email-on" ${cfg.notifyEmailActive ? 'checked' : ''}> Enviar resumo automático por e-mail para o financeiro a cada solicitação
         </label>
 
+        <div style="background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <label style="display:inline-flex;align-items:flex-start;gap:9px;font-size:0.84rem;font-weight:700;cursor:pointer;color:var(--navy);flex:1;min-width:240px">
+            <input type="checkbox" id="cfg-async-email" ${asyncOn ? 'checked' : ''} style="margin-top:3px">
+            <span>
+              Envio assíncrono de e-mails em fila (mais rápido — não trava os cliques)
+              <span style="display:block;font-size:0.75rem;font-weight:500;color:var(--muted);margin-top:2px">
+                Os e-mails entram na aba <code>Fila_Emails</code> e são disparados automaticamente a cada 1 minuto.
+                ${triggerOk
+                  ? '<strong style="color:var(--green-text)">Gatilho automático 1 min ativo ✓</strong>'
+                  : '<strong style="color:#b45309">Execute <code>setupPlanilhaInicial()</code> no Apps Script para ativar o gatilho de 1 min (enquanto isso envia na hora).</strong>'}
+              </span>
+            </span>
+          </label>
+          <button class="vc-btn vc-btn-xs" type="button" onclick="processEmailQueueNowAction(this)">✉ Processar fila agora</button>
+        </div>
+
         <div class="g2">
           <div class="field-wrap"><label>E-mails que recebem resumo (separados por vírgula)</label><input class="f-inp" id="cfg-emails" type="text" value="${esc(cfg.notifyEmails || '')}"></div>
           <div class="field-wrap"><label>ID da Pasta Raiz no Google Drive</label><input class="f-inp mono" id="cfg-drive-id" type="text" value="${esc(cfg.rootDriveFolderId || '')}"></div>
@@ -4652,6 +4999,15 @@ function renderTeamConfigTab() {
     </div>`;
 }
 
+async function processEmailQueueNowAction(triggerBtn) {
+  await withBtnLoading(triggerBtn, 'Enviando fila...', async () => {
+    try {
+      const res = await apiCall('processEmailQueueNow');
+      toast(`Fila processada: ${res.sent || 0} enviado(s), ${res.pending || 0} pendente(s)${res.failed ? `, ${res.failed} com erro` : ''}.`, res.failed ? 'warn' : 'ok');
+    } catch (e) { toast(e.message, 'err'); }
+  });
+}
+
 async function addConfigItem(listKey, inputId, triggerBtn) {
   const val = (document.getElementById(inputId).value || '').trim(); if (!val) return;
   const list = (state.config[listKey] || []).slice(); if (!list.includes(val)) list.push(val);
@@ -4659,9 +5015,20 @@ async function addConfigItem(listKey, inputId, triggerBtn) {
     try { const res = await apiCall('saveConfig', { config: { [listKey]: list } }); state.config = res.config; renderApp(); toast('Atualizado!', 'ok'); } catch (e) { toast(e.message, 'err'); }
   });
 }
-async function removeConfigItem(listKey, idx) {
-  const list = (state.config[listKey] || []).slice(); list.splice(idx, 1);
-  try { const res = await apiCall('saveConfig', { config: { [listKey]: list } }); state.config = res.config; renderApp(); toast('Removido.', 'ok'); } catch (e) { toast(e.message, 'err'); }
+function removeConfigItem(listKey, idx) {
+  const prevList = (state.config[listKey] || []).slice();
+  const list = prevList.slice();
+  list.splice(idx, 1);
+  state.config = Object.assign({}, state.config, { [listKey]: list });
+  renderApp();
+  beginBgSync('Salvando configuração...');
+  apiCall('saveConfig', { config: { [listKey]: list } }).then(res => {
+    if (res && res.config) state.config = res.config;
+  }).catch(e => {
+    state.config = Object.assign({}, state.config, { [listKey]: prevList });
+    renderApp();
+    toast(`Erro ao remover item (revertido): ${e.message}`, 'err');
+  }).finally(endBgSync);
 }
 async function handleSaveGeneralConfig(ev) {
   ev.preventDefault();
@@ -4671,12 +5038,13 @@ async function handleSaveGeneralConfig(ev) {
         config: {
           whatsappSupport: onlyDigits(document.getElementById('cfg-whatsapp').value),
           notifyEmailActive: document.getElementById('cfg-email-on').checked,
+          asyncEmailActive: document.getElementById('cfg-async-email').checked,
           notifyEmails: document.getElementById('cfg-emails').value,
           rootDriveFolderId: document.getElementById('cfg-drive-id').value.trim(),
           lockHourlyRate: document.getElementById('cfg-lock-rate').value === 'true'
         }
       });
-      state.config = res.config; toast('Configurações salvas!', 'ok');
+      state.config = res.config; renderApp(); toast('Configurações salvas!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -4746,12 +5114,18 @@ async function saveApiUrl(url, triggerBtn) {
 }
 
 function openModal(html, small = false) {
+  state.openModalReqId = null;
+  state.openModalIsAdmin = false;
   const bd = document.getElementById('modal-backdrop'), box = document.getElementById('modal-box');
   box.className = 'portal-modal' + (small ? ' sm' : '');
   box.innerHTML = html;
   bd.classList.add('show');
 }
-function closeModal() { document.getElementById('modal-backdrop').classList.remove('show'); }
+function closeModal() {
+  state.openModalReqId = null;
+  state.openModalIsAdmin = false;
+  document.getElementById('modal-backdrop').classList.remove('show');
+}
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     const dbd = document.getElementById('dialog-backdrop');

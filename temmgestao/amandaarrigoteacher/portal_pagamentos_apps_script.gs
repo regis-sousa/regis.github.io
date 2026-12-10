@@ -25,6 +25,7 @@ const INITIAL_ADMIN_NAME  = 'Regis Sousa — Temm Gestão';
 const INITIAL_ADMIN_PIN   = '1234'; // Troque pelo painel após o 1º login
 const ROOT_FOLDER_NAME    = 'Temm Gestao - Portal de Pagamentos';
 const TOKEN_TTL_SECONDS   = 21600; // 6 horas
+const CACHE_TTL_SECONDS   = 300;   // 5 minutos em CacheService (RAM do Apps Script)
 
 const SH = {
   SOLICITACOES: 'Solicitacoes',
@@ -33,8 +34,28 @@ const SH = {
   HIST_LOTES:   'Historico_Lotes',
   SOLICITANTES: 'Solicitantes',
   USUARIOS:     'Usuarios_Internos',
-  CONFIG:       'Configuracoes'
+  CONFIG:       'Configuracoes',
+  FILA_EMAILS:  'Fila_Emails'
 };
+
+const TEXT_COLS_ = {
+  'CNPJ ou CPF': true,
+  'CPF CNPJ Vinculado': true,
+  'Chave PIX': true,
+  'Chave PIX Anterior': true,
+  'Telefone DDD': true,
+  'Contato para eventuais dúvidas': true,
+  'Data do Serviço ou Pedido': true,
+  'Data de Vencimento / Pagar até': true,
+  'Previsão Pagamento': true,
+  'Quarta Original Prevista': true,
+  'Data Pagamento': true,
+  'Data Aula': true
+};
+
+// Cache em RAM durante a mesma execução HTTP (evita ler a mesma aba 2x)
+let EXEC_CACHE_ = {};
+function resetExecCache_() { EXEC_CACHE_ = {}; }
 
 const VALID_STATUS = ['Enviado', 'Em conferência', 'Lançado', 'Agendado', 'Pago'];
 
@@ -62,6 +83,7 @@ const DEFAULT_CONFIG = {
   pasta_comprovantes_id: '',
   pasta_boletos_id: '',
   notificar_email_ativo: 'true',
+  envio_email_assincrono: 'true',
   emails_notificacao: INITIAL_ADMIN_EMAIL,
   whatsapp_suporte: '5511999999999',
   trava_valor_hora_teacher: 'true',
@@ -91,9 +113,10 @@ const DEFAULT_CONFIG = {
 };
 
 /* ════════════════════════════════════════════════════════════════════════════
-   1. SETUP INICIAL / MIGRAÇÃO SEGURA DE COLUNAS E PASTAS DO DRIVE
+   1. SETUP INICIAL / MIGRAÇÃO SEGURA DE COLUNAS, PASTAS E GATILHO DE E-MAILS
    ════════════════════════════════════════════════════════════════════════════ */
 function setupPlanilhaInicial() {
+  resetExecCache_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
   ensureSheet_(ss, SH.SOLICITACOES, [
@@ -232,7 +255,20 @@ function setupPlanilhaInicial() {
 
   ensureSheet_(ss, SH.CONFIG, ['Chave', 'Valor']);
 
+  ensureSheet_(ss, SH.FILA_EMAILS, [
+    'Email ID',
+    'Criado Em',
+    'Para',
+    'Assunto',
+    'HTML',
+    'Status',
+    'Tentativas',
+    'Erro',
+    'Enviado Em'
+  ]);
+
   // Estrutura de pastas no Google Drive (cada lote dentro de Lotes/)
+  invalidateAllCaches_();
   const cfg = getConfigMap_();
   let rootFolder;
   if (cfg.pasta_raiz_drive_id) {
@@ -240,7 +276,6 @@ function setupPlanilhaInicial() {
   }
   if (!rootFolder) {
     rootFolder = DriveApp.createFolder(ROOT_FOLDER_NAME);
-    setConfigValue_('pasta_raiz_drive_id', rootFolder.getId());
   }
 
   const subLotes   = getOrCreateSubfolder_(rootFolder, cfg.pasta_lotes_id, 'Lotes');
@@ -248,18 +283,20 @@ function setupPlanilhaInicial() {
   const subComp    = getOrCreateSubfolder_(rootFolder, cfg.pasta_comprovantes_id, '01_Comprovantes_Pagamento');
   const subBol     = getOrCreateSubfolder_(rootFolder, cfg.pasta_boletos_id, '02_Boletos_e_QR_Codes');
 
-  setConfigValue_('pasta_lotes_id', subLotes.getId());
-  setConfigValue_('pasta_sem_lote_id', subSemLote.getId());
-  setConfigValue_('pasta_comprovantes_id', subComp.getId());
-  setConfigValue_('pasta_boletos_id', subBol.getId());
+  const cfgPatch = {
+    pasta_raiz_drive_id: rootFolder.getId(),
+    pasta_lotes_id: subLotes.getId(),
+    pasta_sem_lote_id: subSemLote.getId(),
+    pasta_comprovantes_id: subComp.getId(),
+    pasta_boletos_id: subBol.getId()
+  };
 
   Object.keys(DEFAULT_CONFIG).forEach(function (k) {
     if (cfg[k] === undefined || cfg[k] === '') {
-      if (k !== 'pasta_raiz_drive_id' && k !== 'pasta_lotes_id' && k !== 'pasta_sem_lote_id' && k !== 'pasta_comprovantes_id' && k !== 'pasta_boletos_id') {
-        setConfigValue_(k, DEFAULT_CONFIG[k]);
-      }
+      if (!cfgPatch[k]) cfgPatch[k] = DEFAULT_CONFIG[k];
     }
   });
+  setConfigValuesBatch_(cfgPatch);
 
   const props = PropertiesService.getScriptProperties();
   if (!props.getProperty('PIN_SALT')) {
@@ -284,9 +321,38 @@ function setupPlanilhaInicial() {
       'Ativo': true,
       'Criado Em': nowIso_()
     });
+    invalidateCache_(SH.USUARIOS);
   }
 
+  // Instala gatilho automático de 1 minuto para envio assíncrono de e-mails sem travar os cliques
+  ensureEmailQueueTrigger_();
+
+  invalidateAllCaches_();
   Logger.log('Setup concluído! Pasta raiz: ' + rootFolder.getUrl() + ' | Lotes: ' + subLotes.getUrl());
+}
+
+/**
+ * Instala (sem duplicar) o gatilho de tempo de 1 minuto para processar a fila de e-mails.
+ */
+function ensureEmailQueueTrigger_() {
+  const props = PropertiesService.getScriptProperties();
+  try {
+    const triggers = ScriptApp.getProjectTriggers();
+    let exists = false;
+    triggers.forEach(function (t) {
+      if (t.getHandlerFunction() === 'processarFilaEmails') {
+        if (!exists) exists = true;
+        else ScriptApp.deleteTrigger(t);
+      }
+    });
+    if (!exists) {
+      ScriptApp.newTrigger('processarFilaEmails').timeBased().everyMinutes(1).create();
+    }
+    props.setProperty('EMAIL_QUEUE_TRIGGER_READY', 'true');
+  } catch (e) {
+    props.setProperty('EMAIL_QUEUE_TRIGGER_READY', 'false');
+    Logger.log('Aviso gatilho de fila de e-mails (usará envio imediato): ' + e);
+  }
 }
 
 /**
@@ -297,8 +363,8 @@ function ensureSheet_(ss, name, headers) {
   let sh = ss.getSheetByName(name);
   if (!sh) sh = ss.insertSheet(name);
   if (sh.getLastRow() === 0) {
-    sh.appendRow(headers);
     sh.getRange(1, 1, 1, headers.length)
+      .setValues([headers])
       .setFontWeight('bold')
       .setBackground('#071a34')
       .setFontColor('#ffffff');
@@ -306,41 +372,30 @@ function ensureSheet_(ss, name, headers) {
     return sh;
   }
   const existing = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-  headers.forEach(function (h) {
-    if (existing.indexOf(h) === -1) {
-      const col = sh.getLastColumn() + 1;
-      sh.getRange(1, col).setValue(h).setFontWeight('bold').setBackground('#071a34').setFontColor('#ffffff');
-      existing.push(h);
-    }
-  });
+  const toAdd = headers.filter(function (h) { return existing.indexOf(h) === -1; });
+  if (toAdd.length) {
+    const startCol = sh.getLastColumn() + 1;
+    sh.getRange(1, startCol, 1, toAdd.length)
+      .setValues([toAdd])
+      .setFontWeight('bold')
+      .setBackground('#071a34')
+      .setFontColor('#ffffff');
+  }
   return sh;
 }
 
 function appendObjRow_(sh, obj) {
   const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-  const textCols = {
-    'CNPJ ou CPF': true,
-    'CPF CNPJ Vinculado': true,
-    'Chave PIX': true,
-    'Chave PIX Anterior': true,
-    'Telefone DDD': true,
-    'Contato para eventuais dúvidas': true,
-    'Data do Serviço ou Pedido': true,
-    'Data de Vencimento / Pagar até': true,
-    'Previsão Pagamento': true,
-    'Quarta Original Prevista': true,
-    'Data Pagamento': true,
-    'Data Aula': true
-  };
   const nextRow = sh.getLastRow() + 1;
   const row = headers.map(function (h) {
     const v = obj[h] !== undefined ? obj[h] : '';
-    return textCols[h] ? String(v) : v;
+    return TEXT_COLS_[h] ? String(v === null ? '' : v) : v;
   });
-  headers.forEach(function (h, idx) {
-    if (textCols[h]) sh.getRange(nextRow, idx + 1).setNumberFormat('@');
-  });
-  sh.getRange(nextRow, 1, 1, headers.length).setValues([row]);
+  const formats = headers.map(function (h) { return TEXT_COLS_[h] ? '@' : 'General'; });
+  const range = sh.getRange(nextRow, 1, 1, headers.length);
+  range.setNumberFormats([formats]);
+  range.setValues([row]);
+  return { rowIndex: nextRow, headers: headers, data: obj };
 }
 
 function getOrCreateSubfolder_(parent, existingId, name) {
@@ -356,6 +411,7 @@ function getOrCreateSubfolder_(parent, existingId, name) {
    2. ENTRYPOINTS HTTP (doGet / doPost)
    ════════════════════════════════════════════════════════════════════════════ */
 function doGet(e) {
+  resetExecCache_();
   try {
     const action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : 'ping';
     if (action === 'ping') {
@@ -372,6 +428,7 @@ function doGet(e) {
 }
 
 function doPost(e) {
+  resetExecCache_();
   const lock = LockService.getScriptLock();
   let acquired = false;
   try {
@@ -382,9 +439,9 @@ function doPost(e) {
     const isMutation = [
       'registerRequester', 'updateRequesterProfile', 'changeOwnPin',
       'submitRequest', 'adminSubmitRequest', 'updateRequest', 'validatePixChange',
-      'createBatch', 'updateBatch', 'assignBatch', 'uploadReceipt',
+      'createBatch', 'updateBatch', 'assignBatch', 'assignBatchBulk', 'uploadReceipt',
       'saveInternalUser', 'deleteInternalUser', 'adminUpdateRequester',
-      'adminResetRequesterPin', 'saveConfig', 'coordReview'
+      'adminResetRequesterPin', 'saveConfig', 'coordReview', 'processEmailQueueNow'
     ].indexOf(action) !== -1;
 
     if (isMutation) {
@@ -417,12 +474,14 @@ function doPost(e) {
       case 'createBatch':            return jsonOut_(handleCreateBatch_(body));
       case 'updateBatch':            return jsonOut_(handleUpdateBatch_(body));
       case 'assignBatch':            return jsonOut_(handleAssignBatch_(body));
+      case 'assignBatchBulk':        return jsonOut_(handleAssignBatchBulk_(body));
       case 'uploadReceipt':          return jsonOut_(handleUploadReceipt_(body));
       case 'saveInternalUser':       return jsonOut_(handleSaveInternalUser_(body));
       case 'deleteInternalUser':     return jsonOut_(handleDeleteInternalUser_(body));
       case 'adminUpdateRequester':   return jsonOut_(handleAdminUpdateRequester_(body));
       case 'adminResetRequesterPin': return jsonOut_(handleAdminResetRequesterPin_(body));
       case 'saveConfig':             return jsonOut_(handleSaveConfig_(body));
+      case 'processEmailQueueNow':   return jsonOut_(handleProcessEmailQueueNow_(body));
 
       default:
         return jsonOut_({ ok: false, error: 'Ação desconhecida: ' + action });
@@ -643,7 +702,7 @@ function handleRegisterRequester_(body) {
   };
 
   appendObjRow_(sh, rowData);
-  SpreadsheetApp.flush();
+  invalidateCache_(SH.SOLICITANTES);
 
   const profile = formatRequesterProfile_(rowData);
   const sessObj = { role: 'requester', doc: doc, name: name, tipo: tipo, mustChangePin: false, permissions: profile.permissions };
@@ -707,16 +766,22 @@ function handleChangeOwnPin_(body) {
     const row = findRequesterRow_(sess.doc);
     if (!row) throw new Error('Cadastro não encontrado.');
     const sh = ss.getSheetByName(SH.SOLICITANTES);
-    setCellByName_(sh, row.headers, row.rowIndex, 'PIN Hash', hashPin_(newPin));
-    setCellByName_(sh, row.headers, row.rowIndex, 'Trocar PIN?', false);
-    setCellByName_(sh, row.headers, row.rowIndex, 'Atualizado Em', nowIso_());
+    updateRowBatch_(sh, row, {
+      'PIN Hash': hashPin_(newPin),
+      'Trocar PIN?': false,
+      'Atualizado Em': nowIso_()
+    });
+    invalidateCache_(SH.SOLICITANTES);
   } else {
     const rows = readTable_(SH.USUARIOS);
     const found = rows.find(function (r) { return String(r.data['Email'] || '').trim().toLowerCase() === sess.email; });
     if (!found) throw new Error('Usuário não encontrado.');
     const sh = ss.getSheetByName(SH.USUARIOS);
-    setCellByName_(sh, found.headers, found.rowIndex, 'PIN Hash', hashPin_(newPin));
-    setCellByName_(sh, found.headers, found.rowIndex, 'Trocar PIN?', false);
+    updateRowBatch_(sh, found, {
+      'PIN Hash': hashPin_(newPin),
+      'Trocar PIN?': false
+    });
+    invalidateCache_(SH.USUARIOS);
   }
 
   sess.mustChangePin = false;
@@ -756,8 +821,6 @@ function handleUpdateRequesterProfile_(body) {
 
   const cfg = getConfigMap_();
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITANTES);
-  const headers = row.headers;
-  const rIdx = row.rowIndex;
 
   const name = String(body.name || row.data['Razão Social ou Nome Completo']).trim();
   const email = String(body.email || row.data['Email']).trim().toLowerCase();
@@ -778,35 +841,36 @@ function handleUpdateRequesterProfile_(body) {
   }
 
   const now = nowIso_();
-  // Detecta troca de Chave PIX e marca alerta pendente para o financeiro!
   const pixChanged = Boolean(oldPix && newPix && oldPix !== newPix);
+  const patch = {
+    'Razão Social ou Nome Completo': name,
+    'Email': email,
+    'Telefone DDD': phone,
+    'Chave PIX': newPix,
+    'Tipo Conta PIX': pixAccountType,
+    'Justificativa PIX PF': pixPfReason,
+    'Meio Pagamento Padrão': defaultPayMethod,
+    'Forma Pagamento Padrão': defaultPayForm,
+    'Valor Hora': hourlyRate,
+    'Atualizado Em': now
+  };
   if (pixChanged) {
-    setCellByName_(sh, headers, rIdx, 'Chave PIX Anterior', oldPix);
-    setCellByName_(sh, headers, rIdx, 'PIX Alterado Em', now);
-    setCellByName_(sh, headers, rIdx, 'PIX Alterado Pendente?', true);
+    patch['Chave PIX Anterior'] = oldPix;
+    patch['PIX Alterado Em'] = now;
+    patch['PIX Alterado Pendente?'] = true;
   }
-
-  setCellByName_(sh, headers, rIdx, 'Razão Social ou Nome Completo', name);
-  setCellByName_(sh, headers, rIdx, 'Email', email);
-  setCellByName_(sh, headers, rIdx, 'Telefone DDD', phone);
-  setCellByName_(sh, headers, rIdx, 'Chave PIX', newPix);
-  setCellByName_(sh, headers, rIdx, 'Tipo Conta PIX', pixAccountType);
-  setCellByName_(sh, headers, rIdx, 'Justificativa PIX PF', pixPfReason);
-  setCellByName_(sh, headers, rIdx, 'Meio Pagamento Padrão', defaultPayMethod);
-  setCellByName_(sh, headers, rIdx, 'Forma Pagamento Padrão', defaultPayForm);
-  setCellByName_(sh, headers, rIdx, 'Valor Hora', hourlyRate);
   if (body.emailPrefs) {
-    setCellByName_(sh, headers, rIdx, 'Prefs Email JSON', JSON.stringify(Object.assign({}, DEFAULT_EMAIL_PREFS, body.emailPrefs)));
+    patch['Prefs Email JSON'] = JSON.stringify(Object.assign({}, DEFAULT_EMAIL_PREFS, body.emailPrefs));
   }
   if (body.newPin && String(body.newPin).trim().length >= 4) {
-    setCellByName_(sh, headers, rIdx, 'PIN Hash', hashPin_(body.newPin));
-    setCellByName_(sh, headers, rIdx, 'Trocar PIN?', false);
+    patch['PIN Hash'] = hashPin_(body.newPin);
+    patch['Trocar PIN?'] = false;
   }
-  setCellByName_(sh, headers, rIdx, 'Atualizado Em', now);
-  SpreadsheetApp.flush();
 
-  const updated = findRequesterRow_(sess.doc);
-  return { ok: true, pixChanged: pixChanged, profile: formatRequesterProfile_(updated ? updated.data : row.data) };
+  updateRowBatch_(sh, row, patch);
+  invalidateCache_(SH.SOLICITANTES);
+
+  return { ok: true, pixChanged: pixChanged, profile: formatRequesterProfile_(row.data) };
 }
 
 function handleSubmitRequest_(body) {
@@ -853,12 +917,14 @@ function createRequestInternal_(doc, body, createdByAdminName) {
     pixChanged = true;
     prevPixKey = profile.pixKey;
     pixChangedAt = now;
-    // Atualiza também no cadastro do solicitante mantendo rastro
     const shSolCad = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITANTES);
-    setCellByName_(shSolCad, reqProfileRow.headers, reqProfileRow.rowIndex, 'Chave PIX Anterior', prevPixKey);
-    setCellByName_(shSolCad, reqProfileRow.headers, reqProfileRow.rowIndex, 'Chave PIX', pixKey);
-    setCellByName_(shSolCad, reqProfileRow.headers, reqProfileRow.rowIndex, 'PIX Alterado Em', now);
-    setCellByName_(shSolCad, reqProfileRow.headers, reqProfileRow.rowIndex, 'PIX Alterado Pendente?', true);
+    updateRowBatch_(shSolCad, reqProfileRow, {
+      'Chave PIX Anterior': prevPixKey,
+      'Chave PIX': pixKey,
+      'PIX Alterado Em': now,
+      'PIX Alterado Pendente?': true
+    });
+    invalidateCache_(SH.SOLICITANTES);
   }
 
   const noNfException = Boolean(body.noNfException);
@@ -940,13 +1006,13 @@ function createRequestInternal_(doc, body, createdByAdminName) {
     desc = parsedLessons.length + ' aulas (' + totalHours + 'h total: ' + indivHours + 'h Individual + ' + turmaHours + 'h Turma)';
   }
 
-  // Verifica se já existe lote FECHADO ou PAGO para a data escolhida
+  // Verifica se já existe lote FECHADO ou PAGO para a data escolhida (via cache de Lotes)
   const closedDates = getClosedBatchDates_();
   const hitClosedBatch = Boolean(dueDate && closedDates.indexOf(dueDate) !== -1);
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const shSol = ss.getSheetByName(SH.SOLICITACOES);
-  appendObjRow_(shSol, {
+  const solRowObj = {
     'ID': reqId,
     'Carimbo de data/hora': now,
     'Categoria': categories.join(', '),
@@ -997,19 +1063,28 @@ function createRequestInternal_(doc, body, createdByAdminName) {
     'Obs Coordenadora': '',
     'Criado Por Admin': createdByAdminName || '',
     'Atualizado em': now
-  });
+  };
+  appendObjRow_(shSol, solRowObj);
 
+  // Grava TODAS as aulas de uma única vez em lote (1 setValues em vez de N appendRow)
   if (parsedLessons.length > 0) {
     const shAulas = ss.getSheetByName(SH.AULAS);
-    parsedLessons.forEach(function (l, i) {
-      shAulas.appendRow([
-        reqId + '-A' + (i + 1), reqId, profile.doc, profile.name, weekLabel,
-        l.date, l.type, l.durationMin, l.durationHours, l.rate, l.value, l.obs
-      ]);
+    const aulaRows = parsedLessons.map(function (l, i) {
+      return [
+        reqId + '-A' + (i + 1), reqId, String(profile.doc), profile.name, weekLabel,
+        String(l.date), l.type, l.durationMin, l.durationHours, l.rate, l.value, l.obs
+      ];
     });
+    const startRow = shAulas.getLastRow() + 1;
+    const aulaFormats = aulaRows.map(function () {
+      return ['General', 'General', '@', 'General', 'General', '@', 'General', 'General', 'General', 'General', 'General', 'General'];
+    });
+    const aulaRange = shAulas.getRange(startRow, 1, aulaRows.length, 12);
+    aulaRange.setNumberFormats(aulaFormats);
+    aulaRange.setValues(aulaRows);
   }
 
-  // 1) E-mail resumo para o Financeiro
+  // 1) E-mail resumo para o Financeiro (fila assíncrona ou imediato)
   try {
     sendSubmissionSummaryEmail_(cfg, {
       id: reqId, name: profile.name, doc: profile.doc, tipo: profile.tipo,
@@ -1028,22 +1103,29 @@ function createRequestInternal_(doc, body, createdByAdminName) {
     Logger.log('Aviso e-mail financeiro: ' + emailErr);
   }
 
-  // 2) E-mail de confirmação para o Solicitante (se habilitado nas preferências dele)
+  // 2) E-mail de confirmação para o Solicitante (fila assíncrona ou imediato)
   try {
     sendRequesterStatusEmail_(profile, {
       id: reqId, status: 'Enviado', declaredValue: declaredValue,
       paymentForecast: paymentForecast, weekRef: weekLabel,
       noNfException: noNfException, hitClosedBatch: hitClosedBatch, dueDate: dueDate
-    });
+    }, cfg);
   } catch (reqEmailErr) {
     Logger.log('Aviso e-mail solicitante: ' + reqEmailErr);
   }
+
+  const createdRequest = formatRequestObj_(solRowObj);
+  createdRequest.lessons = parsedLessons.map(function (l, i) {
+    return Object.assign({ id: reqId + '-A' + (i + 1), requestId: reqId }, l);
+  });
+  createdRequest.batchHistory = [];
 
   return {
     ok: true,
     id: reqId,
     nfUrl: savedNf.url,
-    hitClosedBatch: hitClosedBatch
+    hitClosedBatch: hitClosedBatch,
+    request: createdRequest
   };
 }
 
@@ -1116,10 +1198,12 @@ function handleCoordReview_(body) {
   if (!row) throw new Error('Solicitação não encontrada.');
 
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
-  setCellByName_(sh, row.headers, row.rowIndex, 'Conferência Coordenadora', status);
-  setCellByName_(sh, row.headers, row.rowIndex, 'Obs Coordenadora', obs);
-  setCellByName_(sh, row.headers, row.rowIndex, 'Atualizado em', nowIso_());
-  return { ok: true, by: sess.name };
+  updateRowBatch_(sh, row, {
+    'Conferência Coordenadora': status,
+    'Obs Coordenadora': obs,
+    'Atualizado em': nowIso_()
+  });
+  return { ok: true, by: sess.name, request: formatRequestObj_(row.data) };
 }
 
 function handleUpdateRequest_(body) {
@@ -1130,47 +1214,51 @@ function handleUpdateRequest_(body) {
 
   const prevStatus = String(row.data['Status'] || 'Enviado');
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
+  const patch = { 'Atualizado em': nowIso_() };
+
   if (body.status !== undefined) {
     if (VALID_STATUS.indexOf(body.status) === -1) throw new Error('Status inválido.');
-    setCellByName_(sh, row.headers, row.rowIndex, 'Status', body.status);
+    patch['Status'] = body.status;
   }
   if (body.launchedNibo !== undefined) {
-    setCellByName_(sh, row.headers, row.rowIndex, 'Lançado no Nibo?', body.launchedNibo ? 'Sim' : 'Não');
+    patch['Lançado no Nibo?'] = body.launchedNibo ? 'Sim' : 'Não';
   }
   if (body.paymentForecast !== undefined) {
     const newFc = normDateStr_(body.paymentForecast);
-    setCellByName_(sh, row.headers, row.rowIndex, 'Previsão Pagamento', newFc);
+    patch['Previsão Pagamento'] = newFc;
     renameNfFileIfPresent_(row.data['NF Drive ID'], newFc, row.data['Razão Social ou Nome Completo'], row.data['Valor']);
   }
   if (body.coordStatus !== undefined) {
-    setCellByName_(sh, row.headers, row.rowIndex, 'Conferência Coordenadora', String(body.coordStatus));
+    patch['Conferência Coordenadora'] = String(body.coordStatus);
   }
   if (body.coordObs !== undefined) {
-    setCellByName_(sh, row.headers, row.rowIndex, 'Obs Coordenadora', String(body.coordObs));
+    patch['Obs Coordenadora'] = String(body.coordObs);
   }
   if (body.noNfApproval !== undefined) {
-    setCellByName_(sh, row.headers, row.rowIndex, 'Validação Sem NF', String(body.noNfApproval));
+    patch['Validação Sem NF'] = String(body.noNfApproval);
   }
-  setCellByName_(sh, row.headers, row.rowIndex, 'Atualizado em', nowIso_());
 
-  // Notifica solicitante por e-mail se mudou de status e estiver habilitado nas preferências dele
+  updateRowBatch_(sh, row, patch);
+
+  // Notifica solicitante por e-mail (assíncrono na fila para não travar o clique)
   if (body.status && body.status !== prevStatus) {
     try {
+      const cfg = getConfigMap_();
       const reqProfRow = findRequesterRow_(row.data['CNPJ ou CPF']);
       if (reqProfRow) {
         sendRequesterStatusEmail_(formatRequesterProfile_(reqProfRow.data), {
           id: reqId,
           status: body.status,
           declaredValue: Number(row.data['Valor'] || 0),
-          paymentForecast: normDateStr_(body.paymentForecast !== undefined ? body.paymentForecast : row.data['Previsão Pagamento']),
+          paymentForecast: normDateStr_(row.data['Previsão Pagamento']),
           weekRef: String(row.data['Semana Referência'] || ''),
           receiptUrl: String(row.data['Comprovante URL'] || '')
-        });
+        }, cfg);
       }
     } catch (e) { Logger.log('Aviso e-mail mudança de status: ' + e); }
   }
 
-  return { ok: true };
+  return { ok: true, request: formatRequestObj_(row.data) };
 }
 
 function handleValidatePixChange_(body) {
@@ -1180,16 +1268,24 @@ function handleValidatePixChange_(body) {
   if (!row) throw new Error('Solicitação não encontrada.');
 
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
-  setCellByName_(sh, row.headers, row.rowIndex, 'PIX Validado?', 'Validado ✓');
-  setCellByName_(sh, row.headers, row.rowIndex, 'Atualizado em', nowIso_());
+  updateRowBatch_(sh, row, {
+    'PIX Validado?': 'Validado ✓',
+    'Atualizado em': nowIso_()
+  });
 
   // Limpa flag pendente no cadastro do solicitante para próximas solicitações
   const reqProfRow = findRequesterRow_(row.data['CNPJ ou CPF']);
   if (reqProfRow) {
     const shCad = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITANTES);
-    setCellByName_(shCad, reqProfRow.headers, reqProfRow.rowIndex, 'PIX Alterado Pendente?', false);
+    updateRowBatch_(shCad, reqProfRow, { 'PIX Alterado Pendente?': false });
+    invalidateCache_(SH.SOLICITANTES);
   }
-  return { ok: true };
+
+  return {
+    ok: true,
+    request: formatRequestObj_(row.data),
+    doc: onlyDigits_(row.data['CNPJ ou CPF'])
+  };
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -1208,13 +1304,14 @@ function handleCreateBatch_(body) {
   const cfg = getConfigMap_();
   const rootFolder = DriveApp.getFolderById(cfg.pasta_raiz_drive_id);
   const lotesParent = getOrCreateSubfolder_(rootFolder, cfg.pasta_lotes_id, 'Lotes');
-  if (!cfg.pasta_lotes_id) setConfigValue_('pasta_lotes_id', lotesParent.getId());
+  if (!cfg.pasta_lotes_id) setConfigValuesBatch_({ pasta_lotes_id: lotesParent.getId() });
   const folderName = sanitizeFilename_(name) + ' (' + fmtDateBr_(paymentDate).replace(/\//g, '-') + ')';
   const batchFolder = lotesParent.createFolder(folderName);
 
   const batchId = 'LOT-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss');
+  const now = nowIso_();
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.LOTES);
-  appendObjRow_(sh, {
+  const batchRowObj = {
     'Lote ID': batchId,
     'Nome': name,
     'Data Pagamento': paymentDate,
@@ -1223,17 +1320,17 @@ function handleCreateBatch_(body) {
     'Pasta Drive ID': batchFolder.getId(),
     'Pasta Drive URL': batchFolder.getUrl(),
     'Criado Por': sess.name,
-    'Criado Em': nowIso_(),
+    'Criado Em': now,
     'Fechado Em': '',
     'Observações': obs
-  });
+  };
+  appendObjRow_(sh, batchRowObj);
+  invalidateCache_(SH.LOTES);
 
   return {
     ok: true,
-    batch: {
-      id: batchId, name: name, paymentDate: paymentDate, weekRef: weekRef,
-      status: 'Aberto', folderId: batchFolder.getId(), folderUrl: batchFolder.getUrl()
-    }
+    batch: formatBatchObj_(batchRowObj),
+    config: getAdminConfig_(cfg)
   };
 }
 
@@ -1250,16 +1347,19 @@ function handleUpdateBatch_(body) {
   const newDate = body.paymentDate !== undefined && String(body.paymentDate).trim() ? normDateStr_(body.paymentDate) : prevDate;
   const newStatus = body.status ? String(body.status) : String(row.data['Status']);
 
-  if (body.name && newName !== prevName) setCellByName_(sh, row.headers, row.rowIndex, 'Nome', newName);
-  if (body.paymentDate && newDate !== prevDate) setCellByName_(sh, row.headers, row.rowIndex, 'Data Pagamento', newDate);
-  if (body.weekRef !== undefined) setCellByName_(sh, row.headers, row.rowIndex, 'Semana Referência', String(body.weekRef));
-  if (body.obs !== undefined) setCellByName_(sh, row.headers, row.rowIndex, 'Observações', String(body.obs));
+  const batchPatch = {};
+  if (body.name && newName !== prevName) batchPatch['Nome'] = newName;
+  if (body.paymentDate && newDate !== prevDate) batchPatch['Data Pagamento'] = newDate;
+  if (body.weekRef !== undefined) batchPatch['Semana Referência'] = String(body.weekRef);
+  if (body.obs !== undefined) batchPatch['Observações'] = String(body.obs);
   if (body.status) {
-    setCellByName_(sh, row.headers, row.rowIndex, 'Status', newStatus);
+    batchPatch['Status'] = newStatus;
     if (newStatus === 'Fechado' || newStatus === 'Pago') {
-      setCellByName_(sh, row.headers, row.rowIndex, 'Fechado Em', nowIso_());
+      batchPatch['Fechado Em'] = nowIso_();
     }
   }
+  updateRowBatch_(sh, row, batchPatch);
+  invalidateCache_(SH.LOTES);
 
   // Renomeia a pasta correspondente no Google Drive sempre que Nome ou Data de Pagamento forem alterados
   const folderId = String(row.data['Pasta Drive ID'] || '');
@@ -1272,47 +1372,72 @@ function handleUpdateBatch_(body) {
     }
   }
 
-  // Atualiza Lote Nome (e Previsão Pagamento se solicitado) em todas as solicitações vinculadas a este lote
+  // Propaga alterações nas solicitações vinculadas em 1 única leitura + escrita em lote
   const shouldSyncName = newName !== prevName;
   const shouldSyncDate = Boolean(body.propagateDate && newDate);
-  if (shouldSyncName || shouldSyncDate) {
+  const shouldPropStatus = Boolean(body.propagateRequestStatus && VALID_STATUS.indexOf(body.propagateRequestStatus) !== -1);
+  const updatedRequests = [];
+
+  if (shouldSyncName || shouldSyncDate || shouldPropStatus) {
+    const cfg = getConfigMap_();
     const solSh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
-    readTable_(SH.SOLICITACOES).forEach(function (r) {
-      if (String(r.data['Lote ID']) === batchId) {
-        if (shouldSyncName) setCellByName_(solSh, r.headers, r.rowIndex, 'Lote Nome', newName);
-        if (shouldSyncDate) {
-          setCellByName_(solSh, r.headers, r.rowIndex, 'Previsão Pagamento', newDate);
-          renameNfFileIfPresent_(r.data['NF Drive ID'], newDate, r.data['Razão Social ou Nome Completo'], r.data['Valor']);
-        }
+    const allSolRows = readTable_(SH.SOLICITACOES);
+    const now = nowIso_();
+    const rowPatches = {};
+    const statusEmailsToSend = [];
+
+    allSolRows.forEach(function (r) {
+      if (String(r.data['Lote ID']) !== batchId) return;
+      const p = {};
+      let changed = false;
+      if (shouldSyncName) { p['Lote Nome'] = newName; changed = true; }
+      if (shouldSyncDate) {
+        p['Previsão Pagamento'] = newDate;
+        changed = true;
+        renameNfFileIfPresent_(r.data['NF Drive ID'], newDate, r.data['Razão Social ou Nome Completo'], r.data['Valor']);
+      }
+      if (shouldPropStatus && String(r.data['Status']) !== body.propagateRequestStatus) {
+        p['Status'] = body.propagateRequestStatus;
+        p['Atualizado em'] = now;
+        changed = true;
+        statusEmailsToSend.push({
+          doc: r.data['CNPJ ou CPF'],
+          id: String(r.data['ID']),
+          status: body.propagateRequestStatus,
+          declaredValue: Number(r.data['Valor'] || 0),
+          paymentForecast: normDateStr_(shouldSyncDate ? newDate : (r.data['Previsão Pagamento'] || newDate || '')),
+          weekRef: String(r.data['Semana Referência'] || ''),
+          receiptUrl: String(r.data['Comprovante URL'] || '')
+        });
+      }
+      if (changed) {
+        rowPatches[r.rowIndex] = p;
+        Object.keys(p).forEach(function (k) { r.data[k] = p[k]; });
+        updatedRequests.push(formatRequestObj_(r.data));
       }
     });
-  }
 
-  if (body.propagateRequestStatus && VALID_STATUS.indexOf(body.propagateRequestStatus) !== -1) {
-    const solSh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
-    readTable_(SH.SOLICITACOES).forEach(function (r) {
-      if (String(r.data['Lote ID']) === batchId && String(r.data['Status']) !== body.propagateRequestStatus) {
-        setCellByName_(solSh, r.headers, r.rowIndex, 'Status', body.propagateRequestStatus);
-        setCellByName_(solSh, r.headers, r.rowIndex, 'Atualizado em', nowIso_());
+    if (Object.keys(rowPatches).length > 0) {
+      updateMultipleRowsBatch_(solSh, allSolRows, rowPatches);
+    }
+
+    // Enfileira e-mails de status em lote (sem travar o clique!)
+    if (statusEmailsToSend.length > 0) {
+      statusEmailsToSend.forEach(function (info) {
         try {
-          const profRow = findRequesterRow_(r.data['CNPJ ou CPF']);
-          if (profRow) {
-            sendRequesterStatusEmail_(formatRequesterProfile_(profRow.data), {
-              id: String(r.data['ID']),
-              status: body.propagateRequestStatus,
-              declaredValue: Number(r.data['Valor'] || 0),
-              paymentForecast: normDateStr_(r.data['Previsão Pagamento'] || newDate || ''),
-              weekRef: String(r.data['Semana Referência'] || ''),
-              receiptUrl: String(r.data['Comprovante URL'] || '')
-            });
-          }
+          const profRow = findRequesterRow_(info.doc);
+          if (profRow) sendRequesterStatusEmail_(formatRequesterProfile_(profRow.data), info, cfg);
         } catch (e) {}
-      }
-    });
+      });
+    }
   }
 
-  SpreadsheetApp.flush();
-  return { ok: true };
+  return {
+    ok: true,
+    batch: formatBatchObj_(row.data),
+    updatedRequests: updatedRequests,
+    config: getAdminConfig_(getConfigMap_())
+  };
 }
 
 function handleAssignBatch_(body) {
@@ -1357,25 +1482,143 @@ function handleAssignBatch_(body) {
     renameNfFileIfPresent_(nfFileId, targetPaymentDate, reqRow.data['Razão Social ou Nome Completo'], reqRow.data['Valor']);
   }
 
+  const now = nowIso_();
   const shSol = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
-  setCellByName_(shSol, reqRow.headers, reqRow.rowIndex, 'Lote ID', targetBatchId);
-  setCellByName_(shSol, reqRow.headers, reqRow.rowIndex, 'Lote Nome', targetBatchName);
-  setCellByName_(shSol, reqRow.headers, reqRow.rowIndex, 'Previsão Pagamento', targetPaymentDate);
-  setCellByName_(shSol, reqRow.headers, reqRow.rowIndex, 'Atualizado em', nowIso_());
+  updateRowBatch_(shSol, reqRow, {
+    'Lote ID': targetBatchId,
+    'Lote Nome': targetBatchName,
+    'Previsão Pagamento': targetPaymentDate,
+    'Atualizado em': now
+  });
 
+  let historyEntry = null;
   if (prevBatchId !== targetBatchId) {
     const shHist = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.HIST_LOTES);
-    shHist.appendRow([
-      'HST-' + Date.now(), nowIso_(), reqId,
-      String(reqRow.data['Razão Social ou Nome Completo'] || ''),
-      prevBatchId, prevBatchName || 'Sem lote',
-      targetBatchId, targetBatchName || 'Sem lote',
-      justification || 'Alocação inicial no lote',
-      sess.name, sess.role
-    ]);
+    const histObj = {
+      'Hist ID': 'HST-' + Date.now(),
+      'Data/Hora': now,
+      'Solicitacao ID': reqId,
+      'Solicitante': String(reqRow.data['Razão Social ou Nome Completo'] || ''),
+      'Lote Anterior ID': prevBatchId,
+      'Lote Anterior Nome': prevBatchName || 'Sem lote',
+      'Lote Novo ID': targetBatchId,
+      'Lote Novo Nome': targetBatchName || 'Sem lote',
+      'Justificativa': justification || 'Alocação inicial no lote',
+      'Responsável': sess.name,
+      'Perfil': sess.role
+    };
+    appendObjRow_(shHist, histObj);
+    historyEntry = formatBatchHistoryObj_(histObj);
   }
 
-  return { ok: true, batchName: targetBatchName, paymentForecast: targetPaymentDate };
+  return {
+    ok: true,
+    batchName: targetBatchName,
+    paymentForecast: targetPaymentDate,
+    request: formatRequestObj_(reqRow.data),
+    historyEntry: historyEntry
+  };
+}
+
+/**
+ * Vincula várias solicitações a um lote em UMA única chamada (lote de escrita no Sheets).
+ */
+function handleAssignBatchBulk_(body) {
+  const sess = requireSession_(body.token, ['admin_temm']);
+  const ids = Array.isArray(body.requestIds) ? body.requestIds.map(String).filter(Boolean) : [];
+  const targetBatchId = String(body.targetBatchId || '');
+  const justification = String(body.justification || 'Vinculação em lote').trim();
+
+  if (!ids.length) throw new Error('Selecione ao menos uma solicitação.');
+  if (!targetBatchId) throw new Error('Informe o lote de destino.');
+
+  const batchRow = findById_(SH.LOTES, 'Lote ID', targetBatchId);
+  if (!batchRow) throw new Error('Lote de destino não encontrado.');
+  if (String(batchRow.data['Status']) === 'Fechado' && !body.forceClosed) {
+    throw new Error('Este lote está fechado. Reabra o lote ou selecione um lote aberto.');
+  }
+
+  const cfg = getConfigMap_();
+  const targetBatchName = String(batchRow.data['Nome'] || '');
+  const targetFolderId = String(batchRow.data['Pasta Drive ID'] || cfg.pasta_sem_lote_id);
+  const targetPaymentDate = normDateStr_(batchRow.data['Data Pagamento']);
+  let targetFolder = null;
+  if (targetFolderId) {
+    try { targetFolder = DriveApp.getFolderById(targetFolderId); } catch (e) {}
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const shSol = ss.getSheetByName(SH.SOLICITACOES);
+  const allSolRows = readTable_(SH.SOLICITACOES);
+  const idSet = {};
+  ids.forEach(function (id) { idSet[id] = true; });
+
+  const now = nowIso_();
+  const rowPatches = {};
+  const updatedRequests = [];
+  const histRows = [];
+  const historyEntries = [];
+  let seq = 0;
+
+  allSolRows.forEach(function (r) {
+    const rid = String(r.data['ID']);
+    if (!idSet[rid]) return;
+    const prevBatchId = String(r.data['Lote ID'] || '');
+    const prevBatchName = String(r.data['Lote Nome'] || '');
+    const payDate = targetPaymentDate || normDateStr_(r.data['Previsão Pagamento']);
+
+    const nfFileId = String(r.data['NF Drive ID'] || '');
+    if (nfFileId && targetFolder) {
+      try { DriveApp.getFileById(nfFileId).moveTo(targetFolder); } catch (e) {}
+    }
+    if (nfFileId && payDate) {
+      renameNfFileIfPresent_(nfFileId, payDate, r.data['Razão Social ou Nome Completo'], r.data['Valor']);
+    }
+
+    const patch = {
+      'Lote ID': targetBatchId,
+      'Lote Nome': targetBatchName,
+      'Previsão Pagamento': payDate,
+      'Atualizado em': now
+    };
+    rowPatches[r.rowIndex] = patch;
+    Object.keys(patch).forEach(function (k) { r.data[k] = patch[k]; });
+    updatedRequests.push(formatRequestObj_(r.data));
+
+    if (prevBatchId !== targetBatchId) {
+      seq++;
+      const hid = 'HST-' + (Date.now() + seq);
+      const solName = String(r.data['Razão Social ou Nome Completo'] || '');
+      histRows.push([
+        hid, now, rid, solName,
+        prevBatchId, prevBatchName || 'Sem lote',
+        targetBatchId, targetBatchName || 'Sem lote',
+        justification || 'Vinculação em lote',
+        sess.name, sess.role
+      ]);
+      historyEntries.push({
+        id: hid, date: now, requestId: rid, requesterName: solName,
+        prevBatchId: prevBatchId, prevBatchName: prevBatchName || 'Sem lote',
+        newBatchId: targetBatchId, newBatchName: targetBatchName || 'Sem lote',
+        justification: justification || 'Vinculação em lote', by: sess.name, role: sess.role
+      });
+    }
+  });
+
+  if (Object.keys(rowPatches).length > 0) {
+    updateMultipleRowsBatch_(shSol, allSolRows, rowPatches);
+  }
+  if (histRows.length > 0) {
+    const shHist = ss.getSheetByName(SH.HIST_LOTES);
+    shHist.getRange(shHist.getLastRow() + 1, 1, histRows.length, 11).setValues(histRows);
+  }
+
+  return {
+    ok: true,
+    count: updatedRequests.length,
+    updatedRequests: updatedRequests,
+    historyEntries: historyEntries
+  };
 }
 
 function handleUploadReceipt_(body) {
@@ -1396,11 +1639,14 @@ function handleUploadReceipt_(body) {
   );
 
   const shSol = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
-  setCellByName_(shSol, reqRow.headers, reqRow.rowIndex, 'Comprovante URL', saved.url);
-  setCellByName_(shSol, reqRow.headers, reqRow.rowIndex, 'Comprovante Drive ID', saved.id);
   const markPaid = body.markPaid !== false;
-  if (markPaid) setCellByName_(shSol, reqRow.headers, reqRow.rowIndex, 'Status', 'Pago');
-  setCellByName_(shSol, reqRow.headers, reqRow.rowIndex, 'Atualizado em', nowIso_());
+  const patch = {
+    'Comprovante URL': saved.url,
+    'Comprovante Drive ID': saved.id,
+    'Atualizado em': nowIso_()
+  };
+  if (markPaid) patch['Status'] = 'Pago';
+  updateRowBatch_(shSol, reqRow, patch);
 
   if (markPaid) {
     try {
@@ -1409,15 +1655,15 @@ function handleUploadReceipt_(body) {
         sendRequesterStatusEmail_(formatRequesterProfile_(profRow.data), {
           id: reqId, status: 'Pago',
           declaredValue: Number(reqRow.data['Valor'] || 0),
-          paymentForecast: String(reqRow.data['Previsão Pagamento'] || ''),
+          paymentForecast: normDateStr_(reqRow.data['Previsão Pagamento'] || ''),
           weekRef: String(reqRow.data['Semana Referência'] || ''),
           receiptUrl: saved.url
-        });
+        }, cfg);
       }
     } catch (e) {}
   }
 
-  return { ok: true, receiptUrl: saved.url };
+  return { ok: true, receiptUrl: saved.url, request: formatRequestObj_(reqRow.data) };
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
@@ -1442,15 +1688,20 @@ function handleSaveInternalUser_(body) {
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.USUARIOS);
   const rows = readTable_(SH.USUARIOS);
   const existing = rows.find(function (r) { return String(r.data['Email'] || '').trim().toLowerCase() === email; });
+  let createdAt = nowIso_();
 
   if (existing) {
-    setCellByName_(sh, existing.headers, existing.rowIndex, 'Nome', name);
-    setCellByName_(sh, existing.headers, existing.rowIndex, 'Perfil', role);
-    setCellByName_(sh, existing.headers, existing.rowIndex, 'Permissoes JSON', JSON.stringify(perms));
-    setCellByName_(sh, existing.headers, existing.rowIndex, 'CPF CNPJ Vinculado', linkedDoc);
-    if (pin.length >= 4) setCellByName_(sh, existing.headers, existing.rowIndex, 'PIN Hash', hashPin_(pin));
-    setCellByName_(sh, existing.headers, existing.rowIndex, 'Recebe Resumo Email', notifyEmail);
-    setCellByName_(sh, existing.headers, existing.rowIndex, 'Ativo', active);
+    const patch = {
+      'Nome': name,
+      'Perfil': role,
+      'Permissoes JSON': JSON.stringify(perms),
+      'CPF CNPJ Vinculado': linkedDoc,
+      'Recebe Resumo Email': notifyEmail,
+      'Ativo': active
+    };
+    if (pin.length >= 4) patch['PIN Hash'] = hashPin_(pin);
+    updateRowBatch_(sh, existing, patch);
+    createdAt = String(existing.data['Criado Em'] || createdAt);
   } else {
     if (pin.length < 4) throw new Error('Defina um PIN de pelo menos 4 caracteres para o novo usuário.');
     appendObjRow_(sh, {
@@ -1463,10 +1714,18 @@ function handleSaveInternalUser_(body) {
       'CPF CNPJ Vinculado': linkedDoc,
       'Recebe Resumo Email': notifyEmail,
       'Ativo': active,
-      'Criado Em': nowIso_()
+      'Criado Em': createdAt
     });
   }
-  return { ok: true };
+  invalidateCache_(SH.USUARIOS);
+
+  return {
+    ok: true,
+    internalUser: {
+      email: email, name: name, role: role, linkedDoc: linkedDoc,
+      permissions: perms, notifyEmail: notifyEmail, active: active, createdAt: createdAt
+    }
+  };
 }
 
 function handleDeleteInternalUser_(body) {
@@ -1478,7 +1737,8 @@ function handleDeleteInternalUser_(body) {
   const existing = rows.find(function (r) { return String(r.data['Email'] || '').trim().toLowerCase() === email; });
   if (!existing) throw new Error('Usuário não encontrado.');
   sh.deleteRow(existing.rowIndex);
-  return { ok: true };
+  invalidateCache_(SH.USUARIOS);
+  return { ok: true, email: email };
 }
 
 function handleAdminUpdateRequester_(body) {
@@ -1488,20 +1748,23 @@ function handleAdminUpdateRequester_(body) {
   if (!row) throw new Error('Solicitante não encontrado.');
 
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITANTES);
-  if (body.name) setCellByName_(sh, row.headers, row.rowIndex, 'Razão Social ou Nome Completo', String(body.name).trim());
-  if (body.tipo) setCellByName_(sh, row.headers, row.rowIndex, 'Tipo', body.tipo === 'fornecedor' ? 'fornecedor' : 'teacher');
-  if (body.hourlyRate !== undefined) setCellByName_(sh, row.headers, row.rowIndex, 'Valor Hora', Number(body.hourlyRate || 0));
-  if (body.rateLocked !== undefined) setCellByName_(sh, row.headers, row.rowIndex, 'Valor Hora Travado', Boolean(body.rateLocked));
-  if (body.active !== undefined) setCellByName_(sh, row.headers, row.rowIndex, 'Ativo', Boolean(body.active));
+  const patch = { 'Atualizado Em': nowIso_() };
+  if (body.name) patch['Razão Social ou Nome Completo'] = String(body.name).trim();
+  if (body.tipo) patch['Tipo'] = body.tipo === 'fornecedor' ? 'fornecedor' : 'teacher';
+  if (body.hourlyRate !== undefined) patch['Valor Hora'] = Number(body.hourlyRate || 0);
+  if (body.rateLocked !== undefined) patch['Valor Hora Travado'] = Boolean(body.rateLocked);
+  if (body.active !== undefined) patch['Ativo'] = Boolean(body.active);
   if (body.permissions !== undefined) {
-    setCellByName_(sh, row.headers, row.rowIndex, 'Permissoes JSON', JSON.stringify(Object.assign({}, DEFAULT_PERMS, body.permissions)));
+    patch['Permissoes JSON'] = JSON.stringify(Object.assign({}, DEFAULT_PERMS, body.permissions));
   }
   if (body.resetPin && String(body.resetPin).trim().length >= 4) {
-    setCellByName_(sh, row.headers, row.rowIndex, 'PIN Hash', hashPin_(body.resetPin));
-    setCellByName_(sh, row.headers, row.rowIndex, 'Trocar PIN?', body.forceChangePin !== false);
+    patch['PIN Hash'] = hashPin_(body.resetPin);
+    patch['Trocar PIN?'] = body.forceChangePin !== false;
   }
-  setCellByName_(sh, row.headers, row.rowIndex, 'Atualizado Em', nowIso_());
-  return { ok: true };
+
+  updateRowBatch_(sh, row, patch);
+  invalidateCache_(SH.SOLICITANTES);
+  return { ok: true, requester: formatRequesterProfile_(row.data) };
 }
 
 function handleAdminResetRequesterPin_(body) {
@@ -1512,9 +1775,12 @@ function handleAdminResetRequesterPin_(body) {
 
   const tempPin = String(Math.floor(100000 + Math.random() * 900000));
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITANTES);
-  setCellByName_(sh, row.headers, row.rowIndex, 'PIN Hash', hashPin_(tempPin));
-  setCellByName_(sh, row.headers, row.rowIndex, 'Trocar PIN?', true);
-  setCellByName_(sh, row.headers, row.rowIndex, 'Atualizado Em', nowIso_());
+  updateRowBatch_(sh, row, {
+    'PIN Hash': hashPin_(tempPin),
+    'Trocar PIN?': true,
+    'Atualizado Em': nowIso_()
+  });
+  invalidateCache_(SH.SOLICITANTES);
 
   return {
     ok: true,
@@ -1527,25 +1793,117 @@ function handleAdminResetRequesterPin_(body) {
 function handleSaveConfig_(body) {
   requireSession_(body.token, ['admin_temm']);
   const updates = body.config || {};
+  const pairs = {};
 
-  if (Array.isArray(updates.categories)) setConfigValue_('categorias_json', JSON.stringify(updates.categories.map(String).filter(Boolean)));
-  if (Array.isArray(updates.payMethods)) setConfigValue_('meios_pagamento_json', JSON.stringify(updates.payMethods.map(String).filter(Boolean)));
-  if (Array.isArray(updates.payForms)) setConfigValue_('formas_pagamento_json', JSON.stringify(updates.payForms.map(String).filter(Boolean)));
-  if (updates.notifyEmailActive !== undefined) setConfigValue_('notificar_email_ativo', updates.notifyEmailActive ? 'true' : 'false');
-  if (updates.notifyEmails !== undefined) setConfigValue_('emails_notificacao', String(updates.notifyEmails).trim());
-  if (updates.whatsappSupport !== undefined) setConfigValue_('whatsapp_suporte', onlyDigits_(updates.whatsappSupport));
-  if (updates.lockHourlyRate !== undefined) setConfigValue_('trava_valor_hora_teacher', updates.lockHourlyRate ? 'true' : 'false');
-  if (updates.companyName !== undefined) setConfigValue_('nome_empresa', String(updates.companyName).trim());
+  if (Array.isArray(updates.categories)) pairs.categorias_json = JSON.stringify(updates.categories.map(String).filter(Boolean));
+  if (Array.isArray(updates.payMethods)) pairs.meios_pagamento_json = JSON.stringify(updates.payMethods.map(String).filter(Boolean));
+  if (Array.isArray(updates.payForms)) pairs.formas_pagamento_json = JSON.stringify(updates.payForms.map(String).filter(Boolean));
+  if (updates.notifyEmailActive !== undefined) pairs.notificar_email_ativo = updates.notifyEmailActive ? 'true' : 'false';
+  if (updates.asyncEmailActive !== undefined) pairs.envio_email_assincrono = updates.asyncEmailActive ? 'true' : 'false';
+  if (updates.notifyEmails !== undefined) pairs.emails_notificacao = String(updates.notifyEmails).trim();
+  if (updates.whatsappSupport !== undefined) pairs.whatsapp_suporte = onlyDigits_(updates.whatsappSupport);
+  if (updates.lockHourlyRate !== undefined) pairs.trava_valor_hora_teacher = updates.lockHourlyRate ? 'true' : 'false';
+  if (updates.companyName !== undefined) pairs.nome_empresa = String(updates.companyName).trim();
   if (updates.rootDriveFolderId !== undefined && String(updates.rootDriveFolderId).trim()) {
-    setConfigValue_('pasta_raiz_drive_id', String(updates.rootDriveFolderId).trim());
+    pairs.pasta_raiz_drive_id = String(updates.rootDriveFolderId).trim();
   }
+
+  if (Object.keys(pairs).length > 0) setConfigValuesBatch_(pairs);
 
   return { ok: true, config: getAdminConfig_(getConfigMap_()) };
 }
 
+function handleProcessEmailQueueNow_(body) {
+  requireSession_(body.token, ['admin_temm']);
+  const res = processarFilaEmails();
+  return { ok: true, sent: res.sent, failed: res.failed, pending: res.pending };
+}
+
 /* ════════════════════════════════════════════════════════════════════════════
-   9. E-MAILS AUTOMÁTICOS (RESUMO FINANCEIRO + AVISOS DE STATUS AO SOLICITANTE)
+   9. E-MAILS AUTOMÁTICOS + FILA ASSÍNCRONA (NÃO TRAVA OS CLIQUES NO PORTAL)
    ════════════════════════════════════════════════════════════════════════════ */
+function enqueueOrSendEmail_(cfg, to, subject, htmlBody) {
+  if (!to) return;
+  const asyncWanted = cfg && cfg.envio_email_assincrono !== undefined ? isTrue_(cfg.envio_email_assincrono) : true;
+  const triggerReady = PropertiesService.getScriptProperties().getProperty('EMAIL_QUEUE_TRIGGER_READY') === 'true';
+
+  if (asyncWanted && triggerReady) {
+    try {
+      const ss = SpreadsheetApp.getActiveSpreadsheet();
+      let sh = ss.getSheetByName(SH.FILA_EMAILS);
+      if (!sh) {
+        sh = ensureSheet_(ss, SH.FILA_EMAILS, ['Email ID', 'Criado Em', 'Para', 'Assunto', 'HTML', 'Status', 'Tentativas', 'Erro', 'Enviado Em']);
+      }
+      const nextRow = sh.getLastRow() + 1;
+      sh.getRange(nextRow, 1, 1, 9).setValues([[
+        'EML-' + Date.now() + '-' + Math.floor(100 + Math.random() * 900),
+        nowIso_(), String(to), String(subject), String(htmlBody),
+        'Pendente', 0, '', ''
+      ]]);
+      return;
+    } catch (qErr) {
+      Logger.log('Fallback envio imediato de e-mail: ' + qErr);
+    }
+  }
+
+  MailApp.sendEmail({ to: String(to), subject: String(subject), htmlBody: String(htmlBody) });
+}
+
+/**
+ * Executada automaticamente pelo gatilho de tempo a cada 1 minuto (instalado por setupPlanilhaInicial).
+ * Envia até 20 e-mails pendentes por rodada sem travar nenhuma ação do usuário.
+ */
+function processarFilaEmails() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { sent: 0, failed: 0, pending: 0 };
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sh = ss.getSheetByName(SH.FILA_EMAILS);
+    if (!sh || sh.getLastRow() < 2) return { sent: 0, failed: 0, pending: 0 };
+
+    const range = sh.getRange(2, 1, sh.getLastRow() - 1, 9);
+    const values = range.getValues();
+    let sent = 0, failed = 0, pending = 0, dirty = false;
+    const maxPerRun = 20;
+
+    for (let i = 0; i < values.length; i++) {
+      const status = String(values[i][5] || '');
+      if (status !== 'Pendente') continue;
+      if (sent + failed >= maxPerRun) { pending++; continue; }
+
+      const to = String(values[i][2] || '').trim();
+      const subject = String(values[i][3] || '');
+      const html = String(values[i][4] || '');
+      const tries = Number(values[i][6] || 0) + 1;
+      values[i][6] = tries;
+
+      if (!to) {
+        values[i][5] = 'Erro';
+        values[i][7] = 'Destinatário vazio';
+        failed++; dirty = true;
+        continue;
+      }
+
+      try {
+        MailApp.sendEmail({ to: to, subject: subject, htmlBody: html });
+        values[i][5] = 'Enviado';
+        values[i][7] = '';
+        values[i][8] = nowIso_();
+        sent++; dirty = true;
+      } catch (e) {
+        values[i][7] = String(e.message || e).slice(0, 200);
+        values[i][5] = tries >= 3 ? 'Erro' : 'Pendente';
+        failed++; dirty = true;
+      }
+    }
+
+    if (dirty) range.setValues(values);
+    return { sent: sent, failed: failed, pending: pending };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function sendSubmissionSummaryEmail_(cfg, info) {
   if (!isTrue_(cfg.notificar_email_ativo)) return;
 
@@ -1597,10 +1955,10 @@ function sendSubmissionSummaryEmail_(cfg, info) {
       '</div>' +
     '</div>';
 
-  MailApp.sendEmail({ to: recipients.join(','), subject: subject, htmlBody: html });
+  enqueueOrSendEmail_(cfg, recipients.join(','), subject, html);
 }
 
-function sendRequesterStatusEmail_(profile, info) {
+function sendRequesterStatusEmail_(profile, info, cfgOpt) {
   if (!profile || !profile.email) return;
   const prefs = Object.assign({}, DEFAULT_EMAIL_PREFS, profile.emailPrefs || {});
   const st = info.status;
@@ -1648,32 +2006,51 @@ function sendRequesterStatusEmail_(profile, info) {
       '</div>' +
     '</div>';
 
-  MailApp.sendEmail({
-    to: profile.email,
-    subject: '[Portal Pagamentos] ' + headline + ' · ' + info.id,
-    htmlBody: html
-  });
+  enqueueOrSendEmail_(cfgOpt || getConfigMap_(), profile.email, '[Portal Pagamentos] ' + headline + ' · ' + info.id, html);
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   10. HELPERS DE PLANILHA, DRIVE E FORMATADORES
+   10. CACHE (RAM + CacheService), ESCRITA EM LOTE E HELPERS DE PLANILHA/DRIVE
    ════════════════════════════════════════════════════════════════════════════ */
-function getClosedBatchDates_() {
-  const dates = {};
+const CACHED_SHEETS_ = {
+  'Lotes': true,
+  'Solicitantes': true,
+  'Usuarios_Internos': true
+};
+
+function cacheKeyFor_(name) { return 'tbl_v2_' + name; }
+
+function invalidateCache_(name) {
+  delete EXEC_CACHE_['tbl_' + name];
+  if (name === SH.CONFIG) delete EXEC_CACHE_['cfg_map'];
+  try {
+    const cache = CacheService.getScriptCache();
+    if (name === SH.CONFIG) cache.remove('cfg_map_v2');
+    else cache.remove(cacheKeyFor_(name));
+  } catch (e) {}
+}
+
+function invalidateAllCaches_() {
+  resetExecCache_();
+  try {
+    CacheService.getScriptCache().removeAll([
+      'cfg_map_v2',
+      cacheKeyFor_(SH.LOTES),
+      cacheKeyFor_(SH.SOLICITANTES),
+      cacheKeyFor_(SH.USUARIOS)
+    ]);
+  } catch (e) {}
+}
+
+function getBatchSummaries_() {
+  const closedSet = {};
+  const openBatches = [];
   readTable_(SH.LOTES).forEach(function (r) {
     const st = String(r.data['Status'] || '');
     const dt = normDateStr_(r.data['Data Pagamento']).slice(0, 10);
-    if (dt && (st === 'Fechado' || st === 'Pago')) dates[dt] = true;
-  });
-  return Object.keys(dates);
-}
-
-function getOpenBatchesPublic_() {
-  const list = [];
-  readTable_(SH.LOTES).forEach(function (r) {
-    const st = String(r.data['Status'] || '');
+    if (dt && (st === 'Fechado' || st === 'Pago')) closedSet[dt] = true;
     if (st === 'Aberto') {
-      list.push({
+      openBatches.push({
         id: String(r.data['Lote ID'] || ''),
         name: String(r.data['Nome'] || ''),
         paymentDate: normDateStr_(r.data['Data Pagamento']),
@@ -1682,11 +2059,14 @@ function getOpenBatchesPublic_() {
       });
     }
   });
-  list.sort(function (a, b) {
+  openBatches.sort(function (a, b) {
     return String(a.paymentDate || '9999-99-99').localeCompare(String(b.paymentDate || '9999-99-99'));
   });
-  return list;
+  return { closedBatchDates: Object.keys(closedSet), openBatches: openBatches };
 }
+
+function getClosedBatchDates_() { return getBatchSummaries_().closedBatchDates; }
+function getOpenBatchesPublic_() { return getBatchSummaries_().openBatches; }
 
 function attachDetailsToRequests_(reqs) {
   const reqIds = {};
@@ -1762,15 +2142,52 @@ function isTrue_(v) {
 }
 
 function readTable_(sheetName) {
+  const execKey = 'tbl_' + sheetName;
+  if (EXEC_CACHE_[execKey]) return EXEC_CACHE_[execKey];
+
+  const useScriptCache = Boolean(CACHED_SHEETS_[sheetName]);
+  if (useScriptCache) {
+    try {
+      const raw = CacheService.getScriptCache().get(cacheKeyFor_(sheetName));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const rowsFromCache = parsed.rows.map(function (item) {
+          return { rowIndex: item.rowIndex, headers: parsed.headers, data: item.data };
+        });
+        EXEC_CACHE_[execKey] = rowsFromCache;
+        return rowsFromCache;
+      }
+    } catch (e) {}
+  }
+
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
-  if (!sh || sh.getLastRow() < 2) return [];
+  if (!sh || sh.getLastRow() < 2) {
+    EXEC_CACHE_[execKey] = [];
+    return [];
+  }
   const values = sh.getDataRange().getValues();
   const headers = values[0].map(String);
   const rows = [];
   for (let i = 1; i < values.length; i++) {
     const obj = {};
-    for (let c = 0; c < headers.length; c++) obj[headers[c]] = values[i][c];
+    for (let c = 0; c < headers.length; c++) {
+      const v = values[i][c];
+      obj[headers[c]] = (v instanceof Date && !isNaN(v.getTime())) ? normDateTimeStr_(v) : v;
+    }
     rows.push({ rowIndex: i + 1, headers: headers, data: obj });
+  }
+
+  EXEC_CACHE_[execKey] = rows;
+  if (useScriptCache) {
+    try {
+      const payload = JSON.stringify({
+        headers: headers,
+        rows: rows.map(function (r) { return { rowIndex: r.rowIndex, data: r.data }; })
+      });
+      if (payload.length < 90000) {
+        CacheService.getScriptCache().put(cacheKeyFor_(sheetName), payload, CACHE_TTL_SECONDS);
+      }
+    } catch (e) {}
   }
   return rows;
 }
@@ -1783,25 +2200,70 @@ function findRequesterRow_(doc) {
   return readTable_(SH.SOLICITANTES).find(function (r) { return sameDoc_(r.data['CNPJ ou CPF'], doc); }) || null;
 }
 
+/**
+ * Grava TODOS os campos alterados de uma linha em 1 única escrita (setValues) no Sheets.
+ */
+function updateRowBatch_(sh, row, patchObj) {
+  if (!patchObj || !Object.keys(patchObj).length) return;
+  const headers = row.headers;
+  Object.keys(patchObj).forEach(function (k) {
+    row.data[k] = patchObj[k];
+  });
+  const valuesRow = headers.map(function (h) {
+    const v = row.data[h] !== undefined ? row.data[h] : '';
+    return TEXT_COLS_[h] ? String(v === null ? '' : v) : v;
+  });
+  const formatsRow = headers.map(function (h) { return TEXT_COLS_[h] ? '@' : 'General'; });
+  const range = sh.getRange(row.rowIndex, 1, 1, headers.length);
+  range.setNumberFormats([formatsRow]);
+  range.setValues([valuesRow]);
+}
+
+/**
+ * Grava alterações em múltiplas linhas de uma tabela em blocos contíguos (1 setValues por faixa).
+ */
+function updateMultipleRowsBatch_(sh, tableRows, patchesByRowIndex) {
+  const rowNums = Object.keys(patchesByRowIndex).map(Number).sort(function (a, b) { return a - b; });
+  if (!rowNums.length || !tableRows.length) return;
+  const headers = tableRows[0].headers;
+  const byIdx = {};
+  tableRows.forEach(function (r) { byIdx[r.rowIndex] = r; });
+
+  const minRow = rowNums[0];
+  const maxRow = rowNums[rowNums.length - 1];
+  const numRows = maxRow - minRow + 1;
+  const range = sh.getRange(minRow, 1, numRows, headers.length);
+  const matrix = range.getValues();
+  const formats = range.getNumberFormats();
+
+  rowNums.forEach(function (rNum) {
+    const rel = rNum - minRow;
+    const patch = patchesByRowIndex[rNum];
+    const rowObj = byIdx[rNum];
+    Object.keys(patch).forEach(function (colName) {
+      const cIdx = headers.indexOf(colName);
+      if (cIdx !== -1) {
+        const val = patch[colName];
+        if (TEXT_COLS_[colName]) {
+          formats[rel][cIdx] = '@';
+          matrix[rel][cIdx] = String(val === undefined || val === null ? '' : val);
+        } else {
+          matrix[rel][cIdx] = val;
+        }
+        if (rowObj) rowObj.data[colName] = val;
+      }
+    });
+  });
+
+  range.setNumberFormats(formats);
+  range.setValues(matrix);
+}
+
 function setCellByName_(sh, headers, rowIndex, colName, value) {
   const idx = headers.indexOf(colName);
   if (idx !== -1) {
     const cell = sh.getRange(rowIndex, idx + 1);
-    const textCols = {
-      'CNPJ ou CPF': true,
-      'CPF CNPJ Vinculado': true,
-      'Chave PIX': true,
-      'Chave PIX Anterior': true,
-      'Telefone DDD': true,
-      'Contato para eventuais dúvidas': true,
-      'Data do Serviço ou Pedido': true,
-      'Data de Vencimento / Pagar até': true,
-      'Previsão Pagamento': true,
-      'Quarta Original Prevista': true,
-      'Data Pagamento': true,
-      'Data Aula': true
-    };
-    if (textCols[colName]) {
+    if (TEXT_COLS_[colName]) {
       cell.setNumberFormat('@');
       cell.setValue(String(value === undefined || value === null ? '' : value));
     } else {
@@ -1811,27 +2273,70 @@ function setCellByName_(sh, headers, rowIndex, colName, value) {
 }
 
 function getConfigMap_() {
+  if (EXEC_CACHE_['cfg_map']) return EXEC_CACHE_['cfg_map'];
+  try {
+    const cached = CacheService.getScriptCache().get('cfg_map_v2');
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      EXEC_CACHE_['cfg_map'] = parsed;
+      return parsed;
+    }
+  } catch (e) {}
+
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.CONFIG);
   const map = Object.assign({}, DEFAULT_CONFIG);
-  if (!sh || sh.getLastRow() < 2) return map;
-  const vals = sh.getDataRange().getValues();
-  for (let i = 1; i < vals.length; i++) {
-    const k = String(vals[i][0] || '').trim();
-    if (k) map[k] = String(vals[i][1] === undefined ? '' : vals[i][1]);
+  if (sh && sh.getLastRow() >= 2) {
+    const vals = sh.getDataRange().getValues();
+    for (let i = 1; i < vals.length; i++) {
+      const k = String(vals[i][0] || '').trim();
+      if (k) map[k] = String(vals[i][1] === undefined ? '' : vals[i][1]);
+    }
   }
+
+  EXEC_CACHE_['cfg_map'] = map;
+  try {
+    CacheService.getScriptCache().put('cfg_map_v2', JSON.stringify(map), CACHE_TTL_SECONDS);
+  } catch (e) {}
   return map;
 }
 
-function setConfigValue_(key, value) {
+function setConfigValuesBatch_(pairsObj) {
+  const keys = Object.keys(pairsObj || {});
+  if (!keys.length) return;
   const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.CONFIG);
-  const vals = sh.getDataRange().getValues();
-  for (let i = 1; i < vals.length; i++) {
-    if (String(vals[i][0]).trim() === key) {
-      sh.getRange(i + 1, 2).setValue(String(value));
-      return;
-    }
+  const lastRow = sh.getLastRow();
+  const existingVals = lastRow >= 2 ? sh.getRange(2, 1, lastRow - 1, 2).getValues() : [];
+  const keyToRelIdx = {};
+  for (let i = 0; i < existingVals.length; i++) {
+    const k = String(existingVals[i][0] || '').trim();
+    if (k) keyToRelIdx[k] = i;
   }
-  sh.appendRow([key, String(value)]);
+
+  const newRows = [];
+  let updatedExisting = false;
+  keys.forEach(function (k) {
+    const valStr = String(pairsObj[k] === undefined || pairsObj[k] === null ? '' : pairsObj[k]);
+    if (keyToRelIdx[k] !== undefined) {
+      existingVals[keyToRelIdx[k]][1] = valStr;
+      updatedExisting = true;
+    } else {
+      newRows.push([k, valStr]);
+    }
+  });
+
+  if (updatedExisting && existingVals.length > 0) {
+    sh.getRange(2, 1, existingVals.length, 2).setValues(existingVals);
+  }
+  if (newRows.length > 0) {
+    sh.getRange(sh.getLastRow() + 1, 1, newRows.length, 2).setValues(newRows);
+  }
+  invalidateCache_(SH.CONFIG);
+}
+
+function setConfigValue_(key, value) {
+  const obj = {};
+  obj[key] = value;
+  setConfigValuesBatch_(obj);
 }
 
 function safeParseJson_(s, fallback) {
@@ -1839,7 +2344,7 @@ function safeParseJson_(s, fallback) {
 }
 
 function getPublicConfig_(cfg) {
-  const openBatches = getOpenBatchesPublic_();
+  const summary = getBatchSummaries_();
   return {
     companyName: cfg.nome_empresa || DEFAULT_CONFIG.nome_empresa,
     categories: safeParseJson_(cfg.categorias_json, JSON.parse(DEFAULT_CONFIG.categorias_json)),
@@ -1848,15 +2353,17 @@ function getPublicConfig_(cfg) {
     lockHourlyRate: isTrue_(cfg.trava_valor_hora_teacher),
     pixPjAlert: cfg.alerta_pix_pj || DEFAULT_CONFIG.alerta_pix_pj,
     whatsappSupport: onlyDigits_(cfg.whatsapp_suporte || DEFAULT_CONFIG.whatsapp_suporte),
-    closedBatchDates: getClosedBatchDates_(),
-    openBatches: openBatches,
-    currentOpenBatch: openBatches.length ? openBatches[0] : null
+    closedBatchDates: summary.closedBatchDates,
+    openBatches: summary.openBatches,
+    currentOpenBatch: summary.openBatches.length ? summary.openBatches[0] : null
   };
 }
 
 function getAdminConfig_(cfg) {
   return Object.assign(getPublicConfig_(cfg), {
     notifyEmailActive: isTrue_(cfg.notificar_email_ativo),
+    asyncEmailActive: cfg.envio_email_assincrono !== undefined ? isTrue_(cfg.envio_email_assincrono) : true,
+    emailQueueTriggerReady: PropertiesService.getScriptProperties().getProperty('EMAIL_QUEUE_TRIGGER_READY') === 'true',
     notifyEmails: cfg.emails_notificacao || '',
     rootDriveFolderId: cfg.pasta_raiz_drive_id || ''
   });
