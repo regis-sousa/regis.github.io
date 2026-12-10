@@ -698,6 +698,33 @@
     100% { box-shadow: 0 0 0 0 rgba(0, 205, 212, 0); background: #00cdd4; }
   }
 
+  /* ================= CONCILIAÇÃO DE COMPROVANTES DO LOTE ================= */
+  .rm-files-panel {
+    background: var(--mist); border: 1px solid var(--line); border-radius: 14px; padding: 13px 15px;
+  }
+  .rm-files-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+  .rm-files-head strong { font-size: 0.78rem; color: var(--navy); text-transform: uppercase; letter-spacing: 0.06em; }
+  .rm-chip-list { display: flex; flex-wrap: wrap; gap: 7px; }
+  .rm-file-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: #ffffff; border: 1px solid var(--line-strong); border-radius: 10px;
+    padding: 5px 9px; font-size: 0.77rem; font-weight: 600; color: var(--navy);
+    max-width: 100%;
+  }
+  .rm-file-chip .rm-fname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+  .rm-file-chip .rm-eye {
+    border: 1px solid var(--blue-border); background: var(--blue-soft); color: var(--blue);
+    border-radius: 7px; padding: 2px 7px; font-size: 0.70rem; font-weight: 700; cursor: pointer;
+    flex-shrink: 0; transition: all 0.14s;
+  }
+  .rm-file-chip .rm-eye:hover { background: var(--blue-soft-hover); border-color: var(--blue); }
+  .rm-sel-wrap { display: flex; align-items: center; gap: 6px; min-width: 240px; }
+  .rm-sel-wrap .f-sel { flex: 1; min-width: 0; padding: 7px 10px; font-size: 0.80rem; }
+  .rm-sel-wrap.matched .f-sel { border-color: var(--green); background: var(--green-soft); color: var(--green-text); font-weight: 700; }
+
   /* ================= DIÁLOGOS CUSTOMIZADOS (CONFIRMAÇÃO & ERRO DETALHADO) ================= */
   .dialog-backdrop {
     position: fixed; inset: 0; z-index: 11500;
@@ -1241,7 +1268,8 @@ let state = {
   // Controle de sincronização otimista em segundo plano & modal aberto
   pendingSyncCount: 0,
   openModalReqId: null,
-  openModalIsAdmin: false
+  openModalIsAdmin: false,
+  receiptMatcher: null
 };
 
 function isLiveMode() { return Boolean(state.apiUrl && state.apiUrl.trim().startsWith('http')); }
@@ -1792,17 +1820,25 @@ function createInitialDemoDb() {
         id: 'LOT-2026-W0', name: `Lote Quarta ${fmtDateBr(w0.payWedIso)}`,
         paymentDate: w0.payWedIso, weekRef: w0.label, status: 'Aberto',
         folderId: 'drive-lot-w0', folderUrl: '#drive-demo-lote-atual',
+        receiptsFolderId: 'drive-comp-w0', receiptsFolderUrl: '#drive-demo-comprovantes-atual',
         createdBy: 'Regis (Admin Principal)', createdAt: '2026-12-07T08:30:00', closedAt: '',
-        obs: 'Lote semanal principal — pasta dentro de Lotes/ no Drive.'
+        obs: 'Lote semanal principal — pasta dentro de Lotes/ e Comprovantes de Pagamentos/ no Drive.'
       },
       {
         id: 'LOT-2026-W1', name: `Lote Quarta ${fmtDateBr(w1.payWedIso)}`,
         paymentDate: w1.payWedIso, weekRef: w1.label, status: 'Pago',
         folderId: 'drive-lot-w1', folderUrl: '#drive-demo-lote-anterior',
+        receiptsFolderId: 'drive-comp-w1', receiptsFolderUrl: '#drive-demo-comprovantes-anterior',
         createdBy: 'Regis (Admin Principal)', createdAt: '2026-11-30T09:00:00', closedAt: '2026-12-01T17:00:00',
         obs: 'Lote fechado e liquidado.'
       }
     ],
+    demoReceiptFiles: {
+      'LOT-2026-W0': [
+        { id: 'demo-file-01', name: 'comprovante_pix_ana_beatriz_227.pdf', url: '#demo-comprovante-01', mimeType: 'application/pdf', size: 84200, updatedAt: '2026-12-09T07:10:00' },
+        { id: 'demo-file-02', name: 'comprovante_banco_002.pdf', url: '#demo-comprovante-02', mimeType: 'application/pdf', size: 65100, updatedAt: '2026-12-09T07:12:00' }
+      ]
+    },
     requests: [
       {
         id: 'SOL-20261207-101', createdAt: '2026-12-07T09:15:00',
@@ -2091,7 +2127,12 @@ function demoApiHandler(action, p) {
 
   if (action === 'createBatch') {
     const id = 'LOT-' + Date.now().toString().slice(-6);
-    const batch = { id, name: p.name, paymentDate: p.paymentDate, weekRef: p.weekRef || '', status: 'Aberto', folderId: 'demo_' + id, folderUrl: '#drive-demo-' + id, createdBy: state.session.name, createdAt: now, closedAt: '', obs: p.obs || '' };
+    const batch = {
+      id, name: p.name, paymentDate: p.paymentDate, weekRef: p.weekRef || '', status: 'Aberto',
+      folderId: 'demo_' + id, folderUrl: '#drive-demo-' + id,
+      receiptsFolderId: 'demo_comp_' + id, receiptsFolderUrl: '#drive-demo-comp-' + id,
+      createdBy: state.session.name, createdAt: now, closedAt: '', obs: p.obs || ''
+    };
     db.batches.unshift(batch); saveDemoDb(db); return { ok: true, batch, config: demoPublicConfig(db) };
   }
 
@@ -2164,10 +2205,62 @@ function demoApiHandler(action, p) {
     return { ok: true, count: updatedRequests.length, updatedRequests, historyEntries };
   }
 
+  if (action === 'listBatchReceiptFiles') {
+    const b = db.batches.find(x => x.id === p.batchId);
+    if (!b) throw new Error('Lote não encontrado.');
+    if (!b.receiptsFolderId) {
+      b.receiptsFolderId = 'demo_comp_' + b.id;
+      b.receiptsFolderUrl = '#drive-demo-comp-' + b.id;
+      saveDemoDb(db);
+    }
+    const allFiles = (db.demoReceiptFiles && db.demoReceiptFiles[b.id]) || [];
+    const usedIds = new Set(db.requests.map(r => r.receiptFileId).filter(Boolean));
+    const availableFiles = allFiles.filter(f => !usedIds.has(f.id));
+    return { ok: true, batch: b, availableFiles, linkedCount: allFiles.length - availableFiles.length, totalFiles: allFiles.length };
+  }
+
+  if (action === 'linkBatchReceipts') {
+    const b = db.batches.find(x => x.id === p.batchId);
+    if (!b) throw new Error('Lote não encontrado.');
+    const links = Array.isArray(p.links) ? p.links : [];
+    if (!links.length) throw new Error('Selecione ao menos um comprovante para vincular.');
+    const allFiles = (db.demoReceiptFiles && db.demoReceiptFiles[b.id]) || [];
+    const updatedRequests = [];
+    const linkedFileIds = [];
+    const seen = new Set();
+    links.forEach(item => {
+      if (!item || !item.requestId || !item.fileId) return;
+      if (seen.has(item.fileId)) throw new Error('O mesmo comprovante foi selecionado para mais de um pagamento.');
+      seen.add(item.fileId);
+      const r = db.requests.find(x => x.id === item.requestId);
+      const f = allFiles.find(x => x.id === item.fileId);
+      if (!r || !f) return;
+      const dtBr = fmtDateBr(r.paymentForecast || b.paymentDate || r.dueDate).replace(/\//g, '-');
+      const valNum = Number(r.declaredValue || 0);
+      const valPart = Math.abs(valNum - Math.round(valNum)) < 0.005 ? String(Math.round(valNum)) : valNum.toFixed(2).replace('.', ',');
+      const extMatch = String(f.name || '').match(/\.([a-zA-Z0-9]+)$/);
+      const ext = extMatch ? extMatch[1].toLowerCase() : 'pdf';
+      f.name = `${dtBr} - ${String(r.requesterName || '').toUpperCase()} - ${valPart}.${ext}`;
+      r.receiptUrl = f.url;
+      r.receiptFileId = f.id;
+      r.receiptName = f.name;
+      if (p.markPaid !== false) r.status = 'Pago';
+      r.updatedAt = now;
+      updatedRequests.push(r);
+      linkedFileIds.push(f.id);
+    });
+    if (p.markBatchPaid) {
+      const batchItems = db.requests.filter(x => x.batchId === b.id);
+      if (batchItems.length && batchItems.every(x => x.status === 'Pago')) b.status = 'Pago';
+    }
+    saveDemoDb(db);
+    return { ok: true, count: updatedRequests.length, updatedRequests, linkedFileIds, batch: b, config: demoPublicConfig(db) };
+  }
+
   if (action === 'uploadReceipt') {
     const r = db.requests.find(x => x.id === p.requestId);
     if (!r) throw new Error('Solicitação não encontrada.');
-    r.receiptUrl = p.file.base64; r.receiptName = p.file.name;
+    r.receiptUrl = p.file.base64; r.receiptName = p.file.name; r.receiptFileId = 'demo_up_' + Date.now();
     if (p.markPaid !== false) r.status = 'Pago';
     r.updatedAt = now; saveDemoDb(db); return { ok: true, receiptUrl: r.receiptUrl, request: r };
   }
@@ -4334,8 +4427,8 @@ function renderTeamBatchesTab(viewAsAdmin) {
     <div class="card">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px">
         <div>
-          <div class="card-eyebrow" style="margin-bottom:4px">Lotes de Pagamento (Subpastas em Lotes/ no Google Drive)</div>
-          <p style="font-size:0.83rem;color:var(--muted)">Padrão às quartas-feiras; exceções às sextas-feiras. Quando um lote é fechado, novas solicitações para aquela data recebem alerta automático.</p>
+          <div class="card-eyebrow" style="margin-bottom:4px">Lotes de Pagamento (Pastas em Lotes/ e Comprovantes de Pagamentos/)</div>
+          <p style="font-size:0.83rem;color:var(--muted)">Padrão às quartas-feiras; exceções às sextas-feiras. Ao abrir um lote, o Drive cria automaticamente a pasta de NFs e a pasta de Comprovantes.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <span class="badge b-warn" style="padding:7px 12px">${unassigned.length} sem lote</span>
@@ -4347,6 +4440,8 @@ function renderTeamBatchesTab(viewAsAdmin) {
         ${state.batches.map(b => {
           const items = state.requests.filter(r => r.batchId === b.id);
           const total = items.reduce((s, r) => s + Number(r.declaredValue || 0), 0);
+          const linkedReceipts = items.filter(r => Boolean(r.receiptUrl)).length;
+          const missingReceipts = Math.max(0, items.length - linkedReceipts);
           const cls = b.status === 'Pago' ? 'paid' : (b.status === 'Fechado' ? 'closed' : '');
           return `
           <div class="batch-card ${cls}">
@@ -4354,14 +4449,17 @@ function renderTeamBatchesTab(viewAsAdmin) {
               <div><h3 style="font-size:1rem;font-weight:800;color:var(--navy)">${esc(b.name)}</h3><div style="font-size:0.77rem;color:var(--muted)">Pagamento: <strong style="color:var(--blue)">${fmtDateBr(b.paymentDate)}</strong></div></div>
               <span class="badge ${b.status === 'Pago' ? 'b-pago' : (b.status === 'Fechado' ? 'b-warn' : 'b-lancado')}">${esc(b.status)}</span>
             </div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:10px 12px">
-              <div><div style="font-size:0.67rem;color:var(--muted);font-weight:700;text-transform:uppercase">Solicitações</div><strong class="mono">${items.length}</strong></div>
-              <div><div style="font-size:0.67rem;color:var(--muted);font-weight:700;text-transform:uppercase">Total</div><strong class="mono">${fmtMoney(total)}</strong></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:10px 12px">
+              <div><div style="font-size:0.65rem;color:var(--muted);font-weight:700;text-transform:uppercase">Pagamentos</div><strong class="mono">${items.length}</strong></div>
+              <div><div style="font-size:0.65rem;color:var(--muted);font-weight:700;text-transform:uppercase">Comprovantes</div><strong class="mono" style="color:${items.length && linkedReceipts === items.length ? 'var(--green-text)' : 'var(--navy)'}">${linkedReceipts}/${items.length}</strong></div>
+              <div><div style="font-size:0.65rem;color:var(--muted);font-weight:700;text-transform:uppercase">Total</div><strong class="mono">${fmtMoney(total)}</strong></div>
             </div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:8px;border-top:1px solid var(--mist-2)">
-              <button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',${viewAsAdmin})">📋 Ver solicitações (${items.length})</button>
+              <button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',${viewAsAdmin})">📋 Ver pagamentos (${items.length})</button>
+              ${viewAsAdmin ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openBatchReceiptsModal('${esc(b.id)}',this)">🔗 Comprovantes${missingReceipts > 0 ? ` (${missingReceipts})` : ''}</button>` : ''}
               ${viewAsAdmin ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openEditBatchModal('${esc(b.id)}')">✏️ Editar</button>` : ''}
-              ${b.folderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.folderUrl)}','${esc(b.name)}')">📁 Drive ↗</button>` : ''}
+              ${b.folderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.folderUrl)}','NFs · ${esc(b.name)}')">📁 NFs ↗</button>` : ''}
+              ${b.receiptsFolderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.receiptsFolderUrl)}','Comprovantes · ${esc(b.name)}')">🧾 Pasta Comp. ↗</button>` : ''}
               ${viewAsAdmin && b.status === 'Aberto' ? `<button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAddRequestsToBatchModal('${esc(b.id)}')">+ Vincular</button><button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado',undefined,this)">Fechar Lote</button>` : ''}
               ${viewAsAdmin && b.status === 'Fechado' ? `<button class="vc-btn vc-btn-xs" type="button" onclick="changeBatchStatus('${esc(b.id)}','Aberto',undefined,this)">Reabrir</button><button class="vc-btn vc-btn-xs vc-btn-cyan" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado','Agendado',this)">Agendar todas</button><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="changeBatchStatus('${esc(b.id)}','Pago','Pago',this)">Marcar Pago</button>` : ''}
             </div>
@@ -4399,19 +4497,26 @@ function fallbackCopyText(text, successMsg) {
 
 function openBatchDetailsModal(batchId, viewAsAdmin) {
   const b = state.batches.find(x => x.id === batchId); if (!b) return;
+  const isAdmin = Boolean(viewAsAdmin && state.session.role === 'admin_temm');
+  const perms = getEffectiveTeamPerms(isAdmin);
   const items = state.requests.filter(r => r.batchId === b.id);
   const total = items.reduce((s, r) => s + Number(r.declaredValue || 0), 0);
+  const linkedCount = items.filter(r => Boolean(r.receiptUrl)).length;
+  const missingCount = Math.max(0, items.length - linkedCount);
+
   openModal(`
     <div class="pm-head">
-      <div><h2>📦 ${esc(b.name)}</h2><p>Pagamento: ${fmtDateBr(b.paymentDate)} · Status: ${esc(b.status)} · ${items.length} solicitação(ões) · Total: ${fmtMoney(total)}</p></div>
+      <div><h2>📦 ${esc(b.name)}</h2><p>Pagamento: ${fmtDateBr(b.paymentDate)} · Status: ${esc(b.status)} · ${items.length} pagamento(s) · Comprovantes: ${linkedCount}/${items.length} · Total: ${fmtMoney(total)}</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
     </div>
     <div class="pm-body">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${b.folderUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(b.folderUrl)}','${esc(b.name)}')">📁 Abrir Pasta Drive ↗</button>` : ''}
-          ${viewAsAdmin ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openEditBatchModal('${esc(b.id)}')">✏️ Editar Lote / Pasta</button>` : ''}
-          ${viewAsAdmin && b.status === 'Aberto' ? `<button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="openAddRequestsToBatchModal('${esc(b.id)}')">+ Vincular solicitações</button>` : ''}
+          ${isAdmin ? `<button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="openBatchReceiptsModal('${esc(b.id)}',this)">🔗 Vincular Comprovantes${missingCount > 0 ? ` (${missingCount})` : ''}</button>` : ''}
+          ${b.receiptsFolderUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(b.receiptsFolderUrl)}','Comprovantes · ${esc(b.name)}')">🧾 Pasta Comprovantes ↗</button>` : ''}
+          ${b.folderUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(b.folderUrl)}','NFs · ${esc(b.name)}')">📁 Pasta NFs ↗</button>` : ''}
+          ${isAdmin ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openEditBatchModal('${esc(b.id)}')">✏️ Editar Lote</button>` : ''}
+          ${isAdmin && b.status === 'Aberto' ? `<button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="openAddRequestsToBatchModal('${esc(b.id)}')">+ Vincular solicitações</button>` : ''}
         </div>
         <button class="vc-btn vc-btn-sm" type="button" onclick="jumpToBatchRequests('${esc(b.id)}')">Filtrar na aba Solicitações →</button>
       </div>
@@ -4419,24 +4524,304 @@ function openBatchDetailsModal(batchId, viewAsAdmin) {
 
       <div class="data-table-wrap">
         <table class="ptable">
-          <thead><tr><th>Protocolo</th><th>Solicitante</th><th>Valor</th><th>NF</th><th>Etapa</th><th>Ação</th></tr></thead>
+          <thead><tr><th>Protocolo</th><th>Solicitante</th><th>Valor</th><th>NF</th>${perms.verComprovantes ? '<th>Comprovante</th>' : ''}<th>Etapa</th><th>Ação</th></tr></thead>
           <tbody>
             ${!items.length
-              ? `<tr><td colspan="6" style="text-align:center;padding:28px;color:var(--muted)">Nenhuma solicitação vinculada a este lote ainda.</td></tr>`
+              ? `<tr><td colspan="${perms.verComprovantes ? 7 : 6}" style="text-align:center;padding:28px;color:var(--muted)">Nenhuma solicitação vinculada a este lote ainda.</td></tr>`
               : items.map(r => `
                 <tr>
                   <td class="mono" style="font-size:0.76rem;font-weight:700">${esc(r.id)}</td>
                   <td><strong style="color:var(--navy)">${esc(r.requesterName)}</strong><div style="font-size:0.72rem;color:var(--muted)">${esc(r.weekRef || 'Avulsa')}</div></td>
                   <td class="mono" style="font-weight:800;color:var(--navy)">${fmtMoney(r.declaredValue)}</td>
                   <td>${r.nfUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">📄 PDF ↗</button>` : `<span class="badge b-warn" style="font-size:0.65rem">Sem NF</span>`}</td>
+                  ${perms.verComprovantes ? `<td>${r.receiptUrl
+                    ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Comprovante ↗</button>`
+                    : `<span style="font-size:0.74rem;color:var(--muted)">Pendente</span>`}</td>` : ''}
                   <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span></td>
-                  <td><button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAdminRequestModal('${esc(r.id)}',${viewAsAdmin})">Abrir</button></td>
+                  <td><button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAdminRequestModal('${esc(r.id)}',${isAdmin})">Abrir</button></td>
                 </tr>`).join('')}
           </tbody>
         </table>
       </div>
     </div>
     <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Fechar</button></div>`);
+}
+
+/* ── CONCILIAÇÃO DE COMPROVANTES DA PASTA DO LOTE NO DRIVE ── */
+async function openBatchReceiptsModal(batchId, triggerBtn) {
+  const b = state.batches.find(x => x.id === batchId);
+  if (!b) return;
+  await withBtnLoading(triggerBtn, 'Lendo pasta...', async () => {
+    try {
+      const res = await apiCall('listBatchReceiptFiles', { batchId });
+      if (res && res.batch) upsertBatchInState(res.batch);
+      state.receiptMatcher = {
+        batchId,
+        files: Array.isArray(res.availableFiles) ? res.availableFiles : [],
+        linkedCount: Number(res.linkedCount || 0),
+        totalFiles: Number(res.totalFiles || 0),
+        selections: {}
+      };
+      renderBatchReceiptsModal();
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  });
+}
+
+async function reloadBatchReceiptFiles(triggerBtn) {
+  const rm = state.receiptMatcher;
+  if (!rm) return;
+  await withBtnLoading(triggerBtn, 'Atualizando...', async () => {
+    try {
+      const res = await apiCall('listBatchReceiptFiles', { batchId: rm.batchId });
+      if (res && res.batch) upsertBatchInState(res.batch);
+      const validIds = new Set((res.availableFiles || []).map(f => f.id));
+      // Mantém apenas seleções ainda existentes na pasta
+      const keptSelections = {};
+      Object.keys(rm.selections || {}).forEach(reqId => {
+        if (validIds.has(rm.selections[reqId])) keptSelections[reqId] = rm.selections[reqId];
+      });
+      state.receiptMatcher = {
+        batchId: rm.batchId,
+        files: Array.isArray(res.availableFiles) ? res.availableFiles : [],
+        linkedCount: Number(res.linkedCount || 0),
+        totalFiles: Number(res.totalFiles || 0),
+        selections: keptSelections
+      };
+      renderBatchReceiptsModal();
+      toast(`${state.receiptMatcher.files.length} comprovante(s) disponível(is) na pasta!`, 'ok');
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  });
+}
+
+function renderBatchReceiptsModal() {
+  const rm = state.receiptMatcher;
+  if (!rm) return;
+  const b = state.batches.find(x => x.id === rm.batchId);
+  if (!b) return;
+
+  const items = state.requests.filter(r => r.batchId === b.id);
+  const pendingItems = items.filter(r => !r.receiptUrl);
+  const linkedItems = items.filter(r => Boolean(r.receiptUrl));
+
+  const selections = rm.selections || {};
+  const selectedFileIds = new Set(Object.values(selections).filter(Boolean));
+  const remainingFiles = rm.files.filter(f => !selectedFileIds.has(f.id));
+  const selectedCount = selectedFileIds.size;
+  const fileById = {};
+  rm.files.forEach(f => { fileById[f.id] = f; });
+
+  openModal(`
+    <div class="pm-head">
+      <div>
+        <h2>🔗 Vincular Comprovantes · ${esc(b.name)}</h2>
+        <p>${pendingItems.length} pagamento(s) sem comprovante · ${remainingFiles.length} arquivo(s) livres na pasta · ${rm.linkedCount} já vinculados</p>
+      </div>
+      <button class="pm-close" type="button" onclick="closeModal()">×</button>
+    </div>
+    <div class="pm-body">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${b.receiptsFolderUrl ? `<button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="openFileLink('${esc(b.receiptsFolderUrl)}','Comprovantes · ${esc(b.name)}')">📁 Abrir Pasta de Comprovantes no Drive ↗</button>` : ''}
+          <button class="vc-btn vc-btn-sm" type="button" onclick="reloadBatchReceiptFiles(this)">↻ Recarregar pasta</button>
+          ${pendingItems.length && remainingFiles.length ? `<button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="autoSuggestReceiptMatches()">⚡ Sugerir vínculos pelo nome</button>` : ''}
+        </div>
+        <button class="vc-btn vc-btn-sm" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',true)">← Voltar para o Lote</button>
+      </div>
+
+      <!-- ARQUIVOS DISPONÍVEIS NA PASTA (SOMEM AUTOMATICAMENTE AO SEREM SELECIONADOS/VINCULADOS) -->
+      <div class="rm-files-panel">
+        <div class="rm-files-head">
+          <strong>🧾 Comprovantes disponíveis na pasta (${remainingFiles.length})</strong>
+          <span style="font-size:0.74rem;color:var(--muted)">Comprovantes já vinculados somem daqui, mas continuam salvos na pasta do Drive.</span>
+        </div>
+        ${!rm.files.length ? `
+          <div style="font-size:0.82rem;color:var(--muted);line-height:1.5">
+            Nenhum comprovante pendente encontrado na pasta deste lote.${rm.linkedCount > 0 ? ` Todos os <strong>${rm.linkedCount}</strong> arquivo(s) da pasta já estão vinculados a pagamentos.` : ' Clique em <strong>Abrir Pasta de Comprovantes no Drive ↗</strong> acima, jogue os arquivos lá e clique em <strong>↻ Recarregar pasta</strong>.'}
+          </div>` : (!remainingFiles.length ? `
+          <div style="font-size:0.82rem;color:var(--green-text);font-weight:700">
+            ✓ Todos os ${rm.files.length} comprovante(s) disponíveis já foram selecionados abaixo! Clique em "Salvar vínculos" para concluir.
+          </div>` : `
+          <div class="rm-chip-list">
+            ${remainingFiles.map(f => `
+              <span class="rm-file-chip" title="${esc(f.name)}">
+                <span>📄</span>
+                <span class="rm-fname">${esc(f.name)}</span>
+                <button type="button" class="rm-eye" title="Abrir arquivo no Drive para conferir" onclick="openFileLink('${esc(f.url)}','${esc(f.name)}')">👁 Abrir</button>
+              </span>`).join('')}
+          </div>`)}
+      </div>
+
+      <!-- PAGAMENTOS AGUARDANDO COMPROVANTE -->
+      <div>
+        <div class="f-label" style="margin-bottom:8px">Pagamentos do lote aguardando comprovante (${pendingItems.length})</div>
+        <div class="data-table-wrap">
+          <table class="ptable">
+            <thead><tr><th>Solicitante</th><th>Valor</th><th>Etapa</th><th>Selecionar comprovante da pasta</th></tr></thead>
+            <tbody>
+              ${!pendingItems.length ? `
+                <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--green-text);font-weight:700">✅ Todos os pagamentos deste lote já possuem comprovante vinculado!</td></tr>` : pendingItems.map(r => {
+                const chosenId = selections[r.id] || '';
+                const chosenFile = chosenId ? fileById[chosenId] : null;
+                // Mostra apenas o arquivo escolhido nesta linha + arquivos ainda livres
+                const rowOptions = rm.files.filter(f => f.id === chosenId || !selectedFileIds.has(f.id));
+                return `
+                  <tr>
+                    <td>
+                      <strong style="color:var(--navy)">${esc(r.requesterName)}</strong>
+                      <div class="mono" style="font-size:0.72rem;color:var(--muted)">${esc(r.id)} · Prev: ${fmtDateBr(r.paymentForecast || b.paymentDate)}</div>
+                    </td>
+                    <td class="mono" style="font-weight:800;color:var(--navy);white-space:nowrap">${fmtMoney(r.declaredValue)}</td>
+                    <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span></td>
+                    <td>
+                      <div class="rm-sel-wrap ${chosenId ? 'matched' : ''}">
+                        <select class="f-sel" onchange="onSelectReceiptMatch('${esc(r.id)}',this.value)">
+                          <option value="">— Escolher comprovante (${remainingFiles.length} livre(s)) —</option>
+                          ${rowOptions.map(f => `<option value="${esc(f.id)}" ${f.id === chosenId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
+                        </select>
+                        ${chosenFile ? `
+                          <button type="button" class="vc-btn vc-btn-xs" title="Abrir comprovante para conferir" onclick="openFileLink('${esc(chosenFile.url)}','${esc(chosenFile.name)}')">👁</button>
+                          <button type="button" class="vc-btn vc-btn-xs vc-btn-danger" title="Remover seleção (devolve para a lista)" onclick="clearReceiptMatch('${esc(r.id)}')">×</button>` : ''}
+                      </div>
+                    </td>
+                  </tr>`;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      ${linkedItems.length ? `
+        <div>
+          <div class="f-label" style="margin-bottom:8px">Pagamentos já com comprovante vinculado (${linkedItems.length})</div>
+          <div class="data-table-wrap">
+            <table class="ptable">
+              <thead><tr><th>Protocolo</th><th>Solicitante</th><th>Valor</th><th>Etapa</th><th>Comprovante</th></tr></thead>
+              <tbody>
+                ${linkedItems.map(r => `
+                  <tr>
+                    <td class="mono" style="font-size:0.75rem;font-weight:700">${esc(r.id)}</td>
+                    <td><strong style="color:var(--navy)">${esc(r.requesterName)}</strong></td>
+                    <td class="mono" style="font-weight:800;color:var(--navy)">${fmtMoney(r.declaredValue)}</td>
+                    <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status)}</span></td>
+                    <td><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Ver Comprovante ↗</button></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>` : ''}
+
+      ${pendingItems.length ? `
+        <div style="background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:18px;flex-wrap:wrap">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;font-weight:700;cursor:pointer;color:var(--navy)">
+              <input type="checkbox" id="rm-mark-paid" checked> Marcar solicitações vinculadas como "Pago"
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;font-weight:700;cursor:pointer;color:var(--navy)">
+              <input type="checkbox" id="rm-mark-batch-paid" checked> Se todas ficarem pagas, marcar o lote como "Pago"
+            </label>
+          </div>
+          <div class="f-help">Ao salvar, cada comprovante vinculado será <strong>renomeado automaticamente no Drive</strong> para <code>DD-MM-AAAA - NOME - VALOR</code>, liberado para visualização da Teacher/Fornecedor e removido da lista de disponíveis.</div>
+        </div>` : ''}
+    </div>
+    <div class="pm-foot">
+      <button class="vc-btn" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',true)">Voltar ao Lote</button>
+      ${pendingItems.length ? `<button class="vc-btn vc-btn-success" id="btn-rm-save" type="button" ${!selectedCount ? 'disabled' : ''} onclick="saveBatchReceiptLinks(this)">💾 Salvar vínculos (${selectedCount})</button>` : ''}
+    </div>`);
+}
+
+function onSelectReceiptMatch(reqId, fileId) {
+  if (!state.receiptMatcher) return;
+  if (fileId) state.receiptMatcher.selections[reqId] = fileId;
+  else delete state.receiptMatcher.selections[reqId];
+  renderBatchReceiptsModal();
+}
+
+function clearReceiptMatch(reqId) {
+  if (!state.receiptMatcher) return;
+  delete state.receiptMatcher.selections[reqId];
+  renderBatchReceiptsModal();
+}
+
+function normMatchText(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function autoSuggestReceiptMatches() {
+  const rm = state.receiptMatcher;
+  if (!rm) return;
+  const items = state.requests.filter(r => r.batchId === rm.batchId && !r.receiptUrl && !rm.selections[r.id]);
+  const usedIds = new Set(Object.values(rm.selections).filter(Boolean));
+  const freeFiles = rm.files.filter(f => !usedIds.has(f.id));
+  const stopWords = new Set(['ltda', 'mei', 'eireli', 'teacher', 'prof', 'professora', 'professor', 'idiomas', 'servicos', 'comercio', 'empresa', 'silva', 'souza', 'santos', 'de', 'da', 'do', 'dos', 'das']);
+
+  let suggested = 0;
+  items.forEach(r => {
+    const tokens = normMatchText(r.requesterName).split(' ').filter(t => t.length >= 3 && !stopWords.has(t));
+    const valInt = String(Math.round(Number(r.declaredValue || 0)));
+    const valFixed = Number(r.declaredValue || 0).toFixed(2);
+    const valComma = valFixed.replace('.', ',');
+
+    let bestFile = null;
+    let bestScore = 0;
+    freeFiles.forEach(f => {
+      if (usedIds.has(f.id)) return;
+      const fn = normMatchText(f.name);
+      const rawLower = String(f.name || '').toLowerCase();
+      let score = 0;
+      tokens.forEach(t => { if (fn.includes(t)) score += 3; });
+      if (rawLower.includes(valComma) || rawLower.includes(valFixed)) score += 4;
+      else if (valInt.length >= 2 && new RegExp(`\\b${valInt}\\b`).test(fn)) score += 2;
+      if (score > bestScore) { bestScore = score; bestFile = f; }
+    });
+
+    if (bestFile && bestScore >= 3) {
+      rm.selections[r.id] = bestFile.id;
+      usedIds.add(bestFile.id);
+      suggested++;
+    }
+  });
+
+  renderBatchReceiptsModal();
+  toast(suggested > 0 ? `${suggested} vínculo(s) sugerido(s) pelo nome/valor! Confira antes de salvar.` : 'Nenhum arquivo coincidiu automaticamente pelo nome — selecione manualmente na lista.', suggested > 0 ? 'ok' : 'info');
+}
+
+async function saveBatchReceiptLinks(triggerBtn) {
+  const rm = state.receiptMatcher;
+  if (!rm) return;
+  const links = Object.keys(rm.selections || {})
+    .filter(reqId => Boolean(rm.selections[reqId]))
+    .map(reqId => ({ requestId: reqId, fileId: rm.selections[reqId] }));
+  if (!links.length) { toast('Selecione ao menos um comprovante para vincular.', 'warn'); return; }
+
+  const markPaid = (document.getElementById('rm-mark-paid') || {}).checked !== false;
+  const markBatchPaid = Boolean((document.getElementById('rm-mark-batch-paid') || {}).checked);
+
+  await withBtnLoading(triggerBtn, `Salvando ${links.length}...`, async () => {
+    try {
+      const res = await apiCall('linkBatchReceipts', {
+        batchId: rm.batchId,
+        links,
+        markPaid,
+        markBatchPaid
+      });
+      if (res && Array.isArray(res.updatedRequests)) {
+        res.updatedRequests.forEach(r => mergeRequestInState(r));
+      }
+      if (res && res.batch) upsertBatchInState(res.batch);
+      if (res && res.config) state.config = res.config; else recomputeConfigBatchesFromState();
+      const batchId = rm.batchId;
+      state.receiptMatcher = null;
+      renderApp();
+      openBatchDetailsModal(batchId, true);
+      toast(`${res.count || links.length} comprovante(s) vinculado(s) e renomeado(s) no Drive!`, 'ok');
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  });
 }
 
 function jumpToBatchRequests(batchId) {
@@ -4455,14 +4840,14 @@ function openEditBatchModal(batchId) {
 
   openModal(`
     <div class="pm-head">
-      <div><h2>✏️ Editar Lote de Pagamento</h2><p>Alterar nome ou data renomeia automaticamente a pasta no Google Drive</p></div>
+      <div><h2>✏️ Editar Lote de Pagamento</h2><p>Alterar nome ou data renomeia automaticamente as pastas de NFs e Comprovantes no Drive</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
     </div>
     <form onsubmit="handleEditBatch(event,'${esc(b.id)}')">
       <div class="pm-body">
         <div class="callout info" style="padding:10px 14px">
           <span class="callout-icon">📁</span>
-          <div><strong>Sincronização automática com o Google Drive</strong>Ao salvar, a pasta dentro de <code>Lotes/</code> no Drive será renomeada automaticamente e todas as <strong>${itemsCount} solicitação(ões)</strong> vinculadas receberão o novo nome do lote.</div>
+          <div><strong>Sincronização automática com o Google Drive</strong>Ao salvar, as subpastas em <code>Lotes/</code> e <code>Comprovantes de Pagamentos/</code> serão renomeadas automaticamente e todas as <strong>${itemsCount} solicitação(ões)</strong> vinculadas receberão o novo nome do lote.</div>
         </div>
         <div class="field-wrap">
           <label>Nome do Lote <span class="req-star">*</span></label>
@@ -4493,7 +4878,7 @@ function openEditBatchModal(batchId) {
       </div>
       <div class="pm-foot">
         <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
-        <button class="vc-btn vc-btn-primary" id="btn-eb-save" type="submit">Salvar e Renomear Pasta no Drive</button>
+        <button class="vc-btn vc-btn-primary" id="btn-eb-save" type="submit">Salvar e Renomear Pastas no Drive</button>
       </div>
     </form>`, true);
 }
@@ -4521,7 +4906,7 @@ async function handleEditBatch(ev, batchId) {
         await refreshDashboard();
         closeModal();
       }
-      toast('Lote atualizado e pasta renomeada no Google Drive!', 'ok');
+      toast('Lote atualizado e pastas renomeadas no Google Drive!', 'ok');
     } catch (e) {
       toast(e.message, 'err');
     }
@@ -4532,7 +4917,7 @@ function openCreateBatchModal() {
   const { allWeeks } = generateWeeksGroupedByMonth(6);
   const sugWed = allWeeks[0].payWedIso, sugFri = getNextFridayIso();
   openModal(`
-    <div class="pm-head"><div><h2>Abrir Novo Lote de Pagamento</h2><p>Cria pasta dentro de Lotes/ no Google Drive</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
+    <div class="pm-head"><div><h2>Abrir Novo Lote de Pagamento</h2><p>Cria automaticamente as subpastas em Lotes/ e Comprovantes de Pagamentos/ no Drive</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
     <form onsubmit="handleCreateBatch(event)">
       <div class="pm-body">
         <div style="display:flex;gap:8px;flex-wrap:wrap">

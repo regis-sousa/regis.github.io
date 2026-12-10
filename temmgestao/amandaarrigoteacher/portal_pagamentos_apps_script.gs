@@ -198,7 +198,9 @@ function setupPlanilhaInicial() {
     'Criado Por',
     'Criado Em',
     'Fechado Em',
-    'Observações'
+    'Observações',
+    'Pasta Comprovantes ID',
+    'Pasta Comprovantes URL'
   ]);
 
   ensureSheet_(ss, SH.HIST_LOTES, [
@@ -267,7 +269,7 @@ function setupPlanilhaInicial() {
     'Enviado Em'
   ]);
 
-  // Estrutura de pastas no Google Drive (cada lote dentro de Lotes/)
+  // Estrutura de pastas no Google Drive (cada lote dentro de Lotes/ e Comprovantes de Pagamentos/)
   invalidateAllCaches_();
   const cfg = getConfigMap_();
   let rootFolder;
@@ -280,7 +282,7 @@ function setupPlanilhaInicial() {
 
   const subLotes   = getOrCreateSubfolder_(rootFolder, cfg.pasta_lotes_id, 'Lotes');
   const subSemLote = getOrCreateSubfolder_(rootFolder, cfg.pasta_sem_lote_id, '00_Recebidas_Sem_Lote');
-  const subComp    = getOrCreateSubfolder_(rootFolder, cfg.pasta_comprovantes_id, '01_Comprovantes_Pagamento');
+  const subComp    = getOrCreateSubfolder_(rootFolder, cfg.pasta_comprovantes_id, 'Comprovantes de Pagamentos');
   const subBol     = getOrCreateSubfolder_(rootFolder, cfg.pasta_boletos_id, '02_Boletos_e_QR_Codes');
 
   const cfgPatch = {
@@ -440,7 +442,7 @@ function doPost(e) {
       'registerRequester', 'updateRequesterProfile', 'changeOwnPin',
       'submitRequest', 'adminSubmitRequest', 'updateRequest', 'validatePixChange',
       'createBatch', 'updateBatch', 'assignBatch', 'assignBatchBulk', 'uploadReceipt',
-      'saveInternalUser', 'deleteInternalUser', 'adminUpdateRequester',
+      'linkBatchReceipts', 'saveInternalUser', 'deleteInternalUser', 'adminUpdateRequester',
       'adminResetRequesterPin', 'saveConfig', 'coordReview', 'processEmailQueueNow'
     ].indexOf(action) !== -1;
 
@@ -476,6 +478,8 @@ function doPost(e) {
       case 'assignBatch':            return jsonOut_(handleAssignBatch_(body));
       case 'assignBatchBulk':        return jsonOut_(handleAssignBatchBulk_(body));
       case 'uploadReceipt':          return jsonOut_(handleUploadReceipt_(body));
+      case 'listBatchReceiptFiles':  return jsonOut_(handleListBatchReceiptFiles_(body));
+      case 'linkBatchReceipts':      return jsonOut_(handleLinkBatchReceipts_(body));
       case 'saveInternalUser':       return jsonOut_(handleSaveInternalUser_(body));
       case 'deleteInternalUser':     return jsonOut_(handleDeleteInternalUser_(body));
       case 'adminUpdateRequester':   return jsonOut_(handleAdminUpdateRequester_(body));
@@ -1304,13 +1308,24 @@ function handleCreateBatch_(body) {
   const cfg = getConfigMap_();
   const rootFolder = DriveApp.getFolderById(cfg.pasta_raiz_drive_id);
   const lotesParent = getOrCreateSubfolder_(rootFolder, cfg.pasta_lotes_id, 'Lotes');
-  if (!cfg.pasta_lotes_id) setConfigValuesBatch_({ pasta_lotes_id: lotesParent.getId() });
+  const compParent = getOrCreateSubfolder_(rootFolder, cfg.pasta_comprovantes_id, 'Comprovantes de Pagamentos');
+  const cfgUpdates = {};
+  if (!cfg.pasta_lotes_id) cfgUpdates.pasta_lotes_id = lotesParent.getId();
+  if (!cfg.pasta_comprovantes_id) cfgUpdates.pasta_comprovantes_id = compParent.getId();
+  if (Object.keys(cfgUpdates).length) setConfigValuesBatch_(cfgUpdates);
+
   const folderName = sanitizeFilename_(name) + ' (' + fmtDateBr_(paymentDate).replace(/\//g, '-') + ')';
   const batchFolder = lotesParent.createFolder(folderName);
+  const receiptsFolder = compParent.createFolder(folderName);
 
   const batchId = 'LOT-' + Utilities.formatDate(new Date(), 'America/Sao_Paulo', 'yyyyMMdd-HHmmss');
   const now = nowIso_();
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.LOTES);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ensureSheet_(ss, SH.LOTES, [
+    'Lote ID', 'Nome', 'Data Pagamento', 'Semana Referência', 'Status',
+    'Pasta Drive ID', 'Pasta Drive URL', 'Criado Por', 'Criado Em', 'Fechado Em',
+    'Observações', 'Pasta Comprovantes ID', 'Pasta Comprovantes URL'
+  ]);
   const batchRowObj = {
     'Lote ID': batchId,
     'Nome': name,
@@ -1322,7 +1337,9 @@ function handleCreateBatch_(body) {
     'Criado Por': sess.name,
     'Criado Em': now,
     'Fechado Em': '',
-    'Observações': obs
+    'Observações': obs,
+    'Pasta Comprovantes ID': receiptsFolder.getId(),
+    'Pasta Comprovantes URL': receiptsFolder.getUrl()
   };
   appendObjRow_(sh, batchRowObj);
   invalidateCache_(SH.LOTES);
@@ -1361,14 +1378,24 @@ function handleUpdateBatch_(body) {
   updateRowBatch_(sh, row, batchPatch);
   invalidateCache_(SH.LOTES);
 
-  // Renomeia a pasta correspondente no Google Drive sempre que Nome ou Data de Pagamento forem alterados
-  const folderId = String(row.data['Pasta Drive ID'] || '');
-  if (folderId && (newName !== prevName || newDate !== prevDate)) {
-    try {
-      const folderName = sanitizeFilename_(newName) + (newDate ? ' (' + fmtDateBr_(newDate).replace(/\//g, '-') + ')' : '');
-      DriveApp.getFolderById(folderId).setName(folderName);
-    } catch (renameErr) {
-      Logger.log('Aviso ao renomear pasta do lote no Drive: ' + renameErr);
+  // Renomeia as pastas correspondentes (Lotes/ e Comprovantes de Pagamentos/) sempre que Nome ou Data mudarem
+  if (newName !== prevName || newDate !== prevDate) {
+    const folderName = sanitizeFilename_(newName) + (newDate ? ' (' + fmtDateBr_(newDate).replace(/\//g, '-') + ')' : '');
+    const folderId = String(row.data['Pasta Drive ID'] || '');
+    if (folderId) {
+      try {
+        DriveApp.getFolderById(folderId).setName(folderName);
+      } catch (renameErr) {
+        Logger.log('Aviso ao renomear pasta do lote no Drive: ' + renameErr);
+      }
+    }
+    const receiptsFolderId = String(row.data['Pasta Comprovantes ID'] || '');
+    if (receiptsFolderId) {
+      try {
+        DriveApp.getFolderById(receiptsFolderId).setName(folderName);
+      } catch (renameCompErr) {
+        Logger.log('Aviso ao renomear pasta de comprovantes do lote no Drive: ' + renameCompErr);
+      }
     }
   }
 
@@ -1621,6 +1648,258 @@ function handleAssignBatchBulk_(body) {
   };
 }
 
+/**
+ * Garante que a subpasta do lote dentro de `Comprovantes de Pagamentos/` exista no Drive
+ * (criando automaticamente para lotes antigos que ainda não possuíam a subpasta).
+ */
+function ensureBatchReceiptsFolder_(batchRow, cfg) {
+  let receiptsFolder = null;
+  const existingId = String(batchRow.data['Pasta Comprovantes ID'] || '').trim();
+  if (existingId) {
+    try {
+      const f = DriveApp.getFolderById(existingId);
+      if (f && !f.isTrashed()) receiptsFolder = f;
+    } catch (e) { receiptsFolder = null; }
+  }
+  if (receiptsFolder) return receiptsFolder;
+
+  const rootFolder = DriveApp.getFolderById(cfg.pasta_raiz_drive_id);
+  const compParent = getOrCreateSubfolder_(rootFolder, cfg.pasta_comprovantes_id, 'Comprovantes de Pagamentos');
+  if (!cfg.pasta_comprovantes_id) {
+    setConfigValuesBatch_({ pasta_comprovantes_id: compParent.getId() });
+    cfg.pasta_comprovantes_id = compParent.getId();
+  }
+
+  const name = String(batchRow.data['Nome'] || batchRow.data['Lote ID'] || 'Lote').trim();
+  const paymentDate = normDateStr_(batchRow.data['Data Pagamento']);
+  const folderName = sanitizeFilename_(name) + (paymentDate ? ' (' + fmtDateBr_(paymentDate).replace(/\//g, '-') + ')' : '');
+
+  // Se já existir subpasta com exatamente esse nome em Comprovantes de Pagamentos, reaproveita
+  const it = compParent.getFoldersByName(folderName);
+  if (it.hasNext()) {
+    receiptsFolder = it.next();
+  } else {
+    receiptsFolder = compParent.createFolder(folderName);
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const shLotes = ensureSheet_(ss, SH.LOTES, [
+    'Lote ID', 'Nome', 'Data Pagamento', 'Semana Referência', 'Status',
+    'Pasta Drive ID', 'Pasta Drive URL', 'Criado Por', 'Criado Em', 'Fechado Em',
+    'Observações', 'Pasta Comprovantes ID', 'Pasta Comprovantes URL'
+  ]);
+  // Garante headers atualizados na referência da linha antes de gravar
+  const freshHeaders = shLotes.getRange(1, 1, 1, shLotes.getLastColumn()).getValues()[0].map(String);
+  batchRow.headers = freshHeaders;
+  updateRowBatch_(shLotes, batchRow, {
+    'Pasta Comprovantes ID': receiptsFolder.getId(),
+    'Pasta Comprovantes URL': receiptsFolder.getUrl()
+  });
+  invalidateCache_(SH.LOTES);
+  return receiptsFolder;
+}
+
+function extractDriveFileId_(url) {
+  const s = String(url || '');
+  const m1 = s.match(/\/d\/([a-zA-Z0-9_-]{10,})/);
+  if (m1) return m1[1];
+  const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]{10,})/);
+  return m2 ? m2[1] : '';
+}
+
+function collectLinkedReceiptIds_(allSolRows) {
+  const used = {};
+  (allSolRows || []).forEach(function (r) {
+    const idCol = String(r.data['Comprovante Drive ID'] || '').trim();
+    if (idCol) used[idCol] = String(r.data['ID'] || '');
+    const idUrl = extractDriveFileId_(r.data['Comprovante URL']);
+    if (idUrl) used[idUrl] = String(r.data['ID'] || '');
+  });
+  return used;
+}
+
+/**
+ * Lista os arquivos presentes na pasta `Comprovantes de Pagamentos/<Lote>/` no Drive,
+ * ocultando automaticamente todos os que já foram vinculados a algum pagamento.
+ */
+function handleListBatchReceiptFiles_(body) {
+  requireSession_(body.token, ['admin_temm']);
+  const batchId = String(body.batchId || '');
+  const batchRow = findById_(SH.LOTES, 'Lote ID', batchId);
+  if (!batchRow) throw new Error('Lote não encontrado.');
+
+  const cfg = getConfigMap_();
+  const folder = ensureBatchReceiptsFolder_(batchRow, cfg);
+  const allSolRows = readTable_(SH.SOLICITACOES);
+  const linkedMap = collectLinkedReceiptIds_(allSolRows);
+
+  const availableFiles = [];
+  let linkedCount = 0;
+  let totalFiles = 0;
+
+  const files = folder.getFiles();
+  while (files.hasNext()) {
+    const f = files.next();
+    if (f.isTrashed()) continue;
+    totalFiles++;
+    const fid = f.getId();
+    if (linkedMap[fid]) {
+      linkedCount++;
+      continue;
+    }
+    availableFiles.push({
+      id: fid,
+      name: f.getName(),
+      url: f.getUrl(),
+      mimeType: f.getMimeType(),
+      size: f.getSize(),
+      updatedAt: normDateTimeStr_(f.getLastUpdated())
+    });
+  }
+
+  availableFiles.sort(function (a, b) {
+    return String(a.name || '').localeCompare(String(b.name || ''), 'pt-BR', { sensitivity: 'base' });
+  });
+
+  return {
+    ok: true,
+    batch: formatBatchObj_(batchRow.data),
+    availableFiles: availableFiles,
+    linkedCount: linkedCount,
+    totalFiles: totalFiles
+  };
+}
+
+/**
+ * Vincula em massa arquivos já presentes na pasta de comprovantes do lote aos respectivos pagamentos,
+ * renomeia cada arquivo no padrão `DD-MM-AAAA - NOME - VALOR.<ext>`, ajusta compartilhamento,
+ * grava tudo em 1 escrita em lote (`updateMultipleRowsBatch_`) e enfileira os e-mails de "Pago".
+ */
+function handleLinkBatchReceipts_(body) {
+  requireSession_(body.token, ['admin_temm']);
+  const batchId = String(body.batchId || '');
+  const links = Array.isArray(body.links) ? body.links : [];
+  if (!batchId) throw new Error('Lote não informado.');
+  if (!links.length) throw new Error('Selecione ao menos um comprovante para vincular.');
+
+  const batchRow = findById_(SH.LOTES, 'Lote ID', batchId);
+  if (!batchRow) throw new Error('Lote não encontrado.');
+
+  const cfg = getConfigMap_();
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const shSol = ss.getSheetByName(SH.SOLICITACOES);
+  const allSolRows = readTable_(SH.SOLICITACOES);
+  const alreadyLinked = collectLinkedReceiptIds_(allSolRows);
+
+  const solById = {};
+  allSolRows.forEach(function (r) { solById[String(r.data['ID'])] = r; });
+
+  const markPaid = body.markPaid !== false;
+  const batchPayDate = normDateStr_(batchRow.data['Data Pagamento']);
+  const now = nowIso_();
+  const usedInPayload = {};
+  const rowPatches = {};
+  const updatedRequests = [];
+  const linkedFileIds = [];
+  const paidEmailsToSend = [];
+
+  links.forEach(function (item) {
+    const reqId = String((item && item.requestId) || '').trim();
+    const fileId = String((item && item.fileId) || '').trim();
+    if (!reqId || !fileId) return;
+
+    if (usedInPayload[fileId]) {
+      throw new Error('O mesmo comprovante foi selecionado para mais de um pagamento.');
+    }
+    if (alreadyLinked[fileId] && alreadyLinked[fileId] !== reqId) {
+      throw new Error('Um dos comprovantes selecionados já está vinculado à solicitação ' + alreadyLinked[fileId] + '.');
+    }
+
+    const reqRow = solById[reqId];
+    if (!reqRow) throw new Error('Solicitação não encontrada: ' + reqId);
+
+    const driveFile = DriveApp.getFileById(fileId);
+    if (driveFile.isTrashed()) throw new Error('Arquivo de comprovante foi movido para a lixeira: ' + fileId);
+
+    // Libera visualização via link para a Teacher/Fornecedor conseguir abrir no portal
+    try {
+      driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (shareErr) {
+      Logger.log('Aviso ao ajustar compartilhamento do comprovante: ' + shareErr);
+    }
+
+    // Renomeia o arquivo no padrão DD-MM-AAAA - NOME - VALOR.<ext>
+    const payDate = normDateStr_(reqRow.data['Previsão Pagamento']) || batchPayDate || normDateStr_(reqRow.data['Data de Vencimento / Pagar até']);
+    const ext = getExt_(driveFile.getName()) || 'pdf';
+    const newFileName = buildReceiptFilename_(payDate, reqRow.data['Razão Social ou Nome Completo'], reqRow.data['Valor'], ext);
+    try {
+      driveFile.setName(newFileName);
+    } catch (renErr) {
+      Logger.log('Aviso ao renomear comprovante no Drive: ' + renErr);
+    }
+
+    const fileUrl = driveFile.getUrl();
+    const prevStatus = String(reqRow.data['Status'] || '');
+    const patch = {
+      'Comprovante URL': fileUrl,
+      'Comprovante Drive ID': fileId,
+      'Atualizado em': now
+    };
+    if (markPaid) patch['Status'] = 'Pago';
+
+    rowPatches[reqRow.rowIndex] = patch;
+    Object.keys(patch).forEach(function (k) { reqRow.data[k] = patch[k]; });
+    updatedRequests.push(formatRequestObj_(reqRow.data));
+    linkedFileIds.push(fileId);
+    usedInPayload[fileId] = reqId;
+    alreadyLinked[fileId] = reqId;
+
+    if (markPaid && prevStatus !== 'Pago') {
+      paidEmailsToSend.push({
+        doc: reqRow.data['CNPJ ou CPF'],
+        id: reqId,
+        status: 'Pago',
+        declaredValue: Number(reqRow.data['Valor'] || 0),
+        paymentForecast: payDate,
+        weekRef: String(reqRow.data['Semana Referência'] || ''),
+        receiptUrl: fileUrl
+      });
+    }
+  });
+
+  if (Object.keys(rowPatches).length > 0) {
+    updateMultipleRowsBatch_(shSol, allSolRows, rowPatches);
+  }
+
+  // Opcional: marca o lote como Pago se solicitado e todas as solicitações dele estiverem pagas
+  if (body.markBatchPaid) {
+    const batchItems = allSolRows.filter(function (r) { return String(r.data['Lote ID']) === batchId; });
+    const allPaid = batchItems.length > 0 && batchItems.every(function (r) { return String(r.data['Status']) === 'Pago'; });
+    if (allPaid && String(batchRow.data['Status']) !== 'Pago') {
+      const shLotes = ss.getSheetByName(SH.LOTES);
+      updateRowBatch_(shLotes, batchRow, { 'Status': 'Pago', 'Fechado Em': now });
+      invalidateCache_(SH.LOTES);
+    }
+  }
+
+  // Enfileira e-mails de "Pago" sem travar a resposta
+  paidEmailsToSend.forEach(function (info) {
+    try {
+      const profRow = findRequesterRow_(info.doc);
+      if (profRow) sendRequesterStatusEmail_(formatRequesterProfile_(profRow.data), info, cfg);
+    } catch (e) {}
+  });
+
+  return {
+    ok: true,
+    count: updatedRequests.length,
+    updatedRequests: updatedRequests,
+    linkedFileIds: linkedFileIds,
+    batch: formatBatchObj_(batchRow.data),
+    config: getAdminConfig_(getConfigMap_())
+  };
+}
+
 function handleUploadReceipt_(body) {
   requireSession_(body.token, ['admin_temm']);
   const reqId = String(body.requestId || '');
@@ -1631,11 +1910,24 @@ function handleUploadReceipt_(body) {
   if (!reqRow) throw new Error('Solicitação não encontrada.');
 
   const cfg = getConfigMap_();
-  const folder = DriveApp.getFolderById(cfg.pasta_comprovantes_id);
+  let folder = null;
+  const reqBatchId = String(reqRow.data['Lote ID'] || '');
+  if (reqBatchId) {
+    const bRow = findById_(SH.LOTES, 'Lote ID', reqBatchId);
+    if (bRow) {
+      try { folder = ensureBatchReceiptsFolder_(bRow, cfg); } catch (e) { folder = null; }
+    }
+  }
+  if (!folder) {
+    const rootFolder = DriveApp.getFolderById(cfg.pasta_raiz_drive_id);
+    folder = getOrCreateSubfolder_(rootFolder, cfg.pasta_comprovantes_id, 'Comprovantes de Pagamentos');
+  }
+
   const ext = getExt_(file.name) || 'pdf';
+  const payDate = normDateStr_(reqRow.data['Previsão Pagamento']) || normDateStr_(reqRow.data['Data de Vencimento / Pagar até']);
   const saved = saveBase64File_(
     folder, file.base64, file.mimeType || 'application/pdf',
-    sanitizeFilename_(reqRow.data['Razão Social ou Nome Completo']) + '_' + reqId + '_Comprovante.' + ext
+    buildReceiptFilename_(payDate, reqRow.data['Razão Social ou Nome Completo'], reqRow.data['Valor'], ext)
   );
 
   const shSol = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
@@ -1655,7 +1947,7 @@ function handleUploadReceipt_(body) {
         sendRequesterStatusEmail_(formatRequesterProfile_(profRow.data), {
           id: reqId, status: 'Pago',
           declaredValue: Number(reqRow.data['Valor'] || 0),
-          paymentForecast: normDateStr_(reqRow.data['Previsão Pagamento'] || ''),
+          paymentForecast: payDate,
           weekRef: String(reqRow.data['Semana Referência'] || ''),
           receiptUrl: saved.url
         }, cfg);
@@ -2107,6 +2399,9 @@ function sanitizeFilename_(s) {
     .replace(/[^a-zA-Z0-9._-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 60);
 }
 function buildNfFilename_(payDate, personName, value) {
+  return buildReceiptFilename_(payDate, personName, value, 'pdf');
+}
+function buildReceiptFilename_(payDate, personName, value, ext) {
   const dtBr = fmtDateBr_(payDate);
   const datePart = dtBr ? dtBr.replace(/\//g, '-') : 'SEM-DATA';
   const namePart = String(personName || 'SOLICITANTE')
@@ -2119,7 +2414,8 @@ function buildNfFilename_(payDate, personName, value) {
   const valPart = Math.abs(num - Math.round(num)) < 0.005
     ? String(Math.round(num))
     : num.toFixed(2).replace('.', ',');
-  return datePart + ' - ' + namePart + ' - ' + valPart + '.pdf';
+  const cleanExt = String(ext || 'pdf').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'pdf';
+  return datePart + ' - ' + namePart + ' - ' + valPart + '.' + cleanExt;
 }
 function renameNfFileIfPresent_(nfFileId, payDate, personName, value) {
   const id = String(nfFileId || '').trim();
@@ -2438,6 +2734,7 @@ function formatRequestObj_(d) {
     batchName: String(d['Lote Nome'] || ''),
     paymentForecast: normDateStr_(d['Previsão Pagamento']),
     receiptUrl: String(d['Comprovante URL'] || ''),
+    receiptFileId: String(d['Comprovante Drive ID'] || ''),
     coordStatus: String(d['Conferência Coordenadora'] || 'Pendente'),
     coordObs: String(d['Obs Coordenadora'] || ''),
     createdByAdmin: String(d['Criado Por Admin'] || ''),
@@ -2468,6 +2765,8 @@ function formatBatchObj_(d) {
     status: String(d['Status'] || 'Aberto'),
     folderId: String(d['Pasta Drive ID'] || ''),
     folderUrl: String(d['Pasta Drive URL'] || ''),
+    receiptsFolderId: String(d['Pasta Comprovantes ID'] || ''),
+    receiptsFolderUrl: String(d['Pasta Comprovantes URL'] || ''),
     createdBy: String(d['Criado Por'] || ''),
     createdAt: normDateTimeStr_(d['Criado Em']),
     closedAt: normDateTimeStr_(d['Fechado Em']),
