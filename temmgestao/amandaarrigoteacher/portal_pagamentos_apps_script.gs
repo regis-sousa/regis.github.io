@@ -96,6 +96,13 @@ const DEFAULT_CONFIG = {
     'Bônus Comercial',
     'Bônus Teachers'
   ]),
+  cargos_solicitante_json: JSON.stringify([
+    'Teacher',
+    'Equipe Fixa',
+    'Freelancer',
+    'Comercial',
+    'Fornecedor'
+  ]),
   meios_pagamento_json: JSON.stringify([
     'PIX',
     'Boleto Bancário',
@@ -169,7 +176,8 @@ function setupPlanilhaInicial() {
     'Conferência Coordenadora',
     'Obs Coordenadora',
     'Criado Por Admin',
-    'Atualizado em'
+    'Atualizado em',
+    'Cargo Solicitante'
   ]);
 
   ensureSheet_(ss, SH.AULAS, [
@@ -239,7 +247,9 @@ function setupPlanilhaInicial() {
     'Permissoes JSON',
     'Ativo',
     'Criado Em',
-    'Atualizado Em'
+    'Atualizado Em',
+    'Cargo',
+    'Cargo Gerencial'
   ]);
 
   ensureSheet_(ss, SH.USUARIOS, [
@@ -546,7 +556,7 @@ function requireTeamAccess_(token, permKey) {
   const sess = requireSession_(token);
   if (sess.role === 'admin_temm') return sess;
   const perms = sess.permissions || {};
-  if (sess.role === 'empresa_coord' || perms.canCoordView) {
+  if (sess.role === 'empresa_coord' || sess.role === 'empresa_socia' || perms.canCoordView) {
     if (!permKey || perms[permKey]) return sess;
   }
   throw new Error('Sem permissão para acessar esta área.');
@@ -636,6 +646,8 @@ function handleLoginRequester_(body) {
     doc: profile.doc || doc,
     name: profile.name,
     tipo: profile.tipo,
+    cargo: profile.cargo,
+    managerRole: profile.managerRole || '',
     mustChangePin: profile.mustChangePin,
     permissions: profile.permissions
   };
@@ -659,7 +671,9 @@ function handleRegisterRequester_(body) {
   const pixKey = String(body.pixKey || '').trim();
   const pixAccountType = String(body.pixAccountType || 'PJ').toUpperCase() === 'PF' ? 'PF' : 'PJ';
   const pixPfReason = String(body.pixPfReason || '').trim();
-  const tipo = String(body.tipo || 'teacher') === 'fornecedor' ? 'fornecedor' : 'teacher';
+  const rawCargo = String(body.cargo || '').trim();
+  const cargo = rawCargo || (String(body.tipo || 'teacher') === 'fornecedor' ? 'Fornecedor' : 'Teacher');
+  const tipo = cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
   const defaultPayMethod = String(body.defaultPayMethod || 'PIX').trim();
   const defaultPayForm = String(body.defaultPayForm || 'Quarta-feira (Padrão Semanal)').trim();
   const hourlyRate = Number(body.hourlyRate || 0);
@@ -677,7 +691,15 @@ function handleRegisterRequester_(body) {
 
   const cfg = getConfigMap_();
   const lockRate = isTrue_(cfg.trava_valor_hora_teacher);
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITANTES);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ensureSheet_(ss, SH.SOLICITANTES, [
+    'CNPJ ou CPF', 'Tipo', 'Razão Social ou Nome Completo', 'PIN Hash', 'Trocar PIN?',
+    'Email', 'Telefone DDD', 'Chave PIX', 'Tipo Conta PIX', 'Justificativa PIX PF',
+    'Chave PIX Anterior', 'PIX Alterado Em', 'PIX Alterado Pendente?',
+    'Meio Pagamento Padrão', 'Forma Pagamento Padrão', 'Valor Hora', 'Valor Hora Travado',
+    'Prefs Email JSON', 'Permissoes JSON', 'Ativo', 'Criado Em', 'Atualizado Em',
+    'Cargo', 'Cargo Gerencial'
+  ]);
   const now = nowIso_();
 
   const rowData = {
@@ -702,14 +724,19 @@ function handleRegisterRequester_(body) {
     'Permissoes JSON': JSON.stringify(DEFAULT_PERMS),
     'Ativo': true,
     'Criado Em': now,
-    'Atualizado Em': now
+    'Atualizado Em': now,
+    'Cargo': cargo,
+    'Cargo Gerencial': ''
   };
 
   appendObjRow_(sh, rowData);
   invalidateCache_(SH.SOLICITANTES);
 
   const profile = formatRequesterProfile_(rowData);
-  const sessObj = { role: 'requester', doc: doc, name: name, tipo: tipo, mustChangePin: false, permissions: profile.permissions };
+  const sessObj = {
+    role: 'requester', doc: doc, name: name, tipo: tipo,
+    cargo: profile.cargo, managerRole: '', mustChangePin: false, permissions: profile.permissions
+  };
   const token = createSession_(sessObj);
 
   return {
@@ -738,9 +765,22 @@ function handleLoginInternal_(body) {
   const name = String(found.data['Nome'] || email);
   const linkedDoc = onlyDigits_(found.data['CPF CNPJ Vinculado']);
   const mustChangePin = isTrue_(found.data['Trocar PIN?']);
-  const perms = role === 'admin_temm'
-    ? { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true }
-    : Object.assign({}, DEFAULT_PERMS, { canCoordView: true, verSolicitacoes: true, conferirAulas: true }, safeParseJson_(found.data['Permissoes JSON'], {}));
+  let perms;
+  if (role === 'admin_temm') {
+    perms = { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true };
+  } else if (role === 'empresa_socia') {
+    perms = Object.assign(
+      {}, DEFAULT_PERMS,
+      { canCoordView: true, verSolicitacoes: true, conferirAulas: false, verLotes: true, verPagamentos: true, verComprovantes: true },
+      safeParseJson_(found.data['Permissoes JSON'], {})
+    );
+  } else {
+    perms = Object.assign(
+      {}, DEFAULT_PERMS,
+      { canCoordView: true, verSolicitacoes: true, conferirAulas: true },
+      safeParseJson_(found.data['Permissoes JSON'], {})
+    );
+  }
 
   const sessObj = {
     role: role,
@@ -1066,7 +1106,8 @@ function createRequestInternal_(doc, body, createdByAdminName) {
     'Conferência Coordenadora': 'Pendente',
     'Obs Coordenadora': '',
     'Criado Por Admin': createdByAdminName || '',
-    'Atualizado em': now
+    'Atualizado em': now,
+    'Cargo Solicitante': profile.cargo || (profile.tipo === 'teacher' ? 'Teacher' : 'Fornecedor')
   };
   appendObjRow_(shSol, solRowObj);
 
@@ -1965,14 +2006,24 @@ function handleSaveInternalUser_(body) {
   requireSession_(body.token, ['admin_temm']);
   const email = String(body.email || '').trim().toLowerCase();
   const name = String(body.name || '').trim();
-  const role = String(body.role || 'empresa_coord') === 'admin_temm' ? 'admin_temm' : 'empresa_coord';
+  const rawRole = String(body.role || 'empresa_coord');
+  const role = rawRole === 'admin_temm' ? 'admin_temm' : (rawRole === 'empresa_socia' ? 'empresa_socia' : 'empresa_coord');
   const pin = String(body.pin || '').trim();
   const linkedDoc = onlyDigits_(body.linkedDoc || '');
   const notifyEmail = Boolean(body.notifyEmail);
   const active = body.active !== false;
-  const perms = role === 'admin_temm'
-    ? { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true }
-    : Object.assign({}, DEFAULT_PERMS, { canCoordView: true }, body.permissions || {});
+  let perms;
+  if (role === 'admin_temm') {
+    perms = { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true };
+  } else if (role === 'empresa_socia') {
+    perms = Object.assign(
+      {}, DEFAULT_PERMS,
+      { canCoordView: true, verSolicitacoes: true, conferirAulas: false, verLotes: true, verPagamentos: true, verComprovantes: true },
+      body.permissions || {}
+    );
+  } else {
+    perms = Object.assign({}, DEFAULT_PERMS, { canCoordView: true }, body.permissions || {});
+  }
 
   if (!email || email.indexOf('@') === -1) throw new Error('E-mail inválido.');
   if (!name) throw new Error('Informe o nome.');
@@ -2039,10 +2090,30 @@ function handleAdminUpdateRequester_(body) {
   const row = findRequesterRow_(doc);
   if (!row) throw new Error('Solicitante não encontrado.');
 
-  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITANTES);
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ensureSheet_(ss, SH.SOLICITANTES, [
+    'CNPJ ou CPF', 'Tipo', 'Razão Social ou Nome Completo', 'PIN Hash', 'Trocar PIN?',
+    'Email', 'Telefone DDD', 'Chave PIX', 'Tipo Conta PIX', 'Justificativa PIX PF',
+    'Chave PIX Anterior', 'PIX Alterado Em', 'PIX Alterado Pendente?',
+    'Meio Pagamento Padrão', 'Forma Pagamento Padrão', 'Valor Hora', 'Valor Hora Travado',
+    'Prefs Email JSON', 'Permissoes JSON', 'Ativo', 'Criado Em', 'Atualizado Em',
+    'Cargo', 'Cargo Gerencial'
+  ]);
+  row.headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+
   const patch = { 'Atualizado Em': nowIso_() };
   if (body.name) patch['Razão Social ou Nome Completo'] = String(body.name).trim();
-  if (body.tipo) patch['Tipo'] = body.tipo === 'fornecedor' ? 'fornecedor' : 'teacher';
+  if (body.cargo !== undefined && String(body.cargo).trim()) {
+    const newCargo = String(body.cargo).trim();
+    patch['Cargo'] = newCargo;
+    patch['Tipo'] = newCargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+  } else if (body.tipo) {
+    patch['Tipo'] = body.tipo === 'fornecedor' ? 'fornecedor' : 'teacher';
+  }
+  if (body.managerRole !== undefined) {
+    const mr = String(body.managerRole || '').trim();
+    patch['Cargo Gerencial'] = (mr === 'empresa_socia' || mr === 'empresa_coord') ? mr : '';
+  }
   if (body.hourlyRate !== undefined) patch['Valor Hora'] = Number(body.hourlyRate || 0);
   if (body.rateLocked !== undefined) patch['Valor Hora Travado'] = Boolean(body.rateLocked);
   if (body.active !== undefined) patch['Ativo'] = Boolean(body.active);
@@ -2088,6 +2159,11 @@ function handleSaveConfig_(body) {
   const pairs = {};
 
   if (Array.isArray(updates.categories)) pairs.categorias_json = JSON.stringify(updates.categories.map(String).filter(Boolean));
+  if (Array.isArray(updates.requesterRoles)) {
+    const cleaned = updates.requesterRoles.map(function (s) { return String(s || '').trim(); }).filter(Boolean);
+    if (!cleaned.some(function (s) { return s.toLowerCase() === 'teacher'; })) cleaned.unshift('Teacher');
+    pairs.cargos_solicitante_json = JSON.stringify(cleaned);
+  }
   if (Array.isArray(updates.payMethods)) pairs.meios_pagamento_json = JSON.stringify(updates.payMethods.map(String).filter(Boolean));
   if (Array.isArray(updates.payForms)) pairs.formas_pagamento_json = JSON.stringify(updates.payForms.map(String).filter(Boolean));
   if (updates.notifyEmailActive !== undefined) pairs.notificar_email_ativo = updates.notifyEmailActive ? 'true' : 'false';
@@ -2641,9 +2717,11 @@ function safeParseJson_(s, fallback) {
 
 function getPublicConfig_(cfg) {
   const summary = getBatchSummaries_();
+  const roles = safeParseJson_(cfg.cargos_solicitante_json, JSON.parse(DEFAULT_CONFIG.cargos_solicitante_json));
   return {
     companyName: cfg.nome_empresa || DEFAULT_CONFIG.nome_empresa,
     categories: safeParseJson_(cfg.categorias_json, JSON.parse(DEFAULT_CONFIG.categorias_json)),
+    requesterRoles: Array.isArray(roles) && roles.length ? roles : JSON.parse(DEFAULT_CONFIG.cargos_solicitante_json),
     payMethods: safeParseJson_(cfg.meios_pagamento_json, JSON.parse(DEFAULT_CONFIG.meios_pagamento_json)),
     payForms: safeParseJson_(cfg.formas_pagamento_json, JSON.parse(DEFAULT_CONFIG.formas_pagamento_json)),
     lockHourlyRate: isTrue_(cfg.trava_valor_hora_teacher),
@@ -2666,9 +2744,16 @@ function getAdminConfig_(cfg) {
 }
 
 function formatRequesterProfile_(d) {
+  const tipo = String(d['Tipo'] || 'teacher');
+  const cargo = String(d['Cargo'] || '').trim() || (tipo === 'teacher' ? 'Teacher' : 'Fornecedor');
+  const perms = Object.assign({}, DEFAULT_PERMS, safeParseJson_(d['Permissoes JSON'], {}));
+  let managerRole = String(d['Cargo Gerencial'] || '').trim();
+  if (!managerRole && perms.canCoordView) managerRole = 'empresa_coord';
   return {
     doc: onlyDigits_(d['CNPJ ou CPF']),
-    tipo: String(d['Tipo'] || 'teacher'),
+    tipo: tipo,
+    cargo: cargo,
+    managerRole: managerRole,
     name: String(d['Razão Social ou Nome Completo'] || ''),
     mustChangePin: isTrue_(d['Trocar PIN?']),
     email: String(d['Email'] || ''),
@@ -2684,19 +2769,22 @@ function formatRequesterProfile_(d) {
     hourlyRate: Number(d['Valor Hora'] || 0),
     rateLocked: isTrue_(d['Valor Hora Travado']),
     emailPrefs: Object.assign({}, DEFAULT_EMAIL_PREFS, safeParseJson_(d['Prefs Email JSON'], {})),
-    permissions: Object.assign({}, DEFAULT_PERMS, safeParseJson_(d['Permissoes JSON'], {})),
+    permissions: perms,
     active: isTrue_(d['Ativo'])
   };
 }
 
 function formatRequestObj_(d) {
+  const reqType = String(d['Tipo Solicitante'] || 'teacher');
+  const reqCargo = String(d['Cargo Solicitante'] || '').trim() || (reqType === 'teacher' ? 'Teacher' : 'Fornecedor');
   return {
     id: String(d['ID'] || ''),
     createdAt: normDateTimeStr_(d['Carimbo de data/hora']),
     categories: String(d['Categoria'] || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
     requesterName: String(d['Razão Social ou Nome Completo'] || ''),
     doc: onlyDigits_(d['CNPJ ou CPF']),
-    requesterType: String(d['Tipo Solicitante'] || 'teacher'),
+    requesterType: reqType,
+    requesterCargo: reqCargo,
     weekRef: String(d['Semana Referência'] || ''),
     monthRef: String(d['Mês Referência'] || ''),
     isRetroactive: isTrue_(d['Semana Retroativa?']),

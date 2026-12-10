@@ -59,6 +59,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+  .hidden { display: none !important; }
 
   h1, h2, h3, .hero-copy h1, .pm-head h2, .dialog-title {
     letter-spacing: -0.03em;
@@ -1228,6 +1229,9 @@ const DURATION_OPTIONS = [
 
 const DEFAULT_EMAIL_PREFS = { onReceived: true, onReviewed: true, onScheduled: true, onPaid: true };
 const DEFAULT_PERMS = { canCoordView: false, verSolicitacoes: false, conferirAulas: false, verLotes: false, verPagamentos: false, verComprovantes: false };
+const SOCIA_DEFAULT_PERMS = { canCoordView: true, verSolicitacoes: true, conferirAulas: false, verLotes: true, verPagamentos: true, verComprovantes: true };
+const COORD_DEFAULT_PERMS = { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: false, verComprovantes: false };
+const DEFAULT_REQUESTER_ROLES = ['Teacher', 'Equipe Fixa', 'Freelancer', 'Comercial', 'Fornecedor'];
 
 const URL_API_PARAM = new URLSearchParams(window.location.search).get('api');
 if (URL_API_PARAM && URL_API_PARAM.startsWith('http')) {
@@ -1237,23 +1241,24 @@ if (URL_API_PARAM && URL_API_PARAM.startsWith('http')) {
 let state = {
   apiUrl: DEFAULT_API_URL || localStorage.getItem(LS_API_KEY) || '',
   token: null,
-  session: null,      // { role, doc?, email?, name, tipo?, mustChangePin?, permissions? }
+  session: null,      // { role, doc?, email?, name, tipo?, cargo?, managerRole?, mustChangePin?, permissions? }
   profile: null,
   config: null,
   requests: [],       // requests da visão atual
-  myRequests: [],     // próprias requests (quando coordenadora alterna entre visões)
+  myRequests: [],     // próprias requests (quando coordenadora/sócia alterna entre visões)
   batches: [],
   batchHistory: [],
   requesters: [],
   internalUsers: [],
 
-  // View Switcher (Admin fica sempre em 'admin'; Coord/Requester com permissão configurada pode alternar 'requester'|'coord')
+  // View Switcher (Admin fica sempre em 'admin'; Coord/Sócia com permissão configurada pode alternar 'requester'|'coord')
   activeView: 'requester',
   activeTab: 'new_request',
 
   // Auth UI
   authReqMode: 'login',
   regType: 'teacher',
+  regCargo: 'Teacher',
   regDraft: {},
   lastCnpjLookup: '',
   regEmailPrefs: Object.assign({}, DEFAULT_EMAIL_PREFS),
@@ -1267,14 +1272,66 @@ let state = {
   // Admin filters (aba padrão: Pendentes = status 'Enviado')
   filters: { stageTab: 'pendentes', search: '', batch: 'todos', type: 'todos', flag: 'todos' },
 
-  // Controle de sincronização otimista em segundo plano & modal aberto
+  // Controle de sincronização otimista em segundo plano & modais interativos
   pendingSyncCount: 0,
   openModalReqId: null,
   openModalIsAdmin: false,
-  receiptMatcher: null
+  receiptMatcher: null,
+  newBatchModal: null
 };
 
 function isLiveMode() { return Boolean(state.apiUrl && state.apiUrl.trim().startsWith('http')); }
+
+/* ── HELPERS DE CARGOS (GESTÃO & SOLICITANTES) ── */
+function getRequesterRoles() {
+  const list = (state.config && Array.isArray(state.config.requesterRoles) && state.config.requesterRoles.length)
+    ? state.config.requesterRoles
+    : DEFAULT_REQUESTER_ROLES;
+  return list.slice();
+}
+function getRequesterCargo(obj) {
+  if (!obj) return 'Fornecedor';
+  const raw = String(obj.cargo || obj.requesterCargo || '').trim();
+  if (raw) return raw;
+  const tp = obj.tipo || obj.requesterType;
+  return tp === 'teacher' ? 'Teacher' : 'Fornecedor';
+}
+function getCargoMeta(cargo) {
+  const c = String(cargo || 'Fornecedor').trim();
+  const low = c.toLowerCase();
+  if (low === 'teacher') return { icon: '👩‍🏫', sub: 'Lança aulas + valor/hora', badgeClass: 'b-lancado' };
+  if (low.includes('fixa') || low.includes('fixo')) return { icon: '👥', sub: 'Serviços fixos / recorrentes', badgeClass: 'b-cyan' };
+  if (low.includes('free')) return { icon: '⚡', sub: 'Demandas e projetos avulsos', badgeClass: 'b-warn' };
+  if (low.includes('comerc') || low.includes('vend')) return { icon: '📈', sub: 'Comissões e bônus comercial', badgeClass: 'b-pago' };
+  return { icon: '🏢', sub: 'Serviços e fornecedores', badgeClass: 'b-enviado' };
+}
+function getCargoBadgeHtml(cargo, compact = false) {
+  const c = String(cargo || 'Fornecedor').trim();
+  const m = getCargoMeta(c);
+  const st = compact ? 'font-size:0.65rem;padding:2px 7px' : '';
+  return `<span class="badge ${m.badgeClass}"${st ? ` style="${st}"` : ''}>${esc(c)}</span>`;
+}
+function getInternalRoleMeta(role) {
+  if (role === 'admin_temm') return { label: 'Financeiro · Admin Geral', short: 'Admin Geral', icon: '🛡️', badgeClass: 'b-navy' };
+  if (role === 'empresa_socia') return { label: 'Sócia / Diretoria', short: 'Sócia', icon: '👑', badgeClass: 'b-pago' };
+  return { label: 'Coordenação', short: 'Coordenação', icon: '🎓', badgeClass: 'b-cyan' };
+}
+function isSociaSession() {
+  if (!state.session) return false;
+  return state.session.role === 'empresa_socia' || state.session.managerRole === 'empresa_socia';
+}
+function getDefaultCategoryForCargo(cargo, cats) {
+  const list = Array.isArray(cats) ? cats : [];
+  if (!list.length) return [];
+  const low = String(cargo || '').toLowerCase();
+  const findLike = kw => list.find(c => c.toLowerCase().includes(kw));
+  let hit = null;
+  if (low === 'teacher') hit = findLike('professor') || findLike('teacher') || list[0];
+  else if (low.includes('fixa') || low.includes('fixo')) hit = findLike('fixo');
+  else if (low.includes('free')) hit = findLike('free');
+  else if (low.includes('comerc') || low.includes('vend')) hit = findLike('comiss') || findLike('comercial');
+  return hit ? [hit] : [];
+}
 
 /* ── INDICADOR DE SINCRONIZAÇÃO EM SEGUNDO PLANO & MERGE EM MEMÓRIA ── */
 function beginBgSync(label) {
@@ -1743,6 +1800,7 @@ function createInitialDemoDb() {
         'Bônus Comercial',
         'Bônus Teachers'
       ],
+      requesterRoles: DEFAULT_REQUESTER_ROLES.slice(),
       payMethods: ['PIX', 'Boleto Bancário', 'PIX QR Code', 'Transferência / TED'],
       payForms: ['Quarta-feira (Padrão Semanal)', 'Sexta-feira (Lote de Exceção)', 'À Vista', 'Quinzenal', 'Mensal', 'Parcelado'],
       notifyEmailActive: true,
@@ -1756,15 +1814,15 @@ function createInitialDemoDb() {
     },
     internalUsers: [
       {
-        email: 'financeiro@temmgestao.com', name: 'Regis (Admin Principal)', role: 'admin_temm', pin: '1234',
+        email: 'financeiro@temmgestao.com', name: 'Regis (Financeiro)', role: 'admin_temm', pin: '1234',
         mustChangePin: false, linkedDoc: '', notifyEmail: true, active: true,
         permissions: { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true },
         createdAt: '2026-11-01T09:00:00'
       },
       {
-        email: 'diretoria@temmgestao.com', name: 'Diretor Temm (Acesso Total)', role: 'admin_temm', pin: '1234',
-        mustChangePin: false, linkedDoc: '', notifyEmail: true, active: true,
-        permissions: { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true },
+        email: 'socia@escola.com', name: 'Amanda Arrigo (Sócia)', role: 'empresa_socia', pin: '1234',
+        mustChangePin: false, linkedDoc: '', notifyEmail: false, active: true,
+        permissions: Object.assign({}, SOCIA_DEFAULT_PERMS),
         createdAt: '2026-11-01T09:00:00'
       },
       {
@@ -1776,7 +1834,7 @@ function createInitialDemoDb() {
     ],
     requesters: [
       {
-        doc: '12345678000190', tipo: 'teacher', name: 'Teacher Ana Beatriz MEI', pin: '1234', mustChangePin: false,
+        doc: '12345678000190', tipo: 'teacher', cargo: 'Teacher', managerRole: '', name: 'Teacher Ana Beatriz MEI', pin: '1234', mustChangePin: false,
         email: 'ana.teacher@exemplo.com', phone: '(11) 98765-4321',
         pixKey: '12.345.678/0001-90', pixAccountType: 'PJ', pixPfReason: '',
         previousPixKey: '', pixChangedAt: '', pixChangePending: false,
@@ -1786,7 +1844,7 @@ function createInitialDemoDb() {
         permissions: Object.assign({}, DEFAULT_PERMS)
       },
       {
-        doc: '55544433000188', tipo: 'teacher', name: 'Coordenadora Pedagógica (Coord + Teacher)', pin: '1234', mustChangePin: false,
+        doc: '55544433000188', tipo: 'teacher', cargo: 'Teacher', managerRole: 'empresa_coord', name: 'Coordenadora Pedagógica (Coord + Teacher)', pin: '1234', mustChangePin: false,
         email: 'coordenacao@escola.com', phone: '(11) 98888-1122',
         pixKey: '55.544.433/0001-88', pixAccountType: 'PJ', pixPfReason: '',
         previousPixKey: '', pixChangedAt: '', pixChangePending: false,
@@ -1796,7 +1854,7 @@ function createInitialDemoDb() {
         permissions: { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true }
       },
       {
-        doc: '98765432000110', tipo: 'teacher', name: 'Teacher Carla Mendes Idiomas', pin: '1234', mustChangePin: false,
+        doc: '98765432000110', tipo: 'teacher', cargo: 'Teacher', managerRole: '', name: 'Teacher Carla Mendes Idiomas', pin: '1234', mustChangePin: false,
         email: 'carla.teacher@exemplo.com', phone: '(11) 97777-2211',
         pixKey: 'carla.nova@exemplo.com', pixAccountType: 'PF',
         pixPfReason: 'Conta PJ em processo de abertura — autorizado pela diretoria.',
@@ -1807,11 +1865,11 @@ function createInitialDemoDb() {
         permissions: Object.assign({}, DEFAULT_PERMS)
       },
       {
-        doc: '45678912000133', tipo: 'fornecedor', name: 'Gráfica Express Ltda', pin: '1234', mustChangePin: false,
-        email: 'cobranca@graficaexpress.com', phone: '(11) 3344-5566',
+        doc: '45678912000133', tipo: 'fornecedor', cargo: 'Equipe Fixa', managerRole: '', name: 'Mariana Costa — Atendimento Fixo', pin: '1234', mustChangePin: false,
+        email: 'mariana@equipe.com', phone: '(11) 93344-5566',
         pixKey: '45.678.912/0001-33', pixAccountType: 'PJ', pixPfReason: '',
         previousPixKey: '', pixChangedAt: '', pixChangePending: false,
-        defaultPayMethod: 'Boleto Bancário', defaultPayForm: 'Quarta-feira (Padrão Semanal)',
+        defaultPayMethod: 'PIX', defaultPayForm: 'Quarta-feira (Padrão Semanal)',
         hourlyRate: 0, rateLocked: false, active: true,
         emailPrefs: Object.assign({}, DEFAULT_EMAIL_PREFS),
         permissions: Object.assign({}, DEFAULT_PERMS)
@@ -1950,7 +2008,8 @@ function demoApiHandler(action, p) {
     if (!req) throw new Error('CPF/CNPJ não encontrado. Clique em "Primeiro acesso" para cadastrar.');
     if (!req.active) throw new Error('Cadastro desativado. Contate o financeiro.');
     if (String(req.pin) !== String(p.pin || '').trim()) throw new Error('PIN incorreto.');
-    const sess = { role: 'requester', doc: req.doc, name: req.name, tipo: req.tipo, mustChangePin: Boolean(req.mustChangePin), permissions: req.permissions || DEFAULT_PERMS };
+    const cargo = getRequesterCargo(req);
+    const sess = { role: 'requester', doc: req.doc, name: req.name, tipo: req.tipo, cargo, managerRole: req.managerRole || '', mustChangePin: Boolean(req.mustChangePin), permissions: req.permissions || DEFAULT_PERMS };
     return { ok: true, token: 'demo_req_' + doc, session: sess, profile: req, config: pubCfg };
   }
 
@@ -1959,21 +2018,23 @@ function demoApiHandler(action, p) {
     if (doc.length !== 11 && doc.length !== 14) throw new Error('CPF/CNPJ inválido.');
     if (db.requesters.some(r => onlyDigits(r.doc) === doc)) throw new Error('Este CPF/CNPJ já possui cadastro.');
     if (p.pixAccountType === 'PF' && !String(p.pixPfReason || '').trim()) throw new Error('Justificativa obrigatória para conta PF.');
+    const cargo = String(p.cargo || '').trim() || (p.tipo === 'fornecedor' ? 'Fornecedor' : 'Teacher');
+    const tipo = cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
     const newReq = {
-      doc, tipo: p.tipo === 'fornecedor' ? 'fornecedor' : 'teacher', name: String(p.name || '').trim(),
+      doc, tipo, cargo, managerRole: '', name: String(p.name || '').trim(),
       pin: String(p.pin || '').trim(), mustChangePin: false,
       email: String(p.email || '').trim().toLowerCase(), phone: String(p.phone || '').trim(),
       pixKey: String(p.pixKey || '').trim(), pixAccountType: p.pixAccountType === 'PF' ? 'PF' : 'PJ',
       pixPfReason: String(p.pixPfReason || '').trim(), previousPixKey: '', pixChangedAt: '', pixChangePending: false,
       defaultPayMethod: p.defaultPayMethod || 'PIX', defaultPayForm: p.defaultPayForm || 'Quarta-feira (Padrão Semanal)',
-      hourlyRate: p.tipo === 'teacher' ? Number(p.hourlyRate || 0) : 0,
+      hourlyRate: tipo === 'teacher' ? Number(p.hourlyRate || 0) : 0,
       rateLocked: Boolean(db.config.lockHourlyRate), active: true,
       emailPrefs: Object.assign({}, DEFAULT_EMAIL_PREFS, p.emailPrefs || {}),
       permissions: Object.assign({}, DEFAULT_PERMS)
     };
     db.requesters.push(newReq);
     saveDemoDb(db);
-    const sess = { role: 'requester', doc, name: newReq.name, tipo: newReq.tipo, mustChangePin: false, permissions: newReq.permissions };
+    const sess = { role: 'requester', doc, name: newReq.name, tipo: newReq.tipo, cargo: newReq.cargo, managerRole: '', mustChangePin: false, permissions: newReq.permissions };
     return { ok: true, token: 'demo_req_' + doc, session: sess, profile: newReq, config: pubCfg };
   }
 
@@ -1985,7 +2046,9 @@ function demoApiHandler(action, p) {
     if (String(u.pin) !== String(p.pin || '').trim()) throw new Error('PIN incorreto.');
     const perms = u.role === 'admin_temm'
       ? { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true }
-      : Object.assign({}, DEFAULT_PERMS, { canCoordView: true }, u.permissions || {});
+      : (u.role === 'empresa_socia'
+          ? Object.assign({}, SOCIA_DEFAULT_PERMS, u.permissions || {})
+          : Object.assign({}, DEFAULT_PERMS, { canCoordView: true }, u.permissions || {}));
     const sess = { role: u.role, email: u.email, name: u.name, doc: u.linkedDoc || '', mustChangePin: Boolean(u.mustChangePin), permissions: perms };
     return { ok: true, token: 'demo_int_' + u.email, session: sess, config: pubCfg };
   }
@@ -2071,7 +2134,7 @@ function demoApiHandler(action, p) {
     const hitClosedBatch = demoClosedBatchDates(db).includes(String(p.dueDate || '').slice(0, 10));
 
     const newSol = {
-      id: reqId, createdAt: now, categories, requesterName: profile.name, doc: profile.doc, requesterType: profile.tipo,
+      id: reqId, createdAt: now, categories, requesterName: profile.name, doc: profile.doc, requesterType: profile.tipo, requesterCargo: getRequesterCargo(profile),
       weekRef: p.weekRef || '', monthRef: p.monthRef || '', isRetroactive: Boolean(p.isRetroactive), originalDueWed: p.originalDueWed || '',
       serviceDate: p.serviceDate || '', dueDate: p.dueDate || '',
       description: p.description || `${parsedLessons.length} aulas (${fmtHours(totalHours)})`,
@@ -2272,7 +2335,9 @@ function demoApiHandler(action, p) {
     const ex = db.internalUsers.find(u => u.email.toLowerCase() === email);
     const perms = p.role === 'admin_temm'
       ? { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true }
-      : Object.assign({}, DEFAULT_PERMS, { canCoordView: true }, p.permissions || {});
+      : (p.role === 'empresa_socia'
+          ? Object.assign({}, SOCIA_DEFAULT_PERMS, p.permissions || {})
+          : Object.assign({}, DEFAULT_PERMS, { canCoordView: true }, p.permissions || {}));
     let savedUser;
     if (ex) {
       ex.name = p.name; ex.role = p.role; ex.permissions = perms; ex.linkedDoc = onlyDigits(p.linkedDoc || '');
@@ -2296,7 +2361,13 @@ function demoApiHandler(action, p) {
     const req = db.requesters.find(r => onlyDigits(r.doc) === onlyDigits(p.doc));
     if (!req) throw new Error('Solicitante não encontrado.');
     if (p.name) req.name = p.name;
-    if (p.tipo) req.tipo = p.tipo;
+    if (p.cargo && String(p.cargo).trim()) {
+      req.cargo = String(p.cargo).trim();
+      req.tipo = req.cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+    } else if (p.tipo) {
+      req.tipo = p.tipo;
+    }
+    if (p.managerRole !== undefined) req.managerRole = p.managerRole || '';
     if (p.hourlyRate !== undefined) req.hourlyRate = Number(p.hourlyRate);
     if (p.rateLocked !== undefined) req.rateLocked = Boolean(p.rateLocked);
     if (p.active !== undefined) req.active = Boolean(p.active);
@@ -2340,9 +2411,10 @@ async function init() {
       const parsed = JSON.parse(saved);
       state.token = parsed.token;
       state.session = parsed.session;
+      const isMgmt = state.session.role === 'empresa_coord' || state.session.role === 'empresa_socia';
       state.activeView = state.session.role === 'admin_temm'
         ? 'admin'
-        : (parsed.activeView || (state.session.role === 'empresa_coord' ? 'coord' : 'requester'));
+        : (parsed.activeView || (isMgmt ? 'coord' : 'requester'));
       hasSavedSession = true;
     }
   } catch (e) {
@@ -2373,8 +2445,9 @@ function updateModeBar() {
   if (IS_TEAM_PORTAL) {
     txt.textContent = 'Modo Demonstração (URL /exec ainda não fixada no código) — teste ou conecte seu Apps Script';
     acts.innerHTML = `
-      <button class="mode-btn" type="button" onclick="quickDemoLogin('admin')">Admin Principal</button>
-      <button class="mode-btn" type="button" onclick="quickDemoLogin('coord')">Coordenadora</button>
+      <button class="mode-btn" type="button" onclick="quickDemoLogin('admin')">Financeiro (Admin)</button>
+      <button class="mode-btn" type="button" onclick="quickDemoLogin('socia')">Sócia</button>
+      <button class="mode-btn" type="button" onclick="quickDemoLogin('coord')">Coordenação</button>
       <button class="mode-btn" type="button" onclick="resetDemoData()">↻ Resetar Demo</button>
       <button class="mode-btn accent" type="button" onclick="openApiConfigModal()">⚙ Conectar Apps Script</button>`;
   } else {
@@ -2408,6 +2481,7 @@ async function quickDemoLogin(which) {
     if (which === 'teacher') res = await apiCall('loginRequester', { doc: '12345678000190', pin: '1234' });
     else if (which === 'coord_req') res = await apiCall('loginRequester', { doc: '55544433000188', pin: '1234' });
     else if (which === 'admin') res = await apiCall('loginInternal', { email: 'financeiro@temmgestao.com', pin: '1234' });
+    else if (which === 'socia') res = await apiCall('loginInternal', { email: 'socia@escola.com', pin: '1234' });
     else res = await apiCall('loginInternal', { email: 'coordenacao@escola.com', pin: '1234' });
     await onAuthenticated(res);
     toast(`Conectado como ${res.session.name}`, 'ok');
@@ -2419,7 +2493,8 @@ async function onAuthenticated(res) {
   state.session = res.session;
   if (res.profile) state.profile = res.profile;
   if (res.config) state.config = res.config;
-  state.activeView = res.session.role === 'admin_temm' ? 'admin' : (res.session.role === 'empresa_coord' ? 'coord' : 'requester');
+  const isMgmt = res.session.role === 'empresa_coord' || res.session.role === 'empresa_socia';
+  state.activeView = res.session.role === 'admin_temm' ? 'admin' : (isMgmt ? 'coord' : 'requester');
   state.activeTab = state.activeView === 'requester' ? 'new_request' : 'requests';
   persistSession();
   await refreshDashboard();
@@ -2448,7 +2523,7 @@ async function refreshDashboard(triggerBtn, notifyDone = false) {
   await withBtnLoading(triggerBtn, 'Atualizando...', async () => {
     try {
       const isAdmin = state.session.role === 'admin_temm';
-      const hasCoordPerm = Boolean(state.session.role === 'empresa_coord' || (state.session.permissions && state.session.permissions.canCoordView));
+      const hasMgmtPerm = Boolean(state.session.role === 'empresa_coord' || state.session.role === 'empresa_socia' || (state.session.permissions && state.session.permissions.canCoordView));
 
       if (isAdmin) {
         state.activeView = 'admin';
@@ -2460,7 +2535,7 @@ async function refreshDashboard(triggerBtn, notifyDone = false) {
         state.internalUsers = data.internalUsers || [];
         state.config = data.config || state.config;
       } else if (state.activeView === 'coord') {
-        if (!hasCoordPerm) {
+        if (!hasMgmtPerm) {
           state.activeView = 'requester';
         } else {
           const data = await apiCall('getTeamDashboard');
@@ -2532,9 +2607,12 @@ function renderApp() {
 
   if (isAdmin || state.activeView === 'coord') {
     const viewAsAdmin = isAdmin;
+    const isSocia = isSociaSession();
     setHeroDesc(viewAsAdmin
       ? ''
-      : 'Visão Coordenação — exibindo apenas os módulos liberados nas suas permissões.');
+      : (isSocia
+          ? 'Visão Sócia / Diretoria — acompanhamento completo de solicitações, lotes, valores e comprovantes.'
+          : 'Visão Coordenação — exibindo apenas os módulos liberados nas suas permissões.'));
     heroCtrl.innerHTML = `
       <button class="btn-dark" type="button" onclick="refreshDashboard(this,true)"><span class="btn-lbl">↻ Atualizar</span></button>
       ${viewAsAdmin ? `<button class="btn-dark" type="button" onclick="openAdminCreateRequestModal()"><span class="btn-lbl">+ Lançar p/ Pessoa</span></button>` : ''}
@@ -2542,12 +2620,13 @@ function renderApp() {
     root.innerHTML = switcherHtml + renderTeamView(viewAsAdmin);
   } else {
     const isTeacher = state.profile && state.profile.tipo === 'teacher';
+    const cargoLabel = getRequesterCargo(state.profile || state.session);
     setHeroDesc(isTeacher
       ? `Olá, ${state.profile.name}! Lance suas aulas (segunda a domingo), anexe a DANFE em PDF e acompanhe o status do pagamento.`
       : `Olá, ${state.profile ? state.profile.name : state.session.name}! Envie solicitações de pagamento e acompanhe o status.`);
     heroCtrl.innerHTML = isTeacher
-      ? `<span class="hero-chip"><span class="hc-dot"></span>Valor/hora: ${fmtMoney(state.profile.hourlyRate)}/h</span>`
-      : `<span class="hero-chip"><span class="hc-dot"></span>Fornecedor / Prestador</span>`;
+      ? `<span class="hero-chip"><span class="hc-dot"></span>${esc(cargoLabel)} · ${fmtMoney(state.profile.hourlyRate)}/h</span>`
+      : `<span class="hero-chip"><span class="hc-dot"></span>${esc(cargoLabel)}</span>`;
     root.innerHTML = switcherHtml + renderRequesterView();
   }
 }
@@ -2555,16 +2634,18 @@ function renderApp() {
 function renderViewSwitcherBar() {
   if (state.session.role === 'admin_temm') return '';
   const perms = state.session.permissions || {};
-  const canCoord = Boolean(state.session.role === 'empresa_coord' || perms.canCoordView);
+  const canMgmt = Boolean(state.session.role === 'empresa_coord' || state.session.role === 'empresa_socia' || perms.canCoordView);
   const canReq = Boolean(state.session.role === 'requester' || state.session.doc);
+  const isSocia = isSociaSession();
+  const mgmtLabel = isSocia ? '👑 Visão Sócia / Diretoria' : '🎓 Visão Coordenação';
 
-  if (canCoord && canReq) {
+  if (canMgmt && canReq) {
     return `
       <div class="view-switcher-bar">
-        <div class="vs-title"><span>⇄</span> <span>Você tem acesso à área de solicitações e à Visão Coordenação:</span></div>
+        <div class="vs-title"><span>⇄</span> <span>Você tem acesso à área de solicitações e à ${isSocia ? 'Visão Sócia / Diretoria' : 'Visão Coordenação'}:</span></div>
         <div class="vs-pills">
           <button class="vs-pill ${state.activeView === 'requester' ? 'active' : ''}" type="button" onclick="switchView('requester',this)">📝 Minhas Solicitações / Enviar</button>
-          <button class="vs-pill ${state.activeView === 'coord' ? 'active' : ''}" type="button" onclick="switchView('coord',this)">🎓 Visão Coordenação</button>
+          <button class="vs-pill ${state.activeView === 'coord' ? 'active' : ''}" type="button" onclick="switchView('coord',this)">${mgmtLabel}</button>
         </div>
       </div>`;
   }
@@ -2581,11 +2662,16 @@ function renderHeader() {
   }
   const isAdmin = state.session.role === 'admin_temm';
   const perms = state.session.permissions || {};
-  const canSwitchCoord = !isAdmin && (perms.canCoordView || state.session.role === 'empresa_coord') && (state.session.role === 'requester' || state.session.doc);
-  const roleLabel = isAdmin ? 'Admin Master' : (state.activeView === 'coord' ? 'Coordenação' : (state.profile && state.profile.tipo === 'teacher' ? 'Teacher' : 'Fornecedor'));
+  const isSocia = isSociaSession();
+  const canSwitchMgmt = !isAdmin && (perms.canCoordView || state.session.role === 'empresa_coord' || state.session.role === 'empresa_socia') && (state.session.role === 'requester' || state.session.doc);
+  const roleLabel = isAdmin
+    ? 'Financeiro · Admin Geral'
+    : (state.activeView === 'coord'
+        ? (isSocia ? 'Sócia / Diretoria' : 'Coordenação')
+        : getRequesterCargo(state.profile || state.session));
   hr.innerHTML = `
-    <span class="hdr-pill user-chip">● ${esc(state.session.name)} · ${roleLabel}</span>
-    ${canSwitchCoord ? `<button class="hdr-pill switch-btn" type="button" onclick="switchView('${state.activeView === 'coord' ? 'requester' : 'coord'}',this)">⇄ ${state.activeView === 'coord' ? 'Enviar Solicitação' : 'Visão Coordenação'}</button>` : ''}
+    <span class="hdr-pill user-chip">● ${esc(state.session.name)} · ${esc(roleLabel)}</span>
+    ${canSwitchMgmt ? `<button class="hdr-pill switch-btn" type="button" onclick="switchView('${state.activeView === 'coord' ? 'requester' : 'coord'}',this)">⇄ ${state.activeView === 'coord' ? 'Enviar Solicitação' : (isSocia ? 'Visão Sócia' : 'Visão Coordenação')}</button>` : ''}
     <button class="hdr-pill danger" type="button" onclick="logout()">Sair</button>`;
 }
 
@@ -2644,7 +2730,9 @@ async function handleForcePinChange(ev) {
 function renderAuthView() {
   const cfg = state.config || loadDemoDb().config;
   const isReg = state.authReqMode === 'register';
-  const isTeacher = state.regType === 'teacher';
+  const reqRoles = getRequesterRoles();
+  const regCargo = state.regCargo && reqRoles.includes(state.regCargo) ? state.regCargo : (reqRoles[0] || 'Teacher');
+  const isTeacher = regCargo.toLowerCase() === 'teacher';
 
   if (IS_TEAM_PORTAL) {
     return `
@@ -2664,8 +2752,7 @@ function renderAuthView() {
           <button class="btn-gen" id="btn-int-login" type="submit">Entrar no Painel →</button>
           ${!isLiveMode() ? `
             <div class="f-help" style="text-align:center">
-              Demo Admin Principal: <code class="mono">financeiro@temmgestao.com</code> (PIN <code class="mono">1234</code>)<br>
-              Demo Coordenadora: <code class="mono">coordenacao@escola.com</code> (PIN <code class="mono">1234</code>)
+              Demo Admin Geral: <code class="mono">financeiro@temmgestao.com</code> · Sócia: <code class="mono">socia@escola.com</code> · Coordenação: <code class="mono">coordenacao@escola.com</code> (PIN <code class="mono">1234</code>)
             </div>` : ''}
         </form>
       </div>
@@ -2698,7 +2785,7 @@ function renderAuthView() {
           </div>
           <div class="delay-notice"><span>⏳</span><div><strong>Aguarde a confirmação:</strong> ${DELAY_NOTICE_TEXT}</div></div>
           <button class="btn-gen" id="btn-req-login" type="submit">Entrar no Portal →</button>
-          ${!isLiveMode() ? `<div class="f-help" style="text-align:center">Demo Teacher: <code class="mono">12.345.678/0001-90</code> · Demo Coord+Teacher: <code class="mono">55.544.433/0001-88</code> (PIN <code class="mono">1234</code>)</div>` : ''}
+          ${!isLiveMode() ? `<div class="f-help" style="text-align:center">Demo Teacher: <code class="mono">12.345.678/0001-90</code> · Demo Equipe Fixa: <code class="mono">98.765.432/0001-10</code> · Demo Coord+Teacher: <code class="mono">55.544.433/0001-88</code> (PIN <code class="mono">1234</code>)</div>` : ''}
         </form>
       ` : (() => {
         const d = state.regDraft || {};
@@ -2708,22 +2795,20 @@ function renderAuthView() {
         return `
         <form onsubmit="handleReqRegister(event)" style="display:flex;flex-direction:column;gap:14px">
           <div>
-            <label class="f-label" style="margin-bottom:8px">Qual é o seu perfil? <span class="req-star">*</span></label>
-            <div class="type-grid">
-              <button type="button" class="type-btn ${isTeacher ? 'on' : ''}" onclick="setRegType('teacher')">
-                <span class="tb-icon">👩‍🏫</span>
-                <span class="tb-lbl">
-                  <span class="tb-title">Teacher (Professora)</span>
-                  <span class="tb-sub">Lança aulas + valor/hora</span>
-                </span>
-              </button>
-              <button type="button" class="type-btn ${!isTeacher ? 'on' : ''}" onclick="setRegType('fornecedor')">
-                <span class="tb-icon">🏢</span>
-                <span class="tb-lbl">
-                  <span class="tb-title">Fornecedor / Prestador</span>
-                  <span class="tb-sub">Serviços, comissões e outros</span>
-                </span>
-              </button>
+            <label class="f-label" style="margin-bottom:8px">Qual é o seu cargo / perfil? <span class="req-star">*</span></label>
+            <div class="type-grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))">
+              ${reqRoles.map(roleName => {
+                const m = getCargoMeta(roleName);
+                const active = roleName === regCargo;
+                return `
+                  <button type="button" class="type-btn ${active ? 'on' : ''}" onclick="setRegCargo('${esc(roleName)}')">
+                    <span class="tb-icon">${m.icon}</span>
+                    <span class="tb-lbl">
+                      <span class="tb-title">${esc(roleName)}</span>
+                      <span class="tb-sub">${esc(m.sub)}</span>
+                    </span>
+                  </button>`;
+              }).join('')}
             </div>
           </div>
 
@@ -2981,10 +3066,15 @@ function setAuthReqMode(m) {
   state.authReqMode = m;
   renderApp();
 }
-function setRegType(t) {
+function setRegCargo(cargo) {
   captureRegDraft();
-  state.regType = t;
+  const c = String(cargo || 'Teacher').trim() || 'Teacher';
+  state.regCargo = c;
+  state.regType = c.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
   renderApp();
+}
+function setRegType(t) {
+  setRegCargo(t === 'teacher' ? 'Teacher' : 'Fornecedor');
 }
 function toggleRegPixPf() {
   const sel = document.getElementById('reg-pix-type'), wrap = document.getElementById('reg-pix-pf-wrap');
@@ -3011,12 +3101,15 @@ async function handleReqRegister(ev) {
   const pixType = document.getElementById('reg-pix-type').value;
   const pixPfReason = (document.getElementById('reg-pix-pf-reason') || {}).value || '';
   if (pixType === 'PF' && !pixPfReason.trim()) { toast('Pagamentos para conta PF exigem justificativa de exceção.', 'warn'); return; }
+  const reqRoles = getRequesterRoles();
+  const cargo = state.regCargo && reqRoles.includes(state.regCargo) ? state.regCargo : (reqRoles[0] || 'Teacher');
+  const tipo = cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
   await withBtnLoading('btn-req-reg', 'Salvando cadastro...', async () => {
     try {
       const res = await apiCall('registerRequester', {
-        tipo: state.regType, doc: document.getElementById('reg-doc').value, name: document.getElementById('reg-name').value,
+        cargo, tipo, doc: document.getElementById('reg-doc').value, name: document.getElementById('reg-name').value,
         pin, email: document.getElementById('reg-email').value, phone: document.getElementById('reg-phone').value,
-        hourlyRate: state.regType === 'teacher' ? Number(document.getElementById('reg-rate').value) : 0,
+        hourlyRate: tipo === 'teacher' ? Number(document.getElementById('reg-rate').value) : 0,
         pixAccountType: pixType, pixKey: document.getElementById('reg-pix-key').value, pixPfReason,
         defaultPayMethod: document.getElementById('reg-pay-method').value, defaultPayForm: document.getElementById('reg-pay-form').value,
         emailPrefs: readEmailPrefs('reg')
@@ -3044,7 +3137,7 @@ async function handleInternalLogin(ev) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   ÁREA DO SOLICITANTE (TEACHER & FORNECEDOR)
+   ÁREA DO SOLICITANTE (TEACHER, EQUIPE FIXA, FREELANCER, COMERCIAL & FORNECEDOR)
    ════════════════════════════════════════════════════════════════════════════ */
 function initRequestForm(forceReset) {
   if (state.form && !forceReset) return;
@@ -3063,7 +3156,7 @@ function initRequestForm(forceReset) {
     selectedMonIso: w0.monIso,
     calYear: thuDate.getFullYear(),
     calMonth: thuDate.getMonth(),
-    selectedCategories: isTeacher && cats.length ? [cats[0]] : [],
+    selectedCategories: getDefaultCategoryForCargo(getRequesterCargo(p), cats),
     lessons: isTeacher ? [{ date: w0.monIso, type: '', durationMin: 60, obs: '' }] : [],
     serviceDate: isTeacher ? w0.monIso : toIsoDate(new Date()),
     dueDate: defaultDue,
@@ -3701,7 +3794,7 @@ function renderRequesterProfileTab() {
       <div class="g3">
         <div class="field-wrap"><label>CNPJ ou CPF</label><input class="f-inp mono" type="text" value="${esc(formatDoc(p.doc))}" disabled></div>
         <div class="field-wrap"><label>Razão Social ou Nome Completo <span class="req-star">*</span></label><input class="f-inp" id="prof-name" type="text" value="${esc(p.name)}" required></div>
-        <div class="field-wrap"><label>Perfil</label><input class="f-inp" type="text" value="${p.tipo === 'teacher' ? 'Teacher' : 'Fornecedor'}" disabled></div>
+        <div class="field-wrap"><label>Cargo</label><input class="f-inp" type="text" value="${esc(getRequesterCargo(p))}" disabled></div>
       </div>
 
       <div class="g3">
@@ -3817,10 +3910,14 @@ function renderTeamView(viewAsAdmin) {
 function getBaseFilteredRequests() {
   const fl = state.filters, q = (fl.search || '').trim().toLowerCase();
   return state.requests.filter(r => {
-    if (q && !`${r.id} ${r.requesterName} ${r.doc} ${(r.categories || []).join(' ')} ${r.weekRef} ${r.batchName}`.toLowerCase().includes(q)) return false;
+    const reqCargo = getRequesterCargo(r);
+    if (q && !`${r.id} ${r.requesterName} ${r.doc} ${reqCargo} ${(r.categories || []).join(' ')} ${r.weekRef} ${r.batchName}`.toLowerCase().includes(q)) return false;
     if (fl.batch === 'sem_lote' && r.batchId) return false;
     if (fl.batch !== 'todos' && fl.batch !== 'sem_lote' && r.batchId !== fl.batch) return false;
-    if (fl.type !== 'todos' && r.requesterType !== fl.type) return false;
+    if (fl.type !== 'todos') {
+      const flLow = String(fl.type).toLowerCase();
+      if (reqCargo.toLowerCase() !== flLow && String(r.requesterType || '').toLowerCase() !== flLow) return false;
+    }
     if (fl.flag === 'divergencia' && !(r.lessonsCount > 0 && Math.abs(r.diffValue || 0) >= 0.02)) return false;
     if (fl.flag === 'pix_alterado' && !r.pixChanged) return false;
     if (fl.flag === 'sem_nf' && !r.noNfException) return false;
@@ -3854,6 +3951,11 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
   const selectedBatch = state.filters.batch !== 'todos' && state.filters.batch !== 'sem_lote'
     ? state.batches.find(b => b.id === state.filters.batch)
     : null;
+  const cargoOptions = getRequesterRoles();
+  state.requests.forEach(r => {
+    const c = getRequesterCargo(r);
+    if (c && !cargoOptions.some(x => x.toLowerCase() === c.toLowerCase())) cargoOptions.push(c);
+  });
 
   return `
     <div class="exec-summary-band">
@@ -3888,16 +3990,15 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
         </div>` : ''}
 
       <div class="filter-bar">
-        <input class="f-inp" type="text" placeholder="🔍 Buscar nome, CNPJ, protocolo…" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value;renderApp()">
+        <input class="f-inp" type="text" placeholder="🔍 Buscar nome, CNPJ, cargo, protocolo…" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value;renderApp()">
         <select class="f-sel" onchange="state.filters.batch=this.value;renderApp()">
           <option value="todos">Todos os lotes</option>
           <option value="sem_lote" ${state.filters.batch === 'sem_lote' ? 'selected' : ''}>Sem lote</option>
           ${state.batches.map(b => `<option value="${b.id}" ${state.filters.batch === b.id ? 'selected' : ''}>${esc(b.name)} (${fmtDateBr(b.paymentDate)})</option>`).join('')}
         </select>
         <select class="f-sel" onchange="state.filters.type=this.value;renderApp()">
-          <option value="todos">Todos os perfis</option>
-          <option value="teacher" ${state.filters.type === 'teacher' ? 'selected' : ''}>Apenas Teachers</option>
-          <option value="fornecedor" ${state.filters.type === 'fornecedor' ? 'selected' : ''}>Apenas Fornecedores</option>
+          <option value="todos">Todos os cargos</option>
+          ${cargoOptions.map(c => `<option value="${esc(c)}" ${String(state.filters.type).toLowerCase() === c.toLowerCase() ? 'selected' : ''}>${esc(c)}</option>`).join('')}
         </select>
         <select class="f-sel" onchange="state.filters.flag=this.value;renderApp()">
           <option value="todos">Todos os alertas</option>
@@ -3911,8 +4012,8 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
       </div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
-        <span style="font-size:0.80rem;color:var(--muted)">Abra uma solicitação para visualizar valores, NF e <strong>avançar na linha do tempo</strong> ou vincular a um lote.</span>
-        ${viewAsAdmin ? `<button class="vc-btn vc-btn-sm" type="button" onclick="exportRequestsCsv()">⬇ Exportar CSV</button>` : ''}
+        <span style="font-size:0.80rem;color:var(--muted)">${viewAsAdmin ? 'Abra uma solicitação para visualizar valores, NF e <strong>avançar na linha do tempo</strong> ou vincular a um lote.' : 'Clique em <strong>Abrir</strong> para visualizar o detalhamento completo, NF e comprovante.'}</span>
+        ${(viewAsAdmin || isSociaSession()) ? `<button class="vc-btn vc-btn-sm" type="button" onclick="exportRequestsCsv()">⬇ Exportar CSV</button>` : ''}
       </div>
 
       <div class="data-table-wrap">
@@ -3938,7 +4039,7 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
                   <td>
                     <div style="font-weight:700;color:var(--navy)">${esc(r.requesterName)}</div>
                     <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px">
-                      <span class="badge ${r.requesterType === 'teacher' ? 'b-lancado' : 'b-enviado'}" style="font-size:0.65rem;padding:2px 7px">${r.requesterType === 'teacher' ? 'Teacher' : 'Fornecedor'}</span>
+                      ${getCargoBadgeHtml(getRequesterCargo(r), true)}
                       ${r.pixChanged ? `<span class="badge ${r.pixValidated === 'Validado ✓' ? 'b-pago' : 'b-danger'}" style="font-size:0.65rem;padding:2px 7px">🔑 ${r.pixValidated === 'Validado ✓' ? 'PIX OK' : 'PIX ALTERADO'}</span>` : ''}
                       ${r.pixAccountType === 'PF' ? `<span class="badge b-warn" style="font-size:0.65rem;padding:2px 7px">PIX PF</span>` : ''}
                       ${r.isRetroactive ? `<span class="badge b-warn" style="font-size:0.65rem;padding:2px 7px">Retroativa</span>` : ''}
@@ -3978,7 +4079,7 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
 
   openModal(`
     <div class="pm-head">
-      <div><h2>${esc(r.requesterName)} · ${esc(r.id)}</h2><p>${esc(formatDoc(r.doc))} · Enviado em ${fmtDateTimeBr(r.createdAt)}${r.createdByAdmin ? ` · Lançado por ${esc(r.createdByAdmin)}` : ''}</p></div>
+      <div><h2>${esc(r.requesterName)} · ${esc(r.id)}</h2><p>${esc(getRequesterCargo(r))} · ${esc(formatDoc(r.doc))} · Enviado em ${fmtDateTimeBr(r.createdAt)}${r.createdByAdmin ? ` · Lançado por ${esc(r.createdByAdmin)}` : ''}</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
     </div>
     <div class="pm-body">
@@ -4316,7 +4417,7 @@ function openAdminCreateRequestModal() {
   const sugWed = getNextWednesdayIso();
   openModal(`
     <div class="pm-head">
-      <div><h2>Lançar Solicitação em Nome de um Solicitante</h2><p>Crie uma solicitação diretamente para qualquer Teacher ou Fornecedor cadastrado</p></div>
+      <div><h2>Lançar Solicitação em Nome de um Solicitante</h2><p>Crie uma solicitação diretamente para qualquer membro cadastrado</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
     </div>
     <form onsubmit="handleAdminCreateRequest(event)">
@@ -4324,7 +4425,7 @@ function openAdminCreateRequestModal() {
         <div class="field-wrap">
           <label>Solicitante <span class="req-star">*</span></label>
           <select class="f-sel" id="ar-doc" onchange="onAdminReqTargetChange()" required>
-            ${state.requesters.map(r => `<option value="${esc(r.doc)}">${esc(r.name)} (${esc(formatDoc(r.doc))} · ${r.tipo === 'teacher' ? 'Teacher ' + fmtMoney(r.hourlyRate) + '/h' : 'Fornecedor'})</option>`).join('')}
+            ${state.requesters.map(r => `<option value="${esc(r.doc)}">${esc(r.name)} (${esc(formatDoc(r.doc))} · ${esc(getRequesterCargo(r))}${r.tipo === 'teacher' ? ' ' + fmtMoney(r.hourlyRate) + '/h' : ''})</option>`).join('')}
           </select>
         </div>
         <div class="field-wrap">
@@ -4919,36 +5020,239 @@ async function handleEditBatch(ev, batchId) {
   });
 }
 
+function computeBatchValuesForWeek(monIso, kind) {
+  const w = buildWeekObjFromMonday(monIso);
+  const mon = parseIsoLocal(w.monIso);
+  const payDateObj = new Date(mon);
+  payDateObj.setDate(mon.getDate() + (kind === 'sexta' ? 11 : 9)); // +9 = Quarta seguinte; +11 = Sexta seguinte
+  const paymentDate = toIsoDate(payDateObj);
+  const sn = String(w.weekNum).padStart(2, '0');
+  const name = kind === 'sexta'
+    ? `Lote Sexta ${fmtDateBr(paymentDate)} (Exceção · S.${sn})`
+    : `Lote Quarta ${fmtDateBr(paymentDate)} (S.${sn})`;
+  return { weekObj: w, paymentDate, weekRef: w.label, name };
+}
+
+function findBatchesForWeek(weekObj) {
+  const mon = parseIsoLocal(weekObj.monIso);
+  const fri = new Date(mon); fri.setDate(mon.getDate() + 11);
+  const friIso = toIsoDate(fri);
+  const sTag = `S.${String(weekObj.weekNum).padStart(2, '0')}`;
+  const monBr = fmtDateBr(weekObj.monIso);
+  return (state.batches || []).filter(b => {
+    const bDate = toInputDate(b.paymentDate);
+    const bRef = String(b.weekRef || '');
+    return bDate === weekObj.payWedIso || bDate === friIso || (bRef.includes(monBr)) || (bRef.startsWith(sTag) && bDate && bDate.slice(0, 4) === weekObj.payWedIso.slice(0, 4));
+  });
+}
+
 function openCreateBatchModal() {
-  const { allWeeks } = generateWeeksGroupedByMonth(6);
-  const sugWed = allWeeks[0].payWedIso, sugFri = getNextFridayIso();
+  const now = new Date();
+  state.newBatchModal = {
+    calYear: now.getFullYear(),
+    calMonth: now.getMonth(),
+    selectedMonIso: '',
+    kind: 'quarta',
+    name: '',
+    paymentDate: '',
+    weekRef: '',
+    obs: ''
+  };
+  renderCreateBatchModal();
+}
+
+function shiftNewBatchCalMonth(delta) {
+  const m = state.newBatchModal;
+  if (!m) return;
+  const d = new Date(m.calYear, m.calMonth + delta, 1, 12, 0, 0);
+  m.calYear = d.getFullYear();
+  m.calMonth = d.getMonth();
+  renderCreateBatchModal();
+}
+
+function onSelectNewBatchWeek(monIso) {
+  const m = state.newBatchModal;
+  if (!m) return;
+  const calc = computeBatchValuesForWeek(monIso, m.kind || 'quarta');
+  const monDate = parseIsoLocal(calc.weekObj.monIso);
+  const thuDate = new Date(monDate); thuDate.setDate(monDate.getDate() + 3);
+  m.selectedMonIso = calc.weekObj.monIso;
+  m.calYear = thuDate.getFullYear();
+  m.calMonth = thuDate.getMonth();
+  m.paymentDate = calc.paymentDate;
+  m.weekRef = calc.weekRef;
+  m.name = calc.name;
+  renderCreateBatchModal();
+}
+
+function onChangeNewBatchKind(kind) {
+  const m = state.newBatchModal;
+  if (!m) return;
+  m.kind = kind === 'sexta' ? 'sexta' : 'quarta';
+  if (m.selectedMonIso) {
+    const calc = computeBatchValuesForWeek(m.selectedMonIso, m.kind);
+    m.paymentDate = calc.paymentDate;
+    m.weekRef = calc.weekRef;
+    m.name = calc.name;
+  }
+  renderCreateBatchModal();
+}
+
+function renderCreateBatchModal() {
+  const m = state.newBatchModal;
+  if (!m) return;
+  const lastClosedMonIso = toIsoDate(getLastClosedMonday());
+  const calRows = getCalendarMonthWeeks(m.calYear, m.calMonth, lastClosedMonIso);
+  const hasWeek = Boolean(m.selectedMonIso);
+  const selWeek = hasWeek ? buildWeekObjFromMonday(m.selectedMonIso, lastClosedMonIso) : null;
+
+  // Verifica solicitações sem lote compatíveis com a semana escolhida e se já existe lote na data
+  let matchingUnassigned = [];
+  let sameDateBatch = null;
+  if (selWeek) {
+    const monBr = fmtDateBr(selWeek.monIso);
+    const sTag = `S.${String(selWeek.weekNum).padStart(2, '0')}`;
+    matchingUnassigned = (state.requests || []).filter(r => !r.batchId && (
+      String(r.weekRef || '').includes(monBr) ||
+      String(r.weekRef || '').startsWith(sTag) ||
+      toInputDate(r.dueDate) === m.paymentDate ||
+      toInputDate(r.paymentForecast) === m.paymentDate
+    ));
+    sameDateBatch = (state.batches || []).find(b => toInputDate(b.paymentDate) === m.paymentDate);
+  }
+  const matchingTotal = matchingUnassigned.reduce((s, r) => s + Number(r.declaredValue || 0), 0);
+
   openModal(`
-    <div class="pm-head"><div><h2>Abrir Novo Lote de Pagamento</h2><p>Cria automaticamente as subpastas em Lotes/ e Comprovantes de Pagamentos/ no Drive</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
+    <div class="pm-head">
+      <div>
+        <h2>Abrir Novo Lote de Pagamento</h2>
+        <p>Escolha a semana das aulas no calendário para preencher automaticamente e revisar antes de criar no Drive</p>
+      </div>
+      <button class="pm-close" type="button" onclick="closeModal()">×</button>
+    </div>
     <form onsubmit="handleCreateBatch(event)">
       <div class="pm-body">
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="vc-btn vc-btn-sm active" type="button" onclick="fillBatchPreset('quarta','${sugWed}')">Quarta-feira padrão (${fmtDateBr(sugWed)})</button>
-          <button class="vc-btn vc-btn-sm vc-btn-amber" type="button" onclick="fillBatchPreset('sexta','${sugFri}')">Sexta-feira exceção (${fmtDateBr(sugFri)})</button>
+        <!-- ETAPA 1: SELECIONAR A SEMANA NO CALENDÁRIO -->
+        <div class="field-wrap">
+          <label>1. De qual semana você está abrindo este lote? (Segunda a Domingo) <span class="req-star">*</span></label>
+          <div class="week-cal">
+            <div class="wcal-head">
+              <div class="wcal-nav">
+                <button type="button" class="wcal-nav-btn" title="Mês anterior" onclick="shiftNewBatchCalMonth(-1)">◀</button>
+                <span class="wcal-month-title">${MONTH_NAMES_PT[m.calMonth]} / ${m.calYear}</span>
+                <button type="button" class="wcal-nav-btn" title="Próximo mês" onclick="shiftNewBatchCalMonth(1)">▶</button>
+              </div>
+              <button type="button" class="vc-btn vc-btn-xs" onclick="onSelectNewBatchWeek('${lastClosedMonIso}')">📅 Última semana fechada</button>
+            </div>
+            <div class="wcal-body">
+              <div class="wcal-dow-row">
+                <div class="wcal-dow wn-col">Sem</div>
+                <div class="wcal-dow">Seg</div>
+                <div class="wcal-dow">Ter</div>
+                <div class="wcal-dow">Qua</div>
+                <div class="wcal-dow">Qui</div>
+                <div class="wcal-dow">Sex</div>
+                <div class="wcal-dow">Sáb</div>
+                <div class="wcal-dow">Dom</div>
+              </div>
+              <div class="wcal-rows">
+                ${calRows.map(row => {
+                  const isSel = m.selectedMonIso === row.weekObj.monIso;
+                  const existing = findBatchesForWeek(row.weekObj);
+                  const hasExisting = existing.length > 0;
+                  return `
+                    <button type="button" class="wcal-row ${hasExisting ? 'is-batch' : ''} ${isSel ? 'selected' : ''}" onclick="onSelectNewBatchWeek('${row.weekObj.monIso}')">
+                      <span class="wcal-wn">
+                        <span>S.${String(row.weekObj.weekNum).padStart(2, '0')}</span>
+                        ${hasExisting ? `<span class="wcal-batch-dot">${existing.length} lote</span>` : ''}
+                      </span>
+                      ${row.days.map(d => `<span class="wcal-day ${d.inMonth ? '' : 'out'} ${d.isToday ? 'today' : ''}">${String(d.dayNum).padStart(2, '0')}</span>`).join('')}
+                    </button>`;
+                }).join('')}
+              </div>
+            </div>
+            <div class="wcal-summary">
+              ${selWeek ? `
+                <div>
+                  <strong>Semana escolhida:</strong> <span class="mono" style="color:var(--blue);font-weight:800">${esc(selWeek.label)}</span>
+                </div>
+                <span class="badge b-pago">✓ Selecionada</span>` : `
+                <div style="color:var(--muted);font-weight:600">👆 Clique em uma semana acima para preencher automaticamente o nome e a data de pagamento</div>`}
+            </div>
+          </div>
         </div>
-        <div class="field-wrap"><label>Nome do Lote *</label><input class="f-inp" id="nb-name" type="text" value="Lote Quarta ${fmtDateBr(sugWed)}" required></div>
-        <div class="g2">
-          <div class="field-wrap"><label>Data de Pagamento *</label><input class="f-inp mono" id="nb-date" type="date" value="${sugWed}" required></div>
-          <div class="field-wrap"><label>Semana Referência</label><select class="f-sel" id="nb-week">${allWeeks.map(w => `<option value="${esc(w.label)}">${esc(w.label)}</option>`).join('')}</select></div>
+
+        <!-- ETAPA 2: TIPO DO LOTE (QUARTA PADRÃO OU SEXTA EXCEÇÃO) -->
+        <div class="field-wrap">
+          <label>2. Dia de pagamento do lote</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="vc-btn vc-btn-sm ${m.kind === 'quarta' ? 'active' : ''}" type="button" onclick="onChangeNewBatchKind('quarta')">
+              📅 Quarta-feira (Padrão)${selWeek ? ` · ${fmtDateBr(computeBatchValuesForWeek(selWeek.monIso, 'quarta').paymentDate)}` : ''}
+            </button>
+            <button class="vc-btn vc-btn-sm ${m.kind === 'sexta' ? 'active vc-btn-amber' : 'vc-btn-amber'}" type="button" onclick="onChangeNewBatchKind('sexta')">
+              ⚡ Sexta-feira (Exceção)${selWeek ? ` · ${fmtDateBr(computeBatchValuesForWeek(selWeek.monIso, 'sexta').paymentDate)}` : ''}
+            </button>
+          </div>
         </div>
-        <div class="field-wrap"><label>Observações</label><textarea class="f-txt" id="nb-obs"></textarea></div>
+
+        <!-- ETAPA 3: REVISÃO DOS VALORES GERADOS AUTOMATICAMENTE -->
+        ${!hasWeek ? `
+          <div class="callout info" style="padding:12px 14px">
+            <span class="callout-icon">👆</span>
+            <div><strong>Selecione a semana no calendário acima</strong>Assim que você escolher a semana, preencheremos automaticamente o <strong>Nome do Lote</strong>, a <strong>Data de Pagamento</strong> e a <strong>Semana Referência</strong> para você revisar e confirmar.</div>
+          </div>` : `
+          ${sameDateBatch ? `
+            <div class="callout warn" style="padding:10px 14px">
+              <span class="callout-icon">⚠️</span>
+              <div><strong>Já existe um lote para ${fmtDateBr(m.paymentDate)}</strong>Lote existente: <strong>${esc(sameDateBatch.name)}</strong> (${esc(sameDateBatch.status)}). Se for um lote complementar/exceção, você pode mudar para <strong>Sexta-feira (Exceção)</strong> ou ajustar o nome abaixo.</div>
+            </div>` : ''}
+          ${matchingUnassigned.length > 0 ? `
+            <div class="callout ok" style="padding:10px 14px">
+              <span class="callout-icon">📊</span>
+              <div><strong>${matchingUnassigned.length} solicitação(ões) sem lote encontrada(s) para esta semana</strong>Valor somado aguardando vinculação: <strong class="mono">${fmtMoney(matchingTotal)}</strong> (você poderá vincular logo após abrir o lote).</div>
+            </div>` : ''}
+          <div style="background:var(--subtle);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px">
+            <div class="f-label" style="color:var(--navy)">3. Revisar dados do lote antes de criar</div>
+            <div class="field-wrap">
+              <label>Nome do Lote (renomeado automaticamente — pode editar) <span class="req-star">*</span></label>
+              <input class="f-inp" id="nb-name" type="text" value="${esc(m.name)}" oninput="if(state.newBatchModal)state.newBatchModal.name=this.value" required>
+            </div>
+            <div class="g2">
+              <div class="field-wrap">
+                <label>Data de Pagamento <span class="req-star">*</span></label>
+                <input class="f-inp mono" id="nb-date" type="date" value="${esc(m.paymentDate)}" oninput="if(state.newBatchModal)state.newBatchModal.paymentDate=this.value" required>
+              </div>
+              <div class="field-wrap">
+                <label>Semana Referência</label>
+                <input class="f-inp" id="nb-week" type="text" value="${esc(m.weekRef)}" readonly>
+              </div>
+            </div>
+            <div class="field-wrap">
+              <label>Observações (opcional)</label>
+              <textarea class="f-txt" id="nb-obs" style="min-height:60px" placeholder="Ex: Lote principal da semana ou lote de exceção" oninput="if(state.newBatchModal)state.newBatchModal.obs=this.value">${esc(m.obs)}</textarea>
+            </div>
+          </div>`}
       </div>
-      <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button><button class="vc-btn vc-btn-primary" id="btn-nb-create" type="submit">Criar Lote em Lotes/ no Drive</button></div>
-    </form>`, true);
+      <div class="pm-foot">
+        <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
+        <button class="vc-btn vc-btn-primary" id="btn-nb-create" type="submit" ${!hasWeek ? 'disabled' : ''}>${hasWeek ? 'Confirmar e Criar Lote no Drive' : 'Selecione uma semana primeiro'}</button>
+      </div>
+    </form>`, false);
 }
-function fillBatchPreset(kind, iso) {
-  document.getElementById('nb-date').value = iso;
-  document.getElementById('nb-name').value = kind === 'sexta' ? `Lote Sexta ${fmtDateBr(iso)} (Exceção)` : `Lote Quarta ${fmtDateBr(iso)}`;
-}
+
 async function handleCreateBatch(ev) {
   ev.preventDefault();
+  const m = state.newBatchModal;
+  if (!m || !m.selectedMonIso) { toast('Selecione primeiro a semana no calendário.', 'warn'); return; }
+  const name = (document.getElementById('nb-name') || {}).value?.trim() || m.name;
+  const paymentDate = (document.getElementById('nb-date') || {}).value || m.paymentDate;
+  const weekRef = (document.getElementById('nb-week') || {}).value || m.weekRef;
+  const obs = (document.getElementById('nb-obs') || {}).value || m.obs || '';
+  if (!name || !paymentDate) { toast('Informe o nome do lote e a data de pagamento.', 'warn'); return; }
   await withBtnLoading('btn-nb-create', 'Criando lote...', async () => {
     try {
-      const res = await apiCall('createBatch', { name: document.getElementById('nb-name').value, paymentDate: document.getElementById('nb-date').value, weekRef: document.getElementById('nb-week').value, obs: document.getElementById('nb-obs').value });
+      const res = await apiCall('createBatch', { name, paymentDate, weekRef, obs });
+      state.newBatchModal = null;
       if (res && res.batch) {
         upsertBatchInState(res.batch);
         if (res.config) state.config = res.config; else recomputeConfigBatchesFromState();
@@ -4958,7 +5262,7 @@ async function handleCreateBatch(ev) {
         await refreshDashboard();
         closeModal();
       }
-      toast('Lote criado dentro de Lotes/ no Drive!', 'ok');
+      toast('Lote criado em Lotes/ e Comprovantes de Pagamentos/ no Drive!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -5048,7 +5352,7 @@ function changeBatchStatus(batchId, status, prop) {
 /* ════════════════════════════════════════════════════════════════════════════
    ABA USUÁRIOS & PERMISSÕES GRANULARES + RESET DE PIN ALEATÓRIO
    ════════════════════════════════════════════════════════════════════════════ */
-function summarizePerms(p) {
+function summarizePerms(p, managerRole) {
   if (!p || !p.canCoordView) return '<span style="color:var(--muted)">Somente solicitações próprias</span>';
   const list = [];
   if (p.verSolicitacoes) list.push('Solicitações');
@@ -5056,53 +5360,69 @@ function summarizePerms(p) {
   if (p.verLotes) list.push('Lotes');
   if (p.verPagamentos) list.push('Pagamentos');
   if (p.verComprovantes) list.push('Comprovantes');
-  return `<span class="badge b-cyan">Coord: ${list.length ? list.join(', ') : 'Acesso básico'}</span>`;
+  const isSocia = managerRole === 'empresa_socia';
+  const cls = isSocia ? 'b-pago' : 'b-cyan';
+  const prefix = isSocia ? '👑 Sócia' : '🎓 Coord';
+  return `<span class="badge ${cls}">${prefix}: ${list.length ? list.join(', ') : 'Acesso básico'}</span>`;
 }
 
 function renderTeamUsersTab() {
   const adminsCount = state.internalUsers.filter(u => u.role === 'admin_temm' && u.active).length;
+  const sociaCount = state.internalUsers.filter(u => u.role === 'empresa_socia' && u.active).length;
+  const coordCount = state.internalUsers.filter(u => u.role === 'empresa_coord' && u.active).length;
   return `
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px">
         <div>
-          <div class="card-eyebrow" style="margin-bottom:4px">Equipe Interna — Admins Acesso Total (${adminsCount}) &amp; Coordenação</div>
-          <p style="font-size:0.82rem;color:var(--muted)">Você pode cadastrar mais usuários com <strong>Acesso Total (Admin Temm Gestão)</strong> e definir exatamente quais módulos cada usuário da Empresa/Coordenação pode ver.</p>
+          <div class="card-eyebrow" style="margin-bottom:4px">Equipe de Gestão — Financeiro Admin Geral (${adminsCount}) · Sócia (${sociaCount}) · Coordenação (${coordCount})</div>
+          <p style="font-size:0.82rem;color:var(--muted)">Cadastre usuários do <strong>Financeiro · Admin Geral</strong> (acesso total), <strong>Sócia / Diretoria</strong> (visão executiva de acompanhamento) e <strong>Coordenação</strong> com permissões personalizadas.</p>
         </div>
-        <button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="openInternalUserModal()">+ Novo Usuário Interno</button>
+        <button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="openInternalUserModal()">+ Novo Usuário de Gestão</button>
       </div>
       <div class="data-table-wrap"><table class="ptable">
-        <thead><tr><th>Nome</th><th>E-mail</th><th>Nível / Permissões</th><th>Resumo E-mail</th><th>Status</th><th>Ações</th></tr></thead>
-        <tbody>${state.internalUsers.map(u => `
+        <thead><tr><th>Nome</th><th>E-mail</th><th>Cargo / Permissões</th><th>Resumo E-mail</th><th>Status</th><th>Ações</th></tr></thead>
+        <tbody>${state.internalUsers.map(u => {
+          const rm = getInternalRoleMeta(u.role);
+          return `
           <tr>
             <td><strong>${esc(u.name)}</strong>${u.linkedDoc ? `<div style="font-size:0.72rem;color:var(--muted)">CPF/CNPJ vinculado: ${esc(formatDoc(u.linkedDoc))}</div>` : ''}</td>
             <td class="mono" style="font-size:0.80rem">${esc(u.email)}</td>
-            <td>${u.role === 'admin_temm' ? '<span class="badge b-navy">🛡️ Acesso Total (Admin)</span>' : summarizePerms(u.permissions)}</td>
+            <td>
+              ${u.role === 'admin_temm'
+                ? `<span class="badge ${rm.badgeClass}">${rm.icon} ${esc(rm.label)}</span>`
+                : `<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start"><span class="badge ${rm.badgeClass}">${rm.icon} ${esc(rm.label)}</span>${summarizePerms(u.permissions, u.role)}</div>`}
+            </td>
             <td>${u.notifyEmail ? '<span class="badge b-pago">Sim ✓</span>' : '<span style="color:var(--muted)">Não</span>'}</td>
             <td><span class="badge ${u.active ? 'b-pago' : 'b-danger'}">${u.active ? 'Ativo' : 'Inativo'}</span></td>
-            <td><div style="display:flex;gap:6px"><button class="vc-btn vc-btn-xs" type="button" onclick="openInternalUserModal('${esc(u.email)}')">Permissões</button>${u.email !== state.session.email ? `<button class="vc-btn vc-btn-xs vc-btn-danger" type="button" onclick="deleteInternalUser('${esc(u.email)}',this)">Excluir</button>` : ''}</div></td>
-          </tr>`).join('')}
+            <td><div style="display:flex;gap:6px"><button class="vc-btn vc-btn-xs" type="button" onclick="openInternalUserModal('${esc(u.email)}')">Cargo / Permissões</button>${u.email !== state.session.email ? `<button class="vc-btn vc-btn-xs vc-btn-danger" type="button" onclick="deleteInternalUser('${esc(u.email)}',this)">Excluir</button>` : ''}</div></td>
+          </tr>`;
+        }).join('')}
         </tbody>
       </table></div>
     </div>
 
     <div class="card">
-      <div class="card-eyebrow">Todos os Solicitantes — Teachers, Fornecedores &amp; Coordenadora (${state.requesters.length})</div>
-      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px">Libere a <strong>Visão Coordenação</strong> para qualquer pessoa que também envia solicitações, gerencie permissões ou gere um <strong>PIN aleatório temporário</strong> com mensagem pronta para WhatsApp.</p>
+      <div class="card-eyebrow">Todos os Solicitantes — Teachers, Equipe Fixa, Freelancers &amp; Fornecedores (${state.requesters.length})</div>
+      <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px">Altere o <strong>Cargo</strong> de qualquer solicitante, libere acesso extra de <strong>Coordenação</strong> ou <strong>Sócia / Diretoria</strong>, ou gere um <strong>PIN aleatório temporário</strong> com mensagem pronta para WhatsApp.</p>
       <div class="data-table-wrap"><table class="ptable">
-        <thead><tr><th>Nome / CPF-CNPJ</th><th>Tipo / Valor Hora</th><th>PIX</th><th>Nível de Permissão</th><th>Ações</th></tr></thead>
-        <tbody>${state.requesters.map(r => `
+        <thead><tr><th>Nome / CPF-CNPJ</th><th>Cargo / Valor Hora</th><th>PIX</th><th>Visão Gerencial</th><th>Ações</th></tr></thead>
+        <tbody>${state.requesters.map(r => {
+          const cargo = getRequesterCargo(r);
+          const mgrRole = r.managerRole || (r.permissions && r.permissions.canCoordView ? 'empresa_coord' : '');
+          return `
           <tr>
             <td><strong>${esc(r.name)}</strong><div class="mono" style="font-size:0.75rem;color:var(--muted)">${esc(formatDoc(r.doc))} · ${esc(r.phone)}</div></td>
-            <td><span class="badge ${r.tipo === 'teacher' ? 'b-lancado' : 'b-enviado'}">${r.tipo === 'teacher' ? 'Teacher' : 'Fornecedor'}</span>${r.tipo === 'teacher' ? `<div class="mono" style="font-size:0.76rem;font-weight:700;margin-top:3px">${fmtMoney(r.hourlyRate)}/h</div>` : ''}</td>
+            <td>${getCargoBadgeHtml(cargo)}${r.tipo === 'teacher' ? `<div class="mono" style="font-size:0.76rem;font-weight:700;margin-top:3px">${fmtMoney(r.hourlyRate)}/h</div>` : ''}</td>
             <td><div class="mono" style="font-size:0.75rem">${esc(r.pixKey)}</div><span class="badge ${r.pixAccountType === 'PF' ? 'b-warn' : 'b-pago'}" style="font-size:0.63rem;padding:1px 6px">${esc(r.pixAccountType)}</span>${r.pixChangePending ? ' <span class="badge b-danger" style="font-size:0.63rem;padding:1px 6px">🔑 Alterado</span>' : ''}</td>
-            <td>${summarizePerms(r.permissions)}</td>
+            <td>${summarizePerms(r.permissions, mgrRole)}</td>
             <td>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <button class="vc-btn vc-btn-xs" type="button" onclick="openEditRequesterModal('${esc(r.doc)}')">Permissões / Editar</button>
+                <button class="vc-btn vc-btn-xs" type="button" onclick="openEditRequesterModal('${esc(r.doc)}')">Cargo / Permissões</button>
                 <button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}',this)">🎲 Reset PIN</button>
               </div>
             </td>
-          </tr>`).join('')}
+          </tr>`;
+        }).join('')}
         </tbody>
       </table></div>
     </div>`;
@@ -5119,6 +5439,14 @@ function renderPermCheckboxes(prefix, perms) {
       <label class="check-card"><input type="checkbox" id="${prefix}-p-cmp" ${p.verComprovantes ? 'checked' : ''}><div><strong>Ver comprovantes</strong><span>Permite abrir comprovantes de pagamento.</span></div></label>
     </div>`;
 }
+function applyPermPresetToCheckboxes(prefix, preset) {
+  const p = Object.assign({}, DEFAULT_PERMS, preset || {});
+  const map = { sol: p.verSolicitacoes, aul: p.conferirAulas, lot: p.verLotes, pag: p.verPagamentos, cmp: p.verComprovantes };
+  Object.keys(map).forEach(k => {
+    const el = document.getElementById(`${prefix}-p-${k}`);
+    if (el) el.checked = Boolean(map[k]);
+  });
+}
 function readPermCheckboxes(prefix, canCoord) {
   return {
     canCoordView: Boolean(canCoord),
@@ -5130,11 +5458,29 @@ function readPermCheckboxes(prefix, canCoord) {
   };
 }
 
+function onInternalRoleSelectChange(role) {
+  const box = document.getElementById('iu-perms-box');
+  const lbl = document.getElementById('iu-perms-label');
+  const note = document.getElementById('iu-socia-note');
+  if (box) box.classList.toggle('hidden', role === 'admin_temm');
+  if (note) note.classList.toggle('hidden', role !== 'empresa_socia');
+  if (role === 'empresa_socia') {
+    applyPermPresetToCheckboxes('iu', SOCIA_DEFAULT_PERMS);
+    if (lbl) lbl.textContent = 'Módulos visíveis para a Sócia / Diretoria (somente leitura + exportar CSV):';
+  } else if (role === 'empresa_coord') {
+    applyPermPresetToCheckboxes('iu', COORD_DEFAULT_PERMS);
+    if (lbl) lbl.textContent = 'O que este usuário pode ver na Visão Coordenação:';
+  }
+}
+
 function openInternalUserModal(email = '') {
   const u = email ? state.internalUsers.find(x => x.email === email) : null;
-  const isAdminRole = u ? u.role === 'admin_temm' : false;
+  const roleVal = u ? u.role : 'empresa_coord';
+  const isAdminRole = roleVal === 'admin_temm';
+  const isSociaRole = roleVal === 'empresa_socia';
+  const initPerms = u ? u.permissions : COORD_DEFAULT_PERMS;
   openModal(`
-    <div class="pm-head"><div><h2>${u ? 'Editar Usuário Interno' : 'Novo Usuário Interno'}</h2><p>Cadastre Admins com acesso total ou usuários da Empresa/Coordenação</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
+    <div class="pm-head"><div><h2>${u ? 'Editar Usuário de Gestão' : 'Novo Usuário de Gestão'}</h2><p>Cadastre Financeiro (Admin Geral), Sócia / Diretoria ou Coordenação</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
     <form onsubmit="handleSaveInternalUser(event)">
       <div class="pm-body">
         <div class="g2">
@@ -5143,21 +5489,26 @@ function openInternalUserModal(email = '') {
         </div>
         <div class="g2">
           <div class="field-wrap">
-            <label>Nível de Acesso</label>
-            <select class="f-sel" id="iu-role" onchange="document.getElementById('iu-perms-box').classList.toggle('hidden',this.value==='admin_temm')">
-              <option value="admin_temm" ${isAdminRole ? 'selected' : ''}>🛡️ Acesso Total (Admin Temm Gestão)</option>
-              <option value="empresa_coord" ${!isAdminRole ? 'selected' : ''}>🎓 Empresa / Coordenação (Permissões personalizadas)</option>
+            <label>Cargo / Nível de Acesso</label>
+            <select class="f-sel" id="iu-role" onchange="onInternalRoleSelectChange(this.value)">
+              <option value="admin_temm" ${roleVal === 'admin_temm' ? 'selected' : ''}>🛡️ Financeiro · Admin Geral (Acesso Total)</option>
+              <option value="empresa_socia" ${roleVal === 'empresa_socia' ? 'selected' : ''}>👑 Sócia / Diretoria (Visão Executiva)</option>
+              <option value="empresa_coord" ${roleVal === 'empresa_coord' ? 'selected' : ''}>🎓 Coordenação (Permissões personalizadas)</option>
             </select>
           </div>
           <div class="field-wrap"><label>${u ? 'Novo PIN (opcional)' : 'PIN de acesso *'}</label><input class="f-inp mono" id="iu-pin" type="password" minlength="4" maxlength="12" ${u ? '' : 'required'} placeholder="••••"></div>
+        </div>
+        <div id="iu-socia-note" class="callout info ${isSociaRole ? '' : 'hidden'}" style="padding:10px 14px">
+          <span class="callout-icon">👑</span>
+          <div><strong>Visão Executiva da Sócia / Diretoria</strong>Acompanha solicitações, totais, lotes, NFs, comprovantes e pode exportar CSV — sem botões operacionais para alterar status, lotes ou configurações.</div>
         </div>
         <div class="field-wrap">
           <label>CPF/CNPJ vinculado (opcional — permite também enviar solicitações próprias)</label>
           <input class="f-inp mono" id="iu-doc" type="text" value="${esc(u && u.linkedDoc ? formatDoc(u.linkedDoc) : '')}" oninput="this.value=formatDoc(this.value)" placeholder="00.000.000/0000-00">
         </div>
         <div id="iu-perms-box" class="${isAdminRole ? 'hidden' : ''}">
-          <label class="f-label" style="margin-bottom:8px">O que este usuário pode ver na Visão Coordenação:</label>
-          ${renderPermCheckboxes('iu', u ? u.permissions : { verSolicitacoes: true, conferirAulas: true })}
+          <label class="f-label" id="iu-perms-label" style="margin-bottom:8px">${isSociaRole ? 'Módulos visíveis para a Sócia / Diretoria (somente leitura + exportar CSV):' : 'O que este usuário pode ver na Visão Coordenação:'}</label>
+          ${renderPermCheckboxes('iu', initPerms)}
         </div>
         <div style="display:flex;gap:18px;flex-wrap:wrap">
           <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer"><input type="checkbox" id="iu-notify" ${u && u.notifyEmail ? 'checked' : ''}> Receber resumo por e-mail</label>
@@ -5212,49 +5563,82 @@ async function deleteInternalUser(email, triggerBtn) {
   });
 }
 
+function onEditRequesterCargoChange(cargo) {
+  const isT = String(cargo || '').trim().toLowerCase() === 'teacher';
+  const rateWrap = document.getElementById('er-rate-wrap');
+  const lockWrap = document.getElementById('er-lock-wrap');
+  if (rateWrap) rateWrap.classList.toggle('hidden', !isT);
+  if (lockWrap) lockWrap.classList.toggle('hidden', !isT);
+}
+
+function onRequesterManagerRoleChange(val) {
+  const box = document.getElementById('er-perms-box');
+  if (box) box.classList.toggle('hidden', !val);
+  if (val === 'empresa_socia') applyPermPresetToCheckboxes('er', SOCIA_DEFAULT_PERMS);
+  else if (val === 'empresa_coord') applyPermPresetToCheckboxes('er', COORD_DEFAULT_PERMS);
+}
+
 function openEditRequesterModal(doc) {
   const r = state.requesters.find(x => x.doc === doc); if (!r) return;
-  const hasCoord = Boolean(r.permissions && r.permissions.canCoordView);
+  const currentCargo = getRequesterCargo(r);
+  const cargoList = getRequesterRoles();
+  if (currentCargo && !cargoList.some(c => c.toLowerCase() === currentCargo.toLowerCase())) cargoList.push(currentCargo);
+  const isTeacher = currentCargo.toLowerCase() === 'teacher';
+  const mgrRole = r.managerRole || (r.permissions && r.permissions.canCoordView ? 'empresa_coord' : '');
+
   openModal(`
-    <div class="pm-head"><div><h2>Gerenciar Usuário &amp; Permissões</h2><p>${esc(r.name)} · ${esc(formatDoc(r.doc))}</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
+    <div class="pm-head"><div><h2>Gerenciar Cargo &amp; Permissões</h2><p>${esc(r.name)} · ${esc(formatDoc(r.doc))}</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
     <form onsubmit="handleAdminSaveRequester(event,'${esc(r.doc)}')">
       <div class="pm-body">
         <div class="g3">
           <div class="field-wrap"><label>Nome / Razão Social</label><input class="f-inp" id="er-name" type="text" value="${esc(r.name)}" required></div>
-          <div class="field-wrap"><label>Tipo</label><select class="f-sel" id="er-tipo"><option value="teacher" ${r.tipo === 'teacher' ? 'selected' : ''}>Teacher</option><option value="fornecedor" ${r.tipo === 'fornecedor' ? 'selected' : ''}>Fornecedor</option></select></div>
-          <div class="field-wrap"><label>Valor/Hora (R$)</label><input class="f-inp mono" id="er-rate" type="number" step="0.01" min="0" value="${r.hourlyRate}"></div>
+          <div class="field-wrap">
+            <label>Cargo do Solicitante</label>
+            <select class="f-sel" id="er-cargo" onchange="onEditRequesterCargoChange(this.value)">
+              ${cargoList.map(c => `<option value="${esc(c)}" ${c.toLowerCase() === currentCargo.toLowerCase() ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field-wrap ${isTeacher ? '' : 'hidden'}" id="er-rate-wrap"><label>Valor/Hora (R$)</label><input class="f-inp mono" id="er-rate" type="number" step="0.01" min="0" value="${r.hourlyRate}"></div>
         </div>
 
-        <label class="group-option" style="margin:0">
-          <input type="checkbox" id="er-can-coord" ${hasCoord ? 'checked' : ''} onchange="document.getElementById('er-perms-box').classList.toggle('hidden',!this.checked)">
-          <div><strong>Liberar botão "Mudar Visão → Coordenação" para este usuário</strong><span>Ele continua enviando as próprias solicitações e pode alternar para ver os módulos marcados abaixo.</span></div>
-        </label>
+        <div class="field-wrap">
+          <label>Cargo Gerencial / Visão Extra no Portal</label>
+          <select class="f-sel" id="er-manager-role" onchange="onRequesterManagerRoleChange(this.value)">
+            <option value="" ${!mgrRole ? 'selected' : ''}>Somente solicitações próprias (sem visão gerencial)</option>
+            <option value="empresa_coord" ${mgrRole === 'empresa_coord' ? 'selected' : ''}>🎓 Coordenação — libera botão "Visão Coordenação"</option>
+            <option value="empresa_socia" ${mgrRole === 'empresa_socia' ? 'selected' : ''}>👑 Sócia / Diretoria — libera botão "Visão Sócia" (Executiva)</option>
+          </select>
+          <span class="f-help">Quem possui visão extra continua enviando as próprias solicitações e pode alternar o painel pelo topo.</span>
+        </div>
 
-        <div id="er-perms-box" class="${hasCoord ? '' : 'hidden'}">
+        <div id="er-perms-box" class="${mgrRole ? '' : 'hidden'}">
           ${renderPermCheckboxes('er', r.permissions)}
         </div>
 
         <div style="display:flex;gap:18px;flex-wrap:wrap">
-          <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer"><input type="checkbox" id="er-lock" ${r.rateLocked ? 'checked' : ''}> Travar valor/hora</label>
+          <label id="er-lock-wrap" class="${isTeacher ? '' : 'hidden'}" style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer"><input type="checkbox" id="er-lock" ${r.rateLocked ? 'checked' : ''}> Travar valor/hora</label>
           <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer"><input type="checkbox" id="er-active" ${r.active ? 'checked' : ''}> Cadastro ativo</label>
         </div>
       </div>
       <div class="pm-foot">
         <button class="vc-btn vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}',this)">🎲 Gerar PIN Temporário</button>
         <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
-        <button class="vc-btn vc-btn-primary" id="btn-er-save" type="submit">Salvar Permissões</button>
+        <button class="vc-btn vc-btn-primary" id="btn-er-save" type="submit">Salvar Cargo e Permissões</button>
       </div>
     </form>`);
 }
 
 async function handleAdminSaveRequester(ev, doc) {
   ev.preventDefault();
-  const canCoord = document.getElementById('er-can-coord').checked;
+  const cargo = (document.getElementById('er-cargo').value || 'Fornecedor').trim();
+  const tipo = cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+  const managerRole = document.getElementById('er-manager-role').value || '';
+  const canCoord = Boolean(managerRole);
   await withBtnLoading('btn-er-save', 'Salvando...', async () => {
     try {
       const res = await apiCall('adminUpdateRequester', {
-        doc, name: document.getElementById('er-name').value, tipo: document.getElementById('er-tipo').value,
-        hourlyRate: Number(document.getElementById('er-rate').value),
+        doc, name: document.getElementById('er-name').value, cargo, tipo, managerRole,
+        hourlyRate: tipo === 'teacher' ? Number(document.getElementById('er-rate').value) : 0,
         rateLocked: document.getElementById('er-lock').checked, active: document.getElementById('er-active').checked,
         permissions: readPermCheckboxes('er', canCoord)
       });
@@ -5266,7 +5650,7 @@ async function handleAdminSaveRequester(ev, doc) {
         await refreshDashboard();
         closeModal();
       }
-      toast('Usuário e permissões salvos!', 'ok');
+      toast('Cargo e permissões salvos!', 'ok');
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -5311,21 +5695,39 @@ async function triggerRandomPinReset(doc, triggerBtn) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   ABA CONFIGURAÇÕES (CATEGORIAS, WHATSAPP RESET, E-MAILS, DRIVE)
+   ABA CONFIGURAÇÕES (CATEGORIAS, CARGOS, WHATSAPP RESET, E-MAILS, DRIVE)
    ════════════════════════════════════════════════════════════════════════════ */
 function renderTeamConfigTab() {
   const cfg = state.config || loadDemoDb().config;
   const asyncOn = cfg.asyncEmailActive !== false;
   const triggerOk = Boolean(cfg.emailQueueTriggerReady);
+  const roles = getRequesterRoles();
   return `
-    <div class="card">
-      <div class="card-eyebrow">Categorias da Solicitação (Obrigatório · Multi-seleção)</div>
-      <div class="chips-wrap" style="margin-bottom:12px">
-        ${(cfg.categories || []).map((c, i) => `<span class="config-chip">${esc(c)} <button type="button" onclick="removeConfigItem('categories',${i})">×</button></span>`).join('')}
+    <div class="g2">
+      <div class="card">
+        <div class="card-eyebrow">Categorias da Solicitação (Obrigatório · Multi-seleção)</div>
+        <div class="chips-wrap" style="margin-bottom:12px">
+          ${(cfg.categories || []).map((c, i) => `<span class="config-chip">${esc(c)} <button type="button" onclick="removeConfigItem('categories',${i})">×</button></span>`).join('')}
+        </div>
+        <div style="display:flex;gap:8px">
+          <input class="f-inp" id="new-cat-inp" type="text" placeholder="Nova categoria">
+          <button class="vc-btn vc-btn-primary" type="button" onclick="addConfigItem('categories','new-cat-inp',this)">+ Adicionar</button>
+        </div>
       </div>
-      <div style="display:flex;gap:8px;max-width:460px">
-        <input class="f-inp" id="new-cat-inp" type="text" placeholder="Nova categoria">
-        <button class="vc-btn vc-btn-primary" type="button" onclick="addConfigItem('categories','new-cat-inp',this)">+ Adicionar</button>
+
+      <div class="card">
+        <div class="card-eyebrow">Cargos de Solicitantes (Cadastro &amp; Filtros)</div>
+        <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px"><strong>Teacher</strong> é o cargo padrão para lançamento de aulas/hora. Os demais usam o envio direto com sugestão automática de categoria.</p>
+        <div class="chips-wrap" style="margin-bottom:12px">
+          ${roles.map((rName, i) => {
+            const isLockedTeacher = rName.toLowerCase() === 'teacher';
+            return `<span class="config-chip">${esc(rName)} ${isLockedTeacher ? '<span style="font-size:0.65rem;color:var(--blue);font-weight:800;text-transform:uppercase">padrão</span>' : `<button type="button" onclick="removeConfigItem('requesterRoles',${i})">×</button>`}</span>`;
+          }).join('')}
+        </div>
+        <div style="display:flex;gap:8px">
+          <input class="f-inp" id="new-role-inp" type="text" placeholder="Novo cargo (ex: Marketing)">
+          <button class="vc-btn vc-btn-primary" type="button" onclick="addConfigItem('requesterRoles','new-role-inp',this)">+ Adicionar</button>
+        </div>
       </div>
     </div>
 
@@ -5401,13 +5803,18 @@ async function processEmailQueueNowAction(triggerBtn) {
 
 async function addConfigItem(listKey, inputId, triggerBtn) {
   const val = (document.getElementById(inputId).value || '').trim(); if (!val) return;
-  const list = (state.config[listKey] || []).slice(); if (!list.includes(val)) list.push(val);
+  const base = listKey === 'requesterRoles' ? getRequesterRoles() : (state.config[listKey] || []).slice();
+  if (!base.some(x => String(x).toLowerCase() === val.toLowerCase())) base.push(val);
   await withBtnLoading(triggerBtn, 'Salvando...', async () => {
-    try { const res = await apiCall('saveConfig', { config: { [listKey]: list } }); state.config = res.config; renderApp(); toast('Atualizado!', 'ok'); } catch (e) { toast(e.message, 'err'); }
+    try { const res = await apiCall('saveConfig', { config: { [listKey]: base } }); state.config = res.config; renderApp(); toast('Atualizado!', 'ok'); } catch (e) { toast(e.message, 'err'); }
   });
 }
 function removeConfigItem(listKey, idx) {
-  const prevList = (state.config[listKey] || []).slice();
+  const prevList = listKey === 'requesterRoles' ? getRequesterRoles() : (state.config[listKey] || []).slice();
+  if (listKey === 'requesterRoles' && String(prevList[idx] || '').toLowerCase() === 'teacher') {
+    toast('O cargo "Teacher" é padrão do sistema e não pode ser removido.', 'warn');
+    return;
+  }
   const list = prevList.slice();
   list.splice(idx, 1);
   state.config = Object.assign({}, state.config, { [listKey]: list });
@@ -5445,10 +5852,10 @@ async function handleSaveGeneralConfig(ev) {
    ════════════════════════════════════════════════════════════════════════════ */
 function exportRequestsCsv() {
   const rows = getFilteredRequests();
-  const headers = ['ID','Data/Hora','Categorias','Solicitante','CPF/CNPJ','Mês','Semana','Retroativa','Vencimento','Valor','Calculado','Divergência','Horas Total','Ind','Turma','Meio','Forma','PIX','Conta PIX','PIX Alterado','Sem NF','Validação Sem NF','Status','Lote','Previsão','Nibo'];
+  const headers = ['ID','Data/Hora','Categorias','Solicitante','CPF/CNPJ','Cargo','Mês','Semana','Retroativa','Vencimento','Valor','Calculado','Divergência','Horas Total','Ind','Turma','Meio','Forma','PIX','Conta PIX','PIX Alterado','Sem NF','Validação Sem NF','Status','Lote','Previsão','Nibo'];
   const e = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const lines = [headers.map(e).join(';')];
-  rows.forEach(r => lines.push([r.id,r.createdAt,(r.categories||[]).join(', '),r.requesterName,formatDoc(r.doc),r.monthRef,r.weekRef,r.isRetroactive?'Sim':'Não',r.dueDate,r.declaredValue,r.calcValue,r.diffValue,r.totalHours,r.indivHours,r.turmaHours,r.payMethod,r.payForm,r.pixKey,r.pixAccountType,r.pixChanged?'Sim':'Não',r.noNfException?'Sim':'Não',r.noNfApproval,r.status,r.batchName,r.paymentForecast,r.launchedNibo?'Sim':'Não'].map(e).join(';')));
+  rows.forEach(r => lines.push([r.id,r.createdAt,(r.categories||[]).join(', '),r.requesterName,formatDoc(r.doc),getRequesterCargo(r),r.monthRef,r.weekRef,r.isRetroactive?'Sim':'Não',r.dueDate,r.declaredValue,r.calcValue,r.diffValue,r.totalHours,r.indivHours,r.turmaHours,r.payMethod,r.payForm,r.pixKey,r.pixAccountType,r.pixChanged?'Sim':'Não',r.noNfException?'Sim':'Não',r.noNfApproval,r.status,r.batchName,r.paymentForecast,r.launchedNibo?'Sim':'Não'].map(e).join(';')));
   const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `solicitacoes_${toIsoDate(new Date())}.csv`; a.click(); URL.revokeObjectURL(url);
   toast('CSV exportado!', 'ok');
