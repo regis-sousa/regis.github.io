@@ -1140,9 +1140,9 @@
 <header class="portal-header">
   <div class="header-inner">
     <div class="brand-group">
-      <a href="../index.html" class="portal-logo-wrap" title="Temm Gestão">
+      <div class="portal-logo-wrap" title="Temm Gestão">
         <img src="../image/logo-temm-sem-fundo.png" alt="Temm Gestão">
-      </a>
+      </div>
       <span class="brand-divider" aria-hidden="true"></span>
       <div class="brand-title">
         <strong>Portal de Pagamentos</strong>
@@ -1167,7 +1167,7 @@
 <section class="hero-band">
   <div class="hero-inner">
     <div class="hero-copy">
-      <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>AMANDA ARRIGO TEACHER · PAGAMENTOS ÀS QUARTAS-FEIRAS</div>
+      <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>AMANDA ARRIGO TEACHER</div>
       <h1>Portal de <em>Pagamentos</em></h1>
       <p id="hero-desc">Faça login com seu CPF/CNPJ e PIN para enviar sua solicitação de pagamento e acompanhar o status.</p>
     </div>
@@ -2505,10 +2505,15 @@ function renderApp() {
   const heroDesc = document.getElementById('hero-desc');
   const heroCtrl = document.getElementById('hero-controls');
 
+  const setHeroDesc = (txt) => {
+    heroDesc.textContent = txt || '';
+    heroDesc.style.display = txt ? '' : 'none';
+  };
+
   if (!state.session) {
-    heroDesc.textContent = IS_TEAM_PORTAL
-      ? 'Acesso exclusivo da equipe Temm Gestão (Financeiro) e Empresa (Coordenadora).'
-      : 'Faça login com seu CPF/CNPJ e PIN para enviar sua solicitação de pagamento e acompanhar o status.';
+    setHeroDesc(IS_TEAM_PORTAL
+      ? ''
+      : 'Faça login com seu CPF/CNPJ e PIN para enviar sua solicitação de pagamento e acompanhar o status.');
     heroCtrl.innerHTML = '';
     root.innerHTML = renderAuthView();
     return;
@@ -2516,7 +2521,7 @@ function renderApp() {
 
   // Troca obrigatória de PIN temporário!
   if (state.session.mustChangePin) {
-    heroDesc.textContent = 'Você entrou com um PIN temporário gerado pelo financeiro. Crie agora seu novo PIN pessoal para continuar.';
+    setHeroDesc('Você entrou com um PIN temporário gerado pelo financeiro. Crie agora seu novo PIN pessoal para continuar.');
     heroCtrl.innerHTML = '';
     root.innerHTML = renderForcePinChangeView();
     return;
@@ -2527,9 +2532,9 @@ function renderApp() {
 
   if (isAdmin || state.activeView === 'coord') {
     const viewAsAdmin = isAdmin;
-    heroDesc.textContent = viewAsAdmin
-      ? 'Painel Principal Temm Gestão — acesso total a solicitações, lançamentos em nome de terceiros, lotes (quarta/sexta), alertas de PIX, usuários e configurações.'
-      : 'Visão Coordenação — exibindo apenas os módulos liberados nas suas permissões.';
+    setHeroDesc(viewAsAdmin
+      ? ''
+      : 'Visão Coordenação — exibindo apenas os módulos liberados nas suas permissões.');
     heroCtrl.innerHTML = `
       <button class="btn-dark" type="button" onclick="refreshDashboard(this,true)"><span class="btn-lbl">↻ Atualizar</span></button>
       ${viewAsAdmin ? `<button class="btn-dark" type="button" onclick="openAdminCreateRequestModal()"><span class="btn-lbl">+ Lançar p/ Pessoa</span></button>` : ''}
@@ -2537,9 +2542,9 @@ function renderApp() {
     root.innerHTML = switcherHtml + renderTeamView(viewAsAdmin);
   } else {
     const isTeacher = state.profile && state.profile.tipo === 'teacher';
-    heroDesc.textContent = isTeacher
+    setHeroDesc(isTeacher
       ? `Olá, ${state.profile.name}! Lance suas aulas (segunda a domingo), anexe a DANFE em PDF e acompanhe o status do pagamento.`
-      : `Olá, ${state.profile ? state.profile.name : state.session.name}! Envie solicitações de pagamento e acompanhe o status.`;
+      : `Olá, ${state.profile ? state.profile.name : state.session.name}! Envie solicitações de pagamento e acompanhe o status.`);
     heroCtrl.innerHTML = isTeacher
       ? `<span class="hero-chip"><span class="hc-dot"></span>Valor/hora: ${fmtMoney(state.profile.hourlyRate)}/h</span>`
       : `<span class="hero-chip"><span class="hc-dot"></span>Fornecedor / Prestador</span>`;
@@ -2570,7 +2575,7 @@ function renderHeader() {
   const hr = document.getElementById('header-right');
   if (!state.session) {
     hr.innerHTML = IS_TEAM_PORTAL
-      ? `<a href="index.html" class="hdr-pill">← Portal Solicitantes</a><a href="../index.html" class="hdr-pill">Hub Temm</a>`
+      ? `<a href="index.html" class="hdr-pill">← Portal Solicitantes</a>`
       : '';
     return;
   }
@@ -2581,7 +2586,6 @@ function renderHeader() {
   hr.innerHTML = `
     <span class="hdr-pill user-chip">● ${esc(state.session.name)} · ${roleLabel}</span>
     ${canSwitchCoord ? `<button class="hdr-pill switch-btn" type="button" onclick="switchView('${state.activeView === 'coord' ? 'requester' : 'coord'}',this)">⇄ ${state.activeView === 'coord' ? 'Enviar Solicitação' : 'Visão Coordenação'}</button>` : ''}
-    ${isAdmin ? `<a href="../index.html" class="hdr-pill">Hub</a>` : ''}
     <button class="hdr-pill danger" type="button" onclick="logout()">Sair</button>`;
 }
 
@@ -2646,7 +2650,7 @@ function renderAuthView() {
     return `
     <div class="auth-wrap">
       <div class="card" style="margin-bottom:0">
-        <div class="card-eyebrow">Acesso Restrito · Equipe Temm Gestão &amp; Coordenação</div>
+        <div class="card-eyebrow">Acesso Restrito</div>
         <form onsubmit="handleInternalLogin(event)" style="display:flex;flex-direction:column;gap:14px">
           <div class="field-wrap">
             <label>E-mail <span class="req-star">*</span></label>
