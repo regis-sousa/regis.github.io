@@ -512,12 +512,6 @@
     padding: 12px 16px; border-top: 1px solid var(--line); background: var(--subtle);
     display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
   }
-  .delay-notice {
-    display: flex; align-items: flex-start; gap: 9px; padding: 11px 14px;
-    border-radius: 12px; background: var(--mist); border: 1px solid var(--line);
-    color: var(--ink-2); font-size: 0.78rem; line-height: 1.48;
-  }
-  .delay-notice strong { color: var(--navy); }
 
   /* ================= PREFERÊNCIAS DE E-MAIL & PERMISSÕES ================= */
   .check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -996,7 +990,7 @@
   .rcc-arrow { font-size: 0.80rem; font-weight: 700; color: var(--blue); white-space: nowrap; }
 
   html, body { overflow-x: hidden; }
-  .callout > div, .delay-notice > div, .group-option > div { min-width: 0; word-break: break-word; }
+  .callout > div, .group-option > div { min-width: 0; word-break: break-word; }
 
   /* ================= RESPONSIVIDADE TABLET & CELULAR ================= */
   @media (max-width: 960px) {
@@ -1103,7 +1097,6 @@
     .st-step { font-size: 0.60rem; line-height: 1.2; padding-top: 20px; }
 
     .callout { padding: 11px 12px; font-size: 0.80rem; gap: 9px; border-radius: 12px; }
-    .delay-notice { padding: 10px 12px; font-size: 0.76rem; }
     .file-box { padding: 16px 12px; }
     .form-submit-row { flex-direction: column; align-items: stretch; gap: 8px; }
     .form-submit-row .btn-gen, .form-submit-row .vc-btn { width: 100%; min-width: 0 !important; }
@@ -1211,7 +1204,6 @@ const LS_DEMO_KEY     = 'temm_portal_demo_db_v4';
 const LS_SESS_KEY     = 'temm_portal_session_v1';
 const IS_TEAM_PORTAL  = new URLSearchParams(window.location.search).get('acesso') === 'equipe';
 
-const DELAY_NOTICE_TEXT = 'Por questões técnicas, cada ação realizada aqui no portal (login, cadastro, atualização de dados ou envio de solicitações e anexos) pode levar alguns segundos para ser processada. Por favor, aguarde o carregamento e a confirmação na tela — estamos trabalhando continuamente para deixar tudo cada vez mais rápido.';
 const PIX_PJ_WARNING = 'A recomendação é que o PIX seja de conta PJ. Pagamentos para conta PF podem ser recusados, salvo em exceção justificada e autorizada.';
 const BANK_PAID_NOTE = 'O banco processa pagamentos entre 05h e 07h. A atualização de status e o envio dos comprovantes aqui no portal podem ser realizados até as 17h.';
 
@@ -2859,7 +2851,6 @@ function renderForcePinChangeView() {
           <label>Confirmar novo PIN <span class="req-star">*</span></label>
           <input class="f-inp mono" id="fp-pin2" type="password" minlength="4" maxlength="8" required placeholder="Repita o PIN">
         </div>
-        <div class="delay-notice"><span>⏳</span><div>${DELAY_NOTICE_TEXT}</div></div>
         <button class="btn-gen" id="btn-force-pin" type="submit">Salvar Novo PIN e Entrar →</button>
       </form>
     </div>
@@ -2911,7 +2902,6 @@ function renderAuthView() {
             <label>PIN <span class="req-star">*</span></label>
             <input class="f-inp mono" id="int-pin" type="password" maxlength="12" placeholder="••••" required>
           </div>
-          <div class="delay-notice"><span>⏳</span><div><strong>Aviso rápido:</strong> ${DELAY_NOTICE_TEXT}</div></div>
           <button class="btn-gen" id="btn-int-login" type="submit">Entrar no Painel →</button>
           ${!isLiveMode() ? `
             <div class="f-help" style="text-align:center">
@@ -2946,7 +2936,6 @@ function renderAuthView() {
             </label>
             <input class="f-inp mono" id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="4 a 8 dígitos" maxlength="8" required>
           </div>
-          <div class="delay-notice"><span>⏳</span><div><strong>Aguarde a confirmação:</strong> ${DELAY_NOTICE_TEXT}</div></div>
           <button class="btn-gen" id="btn-req-login" type="submit">Entrar no Portal →</button>
           ${!isLiveMode() ? `<div class="f-help" style="text-align:center">Demo Teacher: <code class="mono">12.345.678/0001-90</code> · Demo Teacher+Fornecedor: <code class="mono">98.765.432/0001-10</code> · Demo Coord+Teacher: <code class="mono">55.544.433/0001-88</code> (PIN <code class="mono">1234</code>)</div>` : ''}
         </form>
@@ -3048,7 +3037,6 @@ function renderAuthView() {
             </div>
           </div>
 
-          <div class="delay-notice"><span>⏳</span><div><strong>Ao finalizar o cadastro:</strong> ${DELAY_NOTICE_TEXT}</div></div>
           <button class="btn-gen" id="btn-req-reg" type="submit">Concluir Cadastro e Entrar →</button>
         </form>`;
       })()}
@@ -3783,7 +3771,6 @@ function renderNewRequestForm() {
           ${f.nfError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">✗ ${esc(f.nfError)}</div>` : ''}
         </div>` : ''}
 
-      <div class="delay-notice" style="margin-top:16px"><span>⏳</span><div><strong>Importante ao enviar:</strong> ${DELAY_NOTICE_TEXT}</div></div>
 
       <div class="form-submit-row">
         <button class="btn-gen" id="btn-submit-req" type="submit" style="flex:1;min-width:240px">Enviar Solicitação de Pagamento →</button>
@@ -4179,7 +4166,6 @@ function renderRequesterProfileTab() {
         </div>
       </div>
 
-      <div class="delay-notice"><span>⏳</span><div><strong>Ao atualizar seu cadastro:</strong> ${DELAY_NOTICE_TEXT}</div></div>
       <div style="display:flex;justify-content:flex-end"><button class="vc-btn vc-btn-lg vc-btn-primary" id="btn-save-prof" type="submit">Salvar Alterações</button></div>
     </form>
   </div>`;
