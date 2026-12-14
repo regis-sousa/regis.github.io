@@ -144,8 +144,43 @@
     color: #ffffff;
     letter-spacing: -0.03em;
     line-height: 1.1;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
   }
   .hero-copy h1 em { color: var(--cyan); font-style: normal; }
+  .title-role-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(0, 205, 212, 0.16);
+    border: 1px solid rgba(0, 205, 212, 0.45);
+    color: var(--cyan);
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    text-transform: uppercase;
+    line-height: 1.2;
+    vertical-align: middle;
+  }
+  .brand-role-tag {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 7px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--cyan-soft);
+    border: 1px solid var(--cyan-border);
+    color: #075966;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    vertical-align: middle;
+  }
   .hero-copy p {
     margin-top: 8px;
     color: #b7cce0;
@@ -1139,7 +1174,7 @@
 </div>
       <span class="brand-divider" aria-hidden="true"></span>
       <div class="brand-title">
-        <strong>Portal de Pagamentos</strong>
+        <strong>Portal de Pagamentos<span class="brand-role-tag hidden" id="brand-role-tag"></span></strong>
         <span id="hdr-subtitle">Amanda Arrigo Teacher · Temm Gestão</span>
 </div>
 </div>
@@ -1162,7 +1197,7 @@
   <div class="hero-inner">
     <div class="hero-copy">
       <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>AMANDA ARRIGO TEACHER</div>
-      <h1>Portal de <em>Pagamentos</em></h1>
+      <h1><span>Portal de <em>Pagamentos</em></span><span class="title-role-tag hidden" id="hero-role-tag"></span></h1>
       <p id="hero-desc">Faça login com seu CPF/CNPJ e PIN para enviar sua solicitação de pagamento e acompanhar o status.</p>
 </div>
     <div class="hero-controls" id="hero-controls"></div>
@@ -2804,7 +2839,30 @@ function renderViewSwitcherBar() {
   return '';
 }
 
+function syncPortalTitleBadge() {
+  let tag = '';
+  if (!state.session) {
+    if (IS_TEAM_PORTAL) tag = 'ADMIN';
+  } else if (state.session.role === 'admin_temm') {
+    tag = 'ADMIN';
+  } else if (state.activeView === 'coord') {
+    tag = isSociaSession() ? 'SÓCIA' : 'COORDENAÇÃO';
+  }
+  const heroTag = document.getElementById('hero-role-tag');
+  const brandTag = document.getElementById('brand-role-tag');
+  [heroTag, brandTag].forEach(el => {
+    if (!el) return;
+    el.textContent = tag;
+    el.classList.toggle('hidden', !tag);
+  });
+  const titlePrefix = tag === 'ADMIN' ? 'Admin · ' : (tag === 'SÓCIA' ? 'Sócia · ' : (tag === 'COORDENAÇÃO' ? 'Coordenação · ' : ''));
+  if (typeof document !== 'undefined') {
+    document.title = `${titlePrefix}Portal de Pagamentos — Temm Gestão`;
+  }
+}
+
 function renderHeader() {
+  syncPortalTitleBadge();
   const hr = document.getElementById('header-right');
   if (!state.session) {
     hr.innerHTML = IS_TEAM_PORTAL
