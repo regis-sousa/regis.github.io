@@ -4,11 +4,17 @@
  * Backend Google Apps Script (Custo Zero: Sheets + Drive + Gmail/MailApp)
  * ============================================================================
  *
+ * ROADMAP DE INTEGRAÇÃO REGISTRADO:
+ * - Envio de resumo estruturado + PDF da NF para o Nibo: a integração definitiva
+ *   de disparo de e-mails será conectada ao Brevo (API/SMTP) em uma próxima etapa.
+ *   As colunas de controle ("Email Nibo Enviado?" / "Email Nibo Enviado Em") e as
+ *   ações exclusivas do Admin Master já ficam preparadas no portal.
+ *
  * COMO IMPLANTAR / ATUALIZAR:
  * 1. Abra sua Planilha Google → Extensões → Apps Script.
  * 2. Cole todo este arquivo em Code.gs e ajuste INITIAL_ADMIN_* abaixo.
  * 3. Execute a função `setupPlanilhaInicial` (garante todas as abas, colunas
- *    novas sem apagar dados existentes, e a subpasta `Lotes/` no Drive).
+ *    novas sem apagar dados existentes, e as subpastas no Drive).
  * 4. Implantar → Nova implantação (ou Gerenciar implantações → Editar → Nova versão):
  *      - Tipo: App da Web
  *      - Executar como: Eu
@@ -50,7 +56,7 @@ const TEXT_COLS_ = {
   'Previsão Pagamento': true,
   'Quarta Original Prevista': true,
   'Data Pagamento': true,
-  'Data Aula': true
+  'Data Aula': true,
 };
 
 // Cache em RAM durante a mesma execução HTTP (evita ler a mesma aba 2x)
@@ -85,6 +91,8 @@ const DEFAULT_CONFIG = {
   notificar_email_ativo: 'true',
   envio_email_assincrono: 'true',
   emails_notificacao: INITIAL_ADMIN_EMAIL,
+  email_destino_nibo: '',
+  provedor_email_nibo: 'brevo_pendente',
   whatsapp_suporte: '5511999999999',
   trava_valor_hora_teacher: 'true',
   alerta_pix_pj: 'A recomendação é que o PIX seja de conta PJ. Pagamentos para conta PF podem ser recusados, salvo em exceção justificada e autorizada.',
@@ -98,9 +106,6 @@ const DEFAULT_CONFIG = {
   ]),
   cargos_solicitante_json: JSON.stringify([
     'Teacher',
-    'Equipe Fixa',
-    'Freelancer',
-    'Comercial',
     'Fornecedor'
   ]),
   meios_pagamento_json: JSON.stringify([
@@ -119,6 +124,69 @@ const DEFAULT_CONFIG = {
   ])
 };
 
+const SOLICITACOES_HEADERS_ = [
+  'ID',
+  'Carimbo de data/hora',
+  'Categoria',
+  'Razão Social ou Nome Completo',
+  'CNPJ ou CPF',
+  'Tipo Solicitante',
+  'Semana Referência',
+  'Mês Referência',
+  'Semana Retroativa?',
+  'Quarta Original Prevista',
+  'Data do Serviço ou Pedido',
+  'Data de Vencimento / Pagar até',
+  'Descrição do Serviço',
+  'Valor',
+  'Valor Calculado Aulas',
+  'Divergência',
+  'Total Horas',
+  'Horas Individual',
+  'Horas Turma',
+  'Qtd Aulas',
+  'Meio de Pagamento',
+  'Forma de Pagamento',
+  'Chave PIX',
+  'Tipo Conta PIX',
+  'Justificativa PIX PF',
+  'PIX Alterado?',
+  'Chave PIX Anterior',
+  'PIX Alterado Em',
+  'PIX Validado?',
+  'Observações',
+  'Contato para eventuais dúvidas',
+  'Anexo Boleto ou PIX QR Code',
+  'Boleto Drive ID',
+  'Nota Fiscal - Anexar aqui:',
+  'NF Drive ID',
+  'Sem NF (Exceção)?',
+  'Motivo Sem NF',
+  'Validação Sem NF',
+  'Endereço de e-mail',
+  'Lançado no Nibo?',
+  'Status',
+  'Lote ID',
+  'Lote Nome',
+  'Previsão Pagamento',
+  'Comprovante URL',
+  'Comprovante Drive ID',
+  'Conferência Coordenadora',
+  'Obs Coordenadora',
+  'Criado Por Admin',
+  'Atualizado em',
+  'Cargo Solicitante',
+  'Valor Individual',
+  'Valor Turma',
+  'Itens Extras JSON',
+  'Valor Extras',
+  'Evidencia URL',
+  'Evidencia Drive ID',
+  'Evidencia Nome',
+  'Email Nibo Enviado?',
+  'Email Nibo Enviado Em'
+];
+
 /* ════════════════════════════════════════════════════════════════════════════
    1. SETUP INICIAL / MIGRAÇÃO SEGURA DE COLUNAS, PASTAS E GATILHO DE E-MAILS
    ════════════════════════════════════════════════════════════════════════════ */
@@ -126,59 +194,7 @@ function setupPlanilhaInicial() {
   resetExecCache_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
 
-  ensureSheet_(ss, SH.SOLICITACOES, [
-    'ID',
-    'Carimbo de data/hora',
-    'Categoria',
-    'Razão Social ou Nome Completo',
-    'CNPJ ou CPF',
-    'Tipo Solicitante',
-    'Semana Referência',
-    'Mês Referência',
-    'Semana Retroativa?',
-    'Quarta Original Prevista',
-    'Data do Serviço ou Pedido',
-    'Data de Vencimento / Pagar até',
-    'Descrição do Serviço',
-    'Valor',
-    'Valor Calculado Aulas',
-    'Divergência',
-    'Total Horas',
-    'Horas Individual',
-    'Horas Turma',
-    'Qtd Aulas',
-    'Meio de Pagamento',
-    'Forma de Pagamento',
-    'Chave PIX',
-    'Tipo Conta PIX',
-    'Justificativa PIX PF',
-    'PIX Alterado?',
-    'Chave PIX Anterior',
-    'PIX Alterado Em',
-    'PIX Validado?',
-    'Observações',
-    'Contato para eventuais dúvidas',
-    'Anexo Boleto ou PIX QR Code',
-    'Boleto Drive ID',
-    'Nota Fiscal - Anexar aqui:',
-    'NF Drive ID',
-    'Sem NF (Exceção)?',
-    'Motivo Sem NF',
-    'Validação Sem NF',
-    'Endereço de e-mail',
-    'Lançado no Nibo?',
-    'Status',
-    'Lote ID',
-    'Lote Nome',
-    'Previsão Pagamento',
-    'Comprovante URL',
-    'Comprovante Drive ID',
-    'Conferência Coordenadora',
-    'Obs Coordenadora',
-    'Criado Por Admin',
-    'Atualizado em',
-    'Cargo Solicitante'
-  ]);
+  ensureSheet_(ss, SH.SOLICITACOES, SOLICITACOES_HEADERS_);
 
   ensureSheet_(ss, SH.AULAS, [
     'Aula ID',
@@ -451,6 +467,7 @@ function doPost(e) {
     const isMutation = [
       'registerRequester', 'updateRequesterProfile', 'changeOwnPin',
       'submitRequest', 'adminSubmitRequest', 'updateRequest', 'validatePixChange',
+      'approveNoNf', 'sendNiboEmail', 'sendNiboEmailsPending',
       'createBatch', 'updateBatch', 'assignBatch', 'assignBatchBulk', 'uploadReceipt',
       'linkBatchReceipts', 'saveInternalUser', 'deleteInternalUser', 'adminUpdateRequester',
       'adminResetRequesterPin', 'saveConfig', 'coordReview', 'processEmailQueueNow'
@@ -478,11 +495,14 @@ function doPost(e) {
       /* Equipe (Admin Temm + Coordenadora / Solicitante com permissão Coord) */
       case 'getTeamDashboard':       return jsonOut_(handleGetTeamDashboard_(body));
       case 'coordReview':            return jsonOut_(handleCoordReview_(body));
+      case 'approveNoNf':            return jsonOut_(handleApproveNoNf_(body));
 
       /* Exclusivo Admin Temm */
       case 'adminSubmitRequest':     return jsonOut_(handleAdminSubmitRequest_(body));
       case 'updateRequest':          return jsonOut_(handleUpdateRequest_(body));
       case 'validatePixChange':      return jsonOut_(handleValidatePixChange_(body));
+      case 'sendNiboEmail':          return jsonOut_(handleSendNiboEmail_(body));
+      case 'sendNiboEmailsPending':  return jsonOut_(handleSendNiboEmailsPending_(body));
       case 'createBatch':            return jsonOut_(handleCreateBatch_(body));
       case 'updateBatch':            return jsonOut_(handleUpdateBatch_(body));
       case 'assignBatch':            return jsonOut_(handleAssignBatch_(body));
@@ -619,6 +639,19 @@ function fmtMoney_(v) {
   return 'R$ ' + n.toFixed(2).replace('.', ',').replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+function fmtMoneyBr_(v) {
+  return fmtMoney_(v);
+}
+
+function escapeHtml_(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 /* ════════════════════════════════════════════════════════════════════════════
    4. AUTENTICAÇÃO, CADASTRO E TROCA OBRIGATÓRIA DE PIN TEMPORÁRIO
    ════════════════════════════════════════════════════════════════════════════ */
@@ -647,6 +680,7 @@ function handleLoginRequester_(body) {
     name: profile.name,
     tipo: profile.tipo,
     cargo: profile.cargo,
+    cargos: profile.cargos,
     managerRole: profile.managerRole || '',
     mustChangePin: profile.mustChangePin,
     permissions: profile.permissions
@@ -662,6 +696,37 @@ function handleLoginRequester_(body) {
   };
 }
 
+function normalizeCargos_(cargosInput, cargoStr, fallbackTipo) {
+  let list = [];
+  if (Array.isArray(cargosInput)) {
+    list = cargosInput.map(function (s) { return String(s || '').trim(); }).filter(Boolean);
+  }
+  if (!list.length && cargoStr !== undefined && cargoStr !== null) {
+    list = String(cargoStr).split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+  }
+  if (!list.length) {
+    list = [String(fallbackTipo || 'teacher') === 'fornecedor' ? 'Fornecedor' : 'Teacher'];
+  }
+  const seen = {};
+  const dedup = [];
+  list.forEach(function (c) {
+    const k = c.toLowerCase();
+    if (!seen[k]) { seen[k] = true; dedup.push(c); }
+  });
+  const isTeacher = dedup.some(function (c) { return c.toLowerCase() === 'teacher'; });
+  return {
+    cargos: dedup,
+    cargoStr: dedup.join(', '),
+    isTeacher: isTeacher,
+    tipo: isTeacher ? 'teacher' : 'fornecedor'
+  };
+}
+
+function isHonorariosCategory_(cat) {
+  const s = String(cat || '').toLowerCase();
+  return /honor[aá]rio/.test(s) || (/professor/.test(s) && !/b[oô]nus/.test(s));
+}
+
 function handleRegisterRequester_(body) {
   const doc = onlyDigits_(body.doc);
   const pin = String(body.pin || '').trim();
@@ -671,9 +736,9 @@ function handleRegisterRequester_(body) {
   const pixKey = String(body.pixKey || '').trim();
   const pixAccountType = String(body.pixAccountType || 'PJ').toUpperCase() === 'PF' ? 'PF' : 'PJ';
   const pixPfReason = String(body.pixPfReason || '').trim();
-  const rawCargo = String(body.cargo || '').trim();
-  const cargo = rawCargo || (String(body.tipo || 'teacher') === 'fornecedor' ? 'Fornecedor' : 'Teacher');
-  const tipo = cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+  const cargoNorm = normalizeCargos_(body.cargos, body.cargo, body.tipo);
+  const cargo = cargoNorm.cargoStr;
+  const tipo = cargoNorm.tipo;
   const defaultPayMethod = String(body.defaultPayMethod || 'PIX').trim();
   const defaultPayForm = String(body.defaultPayForm || 'Quarta-feira (Padrão Semanal)').trim();
   const hourlyRate = Number(body.hourlyRate || 0);
@@ -735,7 +800,7 @@ function handleRegisterRequester_(body) {
   const profile = formatRequesterProfile_(rowData);
   const sessObj = {
     role: 'requester', doc: doc, name: name, tipo: tipo,
-    cargo: profile.cargo, managerRole: '', mustChangePin: false, permissions: profile.permissions
+    cargo: profile.cargo, cargos: profile.cargos, managerRole: '', mustChangePin: false, permissions: profile.permissions
   };
   const token = createSession_(sessObj);
 
@@ -989,14 +1054,15 @@ function createRequestInternal_(doc, body, createdByAdminName) {
     }
   }
 
+  const hasHonorarios = categories.some(isHonorariosCategory_);
   const lessonsInput = Array.isArray(body.lessons) ? body.lessons : [];
-  if (profile.tipo === 'teacher' && lessonsInput.length === 0) {
-    throw new Error('A relação de aulas é obrigatória para Teachers. Lance ao menos uma aula.');
+  if (profile.tipo === 'teacher' && hasHonorarios && lessonsInput.length === 0) {
+    throw new Error('A relação de aulas é obrigatória quando a categoria Honorários de Professores está selecionada.');
   }
 
   const rate = Number(profile.hourlyRate || 0);
   let totalMin = 0, indivMin = 0, turmaMin = 0;
-  const parsedLessons = lessonsInput.map(function (l, idx) {
+  const parsedLessons = (hasHonorarios ? lessonsInput : []).map(function (l, idx) {
     const mins = Number(l.durationMin || 0);
     if (!mins || mins <= 0) throw new Error('Duração inválida na aula #' + (idx + 1));
     const lType = String(l.type || 'Turma') === 'Individual' ? 'Individual' : 'Turma';
@@ -1015,11 +1081,29 @@ function createRequestInternal_(doc, body, createdByAdminName) {
     };
   });
 
+  const extraItemsRaw = Array.isArray(body.extraItems) ? body.extraItems : [];
+  const parsedExtras = [];
+  let extrasTotal = 0;
+  extraItemsRaw.forEach(function (it) {
+    if (!it) return;
+    const cat = String(it.category || '').trim();
+    const val = round2_(Number(it.value || 0));
+    const dsc = String(it.desc || '').trim();
+    if (cat && (val > 0 || dsc)) {
+      parsedExtras.push({ category: cat, value: val > 0 ? val : 0, desc: dsc });
+      if (val > 0) extrasTotal = round2_(extrasTotal + val);
+    }
+  });
+
   const totalHours = round2_(totalMin / 60);
   const indivHours = round2_(indivMin / 60);
   const turmaHours = round2_(turmaMin / 60);
-  const calcValue = parsedLessons.length > 0 ? round2_(totalHours * rate) : declaredValue;
-  const diffValue = parsedLessons.length > 0 ? round2_(declaredValue - calcValue) : 0;
+  const indivValue = round2_(indivHours * rate);
+  const turmaValue = round2_(turmaHours * rate);
+  const lessonsCalcValue = round2_(totalHours * rate);
+  const hasStructuredCalc = parsedLessons.length > 0 || extrasTotal > 0;
+  const calcValue = hasStructuredCalc ? round2_(lessonsCalcValue + extrasTotal) : declaredValue;
+  const diffValue = hasStructuredCalc ? round2_(declaredValue - calcValue) : 0;
 
   const weekLabel = String(body.weekRef || '');
   const monthRef = String(body.monthRef || '');
@@ -1037,6 +1121,16 @@ function createRequestInternal_(doc, body, createdByAdminName) {
     savedNf = saveBase64File_(semLoteFolder, nfFile.base64, 'application/pdf', safeName);
   }
 
+  let savedEvidence = { id: '', url: '', name: '' };
+  if (noNfException && body.evidenceFile && body.evidenceFile.base64 && body.evidenceFile.name) {
+    const semLoteFolder = DriveApp.getFolderById(cfg.pasta_sem_lote_id);
+    const evExt = getExt_(body.evidenceFile.name) || 'pdf';
+    const evBase = buildNfFilename_(paymentForecast, profile.name, declaredValue).replace(/\.pdf$/i, '');
+    const evName = 'EVIDENCIA - ' + evBase + '.' + evExt;
+    const saved = saveBase64File_(semLoteFolder, body.evidenceFile.base64, body.evidenceFile.mimeType || 'application/octet-stream', evName);
+    savedEvidence = { id: saved.id, url: saved.url, name: evName };
+  }
+
   let savedBoleto = { id: '', url: '' };
   if (body.boletoFile && body.boletoFile.base64 && body.boletoFile.name) {
     const bolFolder = DriveApp.getFolderById(cfg.pasta_boletos_id);
@@ -1046,8 +1140,17 @@ function createRequestInternal_(doc, body, createdByAdminName) {
   }
 
   let desc = String(body.description || '').trim();
-  if (!desc && parsedLessons.length > 0) {
-    desc = parsedLessons.length + ' aulas (' + totalHours + 'h total: ' + indivHours + 'h Individual + ' + turmaHours + 'h Turma)';
+  if (!desc) {
+    const parts = [];
+    if (parsedLessons.length > 0) {
+      parts.push(parsedLessons.length + ' aulas (' + totalHours + 'h total: ' + indivHours + 'h Individual + ' + turmaHours + 'h Turma)');
+    }
+    if (parsedExtras.length > 0) {
+      parts.push(parsedExtras.map(function (it) {
+        return it.category + ': R$ ' + it.value.toFixed(2).replace('.', ',') + (it.desc ? ' (' + it.desc + ')' : '');
+      }).join(' | '));
+    }
+    desc = parts.join(' + ');
   }
 
   // Verifica se já existe lote FECHADO ou PAGO para a data escolhida (via cache de Lotes)
@@ -1055,7 +1158,7 @@ function createRequestInternal_(doc, body, createdByAdminName) {
   const hitClosedBatch = Boolean(dueDate && closedDates.indexOf(dueDate) !== -1);
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const shSol = ss.getSheetByName(SH.SOLICITACOES);
+  const shSol = ensureSheet_(ss, SH.SOLICITACOES, SOLICITACOES_HEADERS_);
   const solRowObj = {
     'ID': reqId,
     'Carimbo de data/hora': now,
@@ -1107,7 +1210,16 @@ function createRequestInternal_(doc, body, createdByAdminName) {
     'Obs Coordenadora': '',
     'Criado Por Admin': createdByAdminName || '',
     'Atualizado em': now,
-    'Cargo Solicitante': profile.cargo || (profile.tipo === 'teacher' ? 'Teacher' : 'Fornecedor')
+    'Cargo Solicitante': profile.cargo || (profile.tipo === 'teacher' ? 'Teacher' : 'Fornecedor'),
+    'Valor Individual': indivValue,
+    'Valor Turma': turmaValue,
+    'Itens Extras JSON': parsedExtras.length ? JSON.stringify(parsedExtras) : '',
+    'Valor Extras': extrasTotal,
+    'Evidencia URL': savedEvidence.url,
+    'Evidencia Drive ID': savedEvidence.id,
+    'Evidencia Nome': savedEvidence.name,
+    'Email Nibo Enviado?': 'Não',
+    'Email Nibo Enviado Em': ''
   };
   appendObjRow_(shSol, solRowObj);
 
@@ -1330,6 +1442,165 @@ function handleValidatePixChange_(body) {
     ok: true,
     request: formatRequestObj_(row.data),
     doc: onlyDigits_(row.data['CNPJ ou CPF'])
+  };
+}
+
+/**
+ * Permite que Admin Geral OU Coordenação aprovem/recusem exceções "Sem NF".
+ * Mantém Sócia / Diretoria em modo somente leitura.
+ */
+function handleApproveNoNf_(body) {
+  const sess = requireTeamAccess_(body.token);
+  const isAdmin = sess.role === 'admin_temm';
+  const isCoord = sess.role === 'empresa_coord' ||
+    (sess.role === 'requester' && sess.managerRole === 'empresa_coord') ||
+    (sess.role === 'requester' && !sess.managerRole && sess.permissions && sess.permissions.canCoordView);
+  if (!isAdmin && !isCoord) {
+    throw new Error('Apenas o Financeiro (Admin Geral) ou a Coordenação podem aprovar/recusar solicitações sem NF.');
+  }
+
+  const reqId = String(body.requestId || '');
+  const approval = String(body.noNfApproval || '').trim();
+  if (['Aprovada', 'Recusada', 'Aguardando validação'].indexOf(approval) === -1) {
+    throw new Error('Status de validação sem NF inválido.');
+  }
+  const row = findById_(SH.SOLICITACOES, 'ID', reqId);
+  if (!row) throw new Error('Solicitação não encontrada.');
+
+  const sh = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(SH.SOLICITACOES);
+  updateRowBatch_(sh, row, {
+    'Validação Sem NF': approval,
+    'Atualizado em': nowIso_()
+  });
+  return { ok: true, by: sess.name, request: formatRequestObj_(row.data) };
+}
+
+/**
+ * Monta e envia o resumo estruturado + PDF da NF de uma solicitação para o e-mail do Nibo.
+ * NOTA ARQUITETURAL: Integração definitiva de disparo será migrada para o Brevo (API/SMTP)
+ * na próxima etapa. Por ora, utiliza MailApp quando há destinatário configurado e registra
+ * "Email Nibo Enviado?" = Sim na planilha.
+ */
+function sendNiboEmailForRow_(sh, row, cfg) {
+  const toEmail = String(cfg.email_destino_nibo || '').trim();
+  if (!toEmail) {
+    throw new Error('Configure primeiro o "E-mail de destino Nibo" em Configurações (integração Brevo registrada para a próxima etapa).');
+  }
+  const req = formatRequestObj_(row.data);
+  const nfDriveId = String(row.data['NF Drive ID'] || '').trim();
+  const attachments = [];
+  if (nfDriveId) {
+    try {
+      attachments.push(DriveApp.getFileById(nfDriveId).getBlob());
+    } catch (e) {
+      Logger.log('Aviso ao anexar NF para Nibo (' + req.id + '): ' + e);
+    }
+  }
+
+  const breakdownRows = [];
+  if (req.lessonsCount > 0) {
+    if (req.indivHours > 0 || req.indivValue > 0) {
+      breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">Aulas Individuais (' + req.indivHours + 'h)</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.indivValue) + '</td></tr>');
+    }
+    if (req.turmaHours > 0 || req.turmaValue > 0) {
+      breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">Aulas de Turma (' + req.turmaHours + 'h)</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.turmaValue) + '</td></tr>');
+    }
+  }
+  (req.extraItems || []).forEach(function (it) {
+    breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">' + escapeHtml_(it.category) + (it.desc ? ' — ' + escapeHtml_(it.desc) : '') + '</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(it.value) + '</td></tr>');
+  });
+  if (!breakdownRows.length) {
+    breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">' + escapeHtml_((req.categories || []).join(', ') || 'Serviço') + '</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.declaredValue) + '</td></tr>');
+  }
+
+  const subject = '[Nibo] ' + req.requesterName + ' · ' + fmtMoneyBr_(req.declaredValue) + ' · ' + req.id;
+  const htmlBody =
+    '<div style="font-family:Arial,sans-serif;color:#10233e;max-width:640px">' +
+      '<div style="background:#071a34;color:#fff;padding:16px 20px;border-radius:10px 10px 0 0">' +
+        '<div style="font-size:11px;letter-spacing:1.2px;color:#00cdd4;text-transform:uppercase;font-weight:700">Temm Gestão · Resumo p/ Nibo</div>' +
+        '<h2 style="margin:4px 0 0;font-size:18px">' + escapeHtml_(req.requesterName) + ' · ' + fmtMoneyBr_(req.declaredValue) + '</h2>' +
+      '</div>' +
+      '<div style="border:1px solid #dce6ef;border-top:none;padding:16px 20px;border-radius:0 0 10px 10px;background:#fff">' +
+        '<p style="margin:0 0 10px;font-size:13px"><strong>Protocolo:</strong> ' + escapeHtml_(req.id) + ' &nbsp;|&nbsp; <strong>CPF/CNPJ:</strong> ' + escapeHtml_(req.doc) + ' &nbsp;|&nbsp; <strong>Cargo:</strong> ' + escapeHtml_(req.requesterCargo) + '</p>' +
+        '<p style="margin:0 0 10px;font-size:13px"><strong>Categorias:</strong> ' + escapeHtml_((req.categories || []).join(', ')) + '<br>' +
+        '<strong>Semana / Serviço:</strong> ' + escapeHtml_(req.weekRef || req.serviceDate || '—') + ' &nbsp;|&nbsp; <strong>Previsão Pagto:</strong> ' + escapeHtml_(req.paymentForecast || req.dueDate || '—') + '<br>' +
+        '<strong>Lote:</strong> ' + escapeHtml_(req.batchName || 'Sem lote') + ' &nbsp;|&nbsp; <strong>PIX (' + escapeHtml_(req.pixAccountType) + '):</strong> ' + escapeHtml_(req.pixKey) + '</p>' +
+        '<table style="width:100%;border-collapse:collapse;font-size:13px;margin:12px 0;border:1px solid #dce6ef">' +
+          '<thead><tr style="background:#f3f7fb"><th style="text-align:left;padding:7px 10px">Detalhamento</th><th style="text-align:right;padding:7px 10px">Valor</th></tr></thead>' +
+          '<tbody>' + breakdownRows.join('') +
+            '<tr style="background:#eaf1ff"><td style="padding:8px 10px;font-weight:800">TOTAL DA SOLICITAÇÃO / NF</td><td style="padding:8px 10px;text-align:right;font-weight:800;color:#1559e8">' + fmtMoneyBr_(req.declaredValue) + '</td></tr>' +
+          '</tbody>' +
+        '</table>' +
+        (req.nfUrl ? '<p style="font-size:12px"><strong>NF (PDF):</strong> <a href="' + escapeHtml_(req.nfUrl) + '">Abrir no Drive</a>' + (attachments.length ? ' (anexada a este e-mail)' : '') + '</p>' : '<p style="font-size:12px;color:#b45309"><strong>Sem NF (Exceção):</strong> ' + escapeHtml_(req.noNfApproval) + (req.evidenceUrl ? ' · <a href="' + escapeHtml_(req.evidenceUrl) + '">Ver Evidência</a>' : '') + '</p>') +
+        (req.observations ? '<p style="font-size:12px;color:#475569"><strong>Observações:</strong> ' + escapeHtml_(req.observations) + '</p>' : '') +
+      '</div>' +
+    '</div>';
+
+  const mailOpts = { to: toEmail, subject: subject, htmlBody: htmlBody };
+  if (attachments.length) mailOpts.attachments = attachments;
+  MailApp.sendEmail(mailOpts);
+
+  const now = nowIso_();
+  updateRowBatch_(sh, row, {
+    'Email Nibo Enviado?': 'Sim',
+    'Email Nibo Enviado Em': now,
+    'Atualizado em': now
+  });
+  return formatRequestObj_(row.data);
+}
+
+function handleSendNiboEmail_(body) {
+  requireSession_(body.token, ['admin_temm']);
+  const reqId = String(body.requestId || '');
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ensureSheet_(ss, SH.SOLICITACOES, SOLICITACOES_HEADERS_);
+  const row = findById_(SH.SOLICITACOES, 'ID', reqId);
+  if (!row) throw new Error('Solicitação não encontrada.');
+  row.headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+
+  const cfg = getConfigMap_();
+  const updated = sendNiboEmailForRow_(sh, row, cfg);
+  return { ok: true, request: updated };
+}
+
+function handleSendNiboEmailsPending_(body) {
+  requireSession_(body.token, ['admin_temm']);
+  const batchIdFilter = String(body.batchId || '').trim();
+  const cfg = getConfigMap_();
+  if (!String(cfg.email_destino_nibo || '').trim()) {
+    throw new Error('Configure primeiro o "E-mail de destino Nibo" em Configurações (integração Brevo registrada para a próxima etapa).');
+  }
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sh = ensureSheet_(ss, SH.SOLICITACOES, SOLICITACOES_HEADERS_);
+  const headers = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+  const rows = readTable_(SH.SOLICITACOES);
+  const pending = rows.filter(function (r) {
+    if (isTrue_(r.data['Email Nibo Enviado?'])) return false;
+    if (batchIdFilter && String(r.data['Lote ID'] || '') !== batchIdFilter) return false;
+    return true;
+  });
+
+  const maxPerRun = 20;
+  const toSend = pending.slice(0, maxPerRun);
+  const updatedRequests = [];
+  const errors = [];
+
+  toSend.forEach(function (r) {
+    r.headers = headers;
+    try {
+      updatedRequests.push(sendNiboEmailForRow_(sh, r, cfg));
+    } catch (e) {
+      errors.push(String(r.data['ID'] || '') + ': ' + String(e.message || e));
+    }
+  });
+
+  return {
+    ok: true,
+    sentCount: updatedRequests.length,
+    remainingCount: Math.max(0, pending.length - toSend.length),
+    updatedRequests: updatedRequests,
+    errors: errors
   };
 }
 
@@ -2103,10 +2374,10 @@ function handleAdminUpdateRequester_(body) {
 
   const patch = { 'Atualizado Em': nowIso_() };
   if (body.name) patch['Razão Social ou Nome Completo'] = String(body.name).trim();
-  if (body.cargo !== undefined && String(body.cargo).trim()) {
-    const newCargo = String(body.cargo).trim();
-    patch['Cargo'] = newCargo;
-    patch['Tipo'] = newCargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+  if ((Array.isArray(body.cargos) && body.cargos.length) || (body.cargo !== undefined && String(body.cargo).trim())) {
+    const cn = normalizeCargos_(body.cargos, body.cargo, body.tipo);
+    patch['Cargo'] = cn.cargoStr;
+    patch['Tipo'] = cn.tipo;
   } else if (body.tipo) {
     patch['Tipo'] = body.tipo === 'fornecedor' ? 'fornecedor' : 'teacher';
   }
@@ -2169,6 +2440,7 @@ function handleSaveConfig_(body) {
   if (updates.notifyEmailActive !== undefined) pairs.notificar_email_ativo = updates.notifyEmailActive ? 'true' : 'false';
   if (updates.asyncEmailActive !== undefined) pairs.envio_email_assincrono = updates.asyncEmailActive ? 'true' : 'false';
   if (updates.notifyEmails !== undefined) pairs.emails_notificacao = String(updates.notifyEmails).trim();
+  if (updates.niboEmailTo !== undefined) pairs.email_destino_nibo = String(updates.niboEmailTo).trim();
   if (updates.whatsappSupport !== undefined) pairs.whatsapp_suporte = onlyDigits_(updates.whatsappSupport);
   if (updates.lockHourlyRate !== undefined) pairs.trava_valor_hora_teacher = updates.lockHourlyRate ? 'true' : 'false';
   if (updates.companyName !== undefined) pairs.nome_empresa = String(updates.companyName).trim();
@@ -2739,20 +3011,23 @@ function getAdminConfig_(cfg) {
     asyncEmailActive: cfg.envio_email_assincrono !== undefined ? isTrue_(cfg.envio_email_assincrono) : true,
     emailQueueTriggerReady: PropertiesService.getScriptProperties().getProperty('EMAIL_QUEUE_TRIGGER_READY') === 'true',
     notifyEmails: cfg.emails_notificacao || '',
+    niboEmailTo: cfg.email_destino_nibo || '',
+    niboEmailProvider: cfg.provedor_email_nibo || 'brevo_pendente',
     rootDriveFolderId: cfg.pasta_raiz_drive_id || ''
   });
 }
 
 function formatRequesterProfile_(d) {
-  const tipo = String(d['Tipo'] || 'teacher');
-  const cargo = String(d['Cargo'] || '').trim() || (tipo === 'teacher' ? 'Teacher' : 'Fornecedor');
+  const rawTipo = String(d['Tipo'] || 'teacher');
+  const cn = normalizeCargos_(null, d['Cargo'], rawTipo);
   const perms = Object.assign({}, DEFAULT_PERMS, safeParseJson_(d['Permissoes JSON'], {}));
   let managerRole = String(d['Cargo Gerencial'] || '').trim();
   if (!managerRole && perms.canCoordView) managerRole = 'empresa_coord';
   return {
     doc: onlyDigits_(d['CNPJ ou CPF']),
-    tipo: tipo,
-    cargo: cargo,
+    tipo: cn.tipo,
+    cargo: cn.cargoStr,
+    cargos: cn.cargos,
     managerRole: managerRole,
     name: String(d['Razão Social ou Nome Completo'] || ''),
     mustChangePin: isTrue_(d['Trocar PIN?']),
@@ -2776,15 +3051,33 @@ function formatRequesterProfile_(d) {
 
 function formatRequestObj_(d) {
   const reqType = String(d['Tipo Solicitante'] || 'teacher');
-  const reqCargo = String(d['Cargo Solicitante'] || '').trim() || (reqType === 'teacher' ? 'Teacher' : 'Fornecedor');
+  const cn = normalizeCargos_(null, d['Cargo Solicitante'], reqType);
+  const extraItems = safeParseJson_(d['Itens Extras JSON'], []);
+  const cleanExtras = Array.isArray(extraItems) ? extraItems : [];
+  const extrasTotal = d['Valor Extras'] !== '' && d['Valor Extras'] !== undefined
+    ? Number(d['Valor Extras'] || 0)
+    : round2_(cleanExtras.reduce(function (s, it) { return s + Number(it && it.value || 0); }, 0));
+  const totalHours = Number(d['Total Horas'] || 0);
+  const indivHours = Number(d['Horas Individual'] || 0);
+  const turmaHours = Number(d['Horas Turma'] || 0);
+  const calcValue = Number(d['Valor Calculado Aulas'] || 0);
+  const lessonsCalcBase = Math.max(0, round2_(calcValue - extrasTotal));
+  const indivValue = d['Valor Individual'] !== '' && d['Valor Individual'] !== undefined
+    ? Number(d['Valor Individual'] || 0)
+    : (totalHours > 0 ? round2_(lessonsCalcBase * (indivHours / totalHours)) : 0);
+  const turmaValue = d['Valor Turma'] !== '' && d['Valor Turma'] !== undefined
+    ? Number(d['Valor Turma'] || 0)
+    : (totalHours > 0 ? round2_(lessonsCalcBase * (turmaHours / totalHours)) : 0);
+
   return {
     id: String(d['ID'] || ''),
     createdAt: normDateTimeStr_(d['Carimbo de data/hora']),
     categories: String(d['Categoria'] || '').split(',').map(function (s) { return s.trim(); }).filter(Boolean),
     requesterName: String(d['Razão Social ou Nome Completo'] || ''),
     doc: onlyDigits_(d['CNPJ ou CPF']),
-    requesterType: reqType,
-    requesterCargo: reqCargo,
+    requesterType: cn.tipo,
+    requesterCargo: cn.cargoStr,
+    requesterCargos: cn.cargos,
     weekRef: String(d['Semana Referência'] || ''),
     monthRef: String(d['Mês Referência'] || ''),
     isRetroactive: isTrue_(d['Semana Retroativa?']),
@@ -2793,11 +3086,15 @@ function formatRequestObj_(d) {
     dueDate: normDateStr_(d['Data de Vencimento / Pagar até']),
     description: String(d['Descrição do Serviço'] || ''),
     declaredValue: Number(d['Valor'] || 0),
-    calcValue: Number(d['Valor Calculado Aulas'] || 0),
+    calcValue: calcValue,
     diffValue: Number(d['Divergência'] || 0),
-    totalHours: Number(d['Total Horas'] || 0),
-    indivHours: Number(d['Horas Individual'] || 0),
-    turmaHours: Number(d['Horas Turma'] || 0),
+    totalHours: totalHours,
+    indivHours: indivHours,
+    turmaHours: turmaHours,
+    indivValue: indivValue,
+    turmaValue: turmaValue,
+    extraItems: cleanExtras,
+    extrasTotal: extrasTotal,
     lessonsCount: Number(d['Qtd Aulas'] || 0),
     payMethod: String(d['Meio de Pagamento'] || ''),
     payForm: String(d['Forma de Pagamento'] || ''),
@@ -2812,11 +3109,15 @@ function formatRequestObj_(d) {
     contactPhone: String(d['Contato para eventuais dúvidas'] || ''),
     boletoUrl: String(d['Anexo Boleto ou PIX QR Code'] || ''),
     nfUrl: String(d['Nota Fiscal - Anexar aqui:'] || ''),
+    evidenceUrl: String(d['Evidencia URL'] || ''),
+    evidenceName: String(d['Evidencia Nome'] || ''),
     noNfException: isTrue_(d['Sem NF (Exceção)?']),
     noNfReason: String(d['Motivo Sem NF'] || ''),
     noNfApproval: String(d['Validação Sem NF'] || (isTrue_(d['Sem NF (Exceção)?']) ? 'Aguardando validação' : 'Não aplicável')),
     email: String(d['Endereço de e-mail'] || ''),
     launchedNibo: isTrue_(d['Lançado no Nibo?']),
+    niboEmailSent: isTrue_(d['Email Nibo Enviado?']),
+    niboEmailSentAt: normDateTimeStr_(d['Email Nibo Enviado Em']),
     status: String(d['Status'] || 'Enviado'),
     batchId: String(d['Lote ID'] || ''),
     batchName: String(d['Lote Nome'] || ''),

@@ -1207,7 +1207,7 @@
    ════════════════════════════════════════════════════════════════════════════ */
 const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzG8am4jWSHywG4xxIeU3dqGy_7EVz4AMWSQQclOKte1YJWG4Onj5N7okaxDEOzdrsMDA/exec';
 const LS_API_KEY      = 'temm_portal_api_url_v1';
-const LS_DEMO_KEY     = 'temm_portal_demo_db_v3';
+const LS_DEMO_KEY     = 'temm_portal_demo_db_v4';
 const LS_SESS_KEY     = 'temm_portal_session_v1';
 const IS_TEAM_PORTAL  = new URLSearchParams(window.location.search).get('acesso') === 'equipe';
 
@@ -1231,7 +1231,9 @@ const DEFAULT_EMAIL_PREFS = { onReceived: true, onReviewed: true, onScheduled: t
 const DEFAULT_PERMS = { canCoordView: false, verSolicitacoes: false, conferirAulas: false, verLotes: false, verPagamentos: false, verComprovantes: false };
 const SOCIA_DEFAULT_PERMS = { canCoordView: true, verSolicitacoes: true, conferirAulas: false, verLotes: true, verPagamentos: true, verComprovantes: true };
 const COORD_DEFAULT_PERMS = { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: false, verComprovantes: false };
-const DEFAULT_REQUESTER_ROLES = ['Teacher', 'Equipe Fixa', 'Freelancer', 'Comercial', 'Fornecedor'];
+const DEFAULT_REQUESTER_ROLES = ['Teacher', 'Fornecedor'];
+// Perfis exibidos no cadastro público: apenas Teacher e Fornecedor (pode marcar os dois = conta com os dois perfis)
+const REGISTER_PROFILES = ['Teacher', 'Fornecedor'];
 
 const URL_API_PARAM = new URLSearchParams(window.location.search).get('api');
 if (URL_API_PARAM && URL_API_PARAM.startsWith('http')) {
@@ -1259,6 +1261,7 @@ let state = {
   authReqMode: 'login',
   regType: 'teacher',
   regCargo: 'Teacher',
+  regCargos: ['Teacher'],
   regDraft: {},
   lastCnpjLookup: '',
   regEmailPrefs: Object.assign({}, DEFAULT_EMAIL_PREFS),
@@ -1282,19 +1285,40 @@ let state = {
 
 function isLiveMode() { return Boolean(state.apiUrl && state.apiUrl.trim().startsWith('http')); }
 
-/* ── HELPERS DE CARGOS (GESTÃO & SOLICITANTES) ── */
+/* ── HELPERS DE CARGOS (GESTÃO & SOLICITANTES — SUPORTE A MÚLTIPLOS CARGOS) ── */
 function getRequesterRoles() {
-  const list = (state.config && Array.isArray(state.config.requesterRoles) && state.config.requesterRoles.length)
-    ? state.config.requesterRoles
-    : DEFAULT_REQUESTER_ROLES;
-  return list.slice();
+  // Perfis de solicitante são fixos: Teacher e Fornecedor (a conta pode ter os dois)
+  return REGISTER_PROFILES.slice();
+}
+function getRequesterCargosList(obj) {
+  if (!obj) return ['Fornecedor'];
+  if (typeof obj === 'string') {
+    const arr = obj.split(',').map(s => s.trim()).filter(Boolean);
+    return arr.length ? arr : ['Fornecedor'];
+  }
+  if (Array.isArray(obj.cargos) && obj.cargos.length) return obj.cargos.map(s => String(s).trim()).filter(Boolean);
+  if (Array.isArray(obj.requesterCargos) && obj.requesterCargos.length) return obj.requesterCargos.map(s => String(s).trim()).filter(Boolean);
+  const raw = String(obj.cargo || obj.requesterCargo || '').trim();
+  if (raw) {
+    const arr = raw.split(',').map(s => s.trim()).filter(Boolean);
+    if (arr.length) return arr;
+  }
+  const tp = obj.tipo || obj.requesterType;
+  return [tp === 'teacher' ? 'Teacher' : 'Fornecedor'];
 }
 function getRequesterCargo(obj) {
-  if (!obj) return 'Fornecedor';
-  const raw = String(obj.cargo || obj.requesterCargo || '').trim();
-  if (raw) return raw;
-  const tp = obj.tipo || obj.requesterType;
-  return tp === 'teacher' ? 'Teacher' : 'Fornecedor';
+  return getRequesterCargosList(obj).join(', ');
+}
+function requesterHasTeacher(obj) {
+  if (!obj) return false;
+  return getRequesterCargosList(obj).some(c => c.toLowerCase() === 'teacher') || obj.tipo === 'teacher' || obj.requesterType === 'teacher';
+}
+function requesterHasNonTeacher(obj) {
+  return getRequesterCargosList(obj).some(c => c.toLowerCase() !== 'teacher');
+}
+function isHonorariosCategory(cat) {
+  const s = String(cat || '').toLowerCase();
+  return /honor[aá]rio/.test(s) || (/professor/.test(s) && !/b[oô]nus/.test(s));
 }
 function getCargoMeta(cargo) {
   const c = String(cargo || 'Fornecedor').trim();
@@ -1303,13 +1327,15 @@ function getCargoMeta(cargo) {
   if (low.includes('fixa') || low.includes('fixo')) return { icon: '👥', sub: 'Serviços fixos / recorrentes', badgeClass: 'b-cyan' };
   if (low.includes('free')) return { icon: '⚡', sub: 'Demandas e projetos avulsos', badgeClass: 'b-warn' };
   if (low.includes('comerc') || low.includes('vend')) return { icon: '📈', sub: 'Comissões e bônus comercial', badgeClass: 'b-pago' };
-  return { icon: '🏢', sub: 'Serviços e fornecedores', badgeClass: 'b-enviado' };
+  return { icon: '🏢', sub: 'Serviço fixo / fornecedor', badgeClass: 'b-enviado' };
 }
-function getCargoBadgeHtml(cargo, compact = false) {
-  const c = String(cargo || 'Fornecedor').trim();
-  const m = getCargoMeta(c);
+function getCargoBadgeHtml(cargoOrObj, compact = false) {
+  const list = getRequesterCargosList(cargoOrObj);
   const st = compact ? 'font-size:0.65rem;padding:2px 7px' : '';
-  return `<span class="badge ${m.badgeClass}"${st ? ` style="${st}"` : ''}>${esc(c)}</span>`;
+  return list.map(c => {
+    const m = getCargoMeta(c);
+    return `<span class="badge ${m.badgeClass}"${st ? ` style="${st}"` : ''}>${esc(c)}</span>`;
+  }).join(' ');
 }
 function getInternalRoleMeta(role) {
   if (role === 'admin_temm') return { label: 'Financeiro · Admin Geral', short: 'Admin Geral', icon: '🛡️', badgeClass: 'b-navy' };
@@ -1320,17 +1346,112 @@ function isSociaSession() {
   if (!state.session) return false;
   return state.session.role === 'empresa_socia' || state.session.managerRole === 'empresa_socia';
 }
-function getDefaultCategoryForCargo(cargo, cats) {
+function canApproveNoNf() {
+  if (!state.session) return false;
+  if (state.session.role === 'admin_temm') return true;
+  if (isSociaSession()) return false;
+  return Boolean(
+    state.session.role === 'empresa_coord' ||
+    state.session.managerRole === 'empresa_coord' ||
+    (state.session.permissions && state.session.permissions.canCoordView)
+  );
+}
+function getDefaultCategoryForCargo(cargoOrList, cats) {
   const list = Array.isArray(cats) ? cats : [];
   if (!list.length) return [];
-  const low = String(cargo || '').toLowerCase();
+  const cargos = Array.isArray(cargoOrList) ? cargoOrList : getRequesterCargosList(cargoOrList);
   const findLike = kw => list.find(c => c.toLowerCase().includes(kw));
+  // Se incluir Teacher, começa por padrão com Honorários de Professores (usuária pode trocar p/ Serviço Fixo ou somar extras)
+  if (cargos.some(c => c.toLowerCase() === 'teacher')) {
+    const h = list.find(isHonorariosCategory) || list[0];
+    return h ? [h] : [];
+  }
+  const low = String(cargos[0] || '').toLowerCase();
   let hit = null;
-  if (low === 'teacher') hit = findLike('professor') || findLike('teacher') || list[0];
-  else if (low.includes('fixa') || low.includes('fixo')) hit = findLike('fixo');
+  if (low.includes('fixa') || low.includes('fixo')) hit = findLike('fixo');
   else if (low.includes('free')) hit = findLike('free');
   else if (low.includes('comerc') || low.includes('vend')) hit = findLike('comiss') || findLike('comercial');
   return hit ? [hit] : [];
+}
+
+/** Calcula o detalhamento financeiro (R$ Individual, R$ Turma e R$ Outras Categorias) de qualquer solicitação. */
+function getRequestValueBreakdown(r) {
+  const extraItems = Array.isArray(r.extraItems) ? r.extraItems.filter(it => it && (Number(it.value || 0) > 0 || it.desc)) : [];
+  const extrasTotal = Math.round(extraItems.reduce((s, it) => s + Number(it.value || 0), 0) * 100) / 100;
+  const hasLessons = Number(r.lessonsCount || 0) > 0 || Number(r.totalHours || 0) > 0;
+  let indivValue = Number(r.indivValue || 0);
+  let turmaValue = Number(r.turmaValue || 0);
+
+  if (hasLessons && indivValue === 0 && turmaValue === 0) {
+    if (Array.isArray(r.lessons) && r.lessons.length) {
+      r.lessons.forEach(l => {
+        const v = Number(l.value || 0);
+        if (l.type === 'Individual') indivValue += v; else turmaValue += v;
+      });
+    } else if (Number(r.totalHours || 0) > 0) {
+      const base = Math.max(0, Number(r.calcValue || r.declaredValue || 0) - extrasTotal);
+      indivValue = base * (Number(r.indivHours || 0) / Number(r.totalHours));
+      turmaValue = base * (Number(r.turmaHours || 0) / Number(r.totalHours));
+    }
+    indivValue = Math.round(indivValue * 100) / 100;
+    turmaValue = Math.round(turmaValue * 100) / 100;
+  }
+
+  const lessonsValue = Math.round((indivValue + turmaValue) * 100) / 100;
+  const otherFallbackValue = (!hasLessons && !extraItems.length) ? Number(r.declaredValue || 0) : 0;
+  return {
+    hasLessons,
+    indivHours: Number(r.indivHours || 0),
+    turmaHours: Number(r.turmaHours || 0),
+    indivValue,
+    turmaValue,
+    lessonsValue,
+    extraItems,
+    extrasTotal,
+    otherTotal: Math.round((extrasTotal + otherFallbackValue) * 100) / 100
+  };
+}
+
+function renderBreakdownSummaryHtml(r) {
+  const bd = getRequestValueBreakdown(r);
+  const lines = [];
+  if (bd.hasLessons) {
+    if (bd.indivHours > 0 || bd.indivValue > 0) {
+      lines.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.74rem"><span class="badge b-lancado" style="font-size:0.64rem;padding:1px 6px">Individual (${fmtHours(bd.indivHours)})</span><strong class="mono" style="color:var(--navy)">${fmtMoney(bd.indivValue)}</strong></div>`);
+    }
+    if (bd.turmaHours > 0 || bd.turmaValue > 0) {
+      lines.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.74rem"><span class="badge b-cyan" style="font-size:0.64rem;padding:1px 6px">Turma (${fmtHours(bd.turmaHours)})</span><strong class="mono" style="color:var(--navy)">${fmtMoney(bd.turmaValue)}</strong></div>`);
+    }
+  }
+  if (bd.extraItems.length) {
+    bd.extraItems.forEach(it => {
+      lines.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.74rem"><span class="badge b-warn" style="font-size:0.64rem;padding:1px 6px" title="${esc(it.desc || '')}">${esc(it.category)}</span><strong class="mono" style="color:var(--navy)">${fmtMoney(it.value)}</strong></div>`);
+    });
+  }
+  if (!lines.length) {
+    const catLabel = (r.categories || []).join(', ') || 'Serviço';
+    lines.push(`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:0.74rem"><span class="badge b-enviado" style="font-size:0.64rem;padding:1px 6px">${esc(catLabel)}</span><strong class="mono" style="color:var(--navy)">${fmtMoney(r.declaredValue)}</strong></div>`);
+  }
+  return `<div style="display:flex;flex-direction:column;gap:4px;min-width:190px">${lines.join('')}</div>`;
+}
+
+/** Card completo de composição do valor (usado nos modais de detalhe). */
+function renderValueCompositionCard(r) {
+  const bd = getRequestValueBreakdown(r);
+  const extrasDesc = bd.extraItems.filter(it => it.desc).map(it => `<div style="font-size:0.76rem;color:var(--muted)"><strong style="color:var(--navy)">${esc(it.category)}:</strong> ${esc(it.desc)}</div>`).join('');
+  const evidence = (r.noNfException && r.evidenceUrl)
+    ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.evidenceUrl)}','${esc(r.evidenceName || 'Evidencia')}')">📎 Ver evidência (sem NF) ↗</button>`
+    : '';
+  return `
+    <div style="background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <span class="f-label" style="margin:0">Composição do Valor</span>
+        <strong class="mono" style="color:var(--navy)">${fmtMoney(r.declaredValue)}</strong>
+      </div>
+      ${renderBreakdownSummaryHtml(r)}
+      ${extrasDesc ? `<div style="border-top:1px dashed var(--line);padding-top:6px;display:flex;flex-direction:column;gap:3px">${extrasDesc}</div>` : ''}
+      ${evidence ? `<div>${evidence}</div>` : ''}
+    </div>`;
 }
 
 /* ── INDICADOR DE SINCRONIZAÇÃO EM SEGUNDO PLANO & MERGE EM MEMÓRIA ── */
@@ -1854,7 +1975,7 @@ function createInitialDemoDb() {
         permissions: { canCoordView: true, verSolicitacoes: true, conferirAulas: true, verLotes: true, verPagamentos: true, verComprovantes: true }
       },
       {
-        doc: '98765432000110', tipo: 'teacher', cargo: 'Teacher', managerRole: '', name: 'Teacher Carla Mendes Idiomas', pin: '1234', mustChangePin: false,
+        doc: '98765432000110', tipo: 'teacher', cargo: 'Teacher, Fornecedor', managerRole: '', name: 'Teacher Carla Mendes Idiomas', pin: '1234', mustChangePin: false,
         email: 'carla.teacher@exemplo.com', phone: '(11) 97777-2211',
         pixKey: 'carla.nova@exemplo.com', pixAccountType: 'PF',
         pixPfReason: 'Conta PJ em processo de abertura — autorizado pela diretoria.',
@@ -1865,7 +1986,7 @@ function createInitialDemoDb() {
         permissions: Object.assign({}, DEFAULT_PERMS)
       },
       {
-        doc: '45678912000133', tipo: 'fornecedor', cargo: 'Equipe Fixa', managerRole: '', name: 'Mariana Costa — Atendimento Fixo', pin: '1234', mustChangePin: false,
+        doc: '45678912000133', tipo: 'fornecedor', cargo: 'Fornecedor', managerRole: '', name: 'Mariana Costa — Atendimento Fixo', pin: '1234', mustChangePin: false,
         email: 'mariana@equipe.com', phone: '(11) 93344-5566',
         pixKey: '45.678.912/0001-33', pixAccountType: 'PJ', pixPfReason: '',
         previousPixKey: '', pixChangedAt: '', pixChangePending: false,
@@ -2018,10 +2139,13 @@ function demoApiHandler(action, p) {
     if (doc.length !== 11 && doc.length !== 14) throw new Error('CPF/CNPJ inválido.');
     if (db.requesters.some(r => onlyDigits(r.doc) === doc)) throw new Error('Este CPF/CNPJ já possui cadastro.');
     if (p.pixAccountType === 'PF' && !String(p.pixPfReason || '').trim()) throw new Error('Justificativa obrigatória para conta PF.');
-    const cargo = String(p.cargo || '').trim() || (p.tipo === 'fornecedor' ? 'Fornecedor' : 'Teacher');
-    const tipo = cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+    const cargos = Array.isArray(p.cargos) && p.cargos.length
+      ? p.cargos.map(s => String(s).trim()).filter(Boolean)
+      : getRequesterCargosList({ cargo: p.cargo, tipo: p.tipo });
+    const cargo = cargos.join(', ');
+    const tipo = cargos.some(c => c.toLowerCase() === 'teacher') ? 'teacher' : 'fornecedor';
     const newReq = {
-      doc, tipo, cargo, managerRole: '', name: String(p.name || '').trim(),
+      doc, tipo, cargo, cargos, managerRole: '', name: String(p.name || '').trim(),
       pin: String(p.pin || '').trim(), mustChangePin: false,
       email: String(p.email || '').trim().toLowerCase(), phone: String(p.phone || '').trim(),
       pixKey: String(p.pixKey || '').trim(), pixAccountType: p.pixAccountType === 'PF' ? 'PF' : 'PJ',
@@ -2034,7 +2158,7 @@ function demoApiHandler(action, p) {
     };
     db.requesters.push(newReq);
     saveDemoDb(db);
-    const sess = { role: 'requester', doc, name: newReq.name, tipo: newReq.tipo, cargo: newReq.cargo, managerRole: '', mustChangePin: false, permissions: newReq.permissions };
+    const sess = { role: 'requester', doc, name: newReq.name, tipo: newReq.tipo, cargo: newReq.cargo, cargos: newReq.cargos, managerRole: '', mustChangePin: false, permissions: newReq.permissions };
     return { ok: true, token: 'demo_req_' + doc, session: sess, profile: newReq, config: pubCfg };
   }
 
@@ -2114,39 +2238,50 @@ function demoApiHandler(action, p) {
       profile.previousPixKey = prevPixKey; profile.pixKey = p.pixKey.trim(); profile.pixChangedAt = now; profile.pixChangePending = true;
     }
 
+    const hasHonorarios = categories.some(isHonorariosCategory);
     const lessons = Array.isArray(p.lessons) ? p.lessons : [];
-    if (profile.tipo === 'teacher' && !lessons.length) throw new Error('Relação de aulas obrigatória para Teachers.');
+    if (requesterHasTeacher(profile) && hasHonorarios && !lessons.length) throw new Error('Relação de aulas obrigatória quando Honorários de Professores está selecionada.');
     const rate = Number(profile.hourlyRate || 0);
     let totalMin = 0, indivMin = 0, turmaMin = 0;
-    const parsedLessons = lessons.map(l => {
+    const parsedLessons = (hasHonorarios ? lessons : []).map(l => {
       const m = Number(l.durationMin || 60);
       totalMin += m;
       if (l.type === 'Individual') indivMin += m; else turmaMin += m;
       return { date: l.date || '', type: l.type === 'Individual' ? 'Individual' : 'Turma', durationMin: m, durationHours: Math.round((m / 60) * 100) / 100, rate, value: Math.round(((m / 60) * rate) * 100) / 100, obs: l.obs || '' };
     });
+    const extraItems = Array.isArray(p.extraItems)
+      ? p.extraItems.filter(it => it && it.category && (Number(it.value || 0) > 0 || String(it.desc || '').trim())).map(it => ({ category: String(it.category), value: Math.round(Number(it.value || 0) * 100) / 100, desc: String(it.desc || '').trim() }))
+      : [];
+    const extrasTotal = Math.round(extraItems.reduce((s, it) => s + Number(it.value || 0), 0) * 100) / 100;
     const totalHours = Math.round((totalMin / 60) * 100) / 100;
     const indivHours = Math.round((indivMin / 60) * 100) / 100;
     const turmaHours = Math.round((turmaMin / 60) * 100) / 100;
+    const indivValue = Math.round((indivHours * rate) * 100) / 100;
+    const turmaValue = Math.round((turmaHours * rate) * 100) / 100;
     const declaredValue = Number(p.declaredValue || 0);
-    const calcValue = parsedLessons.length ? Math.round((totalHours * rate) * 100) / 100 : declaredValue;
-    const diffValue = parsedLessons.length ? Math.round((declaredValue - calcValue) * 100) / 100 : 0;
+    const hasStruct = parsedLessons.length > 0 || extrasTotal > 0;
+    const calcValue = hasStruct ? Math.round(((totalHours * rate) + extrasTotal) * 100) / 100 : declaredValue;
+    const diffValue = hasStruct ? Math.round((declaredValue - calcValue) * 100) / 100 : 0;
     const reqId = 'SOL-' + Date.now().toString().slice(-6);
     const hitClosedBatch = demoClosedBatchDates(db).includes(String(p.dueDate || '').slice(0, 10));
 
     const newSol = {
-      id: reqId, createdAt: now, categories, requesterName: profile.name, doc: profile.doc, requesterType: profile.tipo, requesterCargo: getRequesterCargo(profile),
+      id: reqId, createdAt: now, categories, requesterName: profile.name, doc: profile.doc,
+      requesterType: profile.tipo, requesterCargo: getRequesterCargo(profile), requesterCargos: getRequesterCargosList(profile),
       weekRef: p.weekRef || '', monthRef: p.monthRef || '', isRetroactive: Boolean(p.isRetroactive), originalDueWed: p.originalDueWed || '',
       serviceDate: p.serviceDate || '', dueDate: p.dueDate || '',
-      description: p.description || `${parsedLessons.length} aulas (${fmtHours(totalHours)})`,
-      declaredValue, calcValue, diffValue, totalHours, indivHours, turmaHours, lessonsCount: parsedLessons.length,
+      description: p.description || (parsedLessons.length ? `${parsedLessons.length} aulas (${fmtHours(totalHours)})` : categories.join(', ')),
+      declaredValue, calcValue, diffValue, totalHours, indivHours, turmaHours, indivValue, turmaValue, extraItems, extrasTotal, lessonsCount: parsedLessons.length,
       payMethod: p.payMethod || profile.defaultPayMethod, payForm: p.payForm || profile.defaultPayForm,
       pixKey: p.pixKey || profile.pixKey, pixAccountType: p.pixAccountType || profile.pixAccountType, pixPfReason: p.pixPfReason || '',
       pixChanged, prevPixKey, pixChangedAt, pixValidated: pixChanged ? 'Pendente' : 'OK',
       observations: p.observations || '', contactPhone: p.contactPhone || profile.phone,
       boletoUrl: p.boletoFile ? p.boletoFile.base64 : '', boletoName: p.boletoFile ? p.boletoFile.name : '',
       nfUrl: p.noNfException ? '' : (p.nfFile ? p.nfFile.base64 : ''), nfName: p.noNfException ? '' : (p.nfFile ? p.nfFile.name : 'NF.pdf'),
+      evidenceUrl: p.noNfException && p.evidenceFile ? p.evidenceFile.base64 : '',
+      evidenceName: p.noNfException && p.evidenceFile ? p.evidenceFile.name : '',
       noNfException: Boolean(p.noNfException), noNfReason: p.noNfReason || '', noNfApproval: p.noNfException ? 'Aguardando validação' : 'Não aplicável',
-      email: p.email || profile.email, launchedNibo: false, status: 'Enviado',
+      email: p.email || profile.email, launchedNibo: false, niboEmailSent: false, niboEmailSentAt: '', status: 'Enviado',
       batchId: '', batchName: '', paymentForecast: p.dueDate || p.expectedPayDate || '',
       receiptUrl: '', coordStatus: 'Pendente', coordObs: '',
       createdByAdmin: action === 'adminSubmitRequest' ? state.session.name : '',
@@ -2169,6 +2304,13 @@ function demoApiHandler(action, p) {
     saveDemoDb(db); return { ok: true, request: r };
   }
 
+  if (action === 'approveNoNf') {
+    const r = db.requests.find(x => x.id === p.requestId);
+    if (!r) throw new Error('Solicitação não encontrada.');
+    r.noNfApproval = p.noNfApproval || 'Aprovada'; r.updatedAt = now;
+    saveDemoDb(db); return { ok: true, request: r };
+  }
+
   if (action === 'updateRequest') {
     const r = db.requests.find(x => x.id === p.requestId);
     if (!r) throw new Error('Solicitação não encontrada.');
@@ -2188,6 +2330,20 @@ function demoApiHandler(action, p) {
     const req = db.requesters.find(x => x.doc === r.doc);
     if (req) req.pixChangePending = false;
     saveDemoDb(db); return { ok: true, request: r, doc: r.doc };
+  }
+
+  if (action === 'sendNiboEmail') {
+    const r = db.requests.find(x => x.id === p.requestId);
+    if (!r) throw new Error('Solicitação não encontrada.');
+    r.niboEmailSent = true; r.niboEmailSentAt = now; r.updatedAt = now;
+    saveDemoDb(db); return { ok: true, request: r };
+  }
+
+  if (action === 'sendNiboEmailsPending') {
+    const pending = db.requests.filter(r => !r.niboEmailSent && (!p.batchId || r.batchId === p.batchId));
+    pending.forEach(r => { r.niboEmailSent = true; r.niboEmailSentAt = now; r.updatedAt = now; });
+    saveDemoDb(db);
+    return { ok: true, sentCount: pending.length, remainingCount: 0, updatedRequests: pending, errors: [] };
   }
 
   if (action === 'createBatch') {
@@ -2361,9 +2517,13 @@ function demoApiHandler(action, p) {
     const req = db.requesters.find(r => onlyDigits(r.doc) === onlyDigits(p.doc));
     if (!req) throw new Error('Solicitante não encontrado.');
     if (p.name) req.name = p.name;
-    if (p.cargo && String(p.cargo).trim()) {
-      req.cargo = String(p.cargo).trim();
-      req.tipo = req.cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+    if ((Array.isArray(p.cargos) && p.cargos.length) || (p.cargo && String(p.cargo).trim())) {
+      const cargos = Array.isArray(p.cargos) && p.cargos.length
+        ? p.cargos.map(s => String(s).trim()).filter(Boolean)
+        : getRequesterCargosList({ cargo: p.cargo, tipo: p.tipo });
+      req.cargos = cargos;
+      req.cargo = cargos.join(', ');
+      req.tipo = cargos.some(c => c.toLowerCase() === 'teacher') ? 'teacher' : 'fornecedor';
     } else if (p.tipo) {
       req.tipo = p.tipo;
     }
@@ -2619,14 +2779,14 @@ function renderApp() {
       ${viewAsAdmin ? `<button class="btn-dark btn-dark-lime" type="button" onclick="openCreateBatchModal()"><span class="btn-lbl">+ Abrir Novo Lote</span></button>` : ''}`;
     root.innerHTML = switcherHtml + renderTeamView(viewAsAdmin);
   } else {
-    const isTeacher = state.profile && state.profile.tipo === 'teacher';
+    const isTeacher = requesterHasTeacher(state.profile || state.session);
     const cargoLabel = getRequesterCargo(state.profile || state.session);
     setHeroDesc(isTeacher
-      ? `Olá, ${state.profile.name}! Lance suas aulas (segunda a domingo), anexe a DANFE em PDF e acompanhe o status do pagamento.`
+      ? `Olá, ${state.profile ? state.profile.name : state.session.name}! Lance suas aulas (segunda a domingo) ou serviços fixos, anexe a DANFE em PDF e acompanhe o status do pagamento.`
       : `Olá, ${state.profile ? state.profile.name : state.session.name}! Envie solicitações de pagamento e acompanhe o status.`);
-    heroCtrl.innerHTML = isTeacher
-      ? `<span class="hero-chip"><span class="hc-dot"></span>${esc(cargoLabel)} · ${fmtMoney(state.profile.hourlyRate)}/h</span>`
-      : `<span class="hero-chip"><span class="hc-dot"></span>${esc(cargoLabel)}</span>`;
+    heroCtrl.innerHTML = `
+      <span class="hero-chip"><span class="hc-dot"></span>${esc(cargoLabel)}${isTeacher && state.profile ? ` · ${fmtMoney(state.profile.hourlyRate)}/h` : ''}</span>
+      <button class="btn-dark" type="button" onclick="refreshDashboard(this,true)"><span class="btn-lbl">↻ Atualizar</span></button>`;
     root.innerHTML = switcherHtml + renderRequesterView();
   }
 }
@@ -2730,9 +2890,12 @@ async function handleForcePinChange(ev) {
 function renderAuthView() {
   const cfg = state.config || loadDemoDb().config;
   const isReg = state.authReqMode === 'register';
-  const reqRoles = getRequesterRoles();
-  const regCargo = state.regCargo && reqRoles.includes(state.regCargo) ? state.regCargo : (reqRoles[0] || 'Teacher');
-  const isTeacher = regCargo.toLowerCase() === 'teacher';
+  const reqRoles = REGISTER_PROFILES.slice();
+  const regCargos = (Array.isArray(state.regCargos) && state.regCargos.length)
+    ? state.regCargos.filter(c => reqRoles.includes(c))
+    : [reqRoles[0] || 'Teacher'];
+  if (!regCargos.length) regCargos.push(reqRoles[0] || 'Teacher');
+  const isTeacher = regCargos.some(c => c.toLowerCase() === 'teacher');
 
   if (IS_TEAM_PORTAL) {
     return `
@@ -2785,7 +2948,7 @@ function renderAuthView() {
           </div>
           <div class="delay-notice"><span>⏳</span><div><strong>Aguarde a confirmação:</strong> ${DELAY_NOTICE_TEXT}</div></div>
           <button class="btn-gen" id="btn-req-login" type="submit">Entrar no Portal →</button>
-          ${!isLiveMode() ? `<div class="f-help" style="text-align:center">Demo Teacher: <code class="mono">12.345.678/0001-90</code> · Demo Equipe Fixa: <code class="mono">98.765.432/0001-10</code> · Demo Coord+Teacher: <code class="mono">55.544.433/0001-88</code> (PIN <code class="mono">1234</code>)</div>` : ''}
+          ${!isLiveMode() ? `<div class="f-help" style="text-align:center">Demo Teacher: <code class="mono">12.345.678/0001-90</code> · Demo Teacher+Fornecedor: <code class="mono">98.765.432/0001-10</code> · Demo Coord+Teacher: <code class="mono">55.544.433/0001-88</code> (PIN <code class="mono">1234</code>)</div>` : ''}
         </form>
       ` : (() => {
         const d = state.regDraft || {};
@@ -2795,14 +2958,15 @@ function renderAuthView() {
         return `
         <form onsubmit="handleReqRegister(event)" style="display:flex;flex-direction:column;gap:14px">
           <div>
-            <label class="f-label" style="margin-bottom:8px">Qual é o seu cargo / perfil? <span class="req-star">*</span></label>
-            <div class="type-grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr))">
+            <label class="f-label" style="margin-bottom:4px">Qual é o seu perfil? <span class="req-star">*</span></label>
+            <div class="f-help" style="margin-bottom:8px">Se, além de <strong>Teacher</strong>, você também presta um serviço fixo, selecione as <strong>duas opções</strong> — sua conta terá os dois perfis.</div>
+            <div class="type-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
               ${reqRoles.map(roleName => {
                 const m = getCargoMeta(roleName);
-                const active = roleName === regCargo;
+                const active = regCargos.includes(roleName);
                 return `
-                  <button type="button" class="type-btn ${active ? 'on' : ''}" onclick="setRegCargo('${esc(roleName)}')">
-                    <span class="tb-icon">${m.icon}</span>
+                  <button type="button" class="type-btn ${active ? 'on' : ''}" onclick="toggleRegCargo('${esc(roleName)}')">
+                    <span class="tb-icon">${active ? '✅' : m.icon}</span>
                     <span class="tb-lbl">
                       <span class="tb-title">${esc(roleName)}</span>
                       <span class="tb-sub">${esc(m.sub)}</span>
@@ -3066,11 +3230,30 @@ function setAuthReqMode(m) {
   state.authReqMode = m;
   renderApp();
 }
+function toggleRegCargo(cargo) {
+  captureRegDraft();
+  const c = String(cargo || '').trim();
+  if (!c) return;
+  const list = Array.isArray(state.regCargos) ? state.regCargos.slice() : [state.regCargo || 'Teacher'];
+  const idx = list.indexOf(c);
+  if (idx >= 0) {
+    if (list.length <= 1) { toast('Mantenha pelo menos um perfil selecionado (Teacher e/ou Fornecedor).', 'warn'); return; }
+    list.splice(idx, 1);
+  } else {
+    list.push(c);
+  }
+  state.regCargos = list;
+  state.regCargo = list.join(', ');
+  state.regType = list.some(x => x.toLowerCase() === 'teacher') ? 'teacher' : 'fornecedor';
+  renderApp();
+}
 function setRegCargo(cargo) {
   captureRegDraft();
-  const c = String(cargo || 'Teacher').trim() || 'Teacher';
-  state.regCargo = c;
-  state.regType = c.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+  const list = Array.isArray(cargo) ? cargo.slice() : String(cargo || 'Teacher').split(',').map(s => s.trim()).filter(Boolean);
+  if (!list.length) list.push('Teacher');
+  state.regCargos = list;
+  state.regCargo = list.join(', ');
+  state.regType = list.some(x => x.toLowerCase() === 'teacher') ? 'teacher' : 'fornecedor';
   renderApp();
 }
 function setRegType(t) {
@@ -3101,13 +3284,17 @@ async function handleReqRegister(ev) {
   const pixType = document.getElementById('reg-pix-type').value;
   const pixPfReason = (document.getElementById('reg-pix-pf-reason') || {}).value || '';
   if (pixType === 'PF' && !pixPfReason.trim()) { toast('Pagamentos para conta PF exigem justificativa de exceção.', 'warn'); return; }
-  const reqRoles = getRequesterRoles();
-  const cargo = state.regCargo && reqRoles.includes(state.regCargo) ? state.regCargo : (reqRoles[0] || 'Teacher');
-  const tipo = cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+  const reqRoles = REGISTER_PROFILES.slice();
+  const cargos = (Array.isArray(state.regCargos) && state.regCargos.length)
+    ? state.regCargos.filter(c => reqRoles.includes(c))
+    : [reqRoles[0] || 'Teacher'];
+  if (!cargos.length) cargos.push(reqRoles[0] || 'Teacher');
+  const cargo = cargos.join(', ');
+  const tipo = cargos.some(c => c.toLowerCase() === 'teacher') ? 'teacher' : 'fornecedor';
   await withBtnLoading('btn-req-reg', 'Salvando cadastro...', async () => {
     try {
       const res = await apiCall('registerRequester', {
-        cargo, tipo, doc: document.getElementById('reg-doc').value, name: document.getElementById('reg-name').value,
+        cargos, cargo, tipo, doc: document.getElementById('reg-doc').value, name: document.getElementById('reg-name').value,
         pin, email: document.getElementById('reg-email').value, phone: document.getElementById('reg-phone').value,
         hourlyRate: tipo === 'teacher' ? Number(document.getElementById('reg-rate').value) : 0,
         pixAccountType: pixType, pixKey: document.getElementById('reg-pix-key').value, pixPfReason,
@@ -3146,8 +3333,10 @@ function initRequestForm(forceReset) {
   const w0 = openInfo.weekObj;
   const monDate = parseIsoLocal(w0.monIso);
   const thuDate = new Date(monDate); thuDate.setDate(monDate.getDate() + 3);
-  const isTeacher = p.tipo === 'teacher';
+  const isTeacher = requesterHasTeacher(p);
   const cats = (state.config && state.config.categories) || [];
+  const defaultCats = getDefaultCategoryForCargo(getRequesterCargosList(p), cats);
+  const hasHon = defaultCats.some(isHonorariosCategory);
   const defaultDue = openInfo.batch && openInfo.batch.paymentDate
     ? toInputDate(openInfo.batch.paymentDate)
     : (isTeacher ? w0.payWedIso : getNextWednesdayIso());
@@ -3156,16 +3345,18 @@ function initRequestForm(forceReset) {
     selectedMonIso: w0.monIso,
     calYear: thuDate.getFullYear(),
     calMonth: thuDate.getMonth(),
-    selectedCategories: getDefaultCategoryForCargo(getRequesterCargo(p), cats),
-    lessons: isTeacher ? [{ date: w0.monIso, type: '', durationMin: 60, obs: '' }] : [],
-    serviceDate: isTeacher ? w0.monIso : toIsoDate(new Date()),
+    selectedCategories: defaultCats,
+    extraItemsMap: {},
+    lessons: (isTeacher && hasHon) ? [{ date: w0.monIso, type: '', durationMin: 60, obs: '' }] : [],
+    serviceDate: (isTeacher && hasHon) ? w0.monIso : toIsoDate(new Date()),
     dueDate: defaultDue,
     description: '', declaredValue: '',
     payMethod: p.defaultPayMethod || 'PIX',
     payForm: p.defaultPayForm || 'Quarta-feira (Padrão Semanal)',
     pixKey: p.pixKey || '', pixAccountType: p.pixAccountType || 'PJ', pixPfReason: p.pixPfReason || '',
     contactPhone: p.phone || '', email: p.email || '', observations: '',
-    nfFile: null, nfError: '', noNfException: false, noNfReason: ''
+    nfFile: null, nfError: '', noNfException: false, noNfReason: '',
+    evidenceFile: null, evidenceError: ''
   };
 }
 
@@ -3190,9 +3381,42 @@ function renderRequesterView() {
 
 function setActiveTab(tab) { state.activeTab = tab; renderApp(); }
 
+function formHasHonorarios(f, p) {
+  const isTeacher = requesterHasTeacher(p || state.profile || {});
+  const cats = (f && f.selectedCategories) || [];
+  return isTeacher && cats.some(isHonorariosCategory);
+}
+
+function getFormExtraCategories(f, p) {
+  const cats = (f && f.selectedCategories) || [];
+  const showLessons = formHasHonorarios(f, p);
+  const nonHon = cats.filter(c => !isHonorariosCategory(c));
+  if (showLessons) return nonHon; // Qualquer categoria extra junto com Honorários (Bônus, Fixo, etc.)
+  if (nonHon.length > 1) return nonHon; // 2+ categorias sem aulas (ex: Serviços fixos + Bônus Comercial)
+  return [];
+}
+
+function computeFormExtrasTotals(f, p) {
+  const extraCats = getFormExtraCategories(f, p);
+  const map = (f && f.extraItemsMap) || {};
+  const items = extraCats.map(cat => {
+    const entry = map[cat] || {};
+    const v = parseFloat(entry.value);
+    return {
+      category: cat,
+      rawValue: entry.value !== undefined ? entry.value : '',
+      value: (!isNaN(v) && v > 0) ? Math.round(v * 100) / 100 : 0,
+      desc: String(entry.desc || '')
+    };
+  });
+  const extrasTotal = Math.round(items.reduce((s, it) => s + it.value, 0) * 100) / 100;
+  return { items, extrasTotal, hasExtrasSection: extraCats.length > 0 };
+}
+
 function computeLessonsTotals() {
   const rate = Number((state.profile && state.profile.hourlyRate) || 0);
-  const lessons = (state.form && state.form.lessons) || [];
+  const showLessons = formHasHonorarios(state.form, state.profile);
+  const lessons = showLessons ? ((state.form && state.form.lessons) || []) : [];
   let indivMin = 0, turmaMin = 0, indivCnt = 0, turmaCnt = 0, totalMin = 0;
   lessons.forEach(l => {
     const m = Number(l.durationMin || 0);
@@ -3204,13 +3428,34 @@ function computeLessonsTotals() {
   const indivV = Math.round(indivH * rate * 100) / 100;
   const turmaV = Math.round(turmaH * rate * 100) / 100;
   const totalV = Math.round(totalH * rate * 100) / 100;
-  return { rate, indivCnt, turmaCnt, indivH, turmaH, totalH, indivV, turmaV, totalV, count: lessons.length };
+  const ex = computeFormExtrasTotals(state.form, state.profile);
+  const grandTotal = Math.round((totalV + ex.extrasTotal) * 100) / 100;
+  return { rate, indivCnt, turmaCnt, indivH, turmaH, totalH, indivV, turmaV, totalV, count: lessons.length, extrasTotal: ex.extrasTotal, extraItems: ex.items, hasExtrasSection: ex.hasExtrasSection, grandTotal, showLessons };
+}
+
+function setQuickRequestMode(mode) {
+  if (!state.form) return;
+  const cfg = state.config || loadDemoDb().config;
+  const cats = cfg.categories || [];
+  const honCat = cats.find(isHonorariosCategory) || cats[0];
+  const fixoCat = cats.find(c => c.toLowerCase().includes('fixo')) || cats[1] || cats[0];
+  const openInfo = resolveCurrentOpenBatch();
+  if (mode === 'fixed_only') {
+    state.form.selectedCategories = fixoCat ? [fixoCat] : [];
+  } else {
+    state.form.selectedCategories = honCat ? [honCat] : [];
+    if (!state.form.lessons.length) {
+      state.form.lessons = [{ date: state.form.selectedMonIso || openInfo.weekObj.monIso, type: '', durationMin: 60, obs: '' }];
+    }
+  }
+  renderApp();
 }
 
 function renderNewRequestForm() {
   initRequestForm(false);
   const f = state.form, p = state.profile || {}, cfg = state.config || loadDemoDb().config;
-  const isTeacher = p.tipo === 'teacher';
+  const isTeacher = requesterHasTeacher(p);
+  const showLessons = formHasHonorarios(f, p);
   const openInfo = resolveCurrentOpenBatch();
   const batchWeek = openInfo.weekObj;
   const selWeek = buildWeekObjFromMonday(f.selectedMonIso || batchWeek.monIso, batchWeek.monIso);
@@ -3222,13 +3467,16 @@ function renderNewRequestForm() {
   const totals = computeLessonsTotals();
   const declared = parseFloat(f.declaredValue);
   const hasDeclared = !isNaN(declared) && declared > 0;
-  const diff = hasDeclared && isTeacher ? Math.round((declared - totals.totalV) * 100) / 100 : 0;
+  const hasCalcValidation = showLessons || totals.hasExtrasSection;
+  const diff = hasDeclared && hasCalcValidation ? Math.round((declared - totals.grandTotal) * 100) / 100 : 0;
   const closedForDue = isBatchClosedForDate(f.dueDate);
   const pixDiffFromProfile = Boolean(p.pixKey && f.pixKey && f.pixKey.trim() !== p.pixKey.trim());
+  const stepNumData = (showLessons || totals.hasExtrasSection) ? '03' : '02';
+  const stepNumFiles = (showLessons || totals.hasExtrasSection) ? '04' : '03';
 
   return `
   <form onsubmit="handleSubmitRequest(event)">
-    <!-- ETAPA 1: LOTE ABERTO, CALENDÁRIO SEMANAL (SEG A DOM + Nº SEMANA) & CATEGORIAS -->
+    <!-- ETAPA 1: LOTE ABERTO, TIPO DE ENVIO, CATEGORIAS & CALENDÁRIO SEMANAL -->
     <div class="card">
       <div class="card-eyebrow"><span class="step-num">01</span> Período &amp; Categorias</div>
 
@@ -3242,7 +3490,7 @@ function renderNewRequestForm() {
               ${openInfo.openBatches.length > 1 ? `<br><span style="color:#9cb2ca">Outros lotes abertos: ${openInfo.openBatches.slice(1).map(b => `${esc(b.name)} (${fmtDateBr(b.paymentDate)})`).join(' · ')}</span>` : ''}
             </div>
           </div>
-          ${isTeacher && !isBatchWeekSelected ? `<button type="button" class="hdr-pill switch-btn" onclick="selectCurrentOpenBatchWeek()">↺ Usar semana do lote atual</button>` : `<span class="badge b-pago" style="padding:6px 12px">✓ Lote aberto</span>`}
+          ${showLessons && !isBatchWeekSelected ? `<button type="button" class="hdr-pill switch-btn" onclick="selectCurrentOpenBatchWeek()">↺ Usar semana do lote atual</button>` : `<span class="badge b-pago" style="padding:6px 12px">✓ Lote aberto</span>`}
         </div>` : `
         <div class="callout info" style="margin-bottom:14px">
           <span class="callout-icon">📅</span>
@@ -3253,6 +3501,29 @@ function renderNewRequestForm() {
         </div>`}
 
       ${isTeacher ? `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
+          <span style="font-size:0.74rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">Atalho rápido:</span>
+          <button type="button" class="vc-btn vc-btn-sm ${showLessons ? 'active' : ''}" onclick="setQuickRequestMode('lessons')">👩‍🏫 Enviar Aulas (Honorários)</button>
+          <button type="button" class="vc-btn vc-btn-sm ${!showLessons ? 'active' : ''}" onclick="setQuickRequestMode('fixed_only')">💼 Enviar apenas Serviço Fixo (sem aulas)</button>
+        </div>` : ''}
+
+      <div class="field-wrap" style="margin-bottom:${showLessons ? '16px' : '0'}">
+        <label>Categorias (obrigatório — pode selecionar mais de uma, ex.: Honorários + Bônus) <span class="req-star">*</span></label>
+        <div class="chips-wrap">
+          ${(cfg.categories || []).map(cat => {
+            const on = f.selectedCategories.includes(cat);
+            return `
+              <button type="button" class="chip-toggle ${on ? 'on' : ''}" onclick="toggleFormCategory('${esc(cat)}')">
+                <span class="chip-check">${on ? '✓' : ''}</span>
+                <span>${esc(cat)}</span>
+              </button>`;
+          }).join('')}
+        </div>
+        ${!f.selectedCategories.length ? `<span style="color:var(--red);font-size:0.76rem;font-weight:700">Selecione ao menos uma categoria para enviar.</span>` : ''}
+        ${isTeacher && !showLessons ? `<span class="f-help" style="color:var(--blue);font-weight:600">ℹ️ Envio sem Honorários de Professores — a relação de aulas foi ocultada automaticamente.</span>` : ''}
+      </div>
+
+      ${showLessons ? `
         <div class="field-wrap" style="margin-bottom:14px">
           <label>Selecione no calendário a semana das aulas (Segunda a Domingo) <span class="req-star">*</span></label>
           <div class="week-cal">
@@ -3311,7 +3582,7 @@ function renderNewRequestForm() {
         </div>
 
         ${selWeek.isRetroactive ? `
-          <div class="callout warn" style="margin-bottom:14px">
+          <div class="callout warn" style="margin-bottom:0">
             <span class="callout-icon">⏱</span>
             <div>
               <strong>Atenção — Solicitação Retroativa (${esc(selWeek.monthLabel)} · S.${String(selWeek.weekNum).padStart(2, '0')})</strong>
@@ -3319,41 +3590,27 @@ function renderNewRequestForm() {
             </div>
           </div>` : ''}
       ` : ''}
-
-      <div class="field-wrap">
-        <label>Categorias (obrigatório — pode selecionar mais de uma) <span class="req-star">*</span></label>
-        <div class="chips-wrap">
-          ${(cfg.categories || []).map(cat => {
-            const on = f.selectedCategories.includes(cat);
-            return `
-              <button type="button" class="chip-toggle ${on ? 'on' : ''}" onclick="toggleFormCategory('${esc(cat)}')">
-                <span class="chip-check">${on ? '✓' : ''}</span>
-                <span>${esc(cat)}</span>
-              </button>`;
-          }).join('')}
-        </div>
-        ${!f.selectedCategories.length ? `<span style="color:var(--red);font-size:0.76rem;font-weight:700">Selecione ao menos uma categoria para enviar.</span>` : ''}
-      </div>
     </div>
 
-    <!-- ETAPA 2: RELAÇÃO ESTRUTURADA DE AULAS (OBRIGATÓRIA PARA TEACHERS) -->
-    ${isTeacher ? `
+    <!-- ETAPA 2: RELAÇÃO ESTRUTURADA DE AULAS + VALORES EXTRAS (BÔNUS / OUTRAS CATEGORIAS) -->
+    ${(showLessons || totals.hasExtrasSection) ? `
     <div class="card">
-      <div class="card-eyebrow"><span class="step-num">02</span> Relação Estruturada de Aulas — Obrigatória (${esc(selWeek.label)})</div>
+      <div class="card-eyebrow"><span class="step-num">02</span> ${showLessons ? `Relação Estruturada de Aulas${totals.hasExtrasSection ? ' &amp; Valores Extras (Bônus / Outros)' : ''} (${esc(selWeek.label)})` : 'Detalhamento de Valores por Categoria'}</div>
 
+      ${showLessons ? `
       <div class="exec-summary-band">
         <div class="exec-stat"><div class="exec-stat-val">${fmtHours(totals.totalH)}</div><div class="exec-stat-lbl">${totals.count} aula(s) no total</div></div>
         <div class="exec-stat"><div class="exec-stat-val cyan">${fmtHours(totals.indivH)}</div><div class="exec-stat-lbl">Individuais (${totals.indivCnt}) · ${fmtMoney(totals.indivV)}</div></div>
         <div class="exec-stat"><div class="exec-stat-val blue">${fmtHours(totals.turmaH)}</div><div class="exec-stat-lbl">Turmas (${totals.turmaCnt}) · ${fmtMoney(totals.turmaV)}</div></div>
-        <div class="exec-stat"><div class="exec-stat-val lime">${fmtMoney(totals.totalV)}</div><div class="exec-stat-lbl">Calculado (${fmtMoney(totals.rate)}/h)</div></div>
+        <div class="exec-stat"><div class="exec-stat-val lime">${fmtMoney(totals.grandTotal)}</div><div class="exec-stat-lbl">${totals.extrasTotal > 0 ? `Aulas ${fmtMoney(totals.totalV)} + Extras ${fmtMoney(totals.extrasTotal)}` : `Calculado (${fmtMoney(totals.rate)}/h)`}</div></div>
       </div>
 
-      <div class="lessons-box">
+      <div class="lessons-box" style="margin-bottom:${totals.hasExtrasSection ? '16px' : '0'}">
         <div class="lessons-head">
           <div style="font-size:0.82rem;color:var(--ink-2);font-weight:600">
             Para cada aula, selecione <strong>Individual</strong> ou <strong>Turma</strong> e a duração (15 em 15 min):
           </div>
-          <button type="button" class="vc-btn vc-btn-sm" onclick="applyCalcValueToNf()">Usar ${fmtMoney(totals.totalV)} no valor da solicitação</button>
+          <button type="button" class="vc-btn vc-btn-sm" onclick="applyCalcValueToNf()">Usar ${fmtMoney(totals.grandTotal)} no valor da solicitação</button>
         </div>
         <div class="lessons-table-wrap">
           <table class="ltable">
@@ -3396,12 +3653,41 @@ function renderNewRequestForm() {
           <button type="button" class="vc-btn vc-btn-sm vc-btn-primary" id="btn-add-lesson" onclick="addLessonRow()">+ Adicionar aula</button>
           <span style="font-size:0.78rem;color:var(--muted);font-weight:600">Total das aulas lançadas: <strong class="mono" style="color:var(--navy)">${fmtHours(totals.totalH)} · ${fmtMoney(totals.totalV)}</strong></span>
         </div>
-      </div>
+      </div>` : ''}
+
+      ${totals.hasExtrasSection ? `
+      <div style="background:var(--subtle);border:1px solid var(--line);border-radius:14px;padding:15px 16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <div>
+            <div class="f-label" style="color:var(--navy)">✨ Valores Adicionais por Categoria (Bônus, Serviços Fixos, Comissões)</div>
+            <span class="f-help">Informe o valor e a descrição de cada categoria extra selecionada para somar automaticamente e bater com o valor da NF.</span>
+          </div>
+          <button type="button" class="vc-btn vc-btn-sm vc-btn-primary" onclick="applyCalcValueToNf()">Usar Total (${fmtMoney(totals.grandTotal)}) na NF</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${totals.extraItems.map(it => `
+            <div style="display:grid;grid-template-columns:minmax(160px,220px) 150px 1fr;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 12px">
+              <div><span class="badge b-warn" style="font-size:0.72rem">${esc(it.category)}</span></div>
+              <div class="field-wrap" style="gap:3px">
+                <label style="font-size:0.65rem">Valor (R$) <span class="req-star">*</span></label>
+                <input class="f-inp mono" type="number" step="0.01" min="0.01" placeholder="0.00" value="${esc(it.rawValue)}" oninput="updateExtraItem('${esc(it.category)}','value',this.value)" required>
+              </div>
+              <div class="field-wrap" style="gap:3px">
+                <label style="font-size:0.65rem">Descrição / Detalhamento</label>
+                <input class="f-inp" type="text" placeholder="Ex: Bônus meta / rematrícula / serviço fixo do mês" value="${esc(it.desc)}" oninput="updateExtraItemSilent('${esc(it.category)}','desc',this.value)">
+              </div>
+            </div>`).join('')}
+        </div>
+        <div id="extras-total-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:0.82rem;font-weight:700;color:var(--navy)">
+          <span>${showLessons ? `Aulas: <span class="mono">${fmtMoney(totals.totalV)}</span> + Extras: <span class="mono">${fmtMoney(totals.extrasTotal)}</span>` : `Soma das categorias: <span class="mono">${fmtMoney(totals.extrasTotal)}</span>`}</span>
+          <span>Total Geral Calculado: <strong class="mono" style="color:var(--blue);font-size:0.95rem">${fmtMoney(totals.grandTotal)}</strong></span>
+        </div>
+      </div>` : ''}
     </div>` : ''}
 
     <!-- ETAPA 3: DADOS COMPLETOS DA SOLICITAÇÃO & PAGAMENTO -->
     <div class="card">
-      <div class="card-eyebrow"><span class="step-num">${isTeacher ? '03' : '02'}</span> Dados da Solicitação &amp; Pagamento</div>
+      <div class="card-eyebrow"><span class="step-num">${stepNumData}</span> Dados da Solicitação &amp; Pagamento</div>
 
       ${closedForDue ? `
         <div class="callout danger" style="margin-bottom:14px">
@@ -3418,11 +3704,11 @@ function renderNewRequestForm() {
         <div class="field-wrap"><label>Valor da Solicitação / NF (R$) <span class="req-star">*</span></label><input class="f-inp mono" id="req-declared-val" type="number" step="0.01" min="0.01" placeholder="0.00" value="${esc(f.declaredValue)}" oninput="onDeclaredValInput(this.value)" required></div>
       </div>
 
-      ${isTeacher ? `<div id="live-diff-box" style="margin-bottom:14px">${renderLiveDiffBox(hasDeclared, declared, totals.totalV, diff)}</div>` : ''}
+      ${hasCalcValidation ? `<div id="live-diff-box" style="margin-bottom:14px">${renderLiveDiffBox(hasDeclared, declared, totals.grandTotal, diff, totals)}</div>` : ''}
 
       <div class="field-wrap" style="margin-bottom:14px">
-        <label>Descrição do Serviço ${isTeacher ? '(opcional — resumo das aulas é gerado automaticamente)' : '<span class="req-star">*</span>'}</label>
-        <input class="f-inp" type="text" value="${esc(f.description)}" oninput="state.form.description=this.value" placeholder="${isTeacher ? 'Ex: Aulas ministradas na semana' : 'Descreva o serviço ou produto faturado'}" ${isTeacher ? '' : 'required'}>
+        <label>Descrição do Serviço ${showLessons ? '(opcional — resumo das aulas é gerado automaticamente)' : '<span class="req-star">*</span>'}</label>
+        <input class="f-inp" type="text" value="${esc(f.description)}" oninput="state.form.description=this.value" placeholder="${showLessons ? 'Ex: Aulas ministradas na semana' : 'Descreva o serviço ou produto faturado'}" ${showLessons ? '' : 'required'}>
       </div>
 
       <div class="g3" style="margin-bottom:14px">
@@ -3450,9 +3736,9 @@ function renderNewRequestForm() {
       <div class="field-wrap"><label>Observações</label><textarea class="f-txt" oninput="state.form.observations=this.value" placeholder="Informações adicionais">${esc(f.observations)}</textarea></div>
     </div>
 
-    <!-- ETAPA 4: ANEXOS (DANFE PDF OU EXCEÇÃO SEM NF) -->
+    <!-- ETAPA 4: ANEXOS (DANFE PDF OU EXCEÇÃO SEM NF + EVIDÊNCIA OPCIONAL) -->
     <div class="card">
-      <div class="card-eyebrow"><span class="step-num">${isTeacher ? '04' : '03'}</span> Anexos — Nota Fiscal (DANFE em PDF)</div>
+      <div class="card-eyebrow"><span class="step-num">${stepNumFiles}</span> Anexos — Nota Fiscal (DANFE em PDF)</div>
 
       <label class="group-option" style="margin-bottom:14px">
         <input type="checkbox" id="cb-no-nf" ${f.noNfException ? 'checked' : ''} onchange="toggleNoNfException(this.checked)">
@@ -3465,9 +3751,21 @@ function renderNewRequestForm() {
       ${f.noNfException ? `
         <div class="callout warn" style="margin-bottom:16px">
           <span class="callout-icon">⏳</span>
-          <div><strong>Solicitação sem Nota Fiscal — sujeita à validação do financeiro</strong>Sua solicitação será analisada pelo financeiro conforme os casos de exceção mapeados. Acompanhe aqui no portal (em <strong>Minhas Solicitações</strong>) a validação e atualização.</div>
+          <div><strong>Solicitação sem Nota Fiscal — sujeita à validação do financeiro / coordenação</strong>Sua solicitação será analisada conforme os casos de exceção mapeados. Acompanhe aqui no portal (em <strong>Minhas Solicitações</strong>) a validação e atualização.</div>
         </div>
-        <div class="field-wrap" style="margin-bottom:16px"><label>Motivo / Observação da exceção sem NF (opcional)</label><input class="f-inp" type="text" value="${esc(f.noNfReason)}" oninput="state.form.noNfReason=this.value" placeholder="Ex: Exceção mapeada / autorizada"></div>
+        <div class="field-wrap" style="margin-bottom:14px"><label>Motivo / Observação da exceção sem NF (opcional)</label><input class="f-inp" type="text" value="${esc(f.noNfReason)}" oninput="state.form.noNfReason=this.value" placeholder="Ex: Exceção mapeada / autorizada"></div>
+        <div style="margin-bottom:6px">
+          <label class="f-label" style="margin-bottom:8px">Arquivo de Evidência (opcional — PDF, JPG ou PNG)</label>
+          <div class="file-box ${f.evidenceFile ? 'ok' : (f.evidenceError ? 'err' : '')}">
+            <input type="file" accept="application/pdf,.pdf,image/*" onchange="onSelectEvidenceFile(event)">
+            <div style="font-size:1.5rem;margin-bottom:5px">${f.evidenceFile ? '✅' : '📎'}</div>
+            ${f.evidenceFile
+              ? `<strong style="color:var(--green);display:block">${esc(f.evidenceFile.name)}</strong><span class="f-help">${(f.evidenceFile.size / 1024).toFixed(0)} KB · Clique para substituir</span>`
+              : `<strong style="color:var(--navy);display:block">Clique ou arraste um arquivo de evidência (opcional)</strong><span class="f-help">Print de autorização, recibo ou PDF · Máx. 8 MB · Não obrigatório</span>`}
+          </div>
+          ${f.evidenceFile ? `<div style="margin-top:6px"><button type="button" class="vc-btn vc-btn-xs vc-btn-danger" onclick="clearEvidenceFile()">× Remover evidência</button></div>` : ''}
+          ${f.evidenceError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">✗ ${esc(f.evidenceError)}</div>` : ''}
+        </div>
       ` : `
         <div class="callout danger" style="margin-bottom:16px">
           <span class="callout-icon">📄</span>
@@ -3532,11 +3830,48 @@ function toggleFormCategory(cat) {
   const arr = state.form.selectedCategories;
   const idx = arr.indexOf(cat);
   if (idx >= 0) arr.splice(idx, 1); else arr.push(cat);
+  // Se ativou Honorários e não há nenhuma linha de aula ainda, adiciona a primeira
+  if (formHasHonorarios(state.form, state.profile) && !state.form.lessons.length) {
+    const openInfo = resolveCurrentOpenBatch();
+    state.form.lessons = [{ date: state.form.selectedMonIso || openInfo.weekObj.monIso, type: '', durationMin: 60, obs: '' }];
+  }
   renderApp();
+}
+function updateExtraItem(cat, field, val) {
+  if (!state.form) return;
+  if (!state.form.extraItemsMap) state.form.extraItemsMap = {};
+  if (!state.form.extraItemsMap[cat]) state.form.extraItemsMap[cat] = { value: '', desc: '' };
+  state.form.extraItemsMap[cat][field] = val;
+  // Atualiza totais e validação ao vivo sem perder o foco do input
+  const t = computeLessonsTotals();
+  const bar = document.getElementById('extras-total-bar');
+  if (bar) {
+    bar.innerHTML = `
+      <span>${t.showLessons ? `Aulas: <span class="mono">${fmtMoney(t.totalV)}</span> + Extras: <span class="mono">${fmtMoney(t.extrasTotal)}</span>` : `Soma das categorias: <span class="mono">${fmtMoney(t.extrasTotal)}</span>`}</span>
+      <span>Total Geral Calculado: <strong class="mono" style="color:var(--blue);font-size:0.95rem">${fmtMoney(t.grandTotal)}</strong></span>`;
+  }
+  const box = document.getElementById('live-diff-box');
+  if (box) {
+    const d = parseFloat(state.form.declaredValue), has = !isNaN(d) && d > 0;
+    box.innerHTML = renderLiveDiffBox(has, d, t.grandTotal, has ? Math.round((d - t.grandTotal) * 100) / 100 : 0, t);
+  }
+}
+function updateExtraItemSilent(cat, field, val) {
+  if (!state.form) return;
+  if (!state.form.extraItemsMap) state.form.extraItemsMap = {};
+  if (!state.form.extraItemsMap[cat]) state.form.extraItemsMap[cat] = { value: '', desc: '' };
+  state.form.extraItemsMap[cat][field] = val;
 }
 function toggleNoNfException(checked) {
   state.form.noNfException = Boolean(checked);
   if (checked) { state.form.nfFile = null; state.form.nfError = ''; }
+  else { state.form.evidenceFile = null; state.form.evidenceError = ''; }
+  renderApp();
+}
+function clearEvidenceFile() {
+  if (!state.form) return;
+  state.form.evidenceFile = null;
+  state.form.evidenceError = '';
   renderApp();
 }
 function addLessonRow() {
@@ -3550,19 +3885,22 @@ function duplicateLessonRow(i) { const s = state.form.lessons[i]; if (s) { state
 function removeLessonRow(i) { if (state.form.lessons.length <= 1) { toast('Mantenha pelo menos uma aula.', 'err'); return; } state.form.lessons.splice(i, 1); renderApp(); }
 function updateLesson(i, k, v) { if (state.form.lessons[i]) { state.form.lessons[i][k] = v; renderApp(); } }
 function updateLessonSilent(i, k, v) { if (state.form.lessons[i]) state.form.lessons[i][k] = v; }
-function applyCalcValueToNf() { state.form.declaredValue = computeLessonsTotals().totalV.toFixed(2); renderApp(); }
+function applyCalcValueToNf() { state.form.declaredValue = computeLessonsTotals().grandTotal.toFixed(2); renderApp(); }
 function onDeclaredValInput(val) {
   state.form.declaredValue = val;
   const box = document.getElementById('live-diff-box');
   if (box) {
     const t = computeLessonsTotals(), d = parseFloat(val), has = !isNaN(d) && d > 0;
-    box.innerHTML = renderLiveDiffBox(has, d, t.totalV, has ? Math.round((d - t.totalV) * 100) / 100 : 0);
+    box.innerHTML = renderLiveDiffBox(has, d, t.grandTotal, has ? Math.round((d - t.grandTotal) * 100) / 100 : 0, t);
   }
 }
-function renderLiveDiffBox(has, d, c, diff) {
-  if (!has) return `<div class="callout info"><span class="callout-icon">ℹ️</span><div><strong>Validação automática</strong>Informe o valor acima para conferir automaticamente contra as aulas (${fmtMoney(c)}).</div></div>`;
-  if (Math.abs(diff) < 0.02) return `<div class="callout ok"><span class="callout-icon">✓</span><div><strong>Valor confere perfeitamente!</strong>Informado (${fmtMoney(d)}) = Calculado (${fmtMoney(c)}).</div></div>`;
-  return `<div class="callout danger"><span class="callout-icon">⚠️</span><div><strong>Divergência de ${fmtMoney(Math.abs(diff))} (${diff > 0 ? 'a mais' : 'a menos'})</strong>Informado: ${fmtMoney(d)} · Calculado pelas aulas: ${fmtMoney(c)}.</div></div>`;
+function renderLiveDiffBox(has, d, c, diff, totals) {
+  const detail = totals && totals.showLessons && totals.extrasTotal > 0
+    ? ` (Aulas: ${fmtMoney(totals.totalV)} + Extras: ${fmtMoney(totals.extrasTotal)})`
+    : '';
+  if (!has) return `<div class="callout info"><span class="callout-icon">ℹ️</span><div><strong>Validação automática</strong>Informe o valor acima para conferir automaticamente contra o total calculado (${fmtMoney(c)}${detail}).</div></div>`;
+  if (Math.abs(diff) < 0.02) return `<div class="callout ok"><span class="callout-icon">✓</span><div><strong>Valor confere perfeitamente!</strong>Informado (${fmtMoney(d)}) = Calculado (${fmtMoney(c)}${detail}).</div></div>`;
+  return `<div class="callout danger"><span class="callout-icon">⚠️</span><div><strong>Divergência de ${fmtMoney(Math.abs(diff))} (${diff > 0 ? 'a mais' : 'a menos'})</strong>Informado: ${fmtMoney(d)} · Calculado: ${fmtMoney(c)}${detail}.</div></div>`;
 }
 
 function readFileAsBase64(file) {
@@ -3577,16 +3915,27 @@ async function onSelectNfFile(ev) {
   state.form.nfFile = { name: file.name, size: file.size, mimeType: 'application/pdf', base64: await readFileAsBase64(file) };
   state.form.nfError = ''; toast('PDF da Nota Fiscal anexado!', 'ok'); renderApp();
 }
+async function onSelectEvidenceFile(ev) {
+  const file = ev.target.files && ev.target.files[0]; if (!file) return;
+  if (file.size > 8 * 1024 * 1024) { state.form.evidenceFile = null; state.form.evidenceError = 'Arquivo de evidência deve ter no máximo 8 MB.'; renderApp(); return; }
+  state.form.evidenceFile = { name: file.name, size: file.size, mimeType: file.type || 'application/octet-stream', base64: await readFileAsBase64(file) };
+  state.form.evidenceError = ''; toast('Arquivo de evidência anexado!', 'ok'); renderApp();
+}
 
 async function handleSubmitRequest(ev) {
   ev.preventDefault();
-  const f = state.form, p = state.profile || {}, isTeacher = p.tipo === 'teacher';
+  const f = state.form, p = state.profile || {};
+  const showLessons = formHasHonorarios(f, p);
   const openInfo = resolveCurrentOpenBatch();
   const selWeek = buildWeekObjFromMonday(f.selectedMonIso || openInfo.weekObj.monIso, openInfo.weekObj.monIso);
+  const ex = computeFormExtrasTotals(f, p);
 
   if (!f.selectedCategories.length) { toast('Selecione pelo menos uma categoria (obrigatório).', 'warn'); return; }
-  if (isTeacher && (!f.lessons.length || f.lessons.some(l => !l.date || !l.type))) {
+  if (showLessons && (!f.lessons.length || f.lessons.some(l => !l.date || !l.type))) {
     toast('Preencha data e tipo (Individual ou Turma) em todas as aulas (obrigatório).', 'warn'); return;
+  }
+  if (ex.hasExtrasSection && ex.items.some(it => !it.value || it.value <= 0)) {
+    toast('Informe o valor (R$) de cada categoria extra selecionada.', 'warn'); return;
   }
   if (!f.noNfException && !f.nfFile) {
     state.form.nfError = 'É obrigatório anexar a DANFE em PDF ou marcar a exceção sem NF.';
@@ -3597,15 +3946,18 @@ async function handleSubmitRequest(ev) {
     try {
       const res = await apiCall('submitRequest', {
         categories: f.selectedCategories,
-        weekRef: isTeacher ? selWeek.label : '', monthRef: isTeacher ? selWeek.monthLabel : '',
-        isRetroactive: isTeacher ? selWeek.isRetroactive : false, originalDueWed: isTeacher ? selWeek.payWedIso : '',
+        weekRef: showLessons ? selWeek.label : '', monthRef: showLessons ? selWeek.monthLabel : '',
+        isRetroactive: showLessons ? selWeek.isRetroactive : false, originalDueWed: showLessons ? selWeek.payWedIso : '',
         expectedPayDate: f.dueDate || selWeek.payWedIso,
         serviceDate: f.serviceDate, dueDate: f.dueDate, description: f.description,
         declaredValue: Number(f.declaredValue), payMethod: f.payMethod, payForm: f.payForm,
         pixKey: f.pixKey, pixAccountType: f.pixAccountType, pixPfReason: f.pixPfReason,
         contactPhone: f.contactPhone, email: f.email, observations: f.observations,
-        lessons: isTeacher ? f.lessons : [],
-        nfFile: f.noNfException ? null : f.nfFile, noNfException: Boolean(f.noNfException), noNfReason: f.noNfReason || ''
+        lessons: showLessons ? f.lessons : [],
+        extraItems: ex.hasExtrasSection ? ex.items.map(it => ({ category: it.category, value: it.value, desc: it.desc })) : [],
+        nfFile: f.noNfException ? null : f.nfFile,
+        evidenceFile: f.noNfException ? f.evidenceFile : null,
+        noNfException: Boolean(f.noNfException), noNfReason: f.noNfReason || ''
       });
 
       const dueDateSnapshot = f.dueDate;
@@ -3725,7 +4077,7 @@ function openRequesterDetailModal(reqId) {
       ${r.noNfException ? `
         <div class="callout ${r.noNfApproval === 'Aprovada' ? 'ok' : (r.noNfApproval === 'Recusada' ? 'danger' : 'warn')}">
           <span class="callout-icon">${r.noNfApproval === 'Aprovada' ? '✓' : (r.noNfApproval === 'Recusada' ? '✗' : '⏳')}</span>
-          <div><strong>Exceção sem Nota Fiscal: ${esc(r.noNfApproval || 'Aguardando validação')}</strong>${r.noNfApproval === 'Aprovada' ? 'Exceção liberada pelo financeiro.' : r.noNfApproval === 'Recusada' ? 'O financeiro solicitou o envio da NF.' : 'Em análise pelo financeiro.'}</div>
+          <div><strong>Exceção sem Nota Fiscal: ${esc(r.noNfApproval || 'Aguardando validação')}</strong>${r.noNfApproval === 'Aprovada' ? 'Exceção liberada pela Temm Gestão / Coordenação.' : r.noNfApproval === 'Recusada' ? 'Foi solicitado o envio da NF.' : 'Em análise pelo financeiro / coordenação.'}</div>
         </div>` : ''}
 
       ${hasDiff ? `<div class="callout danger"><span class="callout-icon">⚠️</span><div><strong>Divergência de ${fmtMoney(Math.abs(r.diffValue))}</strong>Informado: ${fmtMoney(r.declaredValue)} · Calculado pelas aulas: ${fmtMoney(r.calcValue)}.</div></div>` : ''}
@@ -3746,6 +4098,8 @@ function openRequesterDetailModal(reqId) {
         <div class="kv-item"><span>PIX (${esc(r.pixAccountType)})</span><strong class="mono">${esc(r.pixKey)}</strong></div>
         <div class="kv-item"><span>Meio / Forma</span><strong>${esc(r.payMethod)} · ${esc(r.payForm)}</strong></div>
       </div>
+
+      ${renderValueCompositionCard(r)}
 
       ${r.observations ? `<div><span class="f-label">Observações</span><div style="font-size:0.86rem;background:var(--subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--line)">${esc(r.observations)}</div></div>` : ''}
 
@@ -3794,13 +4148,13 @@ function renderRequesterProfileTab() {
       <div class="g3">
         <div class="field-wrap"><label>CNPJ ou CPF</label><input class="f-inp mono" type="text" value="${esc(formatDoc(p.doc))}" disabled></div>
         <div class="field-wrap"><label>Razão Social ou Nome Completo <span class="req-star">*</span></label><input class="f-inp" id="prof-name" type="text" value="${esc(p.name)}" required></div>
-        <div class="field-wrap"><label>Cargo</label><input class="f-inp" type="text" value="${esc(getRequesterCargo(p))}" disabled></div>
+        <div class="field-wrap"><label>Perfil</label><input class="f-inp" type="text" value="${esc(getRequesterCargo(p))}" disabled></div>
       </div>
 
       <div class="g3">
         <div class="field-wrap"><label>E-mail <span class="req-star">*</span></label><input class="f-inp" id="prof-email" type="email" value="${esc(p.email)}" required></div>
         <div class="field-wrap"><label>Telefone com DDD <span class="req-star">*</span></label><input class="f-inp mono" id="prof-phone" type="text" value="${esc(p.phone)}" oninput="this.value=formatPhone(this.value)" required></div>
-        ${p.tipo === 'teacher' ? `<div class="field-wrap"><label>Valor/Hora (R$) ${locked ? '(travado)' : ''}</label><input class="f-inp mono" id="prof-rate" type="number" step="0.01" value="${p.hourlyRate}" ${locked ? 'disabled' : ''}></div>` : '<div></div>'}
+        ${requesterHasTeacher(p) ? `<div class="field-wrap"><label>Valor/Hora (R$) ${locked ? '(travado)' : ''}</label><input class="f-inp mono" id="prof-rate" type="number" step="0.01" value="${p.hourlyRate}" ${locked ? 'disabled' : ''}></div>` : '<div></div>'}
       </div>
 
       <div class="callout warn"><span class="callout-icon">⚠️</span><div><strong>Recomendação Conta PJ</strong>${esc(cfg.pixPjAlert || PIX_PJ_WARNING)} Alterações na chave PIX são sinalizadas automaticamente ao financeiro.</div></div>
@@ -4013,7 +4367,13 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
         <span style="font-size:0.80rem;color:var(--muted)">${viewAsAdmin ? 'Abra uma solicitação para visualizar valores, NF e <strong>avançar na linha do tempo</strong> ou vincular a um lote.' : 'Clique em <strong>Abrir</strong> para visualizar o detalhamento completo, NF e comprovante.'}</span>
-        ${(viewAsAdmin || isSociaSession()) ? `<button class="vc-btn vc-btn-sm" type="button" onclick="exportRequestsCsv()">⬇ Exportar CSV</button>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${viewAsAdmin && state.session.role === 'admin_temm' ? (() => {
+            const pend = state.requests.filter(x => !x.niboEmailSent).length;
+            return `<button class="vc-btn vc-btn-sm" type="button" onclick="sendNiboEmailsPendingAction(null,this)" ${pend ? '' : 'disabled'}>✉ Enviar e-mails Nibo pendentes (${pend})</button>`;
+          })() : ''}
+          ${(viewAsAdmin || isSociaSession()) ? `<button class="vc-btn vc-btn-sm" type="button" onclick="exportRequestsCsv()">⬇ Exportar CSV</button>` : ''}
+        </div>
       </div>
 
       <div class="data-table-wrap">
@@ -4049,6 +4409,8 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
                   <td>
                     ${perms.verPagamentos ? `<div class="mono" style="font-weight:800;color:var(--navy)">${fmtMoney(r.declaredValue)}</div>` : ''}
                     ${r.lessonsCount > 0 ? `<div style="font-size:0.71rem;margin-top:2px;color:${hasDiff ? 'var(--red)' : 'var(--green)'};font-weight:700">${hasDiff && perms.verPagamentos ? `⚠ Dif: ${fmtMoney(r.diffValue)}` : `✓ ${fmtHours(r.totalHours)} (${fmtHours(r.indivHours)} Ind · ${fmtHours(r.turmaHours)} Tur)`}</div>` : `<div style="font-size:0.71rem;color:var(--muted)">${esc((r.categories || []).slice(0, 2).join(', '))}</div>`}
+                    ${perms.verPagamentos ? `<div style="margin-top:5px">${renderBreakdownSummaryHtml(r)}</div>` : ''}
+                    ${viewAsAdmin && r.niboEmailSent ? `<span class="badge b-pago" style="font-size:0.62rem;padding:1px 6px;margin-top:4px" title="${esc(fmtDateTimeBr(r.niboEmailSentAt))}">✉ Nibo enviado</span>` : ''}
                   </td>
                   <td>
                     ${r.nfUrl
@@ -4105,6 +4467,7 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               ${prevStatus ? `<button type="button" class="tl-back-btn" onclick="setRequestStage('${esc(r.id)}','${prevStatus}',false,this)">← Voltar para ${stageLabels[currIdx - 1]}</button>` : `<span style="font-size:0.78rem;color:#cbd5e1">Etapa atual: <strong style="color:#ffffff">${stageLabels[currIdx]}</strong></span>`}
               <button type="button" class="tl-back-btn" onclick="toggleNiboQuick('${esc(r.id)}',${!r.launchedNibo},this)">${r.launchedNibo ? '✓ Lançado no Nibo' : '○ Marcar Lançado no Nibo'}</button>
+              <button type="button" class="tl-back-btn" title="${r.niboEmailSent ? `Enviado em ${esc(fmtDateTimeBr(r.niboEmailSentAt))} — clique para reenviar` : 'Envia resumo + PDF da NF com detalhamento de valores'}" onclick="sendNiboEmailAction('${esc(r.id)}',this)">${r.niboEmailSent ? '✉ E-mail Nibo enviado ✓' : '✉ Enviar e-mail p/ Nibo'}</button>
             </div>
             ${nextCta
               ? `<button type="button" class="tl-cta-btn" id="btn-tl-advance" onclick="setRequestStage('${esc(r.id)}','${nextCta.next}',${nextCta.nibo === true},this)">${nextCta.label}</button>`
@@ -4132,10 +4495,11 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
           <div style="flex:1">
             <strong>Solicitação enviada SEM Nota Fiscal (Exceção) — ${esc(r.noNfApproval || 'Aguardando validação')}</strong>
             ${r.noNfReason ? `Motivo: ${esc(r.noNfReason)}` : 'Sem motivo adicional.'}
-            ${isAdmin ? `
+            ${r.evidenceUrl ? `<div style="margin-top:6px"><button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.evidenceUrl)}','${esc(r.evidenceName || 'Evidencia')}')">📎 Ver arquivo de evidência ↗</button></div>` : `<div style="font-size:0.76rem;color:var(--muted);margin-top:4px">Nenhum arquivo de evidência anexado (opcional).</div>`}
+            ${canApproveNoNf() ? `
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Aprovada' ? 'vc-btn-success' : ''}" type="button" onclick="quickUpdateRequestField('${esc(r.id)}',{noNfApproval:'Aprovada'},'Exceção sem NF aprovada!',this,'Aprovando...')">✓ Aprovar sem NF</button>
-                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Recusada' ? 'vc-btn-danger' : ''}" type="button" onclick="quickUpdateRequestField('${esc(r.id)}',{noNfApproval:'Recusada'},'Exceção recusada — solicitar NF.',this,'Recusando...')">✗ Recusar (pedir NF)</button>
+                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Aprovada' ? 'vc-btn-success' : ''}" type="button" onclick="approveNoNfAction('${esc(r.id)}','Aprovada',this)">✓ Aprovar sem NF</button>
+                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Recusada' ? 'vc-btn-danger' : ''}" type="button" onclick="approveNoNfAction('${esc(r.id)}','Recusada',this)">✗ Recusar (pedir NF)</button>
               </div>` : ''}
           </div>
         </div>` : ''}
@@ -4184,6 +4548,8 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
         <div class="kv-item"><span>Forma de Pagamento</span><strong>${esc(r.payForm || '—')}</strong></div>
         <div class="kv-item"><span>Contato / E-mail</span><strong>${esc(r.contactPhone)}<br>${esc(r.email)}</strong></div>
       </div>
+
+      ${perms.verPagamentos ? renderValueCompositionCard(r) : ''}
 
       ${r.observations ? `<div><span class="f-label">Observações do Solicitante</span><div style="font-size:0.86rem;background:var(--subtle);padding:10px 12px;border-radius:10px;border:1px solid var(--line)">${esc(r.observations)}</div></div>` : ''}
 
@@ -4320,6 +4686,78 @@ function quickUpdateRequestField(reqId, patch, successMsg, triggerBtn, loadingLa
   }).finally(endBgSync);
 }
 
+/** Aprovar / recusar exceção sem NF (Admin ou Coordenação). Otimista com rollback. */
+function approveNoNfAction(reqId, value, triggerBtn) {
+  if (!canApproveNoNf()) { toast('Seu perfil não pode validar exceções sem NF.', 'warn'); return; }
+  const r = state.requests.find(x => x.id === reqId);
+  if (!r) return;
+  const prevSnapshot = Object.assign({}, r);
+  const reopen = () => { if (state.openModalReqId === reqId) openAdminRequestModal(reqId, state.session.role === 'admin_temm'); };
+  mergeRequestInState({ id: reqId, noNfApproval: value });
+  renderApp(); reopen();
+  beginBgSync(value === 'Aprovada' ? 'Aprovando sem NF...' : 'Recusando sem NF...');
+  apiCall('approveNoNf', { requestId: reqId, noNfApproval: value }).then(res => {
+    if (res && res.request) { mergeRequestInState(res.request); renderApp(); reopen(); }
+    toast(value === 'Aprovada' ? 'Exceção sem NF aprovada!' : 'Exceção recusada — NF solicitada.', 'ok');
+  }).catch(e => {
+    mergeRequestInState(prevSnapshot);
+    renderApp(); reopen();
+    toast(`Erro ao validar sem NF (revertido): ${e.message}`, 'err', 6000);
+  }).finally(endBgSync);
+}
+
+/** Admin Master: envia resumo + PDF da NF desta solicitação para o e-mail do Nibo. */
+async function sendNiboEmailAction(reqId, triggerBtn, fromBatchId) {
+  if (!state.session || state.session.role !== 'admin_temm') { toast('Apenas o Admin Master pode enviar e-mails ao Nibo.', 'warn'); return; }
+  const r = state.requests.find(x => x.id === reqId);
+  if (!r) return;
+  if (r.niboEmailSent) {
+    const ok = await temmConfirm({
+      eyebrow: 'E-mail Nibo', title: 'Reenviar e-mail para o Nibo?',
+      message: `Este e-mail já foi enviado em ${fmtDateTimeBr(r.niboEmailSentAt)}. Deseja reenviar?`,
+      confirmLabel: 'Reenviar', cancelLabel: 'Cancelar', danger: false
+    });
+    if (!ok) return;
+  }
+  await withBtnLoading(triggerBtn, 'Enviando...', async () => {
+    try {
+      const res = await apiCall('sendNiboEmail', { requestId: reqId });
+      if (res && res.request) mergeRequestInState(res.request);
+      renderApp();
+      if (fromBatchId) openBatchDetailsModal(fromBatchId, true);
+      else if (state.openModalReqId === reqId) openAdminRequestModal(reqId, true);
+      toast('E-mail enviado ao Nibo e marcado como enviado!', 'ok');
+    } catch (e) {
+      await temmErrorDialog({ eyebrow: 'E-mail Nibo', title: 'Não foi possível enviar', message: e.message });
+    }
+  });
+}
+
+/** Admin Master: envia todos os e-mails Nibo ainda não enviados (opcionalmente filtrando por lote). */
+async function sendNiboEmailsPendingAction(batchId, triggerBtn) {
+  if (!state.session || state.session.role !== 'admin_temm') { toast('Apenas o Admin Master pode enviar e-mails ao Nibo.', 'warn'); return; }
+  const pend = state.requests.filter(x => !x.niboEmailSent && (!batchId || x.batchId === batchId));
+  if (!pend.length) { toast('Não há e-mails pendentes de envio.', 'info'); return; }
+  const ok = await temmConfirm({
+    eyebrow: 'E-mail Nibo', title: `Enviar ${pend.length} e-mail(s) pendente(s)?`,
+    message: 'Cada solicitação será enviada com resumo, detalhamento de valores e PDF da NF. Por limite do Google, até 20 são enviados por vez.',
+    confirmLabel: 'Enviar agora', cancelLabel: 'Cancelar', danger: false
+  });
+  if (!ok) return;
+  await withBtnLoading(triggerBtn, 'Enviando e-mails...', async () => {
+    try {
+      const res = await apiCall('sendNiboEmailsPending', batchId ? { batchId } : {});
+      (res.updatedRequests || []).forEach(u => mergeRequestInState(u));
+      renderApp();
+      if (batchId && typeof openBatchDetailsModal === 'function') openBatchDetailsModal(batchId, true);
+      const errs = (res.errors || []).length;
+      toast(`${res.sentCount || 0} e-mail(s) enviado(s)${res.remainingCount ? ` · ${res.remainingCount} restante(s) — clique novamente` : ''}${errs ? ` · ${errs} com erro` : ''}.`, errs ? 'warn' : 'ok', 6000);
+    } catch (e) {
+      await temmErrorDialog({ eyebrow: 'E-mail Nibo', title: 'Não foi possível enviar', message: e.message });
+    }
+  });
+}
+
 function saveForecastQuick(reqId, triggerBtn) {
   const dt = (document.getElementById('m-forecast') || {}).value || '';
   if (!dt) { toast('Informe uma data válida.', 'warn'); return; }
@@ -4425,7 +4863,7 @@ function openAdminCreateRequestModal() {
         <div class="field-wrap">
           <label>Solicitante <span class="req-star">*</span></label>
           <select class="f-sel" id="ar-doc" onchange="onAdminReqTargetChange()" required>
-            ${state.requesters.map(r => `<option value="${esc(r.doc)}">${esc(r.name)} (${esc(formatDoc(r.doc))} · ${esc(getRequesterCargo(r))}${r.tipo === 'teacher' ? ' ' + fmtMoney(r.hourlyRate) + '/h' : ''})</option>`).join('')}
+            ${state.requesters.map(r => `<option value="${esc(r.doc)}">${esc(r.name)} (${esc(formatDoc(r.doc))} · ${esc(getRequesterCargo(r))}${requesterHasTeacher(r) ? ' ' + fmtMoney(r.hourlyRate) + '/h' : ''})</option>`).join('')}
           </select>
         </div>
         <div class="field-wrap">
@@ -4470,7 +4908,7 @@ function openAdminCreateRequestModal() {
 function onAdminReqTargetChange() {
   const doc = (document.getElementById('ar-doc') || {}).value;
   const r = state.requesters.find(x => x.doc === doc);
-  const isT = r && r.tipo === 'teacher';
+  const isT = r && requesterHasTeacher(r);
   const q = document.getElementById('ar-teacher-quick'), h = document.getElementById('ar-teacher-hrs');
   if (q) q.classList.toggle('hidden', !isT);
   if (h) h.classList.toggle('hidden', !isT);
@@ -4492,7 +4930,7 @@ async function handleAdminCreateRequest(ev) {
   }
 
   const lessons = [];
-  if (r && r.tipo === 'teacher') {
+  if (r && requesterHasTeacher(r) && cats.some(isHonorariosCategory)) {
     const indMin = Number(document.getElementById('ar-ind-min').value || 0);
     const turMin = Number(document.getElementById('ar-tur-min').value || 0);
     const sdate = document.getElementById('ar-sdate').value;
@@ -4629,22 +5067,46 @@ function openBatchDetailsModal(batchId, viewAsAdmin) {
       </div>
       ${b.obs ? `<div class="callout info" style="padding:10px 14px"><span class="callout-icon">📝</span><div><strong>Observações do lote</strong>${esc(b.obs)}</div></div>` : ''}
 
+      ${(() => {
+        const sums = items.reduce((acc, r) => {
+          const bd = getRequestValueBreakdown(r);
+          acc.indiv += bd.indivValue; acc.turma += bd.turmaValue; acc.other += bd.otherTotal;
+          return acc;
+        }, { indiv: 0, turma: 0, other: 0 });
+        const niboPend = items.filter(r => !r.niboEmailSent).length;
+        return `
+          <div class="exec-summary-band" style="margin:0">
+            <div class="exec-stat"><div class="exec-stat-val">${items.length}</div><div class="exec-stat-lbl">Solicitações</div></div>
+            <div class="exec-stat"><div class="exec-stat-val cyan">${fmtMoney(sums.indiv)}</div><div class="exec-stat-lbl">Aulas Individuais</div></div>
+            <div class="exec-stat"><div class="exec-stat-val cyan">${fmtMoney(sums.turma)}</div><div class="exec-stat-lbl">Aulas Turma</div></div>
+            <div class="exec-stat"><div class="exec-stat-val amber">${fmtMoney(sums.other)}</div><div class="exec-stat-lbl">Outras categorias</div></div>
+            <div class="exec-stat"><div class="exec-stat-val lime">${fmtMoney(total)}</div><div class="exec-stat-lbl">Total do lote</div></div>
+          </div>
+          ${isAdmin ? `
+            <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
+              <button class="vc-btn vc-btn-sm" type="button" onclick="sendNiboEmailsPendingAction('${esc(b.id)}',this)" ${niboPend ? '' : 'disabled'}>✉ Enviar e-mails Nibo pendentes do lote (${niboPend})</button>
+            </div>` : ''}`;
+      })()}
+
       <div class="data-table-wrap">
         <table class="ptable">
-          <thead><tr><th>Protocolo</th><th>Solicitante</th><th>Valor</th><th>NF</th>${perms.verComprovantes ? '<th>Comprovante</th>' : ''}<th>Etapa</th><th>Ação</th></tr></thead>
+          <thead><tr><th>Solicitante</th><th>Valor</th><th>Detalhamento</th><th>NF</th>${perms.verComprovantes ? '<th>Comprovante</th>' : ''}<th>Etapa</th>${isAdmin ? '<th>E-mail Nibo</th>' : ''}<th>Ação</th></tr></thead>
           <tbody>
             ${!items.length
-              ? `<tr><td colspan="${perms.verComprovantes ? 7 : 6}" style="text-align:center;padding:28px;color:var(--muted)">Nenhuma solicitação vinculada a este lote ainda.</td></tr>`
+              ? `<tr><td colspan="${6 + (perms.verComprovantes ? 1 : 0) + (isAdmin ? 1 : 0)}" style="text-align:center;padding:28px;color:var(--muted)">Nenhuma solicitação vinculada a este lote ainda.</td></tr>`
               : items.map(r => `
                 <tr>
-                  <td class="mono" style="font-size:0.76rem;font-weight:700">${esc(r.id)}</td>
-                  <td><strong style="color:var(--navy)">${esc(r.requesterName)}</strong><div style="font-size:0.72rem;color:var(--muted)">${esc(r.weekRef || 'Avulsa')}</div></td>
-                  <td class="mono" style="font-weight:800;color:var(--navy)">${fmtMoney(r.declaredValue)}</td>
-                  <td>${r.nfUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">📄 PDF ↗</button>` : `<span class="badge b-warn" style="font-size:0.65rem">Sem NF</span>`}</td>
+                  <td><strong style="color:var(--navy)">${esc(r.requesterName)}</strong><div style="font-size:0.72rem;color:var(--muted)"><span class="mono">${esc(r.id)}</span> · ${esc(r.weekRef || 'Avulsa')}</div></td>
+                  <td class="mono" style="font-weight:800;color:var(--navy);white-space:nowrap">${fmtMoney(r.declaredValue)}</td>
+                  <td>${renderBreakdownSummaryHtml(r)}</td>
+                  <td>${r.nfUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">📄 PDF ↗</button>` : `<span class="badge ${r.noNfApproval === 'Aprovada' ? 'b-pago' : 'b-warn'}" style="font-size:0.65rem">${r.noNfApproval === 'Aprovada' ? 'Sem NF ✓' : 'Sem NF'}</span>`}</td>
                   ${perms.verComprovantes ? `<td>${r.receiptUrl
                     ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Comprovante ↗</button>`
                     : `<span style="font-size:0.74rem;color:var(--muted)">Pendente</span>`}</td>` : ''}
                   <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span></td>
+                  ${isAdmin ? `<td>${r.niboEmailSent
+                    ? `<span class="badge b-pago" style="font-size:0.65rem" title="${esc(fmtDateTimeBr(r.niboEmailSentAt))}">✓ Enviado</span>`
+                    : `<button class="vc-btn vc-btn-xs" type="button" onclick="sendNiboEmailAction('${esc(r.id)}',this,'${esc(b.id)}')">✉ Enviar</button>`}</td>` : ''}
                   <td><button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAdminRequestModal('${esc(r.id)}',${isAdmin})">Abrir</button></td>
                 </tr>`).join('')}
           </tbody>
@@ -5402,7 +5864,7 @@ function renderTeamUsersTab() {
     </div>
 
     <div class="card">
-      <div class="card-eyebrow">Todos os Solicitantes — Teachers, Equipe Fixa, Freelancers &amp; Fornecedores (${state.requesters.length})</div>
+      <div class="card-eyebrow">Todos os Solicitantes — Teachers &amp; Fornecedores (${state.requesters.length})</div>
       <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px">Altere o <strong>Cargo</strong> de qualquer solicitante, libere acesso extra de <strong>Coordenação</strong> ou <strong>Sócia / Diretoria</strong>, ou gere um <strong>PIN aleatório temporário</strong> com mensagem pronta para WhatsApp.</p>
       <div class="data-table-wrap"><table class="ptable">
         <thead><tr><th>Nome / CPF-CNPJ</th><th>Cargo / Valor Hora</th><th>PIX</th><th>Visão Gerencial</th><th>Ações</th></tr></thead>
@@ -5412,7 +5874,7 @@ function renderTeamUsersTab() {
           return `
           <tr>
             <td><strong>${esc(r.name)}</strong><div class="mono" style="font-size:0.75rem;color:var(--muted)">${esc(formatDoc(r.doc))} · ${esc(r.phone)}</div></td>
-            <td>${getCargoBadgeHtml(cargo)}${r.tipo === 'teacher' ? `<div class="mono" style="font-size:0.76rem;font-weight:700;margin-top:3px">${fmtMoney(r.hourlyRate)}/h</div>` : ''}</td>
+            <td>${getCargoBadgeHtml(cargo)}${requesterHasTeacher(r) ? `<div class="mono" style="font-size:0.76rem;font-weight:700;margin-top:3px">${fmtMoney(r.hourlyRate)}/h</div>` : ''}</td>
             <td><div class="mono" style="font-size:0.75rem">${esc(r.pixKey)}</div><span class="badge ${r.pixAccountType === 'PF' ? 'b-warn' : 'b-pago'}" style="font-size:0.63rem;padding:1px 6px">${esc(r.pixAccountType)}</span>${r.pixChangePending ? ' <span class="badge b-danger" style="font-size:0.63rem;padding:1px 6px">🔑 Alterado</span>' : ''}</td>
             <td>${summarizePerms(r.permissions, mgrRole)}</td>
             <td>
@@ -5563,8 +6025,15 @@ async function deleteInternalUser(email, triggerBtn) {
   });
 }
 
-function onEditRequesterCargoChange(cargo) {
-  const isT = String(cargo || '').trim().toLowerCase() === 'teacher';
+function readEditRequesterCargos() {
+  const t = document.getElementById('er-cargo-teacher'), f = document.getElementById('er-cargo-fornecedor');
+  const list = [];
+  if (t && t.checked) list.push('Teacher');
+  if (f && f.checked) list.push('Fornecedor');
+  return list;
+}
+function onEditRequesterCargoChange() {
+  const isT = readEditRequesterCargos().includes('Teacher');
   const rateWrap = document.getElementById('er-rate-wrap');
   const lockWrap = document.getElementById('er-lock-wrap');
   if (rateWrap) rateWrap.classList.toggle('hidden', !isT);
@@ -5580,23 +6049,24 @@ function onRequesterManagerRoleChange(val) {
 
 function openEditRequesterModal(doc) {
   const r = state.requesters.find(x => x.doc === doc); if (!r) return;
-  const currentCargo = getRequesterCargo(r);
-  const cargoList = getRequesterRoles();
-  if (currentCargo && !cargoList.some(c => c.toLowerCase() === currentCargo.toLowerCase())) cargoList.push(currentCargo);
-  const isTeacher = currentCargo.toLowerCase() === 'teacher';
+  const curList = getRequesterCargosList(r);
+  const hasT = curList.some(c => c.toLowerCase() === 'teacher') || r.tipo === 'teacher';
+  const hasF = curList.some(c => c.toLowerCase() !== 'teacher');
+  const isTeacher = hasT;
   const mgrRole = r.managerRole || (r.permissions && r.permissions.canCoordView ? 'empresa_coord' : '');
 
   openModal(`
-    <div class="pm-head"><div><h2>Gerenciar Cargo &amp; Permissões</h2><p>${esc(r.name)} · ${esc(formatDoc(r.doc))}</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
+    <div class="pm-head"><div><h2>Gerenciar Perfil &amp; Permissões</h2><p>${esc(r.name)} · ${esc(formatDoc(r.doc))}</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
     <form onsubmit="handleAdminSaveRequester(event,'${esc(r.doc)}')">
       <div class="pm-body">
         <div class="g3">
           <div class="field-wrap"><label>Nome / Razão Social</label><input class="f-inp" id="er-name" type="text" value="${esc(r.name)}" required></div>
           <div class="field-wrap">
-            <label>Cargo do Solicitante</label>
-            <select class="f-sel" id="er-cargo" onchange="onEditRequesterCargoChange(this.value)">
-              ${cargoList.map(c => `<option value="${esc(c)}" ${c.toLowerCase() === currentCargo.toLowerCase() ? 'selected' : ''}>${esc(c)}</option>`).join('')}
-            </select>
+            <label>Perfil do Solicitante (pode marcar os dois)</label>
+            <div style="display:flex;gap:14px;flex-wrap:wrap;padding-top:6px">
+              <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.86rem;font-weight:700;cursor:pointer"><input type="checkbox" id="er-cargo-teacher" ${hasT ? 'checked' : ''} onchange="onEditRequesterCargoChange()"> 👩‍🏫 Teacher</label>
+              <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.86rem;font-weight:700;cursor:pointer"><input type="checkbox" id="er-cargo-fornecedor" ${hasF || !hasT ? 'checked' : ''} onchange="onEditRequesterCargoChange()"> 🏢 Fornecedor</label>
+            </div>
           </div>
           <div class="field-wrap ${isTeacher ? '' : 'hidden'}" id="er-rate-wrap"><label>Valor/Hora (R$)</label><input class="f-inp mono" id="er-rate" type="number" step="0.01" min="0" value="${r.hourlyRate}"></div>
         </div>
@@ -5630,14 +6100,16 @@ function openEditRequesterModal(doc) {
 
 async function handleAdminSaveRequester(ev, doc) {
   ev.preventDefault();
-  const cargo = (document.getElementById('er-cargo').value || 'Fornecedor').trim();
-  const tipo = cargo.toLowerCase() === 'teacher' ? 'teacher' : 'fornecedor';
+  const cargos = readEditRequesterCargos();
+  if (!cargos.length) { toast('Selecione pelo menos um perfil (Teacher e/ou Fornecedor).', 'warn'); return; }
+  const cargo = cargos.join(', ');
+  const tipo = cargos.includes('Teacher') ? 'teacher' : 'fornecedor';
   const managerRole = document.getElementById('er-manager-role').value || '';
   const canCoord = Boolean(managerRole);
   await withBtnLoading('btn-er-save', 'Salvando...', async () => {
     try {
       const res = await apiCall('adminUpdateRequester', {
-        doc, name: document.getElementById('er-name').value, cargo, tipo, managerRole,
+        doc, name: document.getElementById('er-name').value, cargos, cargo, tipo, managerRole,
         hourlyRate: tipo === 'teacher' ? Number(document.getElementById('er-rate').value) : 0,
         rateLocked: document.getElementById('er-lock').checked, active: document.getElementById('er-active').checked,
         permissions: readPermCheckboxes('er', canCoord)
@@ -5716,17 +6188,10 @@ function renderTeamConfigTab() {
       </div>
 
       <div class="card">
-        <div class="card-eyebrow">Cargos de Solicitantes (Cadastro &amp; Filtros)</div>
-        <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px"><strong>Teacher</strong> é o cargo padrão para lançamento de aulas/hora. Os demais usam o envio direto com sugestão automática de categoria.</p>
-        <div class="chips-wrap" style="margin-bottom:12px">
-          ${roles.map((rName, i) => {
-            const isLockedTeacher = rName.toLowerCase() === 'teacher';
-            return `<span class="config-chip">${esc(rName)} ${isLockedTeacher ? '<span style="font-size:0.65rem;color:var(--blue);font-weight:800;text-transform:uppercase">padrão</span>' : `<button type="button" onclick="removeConfigItem('requesterRoles',${i})">×</button>`}</span>`;
-          }).join('')}
-        </div>
-        <div style="display:flex;gap:8px">
-          <input class="f-inp" id="new-role-inp" type="text" placeholder="Novo cargo (ex: Marketing)">
-          <button class="vc-btn vc-btn-primary" type="button" onclick="addConfigItem('requesterRoles','new-role-inp',this)">+ Adicionar</button>
+        <div class="card-eyebrow">Perfis de Solicitantes</div>
+        <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px">O cadastro oferece apenas dois perfis. Quem é <strong>Teacher</strong> e também presta serviço fixo marca os dois — a conta passa a ter os dois perfis.</p>
+        <div class="chips-wrap">
+          ${roles.map(rName => `<span class="config-chip">${getCargoMeta(rName).icon} ${esc(rName)} <span style="font-size:0.65rem;color:var(--muted);font-weight:600">· ${esc(getCargoMeta(rName).sub)}</span></span>`).join('')}
         </div>
       </div>
     </div>
@@ -5784,6 +6249,12 @@ function renderTeamConfigTab() {
           <div class="field-wrap"><label>ID da Pasta Raiz no Google Drive</label><input class="f-inp mono" id="cfg-drive-id" type="text" value="${esc(cfg.rootDriveFolderId || '')}"></div>
         </div>
 
+        <div class="field-wrap">
+          <label>E-mail de destino Nibo (resumo + PDF da NF por solicitação · apenas Admin Master)</label>
+          <input class="f-inp" id="cfg-nibo-email" type="email" value="${esc(cfg.niboEmailTo || '')}" placeholder="ex: empresa@nibo.com.br">
+          <span class="f-help">Hoje o envio usa o e-mail do Apps Script. A integração com <strong>Brevo</strong> está registrada e será conectada futuramente.</span>
+        </div>
+
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
           <button class="vc-btn" type="button" onclick="openApiConfigModal()">⚙ Conexão Google Apps Script</button>
           <button class="vc-btn vc-btn-lg vc-btn-primary" id="btn-cfg-save" type="submit">Salvar Configurações</button>
@@ -5839,6 +6310,7 @@ async function handleSaveGeneralConfig(ev) {
           asyncEmailActive: document.getElementById('cfg-async-email').checked,
           notifyEmails: document.getElementById('cfg-emails').value,
           rootDriveFolderId: document.getElementById('cfg-drive-id').value.trim(),
+          niboEmailTo: (document.getElementById('cfg-nibo-email') || {}).value ? document.getElementById('cfg-nibo-email').value.trim() : '',
           lockHourlyRate: document.getElementById('cfg-lock-rate').value === 'true'
         }
       });
@@ -5852,10 +6324,10 @@ async function handleSaveGeneralConfig(ev) {
    ════════════════════════════════════════════════════════════════════════════ */
 function exportRequestsCsv() {
   const rows = getFilteredRequests();
-  const headers = ['ID','Data/Hora','Categorias','Solicitante','CPF/CNPJ','Cargo','Mês','Semana','Retroativa','Vencimento','Valor','Calculado','Divergência','Horas Total','Ind','Turma','Meio','Forma','PIX','Conta PIX','PIX Alterado','Sem NF','Validação Sem NF','Status','Lote','Previsão','Nibo'];
+  const headers = ['ID','Data/Hora','Categorias','Solicitante','CPF/CNPJ','Cargo','Mês','Semana','Retroativa','Vencimento','Valor','Calculado','Divergência','Horas Total','Ind','Turma','Valor Individual','Valor Turma','Valor Outras Categorias','Meio','Forma','PIX','Conta PIX','PIX Alterado','Sem NF','Validação Sem NF','Status','Lote','Previsão','Nibo','E-mail Nibo Enviado'];
   const e = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const lines = [headers.map(e).join(';')];
-  rows.forEach(r => lines.push([r.id,r.createdAt,(r.categories||[]).join(', '),r.requesterName,formatDoc(r.doc),getRequesterCargo(r),r.monthRef,r.weekRef,r.isRetroactive?'Sim':'Não',r.dueDate,r.declaredValue,r.calcValue,r.diffValue,r.totalHours,r.indivHours,r.turmaHours,r.payMethod,r.payForm,r.pixKey,r.pixAccountType,r.pixChanged?'Sim':'Não',r.noNfException?'Sim':'Não',r.noNfApproval,r.status,r.batchName,r.paymentForecast,r.launchedNibo?'Sim':'Não'].map(e).join(';')));
+  rows.forEach(r => { const bd = getRequestValueBreakdown(r); lines.push([r.id,r.createdAt,(r.categories||[]).join(', '),r.requesterName,formatDoc(r.doc),getRequesterCargo(r),r.monthRef,r.weekRef,r.isRetroactive?'Sim':'Não',r.dueDate,r.declaredValue,r.calcValue,r.diffValue,r.totalHours,r.indivHours,r.turmaHours,bd.indivValue,bd.turmaValue,bd.otherTotal,r.payMethod,r.payForm,r.pixKey,r.pixAccountType,r.pixChanged?'Sim':'Não',r.noNfException?'Sim':'Não',r.noNfApproval,r.status,r.batchName,r.paymentForecast,r.launchedNibo?'Sim':'Não',r.niboEmailSent?'Sim':'Não'].map(e).join(';')); });
   const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = `solicitacoes_${toIsoDate(new Date())}.csv`; a.click(); URL.revokeObjectURL(url);
   toast('CSV exportado!', 'ok');
