@@ -92,7 +92,9 @@ const DEFAULT_CONFIG = {
   envio_email_assincrono: 'true',
   emails_notificacao: INITIAL_ADMIN_EMAIL,
   email_destino_nibo: '',
-  provedor_email_nibo: 'brevo_pendente',
+  provedor_email_nibo: 'brevo',
+  brevo_sender_email: INITIAL_ADMIN_EMAIL,
+  brevo_sender_name: 'Temm Gestão · Portal de Pagamentos',
   whatsapp_suporte: '5511999999999',
   trava_valor_hora_teacher: 'true',
   alerta_pix_pj: 'A recomendação é que o PIX seja de conta PJ. Pagamentos para conta PF podem ser recusados, salvo em exceção justificada e autorizada.',
@@ -1480,44 +1482,88 @@ function handleApproveNoNf_(body) {
 }
 
 /**
- * Monta e envia o resumo estruturado + PDF da NF de uma solicitação para o e-mail do Nibo.
- * NOTA ARQUITETURAL: Integração definitiva de disparo será migrada para o Brevo (API/SMTP)
- * na próxima etapa. Por ora, utiliza MailApp quando há destinatário configurado e registra
- * "Email Nibo Enviado?" = Sim na planilha.
+ * Monta e envia o resumo estruturado + PDF da NF (somente a NF em PDF como anexo)
+ * para o e-mail do Nibo via API do Brevo, colocando o detalhamento no assunto e no corpo.
  */
 function sendNiboEmailForRow_(sh, row, cfg) {
   const toEmail = String(cfg.email_destino_nibo || '').trim();
   if (!toEmail) {
-    throw new Error('Configure primeiro o "E-mail de destino Nibo" em Configurações (integração Brevo registrada para a próxima etapa).');
+    throw new Error('Configure primeiro o "E-mail de destino Nibo" em Configurações.');
   }
   const req = formatRequestObj_(row.data);
   const nfDriveId = String(row.data['NF Drive ID'] || '').trim();
   const attachments = [];
   if (nfDriveId) {
     try {
-      attachments.push(DriveApp.getFileById(nfDriveId).getBlob());
+      const file = DriveApp.getFileById(nfDriveId);
+      let rawName = String(file.getName() || req.nfName || ('NF_' + req.id + '.pdf')).trim();
+      if (!/\.pdf$/i.test(rawName)) rawName = rawName.replace(/\.[^.]+$/, '') + '.pdf';
+      let blob = file.getBlob();
+      const ctype = String(blob.getContentType ? blob.getContentType() : '').toLowerCase();
+      if (ctype && ctype.indexOf('pdf') === -1 && typeof blob.getAs === 'function') {
+        try { blob = blob.getAs('application/pdf'); } catch (convErr) {}
+      }
+      const pdfBlob = Utilities.newBlob(blob.getBytes(), 'application/pdf', rawName);
+      attachments.push({ name: rawName, blob: pdfBlob });
     } catch (e) {
-      Logger.log('Aviso ao anexar NF para Nibo (' + req.id + '): ' + e);
+      Logger.log('Aviso ao anexar NF em PDF para Nibo (' + req.id + '): ' + e);
     }
   }
 
   const breakdownRows = [];
+  const breakdownPlain = [];
+  const subjectParts = [];
   if (req.lessonsCount > 0) {
     if (req.indivHours > 0 || req.indivValue > 0) {
       breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">Aulas Individuais (' + req.indivHours + 'h)</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.indivValue) + '</td></tr>');
+      breakdownPlain.push('- Aulas Individuais (' + req.indivHours + 'h): ' + fmtMoneyBr_(req.indivValue));
+      subjectParts.push('Ind ' + fmtMoneyBr_(req.indivValue));
     }
     if (req.turmaHours > 0 || req.turmaValue > 0) {
       breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">Aulas de Turma (' + req.turmaHours + 'h)</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.turmaValue) + '</td></tr>');
+      breakdownPlain.push('- Aulas de Turma (' + req.turmaHours + 'h): ' + fmtMoneyBr_(req.turmaValue));
+      subjectParts.push('Tur ' + fmtMoneyBr_(req.turmaValue));
     }
   }
   (req.extraItems || []).forEach(function (it) {
     breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">' + escapeHtml_(it.category) + (it.desc ? ' — ' + escapeHtml_(it.desc) : '') + '</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(it.value) + '</td></tr>');
+    breakdownPlain.push('- ' + it.category + (it.desc ? ' (' + it.desc + ')' : '') + ': ' + fmtMoneyBr_(it.value));
+    subjectParts.push(it.category + ' ' + fmtMoneyBr_(it.value));
   });
   if (!breakdownRows.length) {
-    breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">' + escapeHtml_((req.categories || []).join(', ') || 'Serviço') + '</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.declaredValue) + '</td></tr>');
+    const catTxt = (req.categories || []).join(', ') || 'Serviço';
+    breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">' + escapeHtml_(catTxt) + '</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.declaredValue) + '</td></tr>');
+    breakdownPlain.push('- ' + catTxt + ': ' + fmtMoneyBr_(req.declaredValue));
+    subjectParts.push(catTxt);
   }
 
-  const subject = '[Nibo] ' + req.requesterName + ' · ' + fmtMoneyBr_(req.declaredValue) + ' · ' + req.id;
+  const weekTxt = formatWeekDisplay_(req.weekRef || req.serviceDate || '—');
+  const forecastTxt = fmtDateBr_(req.paymentForecast || req.dueDate || '');
+  const shortDetail = subjectParts.join(' / ').slice(0, 90);
+  const subject = '[Nibo] ' + req.requesterName + ' · ' + fmtMoneyBr_(req.declaredValue)
+    + (shortDetail ? ' · ' + shortDetail : '')
+    + ' · ' + req.id;
+
+  const textBody = [
+    'TEMM GESTÃO · RESUMO DA SOLICITAÇÃO PARA NIBO',
+    '--------------------------------------------------',
+    'Solicitante: ' + req.requesterName + ' (' + req.doc + ')',
+    'Protocolo: ' + req.id + ' | Perfil: ' + req.requesterCargo,
+    'Categorias: ' + ((req.categories || []).join(', ') || '—'),
+    'Semana / Serviço: ' + weekTxt + ' | Previsão Pagto: ' + (forecastTxt || '—'),
+    'Lote: ' + (req.batchName || 'Sem lote'),
+    'PIX (' + req.pixAccountType + '): ' + (req.pixKey || '—'),
+    '',
+    'DETALHAMENTO DE VALORES:',
+    breakdownPlain.join('\n'),
+    'TOTAL DA SOLICITAÇÃO / NF: ' + fmtMoneyBr_(req.declaredValue),
+    '',
+    req.nfUrl
+      ? 'NF (PDF): ' + req.nfUrl + (attachments.length ? ' (PDF anexado a este e-mail)' : '')
+      : 'Sem NF (Exceção): ' + req.noNfApproval + (req.evidenceUrl ? ' | Evidência: ' + req.evidenceUrl : ''),
+    req.observations ? 'Observações: ' + req.observations : ''
+  ].filter(Boolean).join('\n');
+
   const htmlBody =
     '<div style="font-family:Arial,sans-serif;color:#10233e;max-width:640px">' +
       '<div style="background:#071a34;color:#fff;padding:16px 20px;border-radius:10px 10px 0 0">' +
@@ -1525,9 +1571,9 @@ function sendNiboEmailForRow_(sh, row, cfg) {
         '<h2 style="margin:4px 0 0;font-size:18px">' + escapeHtml_(req.requesterName) + ' · ' + fmtMoneyBr_(req.declaredValue) + '</h2>' +
       '</div>' +
       '<div style="border:1px solid #dce6ef;border-top:none;padding:16px 20px;border-radius:0 0 10px 10px;background:#fff">' +
-        '<p style="margin:0 0 10px;font-size:13px"><strong>Protocolo:</strong> ' + escapeHtml_(req.id) + ' &nbsp;|&nbsp; <strong>CPF/CNPJ:</strong> ' + escapeHtml_(req.doc) + ' &nbsp;|&nbsp; <strong>Cargo:</strong> ' + escapeHtml_(req.requesterCargo) + '</p>' +
+        '<p style="margin:0 0 10px;font-size:13px"><strong>Protocolo:</strong> ' + escapeHtml_(req.id) + ' &nbsp;|&nbsp; <strong>CPF/CNPJ:</strong> ' + escapeHtml_(req.doc) + ' &nbsp;|&nbsp; <strong>Perfil:</strong> ' + escapeHtml_(req.requesterCargo) + '</p>' +
         '<p style="margin:0 0 10px;font-size:13px"><strong>Categorias:</strong> ' + escapeHtml_((req.categories || []).join(', ')) + '<br>' +
-        '<strong>Semana / Serviço:</strong> ' + escapeHtml_(req.weekRef || req.serviceDate || '—') + ' &nbsp;|&nbsp; <strong>Previsão Pagto:</strong> ' + escapeHtml_(req.paymentForecast || req.dueDate || '—') + '<br>' +
+        '<strong>Semana / Serviço:</strong> ' + escapeHtml_(weekTxt) + ' &nbsp;|&nbsp; <strong>Previsão Pagto:</strong> ' + escapeHtml_(forecastTxt || '—') + '<br>' +
         '<strong>Lote:</strong> ' + escapeHtml_(req.batchName || 'Sem lote') + ' &nbsp;|&nbsp; <strong>PIX (' + escapeHtml_(req.pixAccountType) + '):</strong> ' + escapeHtml_(req.pixKey) + '</p>' +
         '<table style="width:100%;border-collapse:collapse;font-size:13px;margin:12px 0;border:1px solid #dce6ef">' +
           '<thead><tr style="background:#f3f7fb"><th style="text-align:left;padding:7px 10px">Detalhamento</th><th style="text-align:right;padding:7px 10px">Valor</th></tr></thead>' +
@@ -1535,14 +1581,19 @@ function sendNiboEmailForRow_(sh, row, cfg) {
             '<tr style="background:#eaf1ff"><td style="padding:8px 10px;font-weight:800">TOTAL DA SOLICITAÇÃO / NF</td><td style="padding:8px 10px;text-align:right;font-weight:800;color:#1559e8">' + fmtMoneyBr_(req.declaredValue) + '</td></tr>' +
           '</tbody>' +
         '</table>' +
-        (req.nfUrl ? '<p style="font-size:12px"><strong>NF (PDF):</strong> <a href="' + escapeHtml_(req.nfUrl) + '">Abrir no Drive</a>' + (attachments.length ? ' (anexada a este e-mail)' : '') + '</p>' : '<p style="font-size:12px;color:#b45309"><strong>Sem NF (Exceção):</strong> ' + escapeHtml_(req.noNfApproval) + (req.evidenceUrl ? ' · <a href="' + escapeHtml_(req.evidenceUrl) + '">Ver Evidência</a>' : '') + '</p>') +
+        (req.nfUrl ? '<p style="font-size:12px"><strong>NF (PDF):</strong> <a href="' + escapeHtml_(req.nfUrl) + '">Abrir no Drive</a>' + (attachments.length ? ' (PDF anexado a este e-mail)' : '') + '</p>' : '<p style="font-size:12px;color:#b45309"><strong>Sem NF (Exceção):</strong> ' + escapeHtml_(req.noNfApproval) + (req.evidenceUrl ? ' · <a href="' + escapeHtml_(req.evidenceUrl) + '">Ver Evidência</a>' : '') + '</p>') +
         (req.observations ? '<p style="font-size:12px;color:#475569"><strong>Observações:</strong> ' + escapeHtml_(req.observations) + '</p>' : '') +
       '</div>' +
     '</div>';
 
-  const mailOpts = { to: toEmail, subject: subject, htmlBody: htmlBody };
-  if (attachments.length) mailOpts.attachments = attachments;
-  MailApp.sendEmail(mailOpts);
+  sendPortalEmail_(cfg, {
+    to: toEmail,
+    subject: subject,
+    htmlBody: htmlBody,
+    textBody: textBody,
+    attachments: attachments,
+    requireBrevo: true
+  });
 
   const now = nowIso_();
   updateRowBatch_(sh, row, {
@@ -2445,6 +2496,8 @@ function handleSaveConfig_(body) {
   if (updates.asyncEmailActive !== undefined) pairs.envio_email_assincrono = updates.asyncEmailActive ? 'true' : 'false';
   if (updates.notifyEmails !== undefined) pairs.emails_notificacao = String(updates.notifyEmails).trim();
   if (updates.niboEmailTo !== undefined) pairs.email_destino_nibo = String(updates.niboEmailTo).trim();
+  if (updates.brevoSenderEmail !== undefined) pairs.brevo_sender_email = String(updates.brevoSenderEmail).trim();
+  if (updates.brevoSenderName !== undefined) pairs.brevo_sender_name = String(updates.brevoSenderName).trim();
   if (updates.whatsappSupport !== undefined) pairs.whatsapp_suporte = onlyDigits_(updates.whatsappSupport);
   if (updates.lockHourlyRate !== undefined) pairs.trava_valor_hora_teacher = updates.lockHourlyRate ? 'true' : 'false';
   if (updates.companyName !== undefined) pairs.nome_empresa = String(updates.companyName).trim();
@@ -2464,8 +2517,100 @@ function handleProcessEmailQueueNow_(body) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
-   9. E-MAILS AUTOMÁTICOS + FILA ASSÍNCRONA (NÃO TRAVA OS CLIQUES NO PORTAL)
+   9. E-MAILS VIA BREVO API v3 + FILA ASSÍNCRONA (NÃO TRAVA OS CLIQUES NO PORTAL)
+   - Configure BREVO_API_KEY em: Configurações do projeto → Propriedades do script.
+   - Remetente padrão: regis.sousa@temmgestao.com (ajustável em Configurações).
    ════════════════════════════════════════════════════════════════════════════ */
+const BREVO_API_URL_ = 'https://api.brevo.com/v3/smtp/email';
+
+function stripHtmlToText_(html) {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|tr|h1|h2|h3|li)>/gi, '\n')
+    .replace(/<\/td>/gi, ' | ')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * Envia e-mail transacional via Brevo API v3 (quando BREVO_API_KEY estiver configurada
+ * nas Propriedades do script). Para notificações em fila sem chave ainda, faz fallback
+ * seguro para MailApp com corpo texto+HTML.
+ */
+function sendPortalEmail_(cfg, opts) {
+  const c = cfg || getConfigMap_();
+  const rawTo = String(opts.to || '').trim();
+  const toEmails = rawTo.split(/[,;]+/).map(function (e) { return e.trim(); }).filter(Boolean);
+  if (!toEmails.length) throw new Error('Destinatário de e-mail vazio.');
+
+  const subject = String(opts.subject || '');
+  const htmlBody = String(opts.htmlBody || '');
+  const textBody = opts.textBody ? String(opts.textBody) : stripHtmlToText_(htmlBody);
+  const attachments = Array.isArray(opts.attachments) ? opts.attachments : [];
+
+  const apiKey = String(PropertiesService.getScriptProperties().getProperty('BREVO_API_KEY') || '').trim();
+  const senderEmail = String(c.brevo_sender_email || DEFAULT_CONFIG.brevo_sender_email || INITIAL_ADMIN_EMAIL).trim();
+  const senderName = String(c.brevo_sender_name || DEFAULT_CONFIG.brevo_sender_name || 'Temm Gestão · Portal de Pagamentos').trim();
+
+  if (apiKey) {
+    const payload = {
+      sender: { name: senderName, email: senderEmail },
+      to: toEmails.map(function (em) { return { email: em }; }),
+      subject: subject,
+      htmlContent: htmlBody,
+      textContent: textBody
+    };
+    if (attachments.length) {
+      payload.attachment = attachments.map(function (att) {
+        const b = att.blob || att;
+        let nm = String(att.name || (b.getName ? b.getName() : 'documento.pdf')).trim();
+        if (!/\.pdf$/i.test(nm)) nm = nm.replace(/\.[^.]+$/, '') + '.pdf';
+        return {
+          name: nm,
+          content: Utilities.base64Encode(b.getBytes())
+        };
+      });
+    }
+    const resp = UrlFetchApp.fetch(BREVO_API_URL_, {
+      method: 'post',
+      contentType: 'application/json',
+      muteHttpExceptions: true,
+      headers: {
+        'api-key': apiKey,
+        'accept': 'application/json'
+      },
+      payload: JSON.stringify(payload)
+    });
+    const code = resp.getResponseCode();
+    if (code < 200 || code >= 300) {
+      throw new Error('Erro no envio via Brevo (HTTP ' + code + '): ' + String(resp.getContentText() || '').slice(0, 240));
+    }
+    return { provider: 'brevo', code: code };
+  }
+
+  if (opts.requireBrevo) {
+    throw new Error('Chave da API do Brevo não configurada. No Apps Script, abra Configurações do projeto → Propriedades do script e adicione a propriedade BREVO_API_KEY.');
+  }
+
+  const mailOpts = {
+    to: toEmails.join(','),
+    subject: subject,
+    body: textBody,
+    htmlBody: htmlBody
+  };
+  if (attachments.length) {
+    mailOpts.attachments = attachments.map(function (att) { return att.blob || att; });
+  }
+  MailApp.sendEmail(mailOpts);
+  return { provider: 'mailapp' };
+}
+
 function enqueueOrSendEmail_(cfg, to, subject, htmlBody) {
   if (!to) return;
   const asyncWanted = cfg && cfg.envio_email_assincrono !== undefined ? isTrue_(cfg.envio_email_assincrono) : true;
@@ -2490,12 +2635,12 @@ function enqueueOrSendEmail_(cfg, to, subject, htmlBody) {
     }
   }
 
-  MailApp.sendEmail({ to: String(to), subject: String(subject), htmlBody: String(htmlBody) });
+  sendPortalEmail_(cfg, { to: String(to), subject: String(subject), htmlBody: String(htmlBody) });
 }
 
 /**
  * Executada automaticamente pelo gatilho de tempo a cada 1 minuto (instalado por setupPlanilhaInicial).
- * Envia até 20 e-mails pendentes por rodada sem travar nenhuma ação do usuário.
+ * Envia até 20 e-mails pendentes por rodada (via Brevo API quando configurado) sem travar o portal.
  */
 function processarFilaEmails() {
   const lock = LockService.getScriptLock();
@@ -2505,6 +2650,7 @@ function processarFilaEmails() {
     const sh = ss.getSheetByName(SH.FILA_EMAILS);
     if (!sh || sh.getLastRow() < 2) return { sent: 0, failed: 0, pending: 0 };
 
+    const cfg = getConfigMap_();
     const range = sh.getRange(2, 1, sh.getLastRow() - 1, 9);
     const values = range.getValues();
     let sent = 0, failed = 0, pending = 0, dirty = false;
@@ -2529,7 +2675,7 @@ function processarFilaEmails() {
       }
 
       try {
-        MailApp.sendEmail({ to: to, subject: subject, htmlBody: html });
+        sendPortalEmail_(cfg, { to: to, subject: subject, htmlBody: html });
         values[i][5] = 'Enviado';
         values[i][7] = '';
         values[i][8] = nowIso_();
@@ -3016,7 +3162,10 @@ function getAdminConfig_(cfg) {
     emailQueueTriggerReady: PropertiesService.getScriptProperties().getProperty('EMAIL_QUEUE_TRIGGER_READY') === 'true',
     notifyEmails: cfg.emails_notificacao || '',
     niboEmailTo: cfg.email_destino_nibo || '',
-    niboEmailProvider: cfg.provedor_email_nibo || 'brevo_pendente',
+    niboEmailProvider: cfg.provedor_email_nibo || 'brevo',
+    brevoSenderEmail: cfg.brevo_sender_email || DEFAULT_CONFIG.brevo_sender_email,
+    brevoSenderName: cfg.brevo_sender_name || DEFAULT_CONFIG.brevo_sender_name,
+    brevoConfigured: Boolean(String(PropertiesService.getScriptProperties().getProperty('BREVO_API_KEY') || '').trim()),
     rootDriveFolderId: cfg.pasta_raiz_drive_id || ''
   });
 }

@@ -6297,11 +6297,25 @@ function renderTeamConfigTab() {
           <div class="field-wrap"><label>ID da Pasta Raiz no Google Drive</label><input class="f-inp mono" id="cfg-drive-id" type="text" value="${esc(cfg.rootDriveFolderId || '')}"></div>
 </div>
 
-        <div class="field-wrap">
-          <label>E-mail de destino Nibo (resumo + PDF da NF por solicitação · apenas Admin Master)</label>
-          <input class="f-inp" id="cfg-nibo-email" type="email" value="${esc(cfg.niboEmailTo || '')}" placeholder="ex: empresa@nibo.com.br">
-          <span class="f-help">Hoje o envio usa o e-mail do Apps Script. A integração com <strong>Brevo</strong> está registrada e será conectada futuramente.</span>
-</div>
+        <div style="background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+            <strong style="font-size:0.84rem;color:var(--navy)">Integração Brevo (Todos os e-mails do portal + envio ao Nibo)</strong>
+            ${cfg.brevoConfigured
+              ? '<span class="badge b-pago" style="font-size:0.68rem">Brevo API conectada</span>'
+              : '<span class="badge b-warn" style="font-size:0.68rem">Adicione BREVO_API_KEY nas Propriedades do script</span>'}
+          </div>
+          <div class="g2">
+            <div class="field-wrap">
+              <label>E-mail remetente (validado no Brevo)</label>
+              <input class="f-inp" id="cfg-brevo-sender" type="email" value="${esc(cfg.brevoSenderEmail || 'regis.sousa@temmgestao.com')}" placeholder="regis.sousa@temmgestao.com">
+            </div>
+            <div class="field-wrap">
+              <label>E-mail de destino Nibo (anexo apenas PDF da NF · Admin Master)</label>
+              <input class="f-inp" id="cfg-nibo-email" type="email" value="${esc(cfg.niboEmailTo || '')}" placeholder="ex: empresa@nibo.com.br">
+            </div>
+          </div>
+          <span class="f-help">A chave da API fica salva apenas no servidor (Google Apps Script → Configurações do projeto → Propriedades do script → <code>BREVO_API_KEY</code>). Os detalhes da solicitação vão no assunto e corpo do e-mail, com apenas a NF em PDF em anexo.</span>
+        </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
           <button class="vc-btn" type="button" onclick="openApiConfigModal()">Conexão Google Apps Script</button>
@@ -6359,6 +6373,7 @@ async function handleSaveGeneralConfig(ev) {
           notifyEmails: document.getElementById('cfg-emails').value,
           rootDriveFolderId: document.getElementById('cfg-drive-id').value.trim(),
           niboEmailTo: (document.getElementById('cfg-nibo-email') || {}).value ? document.getElementById('cfg-nibo-email').value.trim() : '',
+          brevoSenderEmail: (document.getElementById('cfg-brevo-sender') || {}).value ? document.getElementById('cfg-brevo-sender').value.trim() : 'regis.sousa@temmgestao.com',
           lockHourlyRate: document.getElementById('cfg-lock-rate').value === 'true'
         }
       });
