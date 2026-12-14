@@ -643,6 +643,10 @@ function fmtMoneyBr_(v) {
   return fmtMoney_(v);
 }
 
+function formatWeekDisplay_(s) {
+  return String(s || '').replace(/\bS\.(\d{1,2})\b/g, 'Semana $1');
+}
+
 function escapeHtml_(s) {
   return String(s == null ? '' : s)
     .replace(/&/g, '&amp;')
@@ -1105,7 +1109,7 @@ function createRequestInternal_(doc, body, createdByAdminName) {
   const calcValue = hasStructuredCalc ? round2_(lessonsCalcValue + extrasTotal) : declaredValue;
   const diffValue = hasStructuredCalc ? round2_(declaredValue - calcValue) : 0;
 
-  const weekLabel = String(body.weekRef || '');
+  const weekLabel = formatWeekDisplay_(body.weekRef || '');
   const monthRef = String(body.monthRef || '');
   const isRetroactive = Boolean(body.isRetroactive);
   const originalDueWed = normDateStr_(body.originalDueWed || '');
@@ -1611,7 +1615,7 @@ function handleCreateBatch_(body) {
   const sess = requireSession_(body.token, ['admin_temm']);
   const name = String(body.name || '').trim();
   const paymentDate = normDateStr_(body.paymentDate);
-  const weekRef = String(body.weekRef || '').trim();
+  const weekRef = formatWeekDisplay_(String(body.weekRef || '').trim());
   const obs = String(body.obs || '').trim();
 
   if (!name) throw new Error('Informe o nome do lote.');
@@ -1679,7 +1683,7 @@ function handleUpdateBatch_(body) {
   const batchPatch = {};
   if (body.name && newName !== prevName) batchPatch['Nome'] = newName;
   if (body.paymentDate && newDate !== prevDate) batchPatch['Data Pagamento'] = newDate;
-  if (body.weekRef !== undefined) batchPatch['Semana Referência'] = String(body.weekRef);
+  if (body.weekRef !== undefined) batchPatch['Semana Referência'] = formatWeekDisplay_(body.weekRef);
   if (body.obs !== undefined) batchPatch['Observações'] = String(body.obs);
   if (body.status) {
     batchPatch['Status'] = newStatus;
@@ -2565,9 +2569,9 @@ function sendSubmissionSummaryEmail_(cfg, info) {
 
   const hasDiff = Math.abs(info.diffValue || 0) >= 0.02;
   const subject = '[Portal Pagamentos] Nova solicitação: ' + info.name + ' · ' + fmtMoney_(info.declaredValue)
-    + (info.pixChanged ? ' 🔑 PIX ALTERADO' : '')
-    + (info.noNfException ? ' ⚠ SEM NF' : '')
-    + (hasDiff ? ' ⚠ DIVERGÊNCIA' : '');
+    + (info.pixChanged ? ' [PIX ALTERADO]' : '')
+    + (info.noNfException ? ' [SEM NF]' : '')
+    + (hasDiff ? ' [DIVERGÊNCIA]' : '');
 
   const html = '' +
     '<div style="font-family:Arial,sans-serif;max-width:620px;margin:0 auto;color:#10233e;border:1px solid #dce6ef;border-radius:14px;overflow:hidden;">' +
@@ -2576,18 +2580,18 @@ function sendSubmissionSummaryEmail_(cfg, info) {
         '<h2 style="margin:6px 0 0;font-size:20px;">Nova Solicitação Recebida</h2>' +
       '</div>' +
       '<div style="padding:22px 24px;background:#ffffff;">' +
-        (info.pixChanged ? '<div style="background:#fff1f2;border:1px solid #fda4af;border-radius:10px;padding:12px 14px;margin-bottom:12px;color:#9f1239;font-size:13px;"><strong>🔑 ATENÇÃO: Chave PIX alterada!</strong><br>Anterior: <code>' + info.prevPixKey + '</code> → Nova: <code>' + info.pixKey + '</code></div>' : '') +
-        (info.noNfException ? '<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px 14px;margin-bottom:12px;color:#92400e;font-size:13px;"><strong>⚠ Solicitação enviada SEM Nota Fiscal (Exceção)</strong><br>Aguardando validação.' + (info.noNfReason ? '<br>Motivo: ' + info.noNfReason : '') + '</div>' : '') +
+        (info.pixChanged ? '<div style="background:#fff1f2;border:1px solid #fda4af;border-radius:10px;padding:12px 14px;margin-bottom:12px;color:#9f1239;font-size:13px;"><strong>ATENÇÃO: Chave PIX alterada!</strong><br>Anterior: <code>' + info.prevPixKey + '</code> → Nova: <code>' + info.pixKey + '</code></div>' : '') +
+        (info.noNfException ? '<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:12px 14px;margin-bottom:12px;color:#92400e;font-size:13px;"><strong>Solicitação enviada SEM Nota Fiscal (Exceção)</strong><br>Aguardando validação.' + (info.noNfReason ? '<br>Motivo: ' + info.noNfReason : '') + '</div>' : '') +
         '<table style="width:100%;border-collapse:collapse;font-size:13.5px;">' +
           '<tr><td style="padding:7px 0;color:#64748b;width:42%;">Protocolo</td><td style="padding:7px 0;font-weight:bold;">' + info.id + (info.createdByAdmin ? ' (lançado por ' + info.createdByAdmin + ')' : '') + '</td></tr>' +
           '<tr><td style="padding:7px 0;color:#64748b;">Solicitante</td><td style="padding:7px 0;font-weight:bold;">' + info.name + ' (' + info.doc + ')</td></tr>' +
           '<tr><td style="padding:7px 0;color:#64748b;">Categorias</td><td style="padding:7px 0;">' + info.categories.join(', ') + '</td></tr>' +
-          (info.weekRef ? '<tr><td style="padding:7px 0;color:#64748b;">Período / Semana</td><td style="padding:7px 0;">' + (info.monthRef ? info.monthRef + ' · ' : '') + info.weekRef + (info.isRetroactive ? ' <strong style="color:#b45309;">(Retroativa — Quarta original: ' + fmtDateBr_(info.originalDueWed) + ')</strong>' : '') + '</td></tr>' : '') +
+          (info.weekRef ? '<tr><td style="padding:7px 0;color:#64748b;">Período / Semana</td><td style="padding:7px 0;">' + (info.monthRef ? info.monthRef + ' · ' : '') + formatWeekDisplay_(info.weekRef) + (info.isRetroactive ? ' <strong style="color:#b45309;">(Retroativa — Quarta original: ' + fmtDateBr_(info.originalDueWed) + ')</strong>' : '') + '</td></tr>' : '') +
           '<tr><td style="padding:7px 0;color:#64748b;">Vencimento / Previsão</td><td style="padding:7px 0;">' + fmtDateBr_(info.dueDate) + '</td></tr>' +
           '<tr><td style="padding:7px 0;color:#64748b;">Valor Informado</td><td style="padding:7px 0;font-weight:bold;font-size:15px;color:#1559e8;">' + fmtMoney_(info.declaredValue) + '</td></tr>' +
           (info.lessonsCount > 0 ?
             '<tr><td style="padding:7px 0;color:#64748b;">Aulas Lançadas</td><td style="padding:7px 0;">' + info.lessonsCount + ' aulas (' + info.totalHours + 'h total · ' + info.indivHours + 'h Indiv. / ' + info.turmaHours + 'h Turma)</td></tr>' +
-            '<tr><td style="padding:7px 0;color:#64748b;">Valor Calculado</td><td style="padding:7px 0;font-weight:bold;color:' + (hasDiff ? '#e11d48' : '#059669') + ';">' + fmtMoney_(info.calcValue) + (hasDiff ? ' (Divergência: ' + fmtMoney_(info.diffValue) + ')' : ' (Confere ✓)') + '</td></tr>'
+            '<tr><td style="padding:7px 0;color:#64748b;">Valor Calculado</td><td style="padding:7px 0;font-weight:bold;color:' + (hasDiff ? '#e11d48' : '#059669') + ';">' + fmtMoney_(info.calcValue) + (hasDiff ? ' (Divergência: ' + fmtMoney_(info.diffValue) + ')' : ' (Confere)') + '</td></tr>'
           : '') +
           '<tr><td style="padding:7px 0;color:#64748b;">Pagamento / PIX</td><td style="padding:7px 0;">' + info.payMethod + ' · ' + info.pixKey + ' <strong>(Conta ' + info.pixAccountType + ')</strong>' + (info.pixAccountType === 'PF' ? '<br><span style="color:#b45309;">Justificativa PF: ' + info.pixPfReason + '</span>' : '') + '</td></tr>' +
         '</table>' +
@@ -2611,7 +2615,7 @@ function sendRequesterStatusEmail_(profile, info, cfgOpt) {
   let headline = 'Atualização da sua solicitação';
   let bodyNote = '';
   if (st === 'Enviado') {
-    headline = 'Recebemos sua solicitação de pagamento ✓';
+    headline = 'Recebemos sua solicitação de pagamento';
     bodyNote = info.hitClosedBatch
       ? 'Atenção: o lote do dia ' + fmtDateBr_(info.dueDate) + ' já estava fechado (pagamentos agendados). Sua solicitação entrará no próximo fluxo — até a quarta-feira da próxima semana, podendo ser validada para o lote de exceção na sexta-feira.'
       : 'Sua solicitação foi recebida e entrará na fila de conferência do financeiro.';
@@ -2619,10 +2623,10 @@ function sendRequesterStatusEmail_(profile, info, cfgOpt) {
     headline = 'Sua solicitação está ' + st.toLowerCase();
     bodyNote = 'O financeiro já analisou os dados da sua solicitação. Acompanhe os próximos passos no portal.';
   } else if (st === 'Agendado') {
-    headline = 'Pagamento agendado! 📅';
+    headline = 'Pagamento agendado!';
     bodyNote = 'Seu pagamento está agendado com previsão para <strong>' + fmtDateBr_(info.paymentForecast) + '</strong>.';
   } else if (st === 'Pago') {
-    headline = 'Pagamento realizado! ✅';
+    headline = 'Pagamento realizado!';
     bodyNote = 'O banco processa os pagamentos a partir das <strong>05h até as 07h</strong>. A atualização completa aqui no portal e o anexo do comprovante podem ser concluídos <strong>até as 17h</strong>.';
   }
 
@@ -3078,7 +3082,7 @@ function formatRequestObj_(d) {
     requesterType: cn.tipo,
     requesterCargo: cn.cargoStr,
     requesterCargos: cn.cargos,
-    weekRef: String(d['Semana Referência'] || ''),
+    weekRef: formatWeekDisplay_(d['Semana Referência'] || ''),
     monthRef: String(d['Mês Referência'] || ''),
     isRetroactive: isTrue_(d['Semana Retroativa?']),
     originalDueWed: normDateStr_(d['Quarta Original Prevista']),
@@ -3120,7 +3124,7 @@ function formatRequestObj_(d) {
     niboEmailSentAt: normDateTimeStr_(d['Email Nibo Enviado Em']),
     status: String(d['Status'] || 'Enviado'),
     batchId: String(d['Lote ID'] || ''),
-    batchName: String(d['Lote Nome'] || ''),
+    batchName: formatWeekDisplay_(d['Lote Nome'] || ''),
     paymentForecast: normDateStr_(d['Previsão Pagamento']),
     receiptUrl: String(d['Comprovante URL'] || ''),
     receiptFileId: String(d['Comprovante Drive ID'] || ''),
@@ -3148,9 +3152,9 @@ function formatLessonObj_(d) {
 function formatBatchObj_(d) {
   return {
     id: String(d['Lote ID'] || ''),
-    name: String(d['Nome'] || ''),
+    name: formatWeekDisplay_(d['Nome'] || ''),
     paymentDate: normDateStr_(d['Data Pagamento']),
-    weekRef: String(d['Semana Referência'] || ''),
+    weekRef: formatWeekDisplay_(d['Semana Referência'] || ''),
     status: String(d['Status'] || 'Aberto'),
     folderId: String(d['Pasta Drive ID'] || ''),
     folderUrl: String(d['Pasta Drive URL'] || ''),

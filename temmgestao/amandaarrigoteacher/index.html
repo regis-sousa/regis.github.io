@@ -935,13 +935,13 @@
   .wcal-month-title { font-size: 0.92rem; font-weight: 800; color: var(--navy); min-width: 145px; text-align: center; letter-spacing: -0.02em; }
 
   .wcal-body { padding: 10px 10px 12px; }
-  .wcal-dow-row { display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; text-align: center; }
+  .wcal-dow-row { display: grid; grid-template-columns: 84px repeat(7, minmax(0, 1fr)); gap: 4px; margin-bottom: 6px; text-align: center; }
   .wcal-dow { font-size: 0.67rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); padding: 4px 0; }
   .wcal-dow.wn-col { color: var(--blue); }
 
   .wcal-rows { display: flex; flex-direction: column; gap: 5px; }
   .wcal-row {
-    width: 100%; display: grid; grid-template-columns: 52px repeat(7, minmax(0, 1fr));
+    width: 100%; display: grid; grid-template-columns: 84px repeat(7, minmax(0, 1fr));
     gap: 4px; align-items: center; padding: 6px 4px;
     border-radius: 11px; border: 1.5px solid var(--line); background: var(--surface);
     cursor: pointer; font-family: inherit; transition: all 0.14s ease; text-align: center;
@@ -952,7 +952,7 @@
   .wcal-wn {
     display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
     padding: 3px 5px; border-radius: 8px; background: var(--mist); color: var(--navy);
-    font-family: 'Geist Mono', monospace; font-size: 0.72rem; font-weight: 800; line-height: 1.15;
+    font-family: 'Geist Mono', monospace; font-size: 0.70rem; font-weight: 800; line-height: 1.15; white-space: nowrap;
   }
   .wcal-row.is-batch .wcal-wn { background: rgba(0, 205, 212, 0.24); color: #075966; }
   .wcal-row.selected .wcal-wn { background: var(--blue); color: #ffffff; }
@@ -999,10 +999,10 @@
   }
 
   @media (max-width: 720px) {
-    .wcal-dow-row, .wcal-row { grid-template-columns: 44px repeat(7, minmax(0, 1fr)); gap: 2px; }
+    .wcal-dow-row, .wcal-row { grid-template-columns: 68px repeat(7, minmax(0, 1fr)); gap: 2px; }
     .wcal-body { padding: 8px 6px 10px; }
     .wcal-row { padding: 5px 2px; }
-    .wcal-wn { font-size: 0.66rem; padding: 3px 2px; }
+    .wcal-wn { font-size: 0.60rem; padding: 3px 2px; }
     .wcal-day { font-size: 0.76rem; height: 28px; }
     .wcal-month-title { min-width: 118px; font-size: 0.84rem; }
     .req-compact-card { padding: 13px 14px; flex-wrap: wrap; gap: 8px; }
@@ -1136,15 +1136,15 @@
     <div class="brand-group">
       <div class="portal-logo-wrap" title="Temm Gestão">
         <img src="../image/logo-temm-sem-fundo.png" alt="Temm Gestão">
-      </div>
+</div>
       <span class="brand-divider" aria-hidden="true"></span>
       <div class="brand-title">
         <strong>Portal de Pagamentos</strong>
         <span id="hdr-subtitle">Amanda Arrigo Teacher · Temm Gestão</span>
-      </div>
-    </div>
+</div>
+</div>
     <div class="header-right" id="header-right"></div>
-  </div>
+</div>
 </header>
 
 <!-- BARRA DE MODO: OCULTA AUTOMATICAMENTE QUANDO DEFAULT_API_URL ESTIVER CONECTADO -->
@@ -1153,9 +1153,9 @@
     <div class="mode-badge">
       <span class="mode-dot" id="mode-dot"></span>
       <span id="mode-text"></span>
-    </div>
+</div>
     <div class="mode-actions" id="mode-actions"></div>
-  </div>
+</div>
 </div>
 
 <section class="hero-band">
@@ -1164,9 +1164,9 @@
       <div class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span>AMANDA ARRIGO TEACHER</div>
       <h1>Portal de <em>Pagamentos</em></h1>
       <p id="hero-desc">Faça login com seu CPF/CNPJ e PIN para enviar sua solicitação de pagamento e acompanhar o status.</p>
-    </div>
+</div>
     <div class="hero-controls" id="hero-controls"></div>
-  </div>
+</div>
 </section>
 
 <main class="main-wrap" id="app-root"></main>
@@ -1176,11 +1176,11 @@
     <div class="footer-brand">
       <img src="../image/logo-temm-sem-fundo.png" alt="Temm Gestão">
       <span>Temm Gestão · Portal de Pagamentos</span>
-    </div>
+</div>
     <div class="footer-links">
       <a href="https://temmgestao.com/" target="_blank" rel="noopener" class="footer-pill">temmgestao.com ↗</a>
-    </div>
-  </div>
+</div>
+</div>
 </footer>
 
 <div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this) closeModal()">
@@ -1315,11 +1315,11 @@ function isHonorariosCategory(cat) {
 function getCargoMeta(cargo) {
   const c = String(cargo || 'Fornecedor').trim();
   const low = c.toLowerCase();
-  if (low === 'teacher') return { icon: '👩‍🏫', sub: 'Lança aulas + valor/hora', badgeClass: 'b-lancado' };
-  if (low.includes('fixa') || low.includes('fixo')) return { icon: '👥', sub: 'Serviços fixos / recorrentes', badgeClass: 'b-cyan' };
-  if (low.includes('free')) return { icon: '⚡', sub: 'Demandas e projetos avulsos', badgeClass: 'b-warn' };
-  if (low.includes('comerc') || low.includes('vend')) return { icon: '📈', sub: 'Comissões e bônus comercial', badgeClass: 'b-pago' };
-  return { icon: '🏢', sub: 'Serviço fixo / fornecedor', badgeClass: 'b-enviado' };
+  if (low === 'teacher') return { icon: '', sub: 'Lança aulas + valor/hora', badgeClass: 'b-lancado' };
+  if (low.includes('fixa') || low.includes('fixo')) return { icon: '', sub: 'Serviços fixos / recorrentes', badgeClass: 'b-cyan' };
+  if (low.includes('free')) return { icon: '', sub: 'Demandas e projetos avulsos', badgeClass: 'b-warn' };
+  if (low.includes('comerc') || low.includes('vend')) return { icon: '', sub: 'Comissões e bônus comercial', badgeClass: 'b-pago' };
+  return { icon: '', sub: 'Serviço fixo / fornecedor', badgeClass: 'b-enviado' };
 }
 function getCargoBadgeHtml(cargoOrObj, compact = false) {
   const list = getRequesterCargosList(cargoOrObj);
@@ -1330,9 +1330,9 @@ function getCargoBadgeHtml(cargoOrObj, compact = false) {
   }).join(' ');
 }
 function getInternalRoleMeta(role) {
-  if (role === 'admin_temm') return { label: 'Financeiro · Admin Geral', short: 'Admin Geral', icon: '🛡️', badgeClass: 'b-navy' };
-  if (role === 'empresa_socia') return { label: 'Sócia / Diretoria', short: 'Sócia', icon: '👑', badgeClass: 'b-pago' };
-  return { label: 'Coordenação', short: 'Coordenação', icon: '🎓', badgeClass: 'b-cyan' };
+  if (role === 'admin_temm') return { label: 'Financeiro · Admin Geral', short: 'Admin Geral', icon: '', badgeClass: 'b-navy' };
+  if (role === 'empresa_socia') return { label: 'Sócia / Diretoria', short: 'Sócia', icon: '', badgeClass: 'b-pago' };
+  return { label: 'Coordenação', short: 'Coordenação', icon: '', badgeClass: 'b-cyan' };
 }
 function isSociaSession() {
   if (!state.session) return false;
@@ -1432,18 +1432,18 @@ function renderValueCompositionCard(r) {
   const bd = getRequestValueBreakdown(r);
   const extrasDesc = bd.extraItems.filter(it => it.desc).map(it => `<div style="font-size:0.76rem;color:var(--muted)"><strong style="color:var(--navy)">${esc(it.category)}:</strong> ${esc(it.desc)}</div>`).join('');
   const evidence = (r.noNfException && r.evidenceUrl)
-    ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.evidenceUrl)}','${esc(r.evidenceName || 'Evidencia')}')">📎 Ver evidência (sem NF) ↗</button>`
+    ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.evidenceUrl)}','${esc(r.evidenceName || 'Evidencia')}')">Ver evidência (sem NF) ↗</button>`
     : '';
   return `
     <div style="background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <span class="f-label" style="margin:0">Composição do Valor</span>
         <strong class="mono" style="color:var(--navy)">${fmtMoney(r.declaredValue)}</strong>
-      </div>
+</div>
       ${renderBreakdownSummaryHtml(r)}
       ${extrasDesc ? `<div style="border-top:1px dashed var(--line);padding-top:6px;display:flex;flex-direction:column;gap:3px">${extrasDesc}</div>` : ''}
       ${evidence ? `<div>${evidence}</div>` : ''}
-    </div>`;
+</div>`;
 }
 
 /* ── INDICADOR DE SINCRONIZAÇÃO EM SEGUNDO PLANO & MERGE EM MEMÓRIA ── */
@@ -1644,7 +1644,7 @@ function buildWeekObjFromMonday(monInput, refMonIso) {
     ym,
     monthLabel,
     isRetroactive: monIso < defaultRefMon,
-    label: `S.${String(weekNum).padStart(2, '0')} · Seg ${fmtDateBr(monIso)} a Dom ${fmtDateBr(sunIso)}`
+    label: `Semana ${String(weekNum).padStart(2, '0')} · Seg ${fmtDateBr(monIso)} a Dom ${fmtDateBr(sunIso)}`
   };
 }
 
@@ -1761,7 +1761,7 @@ function toast(msg, type = 'info', duration = 4200) {
   const wrap = document.getElementById('toast-wrap');
   if (!wrap) return;
   const normType = (type === 'ok' || type === 'warn' || type === 'err') ? type : 'info';
-  const icons = { ok: '✓', warn: '!', err: '✕', info: 'i' };
+  const icons = { ok: 'OK', warn: '!', err: '×', info: 'i' };
   const el = document.createElement('div');
   el.className = 'toast ' + normType;
   el.style.setProperty('--toast-ms', duration + 'ms');
@@ -1825,11 +1825,11 @@ function temmConfirm({ eyebrow = 'Confirmação', title = 'Confirmar ação', me
         <div class="dialog-eyebrow">${esc(eyebrow)}</div>
         <div class="dialog-title">${esc(title)}</div>
         <div class="dialog-msg-box">${esc(message)}</div>
-      </div>
+</div>
       <div class="dialog-foot">
         <button class="vc-btn" type="button" onclick="resolveActiveDialog(false)">${esc(cancelLabel)}</button>
         <button class="vc-btn ${danger ? 'vc-btn-danger' : 'vc-btn-primary'}" id="dialog-confirm-btn" type="button" onclick="resolveActiveDialog(true)">${esc(confirmLabel)}</button>
-      </div>`;
+</div>`;
     bd.classList.add('show');
     setTimeout(() => { const b = document.getElementById('dialog-confirm-btn'); if (b) b.focus(); }, 30);
   });
@@ -1849,10 +1849,10 @@ function temmErrorDialog({ eyebrow = 'Erro na operação', title = 'Não foi pos
         <div class="dialog-title">${esc(title)}</div>
         <div class="dialog-msg-box">${esc(message)}</div>
         ${details ? `<div class="dialog-details">${esc(details)}</div>` : ''}
-      </div>
+</div>
       <div class="dialog-foot">
         <button class="vc-btn vc-btn-danger" id="dialog-ok-btn" type="button" onclick="resolveActiveDialog(true)">Entendi</button>
-      </div>`;
+</div>`;
     bd.classList.add('show');
     setTimeout(() => { const b = document.getElementById('dialog-ok-btn'); if (b) b.focus(); }, 30);
   });
@@ -2601,7 +2601,7 @@ function updateModeBar() {
       <button class="mode-btn" type="button" onclick="quickDemoLogin('socia')">Sócia</button>
       <button class="mode-btn" type="button" onclick="quickDemoLogin('coord')">Coordenação</button>
       <button class="mode-btn" type="button" onclick="resetDemoData()">↻ Resetar Demo</button>
-      <button class="mode-btn accent" type="button" onclick="openApiConfigModal()">⚙ Conectar Apps Script</button>`;
+      <button class="mode-btn accent" type="button" onclick="openApiConfigModal()">Conectar Apps Script</button>`;
   } else {
     txt.textContent = 'Modo Demonstração (aguardando URL /exec fixa em DEFAULT_API_URL)';
     acts.innerHTML = `
@@ -2789,17 +2789,17 @@ function renderViewSwitcherBar() {
   const canMgmt = Boolean(state.session.role === 'empresa_coord' || state.session.role === 'empresa_socia' || perms.canCoordView);
   const canReq = Boolean(state.session.role === 'requester' || state.session.doc);
   const isSocia = isSociaSession();
-  const mgmtLabel = isSocia ? '👑 Visão Sócia / Diretoria' : '🎓 Visão Coordenação';
+  const mgmtLabel = isSocia ? 'Visão Sócia / Diretoria' : 'Visão Coordenação';
 
   if (canMgmt && canReq) {
     return `
       <div class="view-switcher-bar">
-        <div class="vs-title"><span>⇄</span> <span>Você tem acesso à área de solicitações e à ${isSocia ? 'Visão Sócia / Diretoria' : 'Visão Coordenação'}:</span></div>
+        <div class="vs-title"><span></span> <span>Você tem acesso à área de solicitações e à ${isSocia ? 'Visão Sócia / Diretoria' : 'Visão Coordenação'}:</span></div>
         <div class="vs-pills">
-          <button class="vs-pill ${state.activeView === 'requester' ? 'active' : ''}" type="button" onclick="switchView('requester',this)">📝 Minhas Solicitações / Enviar</button>
+          <button class="vs-pill ${state.activeView === 'requester' ? 'active' : ''}" type="button" onclick="switchView('requester',this)">Minhas Solicitações / Enviar</button>
           <button class="vs-pill ${state.activeView === 'coord' ? 'active' : ''}" type="button" onclick="switchView('coord',this)">${mgmtLabel}</button>
-        </div>
-      </div>`;
+</div>
+</div>`;
   }
   return '';
 }
@@ -2822,8 +2822,8 @@ function renderHeader() {
         ? (isSocia ? 'Sócia / Diretoria' : 'Coordenação')
         : getRequesterCargo(state.profile || state.session));
   hr.innerHTML = `
-    <span class="hdr-pill user-chip">● ${esc(state.session.name)} · ${esc(roleLabel)}</span>
-    ${canSwitchMgmt ? `<button class="hdr-pill switch-btn" type="button" onclick="switchView('${state.activeView === 'coord' ? 'requester' : 'coord'}',this)">⇄ ${state.activeView === 'coord' ? 'Enviar Solicitação' : (isSocia ? 'Visão Sócia' : 'Visão Coordenação')}</button>` : ''}
+    <span class="hdr-pill user-chip">${esc(state.session.name)} · ${esc(roleLabel)}</span>
+    ${canSwitchMgmt ? `<button class="hdr-pill switch-btn" type="button" onclick="switchView('${state.activeView === 'coord' ? 'requester' : 'coord'}',this)">${state.activeView === 'coord' ? 'Enviar Solicitação' : (isSocia ? 'Visão Sócia' : 'Visão Coordenação')}</button>` : ''}
     <button class="hdr-pill danger" type="button" onclick="logout()">Sair</button>`;
 }
 
@@ -2836,25 +2836,25 @@ function renderForcePinChangeView() {
     <div class="card">
       <div class="card-eyebrow">Segurança · Definir Novo PIN Pessoal</div>
       <div class="callout info" style="margin-bottom:16px">
-        <span class="callout-icon">🔐</span>
+
         <div>
           <strong>Crie seu novo PIN de acesso</strong>
           O financeiro gerou um PIN temporário para você entrar. Escolha abaixo um novo PIN pessoal (4 a 8 dígitos) que só você conheça.
-        </div>
-      </div>
+</div>
+</div>
       <form onsubmit="handleForcePinChange(event)" style="display:flex;flex-direction:column;gap:14px">
         <div class="field-wrap">
           <label>Novo PIN pessoal (4 a 8 caracteres) <span class="req-star">*</span></label>
           <input class="f-inp mono" id="fp-pin1" type="password" minlength="4" maxlength="8" required placeholder="Ex: 4829">
-        </div>
+</div>
         <div class="field-wrap">
           <label>Confirmar novo PIN <span class="req-star">*</span></label>
           <input class="f-inp mono" id="fp-pin2" type="password" minlength="4" maxlength="8" required placeholder="Repita o PIN">
-        </div>
+</div>
         <button class="btn-gen" id="btn-force-pin" type="submit">Salvar Novo PIN e Entrar →</button>
       </form>
-    </div>
-  </div>`;
+</div>
+</div>`;
 }
 
 async function handleForcePinChange(ev) {
@@ -2897,19 +2897,19 @@ function renderAuthView() {
           <div class="field-wrap">
             <label>E-mail <span class="req-star">*</span></label>
             <input class="f-inp" id="int-email" type="email" placeholder="usuario@temmgestao.com" required>
-          </div>
+</div>
           <div class="field-wrap">
             <label>PIN <span class="req-star">*</span></label>
             <input class="f-inp mono" id="int-pin" type="password" maxlength="12" placeholder="••••" required>
-          </div>
+</div>
           <button class="btn-gen" id="btn-int-login" type="submit">Entrar no Painel →</button>
           ${!isLiveMode() ? `
             <div class="f-help" style="text-align:center">
               Demo Admin Geral: <code class="mono">financeiro@temmgestao.com</code> · Sócia: <code class="mono">socia@escola.com</code> · Coordenação: <code class="mono">coordenacao@escola.com</code> (PIN <code class="mono">1234</code>)
-            </div>` : ''}
+</div>` : ''}
         </form>
-      </div>
-    </div>`;
+</div>
+</div>`;
   }
 
   const ep = state.regEmailPrefs;
@@ -2921,21 +2921,21 @@ function renderAuthView() {
       <div class="auth-mode-tabs">
         <button class="vc-btn vc-btn-sm ${!isReg ? 'active' : ''}" type="button" onclick="setAuthReqMode('login')">Já tenho cadastro</button>
         <button class="vc-btn vc-btn-sm ${isReg ? 'active' : ''}" type="button" onclick="setAuthReqMode('register')">Primeiro acesso (Cadastrar)</button>
-      </div>
+</div>
 
       ${!isReg ? `
         <form onsubmit="handleReqLogin(event)" style="display:flex;flex-direction:column;gap:14px">
           <div class="field-wrap">
             <label>CNPJ ou CPF <span class="req-star">*</span></label>
             <input class="f-inp mono" id="login-doc" type="text" inputmode="numeric" autocomplete="username" placeholder="Digite seu CNPJ ou CPF" oninput="this.value=formatDoc(this.value)" required>
-          </div>
+</div>
           <div class="field-wrap">
             <label>
               <span>PIN de acesso <span class="req-star">*</span></span>
               <button type="button" onclick="openForgotPinModal()" style="background:none;border:none;color:var(--blue);font-size:0.74rem;font-weight:700;cursor:pointer;text-transform:none;letter-spacing:0">Esqueci meu PIN?</button>
             </label>
             <input class="f-inp mono" id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="4 a 8 dígitos" maxlength="8" required>
-          </div>
+</div>
           <button class="btn-gen" id="btn-req-login" type="submit">Entrar no Portal →</button>
           ${!isLiveMode() ? `<div class="f-help" style="text-align:center">Demo Teacher: <code class="mono">12.345.678/0001-90</code> · Demo Teacher+Fornecedor: <code class="mono">98.765.432/0001-10</code> · Demo Coord+Teacher: <code class="mono">55.544.433/0001-88</code> (PIN <code class="mono">1234</code>)</div>` : ''}
         </form>
@@ -2955,49 +2955,49 @@ function renderAuthView() {
                 const active = regCargos.includes(roleName);
                 return `
                   <button type="button" class="type-btn ${active ? 'on' : ''}" onclick="toggleRegCargo('${esc(roleName)}')">
-                    <span class="tb-icon">${active ? '✅' : m.icon}</span>
+
                     <span class="tb-lbl">
                       <span class="tb-title">${esc(roleName)}</span>
                       <span class="tb-sub">${esc(m.sub)}</span>
-                    </span>
-                  </button>`;
+</span>
+</button>`;
               }).join('')}
-            </div>
-          </div>
+</div>
+</div>
 
           <div class="g2">
             <div class="field-wrap">
               <label>CNPJ ou CPF <span class="req-star">*</span></label>
               <div class="cnpj-input-row">
                 <input class="f-inp mono" id="reg-doc" type="text" inputmode="numeric" value="${esc(d.doc || '')}" placeholder="00.000.000/0000-00" oninput="onRegDocInput(this)" required>
-                <button type="button" class="cnpj-lookup-btn" id="btn-cnpj-lookup" title="Buscar Razão Social pelo CNPJ" onclick="lookupCnpjRazaoSocial(true)">🔍 Buscar</button>
-              </div>
+                <button type="button" class="cnpj-lookup-btn" id="btn-cnpj-lookup" title="Buscar Razão Social pelo CNPJ" onclick="lookupCnpjRazaoSocial(true)">Buscar</button>
+</div>
               <span class="cnpj-status" id="reg-cnpj-status">Digite o CNPJ (14 dígitos) para buscar a Razão Social automaticamente.</span>
-            </div>
+</div>
             <div class="field-wrap"><label>Razão Social ou Nome Completo <span class="req-star">*</span></label><input class="f-inp" id="reg-name" type="text" value="${esc(d.name || '')}" placeholder="Ex: Maria Silva Idiomas MEI" required></div>
-          </div>
+</div>
 
           <div class="g2">
             <div class="field-wrap"><label>Criar PIN (4 a 8 dígitos) <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin" type="password" inputmode="numeric" value="${esc(d.pin || '')}" minlength="4" maxlength="8" placeholder="Ex: 4829" required></div>
             <div class="field-wrap"><label>Confirmar PIN <span class="req-star">*</span></label><input class="f-inp mono" id="reg-pin2" type="password" inputmode="numeric" value="${esc(d.pin2 || '')}" minlength="4" maxlength="8" placeholder="Repita o PIN" required></div>
-          </div>
+</div>
 
           <div class="g2">
             <div class="field-wrap"><label>E-mail <span class="req-star">*</span></label><input class="f-inp" id="reg-email" type="email" autocomplete="email" value="${esc(d.email || '')}" placeholder="seu@email.com" required></div>
             <div class="field-wrap"><label>Telefone com DDD <span class="req-star">*</span></label><input class="f-inp mono" id="reg-phone" type="tel" inputmode="tel" value="${esc(d.phone || '')}" placeholder="(11) 99999-9999" oninput="this.value=formatPhone(this.value)" required></div>
-          </div>
+</div>
 
           ${isTeacher ? `
             <div class="field-wrap">
               <label>Valor da hora-aula (R$) <span class="req-star">*</span></label>
               <input class="f-inp mono" id="reg-rate" type="number" inputmode="decimal" step="0.01" min="1" value="${esc(d.rate || '')}" placeholder="Ex: 65.00" required>
               <span class="f-help">Mesmo valor para aula Individual e Turma.</span>
-            </div>` : ''}
+</div>` : ''}
 
           <div class="callout warn">
-            <span class="callout-icon">⚠️</span>
+
             <div><strong>Atenção sobre a Chave PIX (Conta PJ)</strong>${esc(cfg.pixPjAlert || PIX_PJ_WARNING)}</div>
-          </div>
+</div>
 
           <div class="g2">
             <div class="field-wrap">
@@ -3006,42 +3006,42 @@ function renderAuthView() {
                 <option value="PJ" ${pixType === 'PJ' ? 'selected' : ''}>Conta PJ (Recomendado)</option>
                 <option value="PF" ${pixType === 'PF' ? 'selected' : ''}>Conta PF (Exceção — exige justificativa)</option>
               </select>
-            </div>
+</div>
             <div class="field-wrap"><label>Chave PIX <span class="req-star">*</span></label><input class="f-inp" id="reg-pix-key" type="text" value="${esc(d.pixKey || '')}" placeholder="CNPJ, e-mail, telefone ou aleatória" required></div>
-          </div>
+</div>
 
           <div class="field-wrap ${pixType === 'PF' ? '' : 'hidden'}" id="reg-pix-pf-wrap">
             <label>Justificativa / Autorização para Conta PF <span class="req-star">*</span></label>
             <textarea class="f-txt" id="reg-pix-pf-reason" placeholder="Explique o motivo da exceção e quem autorizou">${esc(d.pixPfReason || '')}</textarea>
-          </div>
+</div>
 
           <div class="g2">
             <div class="field-wrap">
               <label>Meio de Pagamento Padrão</label>
               <select class="f-sel" id="reg-pay-method">${payMethods.map(m => `<option value="${esc(m)}" ${d.payMethod === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
-            </div>
+</div>
             <div class="field-wrap">
               <label>Forma de Pagamento Padrão</label>
               <select class="f-sel" id="reg-pay-form">${payForms.map(f => `<option value="${esc(f)}" ${d.payForm === f ? 'selected' : ''}>${esc(f)}</option>`).join('')}</select>
               <span class="f-help">Padrão: quartas-feiras (exceções em lotes às sextas-feiras).</span>
-            </div>
-          </div>
+</div>
+</div>
 
           <!-- PREFERÊNCIAS DE AVISOS POR E-MAIL -->
           <div>
             <label class="f-label" style="margin-bottom:8px">Como prefere receber avisos por e-mail?</label>
             ${renderEmailPrefsCheckboxes('reg', ep)}
             <div id="reg-no-email-warn" class="callout info ${noneEmail ? '' : 'hidden'}" style="margin-top:8px">
-              <span class="callout-icon">ℹ️</span>
+
               <div><strong>Sem avisos por e-mail selecionados</strong>Recomendamos acessar o portal regularmente para acompanhar o status da sua solicitação e baixar seu comprovante.</div>
-            </div>
-          </div>
+</div>
+</div>
 
           <button class="btn-gen" id="btn-req-reg" type="submit">Concluir Cadastro e Entrar →</button>
         </form>`;
       })()}
-    </div>
-  </div>`;
+</div>
+</div>`;
 }
 
 function renderEmailPrefsCheckboxes(prefix, prefs) {
@@ -3063,7 +3063,7 @@ function renderEmailPrefsCheckboxes(prefix, prefs) {
         <input type="checkbox" id="${prefix}-ep-paid" ${prefs.onPaid ? 'checked' : ''} onchange="onEmailPrefChange('${prefix}')">
         <div><strong>Quando for paga</strong><span>${BANK_PAID_NOTE}</span></div>
       </label>
-    </div>`;
+</div>`;
 }
 
 function readEmailPrefs(prefix) {
@@ -3130,7 +3130,7 @@ async function lookupCnpjRazaoSocial(force) {
   if (!force && state.lastCnpjLookup === digits) return;
   state.lastCnpjLookup = digits;
 
-  if (stEl) { stEl.className = 'cnpj-status loading'; stEl.textContent = '⏳ Buscando Razão Social do CNPJ…'; }
+  if (stEl) { stEl.className = 'cnpj-status loading'; stEl.textContent = 'Buscando Razão Social do CNPJ…'; }
 
   let razao = '';
   let emailFound = '';
@@ -3170,7 +3170,7 @@ async function lookupCnpjRazaoSocial(force) {
     if (emailEl && !emailEl.value.trim() && emailFound && emailFound.includes('@')) emailEl.value = emailFound.toLowerCase();
     const phoneEl = document.getElementById('reg-phone');
     if (phoneEl && !phoneEl.value.trim() && phoneFound.length >= 10) phoneEl.value = formatPhone(phoneFound);
-    if (stEl) { stEl.className = 'cnpj-status ok'; stEl.textContent = `✓ Razão Social encontrada e preenchida automaticamente!`; }
+    if (stEl) { stEl.className = 'cnpj-status ok'; stEl.textContent = `Razão Social encontrada e preenchida automaticamente!`; }
     toast('Razão Social preenchida pelo CNPJ!', 'ok');
   } else {
     if (stEl) { stEl.className = 'cnpj-status warn'; stEl.textContent = 'Não foi possível consultar automaticamente — digite a Razão Social manualmente.'; }
@@ -3185,24 +3185,24 @@ function openForgotPinModal() {
     <div class="pm-head">
       <div><h2>Esqueci meu PIN de acesso</h2><p>Por segurança, o reset do PIN é feito diretamente pela equipe financeira no WhatsApp</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
-    </div>
+</div>
     <div class="pm-body">
       <div class="callout info">
-        <span class="callout-icon">🔐</span>
+
         <div>
           <strong>Como funciona o reset seguro:</strong>
           Você solicita pelo nosso WhatsApp, nossa equipe gera um <strong>PIN temporário aleatório</strong> exclusivo para você e, no primeiro acesso com ele, você cria seu novo PIN pessoal aqui no portal.
-        </div>
-      </div>
+</div>
+</div>
       <div class="field-wrap">
         <label>Seu CPF ou CNPJ (opcional, já vai preenchido na mensagem)</label>
         <input class="f-inp mono" id="fp-wa-doc" type="text" value="${esc(prefillDoc)}" placeholder="00.000.000/0000-00" oninput="this.value=formatDoc(this.value)">
-      </div>
-    </div>
+</div>
+</div>
     <div class="pm-foot">
       <button class="vc-btn" type="button" onclick="closeModal()">Fechar</button>
-      <button class="wa-btn" type="button" onclick="redirectForgotPinWhatsApp('${esc(waNum)}')">💬 Pedir reset do PIN no WhatsApp ↗</button>
-    </div>
+      <button class="wa-btn" type="button" onclick="redirectForgotPinWhatsApp('${esc(waNum)}')">Pedir reset do PIN no WhatsApp ↗</button>
+</div>
   `, true);
 }
 
@@ -3354,12 +3354,12 @@ function renderRequesterView() {
   return `
     <div class="portal-nav">
       <div class="nav-pills">
-        <button class="vc-btn ${state.activeTab === 'new_request' ? 'active' : ''}" type="button" onclick="setActiveTab('new_request')">📝 Nova Solicitação</button>
-        <button class="vc-btn ${state.activeTab === 'my_requests' ? 'active' : ''}" type="button" onclick="setActiveTab('my_requests')">📋 Minhas Solicitações <span class="pill-count">${myReqs.length}</span></button>
-        <button class="vc-btn ${state.activeTab === 'profile' ? 'active' : ''}" type="button" onclick="setActiveTab('profile')">👤 Meu Cadastro &amp; E-mails</button>
-      </div>
+        <button class="vc-btn ${state.activeTab === 'new_request' ? 'active' : ''}" type="button" onclick="setActiveTab('new_request')">Nova Solicitação</button>
+        <button class="vc-btn ${state.activeTab === 'my_requests' ? 'active' : ''}" type="button" onclick="setActiveTab('my_requests')">Minhas Solicitações <span class="pill-count">${myReqs.length}</span></button>
+        <button class="vc-btn ${state.activeTab === 'profile' ? 'active' : ''}" type="button" onclick="setActiveTab('profile')">Meu Cadastro &amp; E-mails</button>
+</div>
       <div style="font-size:0.80rem;color:var(--muted);font-weight:600">${openCount} pagamento(s) pendente(s)</div>
-    </div>
+</div>
 
     ${state.activeTab === 'new_request' ? renderNewRequestForm() : ''}
     ${state.activeTab === 'my_requests' ? renderMyRequestsList() : ''}
@@ -3471,29 +3471,29 @@ function renderNewRequestForm() {
       ${openInfo.batch ? `
         <div class="open-batch-banner">
           <div>
-            <div class="obb-eyebrow">📦 Lote de Pagamento Aberto no Momento</div>
+            <div class="obb-eyebrow">Lote de Pagamento Aberto no Momento</div>
             <div class="obb-title">${esc(openInfo.batch.name)}</div>
             <div class="obb-meta">
               Semana das aulas: <strong>${esc(batchWeek.label)}</strong> · Pagamento previsto: <strong>${fmtDateBr(openInfo.batch.paymentDate)}</strong>
               ${openInfo.openBatches.length > 1 ? `<br><span style="color:#9cb2ca">Outros lotes abertos: ${openInfo.openBatches.slice(1).map(b => `${esc(b.name)} (${fmtDateBr(b.paymentDate)})`).join(' · ')}</span>` : ''}
-            </div>
-          </div>
-          ${showLessons && !isBatchWeekSelected ? `<button type="button" class="hdr-pill switch-btn" onclick="selectCurrentOpenBatchWeek()">↺ Usar semana do lote atual</button>` : `<span class="badge b-pago" style="padding:6px 12px">✓ Lote aberto</span>`}
-        </div>` : `
+</div>
+</div>
+          ${showLessons && !isBatchWeekSelected ? `<button type="button" class="hdr-pill switch-btn" onclick="selectCurrentOpenBatchWeek()">Usar semana do lote atual</button>` : `<span class="badge b-pago" style="padding:6px 12px">Lote aberto</span>`}
+</div>` : `
         <div class="callout info" style="margin-bottom:14px">
-          <span class="callout-icon">📅</span>
+
           <div>
             <strong>Regra de Pagamento Semanal (Quarta-feira padrão / Sexta-feira exceção)</strong>
             Semana padrão das aulas: <strong>${esc(batchWeek.label)}</strong> · Pagamento previsto na quarta-feira <strong>${fmtDateBr(batchWeek.payWedIso)}</strong>.
-          </div>
-        </div>`}
+</div>
+</div>`}
 
       ${isTeacher ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;align-items:center">
           <span style="font-size:0.74rem;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted)">Atalho rápido:</span>
-          <button type="button" class="vc-btn vc-btn-sm ${showLessons ? 'active' : ''}" onclick="setQuickRequestMode('lessons')">👩‍🏫 Enviar Aulas (Honorários)</button>
-          <button type="button" class="vc-btn vc-btn-sm ${!showLessons ? 'active' : ''}" onclick="setQuickRequestMode('fixed_only')">💼 Enviar apenas Serviço Fixo (sem aulas)</button>
-        </div>` : ''}
+          <button type="button" class="vc-btn vc-btn-sm ${showLessons ? 'active' : ''}" onclick="setQuickRequestMode('lessons')">Enviar Aulas (Honorários)</button>
+          <button type="button" class="vc-btn vc-btn-sm ${!showLessons ? 'active' : ''}" onclick="setQuickRequestMode('fixed_only')">Enviar apenas Serviço Fixo (sem aulas)</button>
+</div>` : ''}
 
       <div class="field-wrap" style="margin-bottom:${showLessons ? '16px' : '0'}">
         <label>Categorias (obrigatório — pode selecionar mais de uma, ex.: Honorários + Bônus) <span class="req-star">*</span></label>
@@ -3502,14 +3502,14 @@ function renderNewRequestForm() {
             const on = f.selectedCategories.includes(cat);
             return `
               <button type="button" class="chip-toggle ${on ? 'on' : ''}" onclick="toggleFormCategory('${esc(cat)}')">
-                <span class="chip-check">${on ? '✓' : ''}</span>
+                <span class="chip-check">${on ? '' : ''}</span>
                 <span>${esc(cat)}</span>
-              </button>`;
+</button>`;
           }).join('')}
-        </div>
+</div>
         ${!f.selectedCategories.length ? `<span style="color:var(--red);font-size:0.76rem;font-weight:700">Selecione ao menos uma categoria para enviar.</span>` : ''}
-        ${isTeacher && !showLessons ? `<span class="f-help" style="color:var(--blue);font-weight:600">ℹ️ Envio sem Honorários de Professores — a relação de aulas foi ocultada automaticamente.</span>` : ''}
-      </div>
+        ${isTeacher && !showLessons ? `<span class="f-help" style="color:var(--blue);font-weight:600">Envio sem Honorários de Professores — a relação de aulas foi ocultada automaticamente.</span>` : ''}
+</div>
 
       ${showLessons ? `
         <div class="field-wrap" style="margin-bottom:14px">
@@ -3517,15 +3517,15 @@ function renderNewRequestForm() {
           <div class="week-cal">
             <div class="wcal-head">
               <div class="wcal-nav">
-                <button type="button" class="wcal-nav-btn" title="Mês anterior" onclick="shiftRequestCalMonth(-1)">◀</button>
+                <button type="button" class="wcal-nav-btn" title="Mês anterior" onclick="shiftRequestCalMonth(-1)">‹</button>
                 <span class="wcal-month-title">${MONTH_NAMES_PT[calMonth]} / ${calYear}</span>
-                <button type="button" class="wcal-nav-btn" title="Próximo mês" onclick="shiftRequestCalMonth(1)">▶</button>
-              </div>
-              <button type="button" class="vc-btn vc-btn-xs" onclick="selectCurrentOpenBatchWeek()">📅 Semana do lote atual (S.${String(batchWeek.weekNum).padStart(2, '0')})</button>
-            </div>
+                <button type="button" class="wcal-nav-btn" title="Próximo mês" onclick="shiftRequestCalMonth(1)">›</button>
+</div>
+              <button type="button" class="vc-btn vc-btn-xs" onclick="selectCurrentOpenBatchWeek()">Semana do lote atual (Semana ${String(batchWeek.weekNum).padStart(2, '0')})</button>
+</div>
             <div class="wcal-body">
               <div class="wcal-dow-row">
-                <div class="wcal-dow wn-col">Sem</div>
+                <div class="wcal-dow wn-col">Semana</div>
                 <div class="wcal-dow">Seg</div>
                 <div class="wcal-dow">Ter</div>
                 <div class="wcal-dow">Qua</div>
@@ -3533,7 +3533,7 @@ function renderNewRequestForm() {
                 <div class="wcal-dow">Sex</div>
                 <div class="wcal-dow">Sáb</div>
                 <div class="wcal-dow">Dom</div>
-              </div>
+</div>
               <div class="wcal-rows">
                 ${calRows.map(row => {
                   const isSel = row.weekObj.monIso === selWeek.monIso;
@@ -3541,44 +3541,44 @@ function renderNewRequestForm() {
                   return `
                     <button type="button" class="wcal-row ${isCurBatch ? 'is-batch' : ''} ${isSel ? 'selected' : ''}" onclick="onSelectCalendarWeek('${row.weekObj.monIso}')">
                       <span class="wcal-wn">
-                        <span>S.${String(row.weekObj.weekNum).padStart(2, '0')}</span>
+                        <span>Semana ${String(row.weekObj.weekNum).padStart(2, '0')}</span>
                         ${isCurBatch ? `<span class="wcal-batch-dot">Atual</span>` : ''}
-                      </span>
+</span>
                       ${row.days.map(d => `<span class="wcal-day ${d.inMonth ? '' : 'out'} ${d.isToday ? 'today' : ''}">${String(d.dayNum).padStart(2, '0')}</span>`).join('')}
-                    </button>`;
+</button>`;
                 }).join('')}
-              </div>
-            </div>
+</div>
+</div>
             <div class="wcal-summary">
               <div>
                 <strong>Semana selecionada:</strong> <span class="mono" style="color:var(--blue);font-weight:800">${esc(selWeek.label)}</span>
                 <div style="margin-top:3px;font-size:0.78rem;color:var(--ink-2)">
                   Previsão de pagamento: <strong class="mono" style="color:var(--navy)">${fmtDateBr(f.dueDate || selWeek.payWedIso)}</strong>
-                </div>
-              </div>
+</div>
+</div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
                 ${isBatchWeekSelected && openInfo.batch
-                  ? `<span class="badge b-pago">✓ Lote atual · Pagto ${fmtDateBr(openInfo.batch.paymentDate)}</span>`
+                  ? `<span class="badge b-pago">Lote atual · Pagto ${fmtDateBr(openInfo.batch.paymentDate)}</span>`
                   : (selWeek.isRetroactive
-                      ? `<span class="badge b-warn">⏱ Retroativa · Quarta original: ${fmtDateBr(selWeek.payWedIso)}</span>`
+                      ? `<span class="badge b-warn">Retroativa · Quarta original: ${fmtDateBr(selWeek.payWedIso)}</span>`
                       : `<span class="badge b-lancado">Previsão: ${fmtDateBr(f.dueDate || selWeek.payWedIso)}</span>`)}
-                ${isBatchClosedForDate(selWeek.payWedIso) ? `<span class="badge b-danger">🔒 Lote fechado</span>` : ''}
-              </div>
-            </div>
-          </div>
+                ${isBatchClosedForDate(selWeek.payWedIso) ? `<span class="badge b-danger">Lote fechado</span>` : ''}
+</div>
+</div>
+</div>
           <span class="f-help">Clique em qualquer linha/dia do calendário para selecionar a semana completa (Segunda a Domingo). Por padrão já deixamos selecionada a semana do lote aberto atual.</span>
-        </div>
+</div>
 
         ${selWeek.isRetroactive ? `
           <div class="callout warn" style="margin-bottom:0">
-            <span class="callout-icon">⏱</span>
+
             <div>
-              <strong>Atenção — Solicitação Retroativa (${esc(selWeek.monthLabel)} · S.${String(selWeek.weekNum).padStart(2, '0')})</strong>
+              <strong>Atenção — Solicitação Retroativa (${esc(selWeek.monthLabel)} · Semana ${String(selWeek.weekNum).padStart(2, '0')})</strong>
               Estas aulas deveriam ter sido pagas na quarta-feira <strong>${fmtDateBr(selWeek.payWedIso)}</strong>. Por se tratar de um pagamento retroativo, o financeiro poderá distribuir os valores em <strong>lotes distintos</strong>. Acompanhe a validação e a previsão atualizada aqui no portal.
-            </div>
-          </div>` : ''}
+</div>
+</div>` : ''}
       ` : ''}
-    </div>
+</div>
 
     <!-- ETAPA 2: RELAÇÃO ESTRUTURADA DE AULAS + VALORES EXTRAS (BÔNUS / OUTRAS CATEGORIAS) -->
     ${(showLessons || totals.hasExtrasSection) ? `
@@ -3591,15 +3591,15 @@ function renderNewRequestForm() {
         <div class="exec-stat"><div class="exec-stat-val cyan">${fmtHours(totals.indivH)}</div><div class="exec-stat-lbl">Individuais (${totals.indivCnt}) · ${fmtMoney(totals.indivV)}</div></div>
         <div class="exec-stat"><div class="exec-stat-val blue">${fmtHours(totals.turmaH)}</div><div class="exec-stat-lbl">Turmas (${totals.turmaCnt}) · ${fmtMoney(totals.turmaV)}</div></div>
         <div class="exec-stat"><div class="exec-stat-val lime">${fmtMoney(totals.grandTotal)}</div><div class="exec-stat-lbl">${totals.extrasTotal > 0 ? `Aulas ${fmtMoney(totals.totalV)} + Extras ${fmtMoney(totals.extrasTotal)}` : `Calculado (${fmtMoney(totals.rate)}/h)`}</div></div>
-      </div>
+</div>
 
       <div class="lessons-box" style="margin-bottom:${totals.hasExtrasSection ? '16px' : '0'}">
         <div class="lessons-head">
           <div style="font-size:0.82rem;color:var(--ink-2);font-weight:600">
             Para cada aula, selecione <strong>Individual</strong> ou <strong>Turma</strong> e a duração (15 em 15 min):
-          </div>
+</div>
           <button type="button" class="vc-btn vc-btn-sm" onclick="applyCalcValueToNf()">Usar ${fmtMoney(totals.grandTotal)} no valor da solicitação</button>
-        </div>
+</div>
         <div class="lessons-table-wrap">
           <table class="ltable">
             <thead>
@@ -3629,29 +3629,29 @@ function renderNewRequestForm() {
                   <td class="mono lt-cell-val" data-label="Valor calculado" style="font-weight:700;color:var(--navy)">${fmtMoney((Number(l.durationMin || 0) / 60) * totals.rate)}</td>
                   <td class="lt-cell-act">
                     <div style="display:flex;gap:6px">
-                      <button type="button" class="row-icon-btn" title="Duplicar linha" onclick="duplicateLessonRow(${i})">⧉</button>
+                      <button type="button" class="row-icon-btn" title="Duplicar linha" onclick="duplicateLessonRow(${i})"></button>
                       <button type="button" class="row-icon-btn del" title="Remover" onclick="removeLessonRow(${i})">×</button>
-                    </div>
+</div>
                   </td>
                 </tr>`).join('')}
             </tbody>
           </table>
-        </div>
+</div>
         <div class="lessons-foot">
           <button type="button" class="vc-btn vc-btn-sm vc-btn-primary" id="btn-add-lesson" onclick="addLessonRow()">+ Adicionar aula</button>
           <span style="font-size:0.78rem;color:var(--muted);font-weight:600">Total das aulas lançadas: <strong class="mono" style="color:var(--navy)">${fmtHours(totals.totalH)} · ${fmtMoney(totals.totalV)}</strong></span>
-        </div>
-      </div>` : ''}
+</div>
+</div>` : ''}
 
       ${totals.hasExtrasSection ? `
       <div style="background:var(--subtle);border:1px solid var(--line);border-radius:14px;padding:15px 16px">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
           <div>
-            <div class="f-label" style="color:var(--navy)">✨ Valores Adicionais por Categoria (Bônus, Serviços Fixos, Comissões)</div>
+            <div class="f-label" style="color:var(--navy)">Valores Adicionais por Categoria (Bônus, Serviços Fixos, Comissões)</div>
             <span class="f-help">Informe o valor e a descrição de cada categoria extra selecionada para somar automaticamente e bater com o valor da NF.</span>
-          </div>
+</div>
           <button type="button" class="vc-btn vc-btn-sm vc-btn-primary" onclick="applyCalcValueToNf()">Usar Total (${fmtMoney(totals.grandTotal)}) na NF</button>
-        </div>
+</div>
         <div style="display:flex;flex-direction:column;gap:10px">
           ${totals.extraItems.map(it => `
             <div style="display:grid;grid-template-columns:minmax(160px,220px) 150px 1fr;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 12px">
@@ -3659,19 +3659,19 @@ function renderNewRequestForm() {
               <div class="field-wrap" style="gap:3px">
                 <label style="font-size:0.65rem">Valor (R$) <span class="req-star">*</span></label>
                 <input class="f-inp mono" type="number" step="0.01" min="0.01" placeholder="0.00" value="${esc(it.rawValue)}" oninput="updateExtraItem('${esc(it.category)}','value',this.value)" required>
-              </div>
+</div>
               <div class="field-wrap" style="gap:3px">
                 <label style="font-size:0.65rem">Descrição / Detalhamento</label>
                 <input class="f-inp" type="text" placeholder="Ex: Bônus meta / rematrícula / serviço fixo do mês" value="${esc(it.desc)}" oninput="updateExtraItemSilent('${esc(it.category)}','desc',this.value)">
-              </div>
-            </div>`).join('')}
-        </div>
+</div>
+</div>`).join('')}
+</div>
         <div id="extras-total-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);font-size:0.82rem;font-weight:700;color:var(--navy)">
           <span>${showLessons ? `Aulas: <span class="mono">${fmtMoney(totals.totalV)}</span> + Extras: <span class="mono">${fmtMoney(totals.extrasTotal)}</span>` : `Soma das categorias: <span class="mono">${fmtMoney(totals.extrasTotal)}</span>`}</span>
           <span>Total Geral Calculado: <strong class="mono" style="color:var(--blue);font-size:0.95rem">${fmtMoney(totals.grandTotal)}</strong></span>
-        </div>
-      </div>` : ''}
-    </div>` : ''}
+</div>
+</div>` : ''}
+</div>` : ''}
 
     <!-- ETAPA 3: DADOS COMPLETOS DA SOLICITAÇÃO & PAGAMENTO -->
     <div class="card">
@@ -3679,50 +3679,50 @@ function renderNewRequestForm() {
 
       ${closedForDue ? `
         <div class="callout danger" style="margin-bottom:14px">
-          <span class="callout-icon">🔒</span>
+
           <div>
             <strong>Lote do dia ${fmtDateBr(f.dueDate)} já está fechado</strong>
             Todos os pagamentos do dia <strong>${fmtDateBr(f.dueDate)}</strong> já foram agendados. A sua solicitação será recebida normalmente e tratada para o próximo fluxo: podemos pagar até a <strong>quarta-feira da próxima semana</strong>, mas validaremos a possibilidade de inclusão em um <strong>lote de exceção de pagamento na sexta-feira</strong>.
-          </div>
-        </div>` : ''}
+</div>
+</div>` : ''}
 
       <div class="g3" style="margin-bottom:14px">
         <div class="field-wrap"><label>Data do Serviço ou Pedido <span class="req-star">*</span></label><input class="f-inp mono" type="date" value="${esc(f.serviceDate)}" oninput="state.form.serviceDate=this.value" required></div>
         <div class="field-wrap"><label>Data de Vencimento / Pagar até <span class="req-star">*</span></label><input class="f-inp mono" type="date" value="${esc(f.dueDate)}" onchange="state.form.dueDate=this.value;renderApp()" required></div>
         <div class="field-wrap"><label>Valor da Solicitação / NF (R$) <span class="req-star">*</span></label><input class="f-inp mono" id="req-declared-val" type="number" step="0.01" min="0.01" placeholder="0.00" value="${esc(f.declaredValue)}" oninput="onDeclaredValInput(this.value)" required></div>
-      </div>
+</div>
 
       ${hasCalcValidation ? `<div id="live-diff-box" style="margin-bottom:14px">${renderLiveDiffBox(hasDeclared, declared, totals.grandTotal, diff, totals)}</div>` : ''}
 
       <div class="field-wrap" style="margin-bottom:14px">
         <label>Descrição do Serviço ${showLessons ? '(opcional — resumo das aulas é gerado automaticamente)' : '<span class="req-star">*</span>'}</label>
         <input class="f-inp" type="text" value="${esc(f.description)}" oninput="state.form.description=this.value" placeholder="${showLessons ? 'Ex: Aulas ministradas na semana' : 'Descreva o serviço ou produto faturado'}" ${showLessons ? '' : 'required'}>
-      </div>
+</div>
 
       <div class="g3" style="margin-bottom:14px">
         <div class="field-wrap"><label>Meio de Pagamento <span class="req-star">*</span></label><select class="f-sel" onchange="state.form.payMethod=this.value;renderApp()">${(cfg.payMethods || ['PIX']).map(m => `<option value="${esc(m)}" ${f.payMethod === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
         <div class="field-wrap"><label>Forma de Pagamento <span class="req-star">*</span></label><select class="f-sel" onchange="state.form.payForm=this.value">${(cfg.payForms || ['Quarta-feira (Padrão Semanal)']).map(fm => `<option value="${esc(fm)}" ${f.payForm === fm ? 'selected' : ''}>${esc(fm)}</option>`).join('')}</select></div>
         <div class="field-wrap"><label>Tipo de Conta PIX</label><select class="f-sel" onchange="state.form.pixAccountType=this.value;renderApp()"><option value="PJ" ${f.pixAccountType === 'PJ' ? 'selected' : ''}>Conta PJ (Recomendado)</option><option value="PF" ${f.pixAccountType === 'PF' ? 'selected' : ''}>Conta PF (Exceção)</option></select></div>
-      </div>
+</div>
 
       <div class="g3" style="margin-bottom:14px">
         <div class="field-wrap"><label>Chave PIX <span class="req-star">*</span></label><input class="f-inp" type="text" value="${esc(f.pixKey)}" onchange="state.form.pixKey=this.value;renderApp()" required></div>
         <div class="field-wrap"><label>Contato p/ dúvidas (Telefone DDD) <span class="req-star">*</span></label><input class="f-inp mono" type="text" value="${esc(f.contactPhone)}" oninput="this.value=formatPhone(this.value);state.form.contactPhone=this.value" required></div>
         <div class="field-wrap"><label>Endereço de E-mail <span class="req-star">*</span></label><input class="f-inp" type="email" value="${esc(f.email)}" oninput="state.form.email=this.value" required></div>
-      </div>
+</div>
 
       ${pixDiffFromProfile ? `
         <div class="callout warn" style="margin-bottom:14px">
-          <span class="callout-icon">🔑</span>
+
           <div><strong>Alteração de Chave PIX detectada</strong>Esta chave difere da cadastrada (<code>${esc(p.pixKey)}</code>). O financeiro receberá um alerta automático na solicitação para validar a nova chave.</div>
-        </div>` : ''}
+</div>` : ''}
 
       ${f.pixAccountType === 'PF' ? `
-        <div class="callout warn" style="margin-bottom:14px"><span class="callout-icon">⚠️</span><div><strong>Chave PIX de Conta PF (Exceção)</strong>${esc(cfg.pixPjAlert || PIX_PJ_WARNING)}</div></div>
+        <div class="callout warn" style="margin-bottom:14px"><div><strong>Chave PIX de Conta PF (Exceção)</strong>${esc(cfg.pixPjAlert || PIX_PJ_WARNING)}</div></div>
         <div class="field-wrap" style="margin-bottom:14px"><label>Justificativa / Autorização para Conta PF <span class="req-star">*</span></label><textarea class="f-txt" oninput="state.form.pixPfReason=this.value" required>${esc(f.pixPfReason)}</textarea></div>` : ''}
 
       <div class="field-wrap"><label>Observações</label><textarea class="f-txt" oninput="state.form.observations=this.value" placeholder="Informações adicionais">${esc(f.observations)}</textarea></div>
-    </div>
+</div>
 
     <!-- ETAPA 4: ANEXOS (DANFE PDF OU EXCEÇÃO SEM NF + EVIDÊNCIA OPCIONAL) -->
     <div class="card">
@@ -3733,50 +3733,50 @@ function renderNewRequestForm() {
         <div>
           <strong>Enviar esta solicitação sem Nota Fiscal (caso de exceção)</strong>
           <span>Marque apenas se você tiver autorização/exceção para solicitar pagamento sem anexar a NF neste momento.</span>
-        </div>
+</div>
       </label>
 
       ${f.noNfException ? `
         <div class="callout warn" style="margin-bottom:16px">
-          <span class="callout-icon">⏳</span>
+
           <div><strong>Solicitação sem Nota Fiscal — sujeita à validação do financeiro / coordenação</strong>Sua solicitação será analisada conforme os casos de exceção mapeados. Acompanhe aqui no portal (em <strong>Minhas Solicitações</strong>) a validação e atualização.</div>
-        </div>
+</div>
         <div class="field-wrap" style="margin-bottom:14px"><label>Motivo / Observação da exceção sem NF (opcional)</label><input class="f-inp" type="text" value="${esc(f.noNfReason)}" oninput="state.form.noNfReason=this.value" placeholder="Ex: Exceção mapeada / autorizada"></div>
         <div style="margin-bottom:6px">
           <label class="f-label" style="margin-bottom:8px">Arquivo de Evidência (opcional — PDF, JPG ou PNG)</label>
           <div class="file-box ${f.evidenceFile ? 'ok' : (f.evidenceError ? 'err' : '')}">
             <input type="file" accept="application/pdf,.pdf,image/*" onchange="onSelectEvidenceFile(event)">
-            <div style="font-size:1.5rem;margin-bottom:5px">${f.evidenceFile ? '✅' : '📎'}</div>
+            <div style="font-size:1.5rem;margin-bottom:5px">${f.evidenceFile ? '' : ''}</div>
             ${f.evidenceFile
               ? `<strong style="color:var(--green);display:block">${esc(f.evidenceFile.name)}</strong><span class="f-help">${(f.evidenceFile.size / 1024).toFixed(0)} KB · Clique para substituir</span>`
               : `<strong style="color:var(--navy);display:block">Clique ou arraste um arquivo de evidência (opcional)</strong><span class="f-help">Print de autorização, recibo ou PDF · Máx. 8 MB · Não obrigatório</span>`}
-          </div>
+</div>
           ${f.evidenceFile ? `<div style="margin-top:6px"><button type="button" class="vc-btn vc-btn-xs vc-btn-danger" onclick="clearEvidenceFile()">× Remover evidência</button></div>` : ''}
-          ${f.evidenceError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">✗ ${esc(f.evidenceError)}</div>` : ''}
-        </div>
+          ${f.evidenceError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">${esc(f.evidenceError)}</div>` : ''}
+</div>
       ` : `
         <div class="callout danger" style="margin-bottom:16px">
-          <span class="callout-icon">📄</span>
+
           <div><strong>ATENÇÃO: Envie a DANFE / PDF da Nota Fiscal (arquivo .PDF) — NÃO envie XML!</strong>O sistema bloqueia automaticamente arquivos <code>.xml</code>.</div>
-        </div>`}
+</div>`}
 
       ${!f.noNfException ? `
         <div>
           <label class="f-label" style="margin-bottom:8px">Nota Fiscal — DANFE em PDF <span class="req-star">*</span></label>
           <div class="file-box ${f.nfFile ? 'ok' : (f.nfError ? 'err' : '')}">
             <input type="file" accept="application/pdf,.pdf" onchange="onSelectNfFile(event)">
-            <div style="font-size:1.7rem;margin-bottom:6px">${f.nfFile ? '✅' : '📑'}</div>
+            <div style="font-size:1.7rem;margin-bottom:6px">${f.nfFile ? '' : ''}</div>
             ${f.nfFile ? `<strong style="color:var(--green);display:block">${esc(f.nfFile.name)}</strong><span class="f-help">${(f.nfFile.size / 1024).toFixed(0)} KB · Clique para substituir</span>` : `<strong style="color:var(--navy);display:block">Clique ou arraste o PDF da Nota Fiscal</strong><span class="f-help">Somente arquivo .PDF · Máx. 8 MB</span>`}
-          </div>
-          ${f.nfError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">✗ ${esc(f.nfError)}</div>` : ''}
-        </div>` : ''}
+</div>
+          ${f.nfError ? `<div style="color:var(--red);font-size:0.80rem;font-weight:700;margin-top:6px">${esc(f.nfError)}</div>` : ''}
+</div>` : ''}
 
 
       <div class="form-submit-row">
         <button class="btn-gen" id="btn-submit-req" type="submit" style="flex:1;min-width:240px">Enviar Solicitação de Pagamento →</button>
         <button class="vc-btn vc-btn-lg" type="button" onclick="initRequestForm(true);renderApp()">Limpar formulário</button>
-      </div>
-    </div>
+</div>
+</div>
   </form>`;
 }
 
@@ -3885,9 +3885,9 @@ function renderLiveDiffBox(has, d, c, diff, totals) {
   const detail = totals && totals.showLessons && totals.extrasTotal > 0
     ? ` (Aulas: ${fmtMoney(totals.totalV)} + Extras: ${fmtMoney(totals.extrasTotal)})`
     : '';
-  if (!has) return `<div class="callout info"><span class="callout-icon">ℹ️</span><div><strong>Validação automática</strong>Informe o valor acima para conferir automaticamente contra o total calculado (${fmtMoney(c)}${detail}).</div></div>`;
-  if (Math.abs(diff) < 0.02) return `<div class="callout ok"><span class="callout-icon">✓</span><div><strong>Valor confere perfeitamente!</strong>Informado (${fmtMoney(d)}) = Calculado (${fmtMoney(c)}${detail}).</div></div>`;
-  return `<div class="callout danger"><span class="callout-icon">⚠️</span><div><strong>Divergência de ${fmtMoney(Math.abs(diff))} (${diff > 0 ? 'a mais' : 'a menos'})</strong>Informado: ${fmtMoney(d)} · Calculado: ${fmtMoney(c)}${detail}.</div></div>`;
+  if (!has) return `<div class="callout info"><div><strong>Validação automática</strong>Informe o valor acima para conferir automaticamente contra o total calculado (${fmtMoney(c)}${detail}).</div></div>`;
+  if (Math.abs(diff) < 0.02) return `<div class="callout ok"><div><strong>Valor confere perfeitamente!</strong>Informado (${fmtMoney(d)}) = Calculado (${fmtMoney(c)}${detail}).</div></div>`;
+  return `<div class="callout danger"><div><strong>Divergência de ${fmtMoney(Math.abs(diff))} (${diff > 0 ? 'a mais' : 'a menos'})</strong>Informado: ${fmtMoney(d)} · Calculado: ${fmtMoney(c)}${detail}.</div></div>`;
 }
 
 function readFileAsBase64(file) {
@@ -3984,11 +3984,11 @@ function renderMyRequestsList() {
   const all = state.myRequests || [];
   if (!all.length) {
     return `<div class="card" style="text-align:center;padding:48px 20px">
-      <div style="font-size:2.4rem;margin-bottom:8px">📭</div>
+      <div style="font-size:2.4rem;margin-bottom:8px"></div>
       <h3 style="color:var(--navy);margin-bottom:6px">Nenhuma solicitação enviada ainda</h3>
       <p style="color:var(--muted);margin-bottom:18px">Clique em "Nova Solicitação" para começar.</p>
       <button class="vc-btn vc-btn-primary" type="button" onclick="setActiveTab('new_request')">+ Nova Solicitação</button>
-    </div>`;
+</div>`;
   }
 
   const pendentes = all.filter(r => r.status !== 'Pago');
@@ -4000,19 +4000,19 @@ function renderMyRequestsList() {
     <div class="card">
       <div class="stage-tabs" style="margin-bottom:16px">
         <button type="button" class="stage-tab is-pending ${curTab === 'pendentes' ? 'active' : ''}" onclick="setMyReqTab('pendentes')">
-          <span>⏳ Pagamentos Pendentes</span>
+          <span>Pagamentos Pendentes</span>
           <span class="stage-cnt">${pendentes.length}</span>
-        </button>
+</button>
         <button type="button" class="stage-tab ${curTab === 'concluidos' ? 'active' : ''}" onclick="setMyReqTab('concluidos')">
-          <span>✅ Pagamentos Concluídos</span>
+          <span>Pagamentos Concluídos</span>
           <span class="stage-cnt">${concluidos.length}</span>
-        </button>
-      </div>
+</button>
+</div>
 
       ${!shown.length ? `
         <div style="text-align:center;padding:34px 16px;color:var(--muted)">
           ${curTab === 'pendentes' ? 'Nenhum pagamento pendente no momento.' : 'Nenhum pagamento concluído ainda.'}
-        </div>` : `
+</div>` : `
         <div class="req-compact-list">
           ${shown.map(r => {
             const prevDt = r.paymentForecast || r.dueDate;
@@ -4020,17 +4020,17 @@ function renderMyRequestsList() {
             <button type="button" class="req-compact-card" onclick="openRequesterDetailModal('${esc(r.id)}')">
               <div class="rcc-left">
                 <span class="rcc-id">${esc(r.id)}</span>
-                <span class="badge ${statusBadgeClass(r.status)}">● ${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span>
-                ${prevDt ? `<span style="font-size:0.76rem;color:var(--muted);font-weight:600">📅 Prev. pagto: <strong style="color:var(--blue)">${fmtDateBr(prevDt)}</strong></span>` : ''}
-              </div>
+                <span class="badge ${statusBadgeClass(r.status)}">${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span>
+                ${prevDt ? `<span style="font-size:0.76rem;color:var(--muted);font-weight:600">Prev. pagto: <strong style="color:var(--blue)">${fmtDateBr(prevDt)}</strong></span>` : ''}
+</div>
               <div class="rcc-right">
                 <span class="rcc-val">${fmtMoney(r.declaredValue)}</span>
                 <span class="rcc-arrow">Detalhes ›</span>
-              </div>
-            </button>`;
+</div>
+</button>`;
           }).join('')}
-        </div>`}
-    </div>`;
+</div>`}
+</div>`;
 }
 
 function openRequesterDetailModal(reqId) {
@@ -4042,38 +4042,38 @@ function openRequesterDetailModal(reqId) {
     <div class="pm-head">
       <div><h2>Solicitação ${esc(r.id)}</h2><p>${esc(r.requesterName)} · Enviado em ${fmtDateTimeBr(r.createdAt)}</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
-    </div>
+</div>
     <div class="pm-body">
       <div class="status-stepper">
         ${STATUS_FLOW.map((st, idx) => `<div class="st-step ${idx < currIdx ? 'done' : (idx === currIdx ? 'curr' : '')}">${st === 'Enviado' ? 'Pendente' : st}</div>`).join('')}
-      </div>
+</div>
 
       ${r.status !== 'Pago' && prevDt ? `
         <div class="callout info">
-          <span class="callout-icon">📅</span>
+
           <div>
             <strong>Dia previsto para pagamento: ${fmtDateBr(prevDt)}</strong>
             ${r.batchName
               ? `Vinculado ao lote <strong>${esc(r.batchName)}</strong>.`
               : `Data prevista programada pelo financeiro${r.isRetroactive ? ' (diluição / programação individual — o lote correspondente será aberto próximo à data)' : ' — aguardando vinculação ao lote'}.`}
-          </div>
-        </div>` : ''}
+</div>
+</div>` : ''}
 
-      ${r.status === 'Pago' ? `<div class="callout ok"><span class="callout-icon">🏦</span><div><strong>Pagamento liquidado</strong>${BANK_PAID_NOTE}</div></div>` : ''}
+      ${r.status === 'Pago' ? `<div class="callout ok"><div><strong>Pagamento liquidado</strong>${BANK_PAID_NOTE}</div></div>` : ''}
 
       ${r.noNfException ? `
         <div class="callout ${r.noNfApproval === 'Aprovada' ? 'ok' : (r.noNfApproval === 'Recusada' ? 'danger' : 'warn')}">
-          <span class="callout-icon">${r.noNfApproval === 'Aprovada' ? '✓' : (r.noNfApproval === 'Recusada' ? '✗' : '⏳')}</span>
-          <div><strong>Exceção sem Nota Fiscal: ${esc(r.noNfApproval || 'Aguardando validação')}</strong>${r.noNfApproval === 'Aprovada' ? 'Exceção liberada pela Temm Gestão / Coordenação.' : r.noNfApproval === 'Recusada' ? 'Foi solicitado o envio da NF.' : 'Em análise pelo financeiro / coordenação.'}</div>
-        </div>` : ''}
 
-      ${hasDiff ? `<div class="callout danger"><span class="callout-icon">⚠️</span><div><strong>Divergência de ${fmtMoney(Math.abs(r.diffValue))}</strong>Informado: ${fmtMoney(r.declaredValue)} · Calculado pelas aulas: ${fmtMoney(r.calcValue)}.</div></div>` : ''}
+          <div><strong>Exceção sem Nota Fiscal: ${esc(r.noNfApproval || 'Aguardando validação')}</strong>${r.noNfApproval === 'Aprovada' ? 'Exceção liberada pela Temm Gestão / Coordenação.' : r.noNfApproval === 'Recusada' ? 'Foi solicitado o envio da NF.' : 'Em análise pelo financeiro / coordenação.'}</div>
+</div>` : ''}
+
+      ${hasDiff ? `<div class="callout danger"><div><strong>Divergência de ${fmtMoney(Math.abs(r.diffValue))}</strong>Informado: ${fmtMoney(r.declaredValue)} · Calculado pelas aulas: ${fmtMoney(r.calcValue)}.</div></div>` : ''}
 
       ${(r.batchHistory && r.batchHistory.some(h => h.prevBatchId)) ? `
         <div class="callout warn">
-          <span class="callout-icon">🔄</span>
+
           <div><strong>Movimentação de Lote</strong>${r.batchHistory.filter(h => h.prevBatchId).map(h => `<div>${fmtDateTimeBr(h.date)}: ${esc(h.prevBatchName)} → <strong>${esc(h.newBatchName)}</strong> — <em>${esc(h.justification)}</em></div>`).join('')}</div>
-        </div>` : ''}
+</div>` : ''}
 
       <div class="kv-grid">
         <div class="kv-item"><span>Status Atual</span><strong>${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</strong></div>
@@ -4084,7 +4084,7 @@ function openRequesterDetailModal(reqId) {
         <div class="kv-item"><span>Lote</span><strong>${esc(r.batchName || 'Programado sem lote ainda')}</strong></div>
         <div class="kv-item"><span>PIX (${esc(r.pixAccountType)})</span><strong class="mono">${esc(r.pixKey)}</strong></div>
         <div class="kv-item"><span>Meio / Forma</span><strong>${esc(r.payMethod)} · ${esc(r.payForm)}</strong></div>
-      </div>
+</div>
 
       ${renderValueCompositionCard(r)}
 
@@ -4092,12 +4092,12 @@ function openRequesterDetailModal(reqId) {
 
       ${(r.nfUrl || r.receiptUrl) ? `
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${r.nfUrl ? `<button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'Nota_Fiscal.pdf')}')">📄 Ver Nota Fiscal (PDF) ↗</button>` : ''}
-          ${r.receiptUrl ? `<button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Baixar Comprovante ↗</button>` : ''}
-        </div>` : ''}
+          ${r.nfUrl ? `<button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'Nota_Fiscal.pdf')}')">Ver Nota Fiscal (PDF) ↗</button>` : ''}
+          ${r.receiptUrl ? `<button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">Baixar Comprovante ↗</button>` : ''}
+</div>` : ''}
 
       ${(r.lessons && r.lessons.length) ? renderLessonsReadonlyTable(r.lessons) : ''}
-    </div>
+</div>
     <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Fechar</button></div>`);
 }
 
@@ -4118,7 +4118,7 @@ function renderLessonsReadonlyTable(lessons) {
           </tr>`).join('')}
         </tbody>
       </table></div>
-    </div>`;
+</div>`;
 }
 
 /* ── MEU CADASTRO & PREFERÊNCIAS DE E-MAIL ── */
@@ -4136,39 +4136,39 @@ function renderRequesterProfileTab() {
         <div class="field-wrap"><label>CNPJ ou CPF</label><input class="f-inp mono" type="text" value="${esc(formatDoc(p.doc))}" disabled></div>
         <div class="field-wrap"><label>Razão Social ou Nome Completo <span class="req-star">*</span></label><input class="f-inp" id="prof-name" type="text" value="${esc(p.name)}" required></div>
         <div class="field-wrap"><label>Perfil</label><input class="f-inp" type="text" value="${esc(getRequesterCargo(p))}" disabled></div>
-      </div>
+</div>
 
       <div class="g3">
         <div class="field-wrap"><label>E-mail <span class="req-star">*</span></label><input class="f-inp" id="prof-email" type="email" value="${esc(p.email)}" required></div>
         <div class="field-wrap"><label>Telefone com DDD <span class="req-star">*</span></label><input class="f-inp mono" id="prof-phone" type="text" value="${esc(p.phone)}" oninput="this.value=formatPhone(this.value)" required></div>
         ${requesterHasTeacher(p) ? `<div class="field-wrap"><label>Valor/Hora (R$) ${locked ? '(travado)' : ''}</label><input class="f-inp mono" id="prof-rate" type="number" step="0.01" value="${p.hourlyRate}" ${locked ? 'disabled' : ''}></div>` : '<div></div>'}
-      </div>
+</div>
 
-      <div class="callout warn"><span class="callout-icon">⚠️</span><div><strong>Recomendação Conta PJ</strong>${esc(cfg.pixPjAlert || PIX_PJ_WARNING)} Alterações na chave PIX são sinalizadas automaticamente ao financeiro.</div></div>
+      <div class="callout warn"><div><strong>Recomendação Conta PJ</strong>${esc(cfg.pixPjAlert || PIX_PJ_WARNING)} Alterações na chave PIX são sinalizadas automaticamente ao financeiro.</div></div>
 
       <div class="g3">
         <div class="field-wrap"><label>Tipo de Conta PIX</label><select class="f-sel" id="prof-pix-type" onchange="document.getElementById('prof-pf-wrap').classList.toggle('hidden',this.value!=='PF')"><option value="PJ" ${p.pixAccountType === 'PJ' ? 'selected' : ''}>Conta PJ (Recomendado)</option><option value="PF" ${p.pixAccountType === 'PF' ? 'selected' : ''}>Conta PF (Exceção)</option></select></div>
         <div class="field-wrap"><label>Chave PIX <span class="req-star">*</span></label><input class="f-inp" id="prof-pix-key" type="text" value="${esc(p.pixKey)}" required></div>
         <div class="field-wrap"><label>Alterar PIN (opcional)</label><input class="f-inp mono" id="prof-pin" type="password" minlength="4" maxlength="8" placeholder="Deixe vazio para manter"></div>
-      </div>
+</div>
 
       <div class="field-wrap ${p.pixAccountType === 'PF' ? '' : 'hidden'}" id="prof-pf-wrap">
         <label>Justificativa Conta PF <span class="req-star">*</span></label>
         <textarea class="f-txt" id="prof-pix-reason">${esc(p.pixPfReason || '')}</textarea>
-      </div>
+</div>
 
       <div>
         <label class="f-label" style="margin-bottom:8px">Preferências de avisos por e-mail</label>
         ${renderEmailPrefsCheckboxes('prof', ep)}
         <div id="prof-no-email-warn" class="callout info ${noneEmail ? '' : 'hidden'}" style="margin-top:8px">
-          <span class="callout-icon">ℹ️</span>
+
           <div><strong>Avisos por e-mail desativados</strong>Recomendamos acessar o portal regularmente para acompanhar o status da sua solicitação e baixar seu comprovante.</div>
-        </div>
-      </div>
+</div>
+</div>
 
       <div style="display:flex;justify-content:flex-end"><button class="vc-btn vc-btn-lg vc-btn-primary" id="btn-save-prof" type="submit">Salvar Alterações</button></div>
     </form>
-  </div>`;
+</div>`;
 }
 
 async function handleSaveProfile(ev) {
@@ -4202,19 +4202,19 @@ function getEffectiveTeamPerms(viewAsAdmin) {
 }
 
 const STAGE_TABS = [
-  { key: 'pendentes',  label: '⏳ Pendentes',  status: 'Enviado' },
-  { key: 'conferidas', label: '✓ Conferidas',  status: 'Em conferência' },
-  { key: 'lancadas',   label: '🧾 Lançadas',   status: 'Lançado' },
-  { key: 'agendadas',  label: '📅 Agendadas',  status: 'Agendado' },
-  { key: 'pagas',      label: '✅ Pagas',      status: 'Pago' },
-  { key: 'todas',      label: '📋 Todas',      status: 'todos' }
+  { key: 'pendentes',  label: 'Pendentes',  status: 'Enviado' },
+  { key: 'conferidas', label: 'Conferidas',  status: 'Em conferência' },
+  { key: 'lancadas',   label: 'Lançadas',   status: 'Lançado' },
+  { key: 'agendadas',  label: 'Agendadas',  status: 'Agendado' },
+  { key: 'pagas',      label: 'Pagas',      status: 'Pago' },
+  { key: 'todas',      label: 'Todas',      status: 'todos' }
 ];
 
 const STAGE_NEXT_CTA = {
-  'Enviado':        { next: 'Em conferência', label: '✓ Marcar como Conferido →',          nibo: undefined },
-  'Em conferência': { next: 'Lançado',        label: '🧾 Marcar como Lançado (Nibo) →',    nibo: true },
-  'Lançado':        { next: 'Agendado',       label: '📅 Marcar como Agendado →',          nibo: undefined },
-  'Agendado':       { next: 'Pago',           label: '✅ Marcar como Pago',                nibo: undefined }
+  'Enviado':        { next: 'Em conferência', label: 'Marcar como Conferido →',          nibo: undefined },
+  'Em conferência': { next: 'Lançado',        label: 'Marcar como Lançado (Nibo) →',    nibo: true },
+  'Lançado':        { next: 'Agendado',       label: 'Marcar como Agendado →',          nibo: undefined },
+  'Agendado':       { next: 'Pago',           label: 'Marcar como Pago',                nibo: undefined }
 };
 
 function renderTeamView(viewAsAdmin) {
@@ -4228,17 +4228,17 @@ function renderTeamView(viewAsAdmin) {
   return `
     <div class="portal-nav">
       <div class="nav-pills">
-        ${showSol ? `<button class="vc-btn ${state.activeTab === 'requests' ? 'active' : ''}" type="button" onclick="setActiveTab('requests')">📊 Solicitações <span class="pill-count">${pendingCount > 0 ? pendingCount + ' pend.' : state.requests.length}</span></button>` : ''}
-        ${showBatches ? `<button class="vc-btn ${state.activeTab === 'batches' ? 'active' : ''}" type="button" onclick="setActiveTab('batches')">📦 Lotes &amp; Drive <span class="pill-count">${state.batches.filter(b => b.status === 'Aberto').length}</span></button>` : ''}
+        ${showSol ? `<button class="vc-btn ${state.activeTab === 'requests' ? 'active' : ''}" type="button" onclick="setActiveTab('requests')">Solicitações <span class="pill-count">${pendingCount > 0 ? pendingCount + ' pend.' : state.requests.length}</span></button>` : ''}
+        ${showBatches ? `<button class="vc-btn ${state.activeTab === 'batches' ? 'active' : ''}" type="button" onclick="setActiveTab('batches')">Lotes &amp; Drive <span class="pill-count">${state.batches.filter(b => b.status === 'Aberto').length}</span></button>` : ''}
         ${viewAsAdmin ? `
-          <button class="vc-btn ${state.activeTab === 'users' ? 'active' : ''}" type="button" onclick="setActiveTab('users')">👥 Usuários &amp; Permissões</button>
-          <button class="vc-btn ${state.activeTab === 'config' ? 'active' : ''}" type="button" onclick="setActiveTab('config')">⚙️ Configurações</button>` : ''}
-      </div>
+          <button class="vc-btn ${state.activeTab === 'users' ? 'active' : ''}" type="button" onclick="setActiveTab('users')">Usuários &amp; Permissões</button>
+          <button class="vc-btn ${state.activeTab === 'config' ? 'active' : ''}" type="button" onclick="setActiveTab('config')">Configurações</button>` : ''}
+</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
-        ${pixAlertCount > 0 ? `<span class="badge b-danger" style="padding:6px 12px">🔑 ${pixAlertCount} troca(s) de PIX pendente</span>` : ''}
-        ${divCount > 0 ? `<span class="badge b-warn" style="padding:6px 12px">⚠ ${divCount} divergência(s)</span>` : ''}
-      </div>
-    </div>
+        ${pixAlertCount > 0 ? `<span class="badge b-danger" style="padding:6px 12px">${pixAlertCount} troca(s) de PIX pendente</span>` : ''}
+        ${divCount > 0 ? `<span class="badge b-warn" style="padding:6px 12px">${divCount} divergência(s)</span>` : ''}
+</div>
+</div>
 
     ${state.activeTab === 'requests' && showSol ? renderTeamRequestsTab(viewAsAdmin, perms) : ''}
     ${state.activeTab === 'batches' && showBatches ? renderTeamBatchesTab(viewAsAdmin) : ''}
@@ -4304,7 +4304,7 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
       <div class="exec-stat"><div class="exec-stat-val ${divCount > 0 ? 'red' : 'cyan'}">${divCount}</div><div class="exec-stat-lbl">Divergências</div></div>
       ${perms.verPagamentos ? `<div class="exec-stat"><div class="exec-stat-val cyan">${fmtMoney(totalVal)}</div><div class="exec-stat-lbl">Total desta aba</div></div>` : ''}
       ${perms.verPagamentos ? `<div class="exec-stat"><div class="exec-stat-val lime">${fmtMoney(paidVal)}</div><div class="exec-stat-lbl">Total pago</div></div>` : ''}
-    </div>
+</div>
 
     <div class="card">
       <!-- SUB-ABAS POR ETAPA DA LINHA DO TEMPO -->
@@ -4315,22 +4315,22 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
             <button type="button" class="stage-tab ${curTab === t.key ? 'active' : ''} ${t.key === 'pendentes' ? 'is-pending' : ''}" onclick="setRequestStageTab('${t.key}')">
               <span>${t.label}</span>
               <span class="stage-cnt">${cnt}</span>
-            </button>`;
+</button>`;
         }).join('')}
-      </div>
+</div>
 
       ${selectedBatch ? `
         <div class="callout info" style="margin-bottom:12px;padding:10px 14px;align-items:center">
-          <span class="callout-icon">📦</span>
+
           <div style="flex:1">
             <strong>Filtrando pelo lote: ${esc(selectedBatch.name)}</strong>
             Pagamento: <strong>${fmtDateBr(selectedBatch.paymentDate)}</strong> · Status: ${esc(selectedBatch.status)}
-          </div>
+</div>
           <button class="vc-btn vc-btn-xs" type="button" onclick="state.filters.batch='todos';renderApp()">Limpar filtro de lote</button>
-        </div>` : ''}
+</div>` : ''}
 
       <div class="filter-bar">
-        <input class="f-inp" type="text" placeholder="🔍 Buscar nome, CNPJ, cargo, protocolo…" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value;renderApp()">
+        <input class="f-inp" type="text" placeholder="Buscar nome, CNPJ, cargo, protocolo…" value="${esc(state.filters.search)}" oninput="state.filters.search=this.value;renderApp()">
         <select class="f-sel" onchange="state.filters.batch=this.value;renderApp()">
           <option value="todos">Todos os lotes</option>
           <option value="sem_lote" ${state.filters.batch === 'sem_lote' ? 'selected' : ''}>Sem lote</option>
@@ -4342,25 +4342,25 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
         </select>
         <select class="f-sel" onchange="state.filters.flag=this.value;renderApp()">
           <option value="todos">Todos os alertas</option>
-          <option value="pix_alterado" ${state.filters.flag === 'pix_alterado' ? 'selected' : ''}>🔑 PIX alterado</option>
-          <option value="divergencia" ${state.filters.flag === 'divergencia' ? 'selected' : ''}>⚠ Com divergência</option>
-          <option value="sem_nf" ${state.filters.flag === 'sem_nf' ? 'selected' : ''}>📄 Sem NF (Exceção)</option>
-          <option value="retroativa" ${state.filters.flag === 'retroativa' ? 'selected' : ''}>⏱ Retroativa</option>
-          <option value="pix_pf" ${state.filters.flag === 'pix_pf' ? 'selected' : ''}>💳 PIX conta PF</option>
+          <option value="pix_alterado" ${state.filters.flag === 'pix_alterado' ? 'selected' : ''}>PIX alterado</option>
+          <option value="divergencia" ${state.filters.flag === 'divergencia' ? 'selected' : ''}>Com divergência</option>
+          <option value="sem_nf" ${state.filters.flag === 'sem_nf' ? 'selected' : ''}>Sem NF (Exceção)</option>
+          <option value="retroativa" ${state.filters.flag === 'retroativa' ? 'selected' : ''}>Retroativa</option>
+          <option value="pix_pf" ${state.filters.flag === 'pix_pf' ? 'selected' : ''}>PIX conta PF</option>
           <option value="sem_nibo" ${state.filters.flag === 'sem_nibo' ? 'selected' : ''}>Não lançado no Nibo</option>
         </select>
-      </div>
+</div>
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
         <span style="font-size:0.80rem;color:var(--muted)">${viewAsAdmin ? 'Abra uma solicitação para visualizar valores, NF e <strong>avançar na linha do tempo</strong> ou vincular a um lote.' : 'Clique em <strong>Abrir</strong> para visualizar o detalhamento completo, NF e comprovante.'}</span>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           ${viewAsAdmin && state.session.role === 'admin_temm' ? (() => {
             const pend = state.requests.filter(x => !x.niboEmailSent).length;
-            return `<button class="vc-btn vc-btn-sm" type="button" onclick="sendNiboEmailsPendingAction(null,this)" ${pend ? '' : 'disabled'}>✉ Enviar e-mails Nibo pendentes (${pend})</button>`;
+            return `<button class="vc-btn vc-btn-sm" type="button" onclick="sendNiboEmailsPendingAction(null,this)" ${pend ? '' : 'disabled'}>Enviar e-mails Nibo pendentes (${pend})</button>`;
           })() : ''}
-          ${(viewAsAdmin || isSociaSession()) ? `<button class="vc-btn vc-btn-sm" type="button" onclick="exportRequestsCsv()">⬇ Exportar CSV</button>` : ''}
-        </div>
-      </div>
+          ${(viewAsAdmin || isSociaSession()) ? `<button class="vc-btn vc-btn-sm" type="button" onclick="exportRequestsCsv()">Exportar CSV</button>` : ''}
+</div>
+</div>
 
       <div class="data-table-wrap">
         <table class="ptable">
@@ -4386,22 +4386,22 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
                     <div style="font-weight:700;color:var(--navy)">${esc(r.requesterName)}</div>
                     <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:3px">
                       ${getCargoBadgeHtml(getRequesterCargo(r), true)}
-                      ${r.pixChanged ? `<span class="badge ${r.pixValidated === 'Validado ✓' ? 'b-pago' : 'b-danger'}" style="font-size:0.65rem;padding:2px 7px">🔑 ${r.pixValidated === 'Validado ✓' ? 'PIX OK' : 'PIX ALTERADO'}</span>` : ''}
+                      ${r.pixChanged ? `<span class="badge ${r.pixValidated === 'Validado ✓' ? 'b-pago' : 'b-danger'}" style="font-size:0.65rem;padding:2px 7px">${r.pixValidated === 'Validado ✓' ? 'PIX OK' : 'PIX ALTERADO'}</span>` : ''}
                       ${r.pixAccountType === 'PF' ? `<span class="badge b-warn" style="font-size:0.65rem;padding:2px 7px">PIX PF</span>` : ''}
                       ${r.isRetroactive ? `<span class="badge b-warn" style="font-size:0.65rem;padding:2px 7px">Retroativa</span>` : ''}
-                    </div>
+</div>
                   </td>
                   <td><div style="font-size:0.78rem;font-weight:600">${esc(r.weekRef || 'Avulsa')}</div><div style="font-size:0.72rem;color:var(--blue);font-weight:700">Pagto: ${fmtDateBr(r.paymentForecast || r.dueDate)}</div></td>
                   <td>
                     ${perms.verPagamentos ? `<div class="mono" style="font-weight:800;color:var(--navy)">${fmtMoney(r.declaredValue)}</div>` : ''}
-                    ${r.lessonsCount > 0 ? `<div style="font-size:0.71rem;margin-top:2px;color:${hasDiff ? 'var(--red)' : 'var(--green)'};font-weight:700">${hasDiff && perms.verPagamentos ? `⚠ Dif: ${fmtMoney(r.diffValue)}` : `✓ ${fmtHours(r.totalHours)} (${fmtHours(r.indivHours)} Ind · ${fmtHours(r.turmaHours)} Tur)`}</div>` : `<div style="font-size:0.71rem;color:var(--muted)">${esc((r.categories || []).slice(0, 2).join(', '))}</div>`}
+                    ${r.lessonsCount > 0 ? `<div style="font-size:0.71rem;margin-top:2px;color:${hasDiff ? 'var(--red)' : 'var(--green)'};font-weight:700">${hasDiff && perms.verPagamentos ? `Dif: ${fmtMoney(r.diffValue)}` : `${fmtHours(r.totalHours)} (${fmtHours(r.indivHours)} Ind · ${fmtHours(r.turmaHours)} Tur)`}</div>` : `<div style="font-size:0.71rem;color:var(--muted)">${esc((r.categories || []).slice(0, 2).join(', '))}</div>`}
                     ${perms.verPagamentos ? `<div style="margin-top:5px">${renderBreakdownSummaryHtml(r)}</div>` : ''}
-                    ${viewAsAdmin && r.niboEmailSent ? `<span class="badge b-pago" style="font-size:0.62rem;padding:1px 6px;margin-top:4px" title="${esc(fmtDateTimeBr(r.niboEmailSentAt))}">✉ Nibo enviado</span>` : ''}
+                    ${viewAsAdmin && r.niboEmailSent ? `<span class="badge b-pago" style="font-size:0.62rem;padding:1px 6px;margin-top:4px" title="${esc(fmtDateTimeBr(r.niboEmailSentAt))}">Nibo enviado</span>` : ''}
                   </td>
                   <td>
                     ${r.nfUrl
-                      ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')" title="Abrir PDF da NF">📄 PDF ↗</button>`
-                      : `<span class="badge ${r.noNfApproval === 'Aprovada' ? 'b-pago' : (r.noNfApproval === 'Recusada' ? 'b-danger' : 'b-warn')}" style="font-size:0.67rem">${r.noNfApproval === 'Aprovada' ? 'Sem NF ✓' : 'Sem NF'}</span>`}
+                      ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')" title="Abrir PDF da NF">PDF ↗</button>`
+                      : `<span class="badge ${r.noNfApproval === 'Aprovada' ? 'b-pago' : (r.noNfApproval === 'Recusada' ? 'b-danger' : 'b-warn')}" style="font-size:0.67rem">${r.noNfApproval === 'Aprovada' ? 'Sem NF' : 'Sem NF'}</span>`}
                   </td>
                   <td>${r.batchName ? `<span class="badge b-navy" style="font-size:0.68rem">${esc(r.batchName)}</span>` : `<span style="font-size:0.76rem;color:var(--muted)">Sem lote</span>`}</td>
                   <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span></td>
@@ -4410,8 +4410,8 @@ function renderTeamRequestsTab(viewAsAdmin, perms) {
             }).join('')}
           </tbody>
         </table>
-      </div>
-    </div>`;
+</div>
+</div>`;
 }
 
 function openAdminRequestModal(reqId, viewAsAdmin) {
@@ -4429,7 +4429,7 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
     <div class="pm-head">
       <div><h2>${esc(r.requesterName)} · ${esc(r.id)}</h2><p>${esc(getRequesterCargo(r))} · ${esc(formatDoc(r.doc))} · Enviado em ${fmtDateTimeBr(r.createdAt)}${r.createdByAdmin ? ` · Lançado por ${esc(r.createdByAdmin)}` : ''}</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
-    </div>
+</div>
     <div class="pm-body">
 
       ${isAdmin ? `
@@ -4438,66 +4438,66 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
           <div class="timeline-head">
             <span>Linha do Tempo da Solicitação</span>
             <div style="font-size:0.74rem;color:#cbd5e1">Clique em avançar ou em qualquer etapa para atualizar</div>
-          </div>
+</div>
           <div class="timeline-steps">
             ${STATUS_FLOW.map((st, idx) => {
               const cls = idx < currIdx ? 'done' : (idx === currIdx ? 'curr' : '');
               return `
                 <button type="button" class="tl-step ${cls}" title="Definir etapa como ${st}" onclick="setRequestStage('${esc(r.id)}','${st}',${st === 'Lançado'},this)">
-                  <span class="tl-dot">${idx < currIdx ? '✓' : (idx + 1)}</span>
+                  <span class="tl-dot">${idx + 1}</span>
                   <span>${stageLabels[idx]}</span>
-                </button>`;
+</button>`;
             }).join('')}
-          </div>
+</div>
           <div class="tl-action-bar">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               ${prevStatus ? `<button type="button" class="tl-back-btn" onclick="setRequestStage('${esc(r.id)}','${prevStatus}',false,this)">← Voltar para ${stageLabels[currIdx - 1]}</button>` : `<span style="font-size:0.78rem;color:#cbd5e1">Etapa atual: <strong style="color:#ffffff">${stageLabels[currIdx]}</strong></span>`}
-              <button type="button" class="tl-back-btn" onclick="toggleNiboQuick('${esc(r.id)}',${!r.launchedNibo},this)">${r.launchedNibo ? '✓ Lançado no Nibo' : '○ Marcar Lançado no Nibo'}</button>
-              <button type="button" class="tl-back-btn" title="${r.niboEmailSent ? `Enviado em ${esc(fmtDateTimeBr(r.niboEmailSentAt))} — clique para reenviar` : 'Envia resumo + PDF da NF com detalhamento de valores'}" onclick="sendNiboEmailAction('${esc(r.id)}',this)">${r.niboEmailSent ? '✉ E-mail Nibo enviado ✓' : '✉ Enviar e-mail p/ Nibo'}</button>
-            </div>
+              <button type="button" class="tl-back-btn" onclick="toggleNiboQuick('${esc(r.id)}',${!r.launchedNibo},this)">${r.launchedNibo ? 'Lançado no Nibo' : 'Marcar Lançado no Nibo'}</button>
+              <button type="button" class="tl-back-btn" title="${r.niboEmailSent ? `Enviado em ${esc(fmtDateTimeBr(r.niboEmailSentAt))} — clique para reenviar` : 'Envia resumo + PDF da NF com detalhamento de valores'}" onclick="sendNiboEmailAction('${esc(r.id)}',this)">${r.niboEmailSent ? 'E-mail Nibo enviado' : 'Enviar e-mail p/ Nibo'}</button>
+</div>
             ${nextCta
               ? `<button type="button" class="tl-cta-btn" id="btn-tl-advance" onclick="setRequestStage('${esc(r.id)}','${nextCta.next}',${nextCta.nibo === true},this)">${nextCta.label}</button>`
-              : `<span class="badge b-pago" style="padding:7px 14px;font-size:0.78rem">✅ Fluxo concluído (Pago)</span>`}
-          </div>
-        </div>` : `
+              : `<span class="badge b-pago" style="padding:7px 14px;font-size:0.78rem">Fluxo concluído (Pago)</span>`}
+</div>
+</div>` : `
         <div class="status-stepper">
           ${STATUS_FLOW.map((st, idx) => `<div class="st-step ${idx < currIdx ? 'done' : (idx === currIdx ? 'curr' : '')}">${stageLabels[idx]}</div>`).join('')}
-        </div>`}
+</div>`}
 
       <!-- 2. ALERTAS CRÍTICOS (SE HOUVER) -->
       ${r.pixChanged ? `
         <div class="callout ${r.pixValidated === 'Validado ✓' ? 'ok' : 'danger'}">
-          <span class="callout-icon">🔑</span>
+
           <div style="flex:1">
-            <strong>${r.pixValidated === 'Validado ✓' ? 'Alteração de Chave PIX Validada ✓' : 'ATENÇÃO: Chave PIX alterada pelo solicitante!'}</strong>
+            <strong>${r.pixValidated === 'Validado ✓' ? 'Alteração de Chave PIX Validada' : 'ATENÇÃO: Chave PIX alterada pelo solicitante!'}</strong>
             Anterior: <code class="mono">${esc(r.prevPixKey || '—')}</code> → Nova: <code class="mono">${esc(r.pixKey)}</code> ${r.pixChangedAt ? `(em ${fmtDateTimeBr(r.pixChangedAt)})` : ''}
-            ${isAdmin && r.pixValidated !== 'Validado ✓' ? `<div style="margin-top:8px"><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="validatePixChangeAction('${esc(r.id)}',this)">✓ Confirmar e Validar Nova Chave PIX</button></div>` : ''}
-          </div>
-        </div>` : ''}
+            ${isAdmin && r.pixValidated !== 'Validado ✓' ? `<div style="margin-top:8px"><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="validatePixChangeAction('${esc(r.id)}',this)">Confirmar e Validar Nova Chave PIX</button></div>` : ''}
+</div>
+</div>` : ''}
 
       ${r.noNfException ? `
         <div class="callout ${r.noNfApproval === 'Aprovada' ? 'ok' : (r.noNfApproval === 'Recusada' ? 'danger' : 'warn')}">
-          <span class="callout-icon">📄</span>
+
           <div style="flex:1">
             <strong>Solicitação enviada SEM Nota Fiscal (Exceção) — ${esc(r.noNfApproval || 'Aguardando validação')}</strong>
             ${r.noNfReason ? `Motivo: ${esc(r.noNfReason)}` : 'Sem motivo adicional.'}
-            ${r.evidenceUrl ? `<div style="margin-top:6px"><button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.evidenceUrl)}','${esc(r.evidenceName || 'Evidencia')}')">📎 Ver arquivo de evidência ↗</button></div>` : `<div style="font-size:0.76rem;color:var(--muted);margin-top:4px">Nenhum arquivo de evidência anexado (opcional).</div>`}
+            ${r.evidenceUrl ? `<div style="margin-top:6px"><button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.evidenceUrl)}','${esc(r.evidenceName || 'Evidencia')}')">Ver arquivo de evidência ↗</button></div>` : `<div style="font-size:0.76rem;color:var(--muted);margin-top:4px">Nenhum arquivo de evidência anexado (opcional).</div>`}
             ${canApproveNoNf() ? `
               <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
-                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Aprovada' ? 'vc-btn-success' : ''}" type="button" onclick="approveNoNfAction('${esc(r.id)}','Aprovada',this)">✓ Aprovar sem NF</button>
-                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Recusada' ? 'vc-btn-danger' : ''}" type="button" onclick="approveNoNfAction('${esc(r.id)}','Recusada',this)">✗ Recusar (pedir NF)</button>
-              </div>` : ''}
-          </div>
-        </div>` : ''}
+                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Aprovada' ? 'vc-btn-success' : ''}" type="button" onclick="approveNoNfAction('${esc(r.id)}','Aprovada',this)">Aprovar sem NF</button>
+                <button class="vc-btn vc-btn-xs ${r.noNfApproval === 'Recusada' ? 'vc-btn-danger' : ''}" type="button" onclick="approveNoNfAction('${esc(r.id)}','Recusada',this)">Recusar (pedir NF)</button>
+</div>` : ''}
+</div>
+</div>` : ''}
 
       ${hasDiff && perms.verPagamentos ? `
-        <div class="callout danger"><span class="callout-icon">⚠️</span><div><strong>Divergência detectada: ${fmtMoney(r.diffValue)}</strong>Informado: <strong>${fmtMoney(r.declaredValue)}</strong> · Calculado (${fmtHours(r.totalHours)}): <strong>${fmtMoney(r.calcValue)}</strong>.</div></div>` : ''}
+        <div class="callout danger"><div><strong>Divergência detectada: ${fmtMoney(r.diffValue)}</strong>Informado: <strong>${fmtMoney(r.declaredValue)}</strong> · Calculado (${fmtHours(r.totalHours)}): <strong>${fmtMoney(r.calcValue)}</strong>.</div></div>` : ''}
 
       ${r.pixAccountType === 'PF' ? `
-        <div class="callout warn"><span class="callout-icon">💳</span><div><strong>Chave PIX de Conta PF (Exceção)</strong>Justificativa: ${esc(r.pixPfReason || 'Não informada')}</div></div>` : ''}
+        <div class="callout warn"><div><strong>Chave PIX de Conta PF (Exceção)</strong>Justificativa: ${esc(r.pixPfReason || 'Não informada')}</div></div>` : ''}
 
       ${r.isRetroactive ? `
-        <div class="callout warn"><span class="callout-icon">⏱</span><div><strong>Solicitação Retroativa (${esc(r.monthRef || '')} · ${esc(r.weekRef)})</strong>Deveria ter sido paga em ${fmtDateBr(r.originalDueWed)}. Pode ser diluída em lotes distintos.</div></div>` : ''}
+        <div class="callout warn"><div><strong>Solicitação Retroativa (${esc(r.monthRef || '')} · ${esc(r.weekRef)})</strong>Deveria ter sido paga em ${fmtDateBr(r.originalDueWed)}. Pode ser diluída em lotes distintos.</div></div>` : ''}
 
       <!-- 3. RESUMO EM DESTAQUE: VALOR, PIX E NOTA FISCAL -->
       <div class="req-summary-strip">
@@ -4506,25 +4506,25 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
             <span class="rss-lbl">Valor da Solicitação</span>
             <span class="rss-val mono" style="color:var(--blue)">${fmtMoney(r.declaredValue)}</span>
             <span class="rss-sub">${r.lessonsCount > 0 ? `Calculado: ${fmtMoney(r.calcValue)} (${fmtHours(r.totalHours)})` : esc((r.categories || []).join(', '))}</span>
-          </div>
+</div>
           <div class="rss-card">
             <span class="rss-lbl">Pagamento · PIX (${esc(r.pixAccountType)})</span>
             <span class="rss-val mono" style="font-size:0.90rem">${esc(r.pixKey || '—')}</span>
             <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px">
               <span class="rss-sub">${esc(r.payMethod)}</span>
-              ${r.pixKey ? `<button class="vc-btn vc-btn-xs" type="button" onclick="copyText('${esc(r.pixKey)}','Chave PIX copiada!')">📋 Copiar</button>` : ''}
-            </div>
-          </div>` : ''}
+              ${r.pixKey ? `<button class="vc-btn vc-btn-xs" type="button" onclick="copyText('${esc(r.pixKey)}','Chave PIX copiada!')">Copiar</button>` : ''}
+</div>
+</div>` : ''}
         <div class="rss-card">
           <span class="rss-lbl">Nota Fiscal &amp; Anexos</span>
           <div style="display:flex;flex-direction:column;gap:6px;margin-top:2px">
             ${r.nfUrl
-              ? `<button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">📄 Abrir DANFE / NF (PDF) ↗</button>`
-              : `<span class="badge b-warn" style="align-self:flex-start">⚠️ Sem NF anexada</span>`}
-            ${r.receiptUrl && perms.verComprovantes ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Ver Comprovante ↗</button>` : ''}
-          </div>
-        </div>
-      </div>
+              ? `<button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">Abrir DANFE / NF (PDF) ↗</button>`
+              : `<span class="badge b-warn" style="align-self:flex-start">Sem NF anexada</span>`}
+            ${r.receiptUrl && perms.verComprovantes ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">Ver Comprovante ↗</button>` : ''}
+</div>
+</div>
+</div>
 
       <div class="kv-grid">
         <div class="kv-item"><span>Categorias</span><strong>${esc((r.categories || []).join(', '))}</strong></div>
@@ -4533,7 +4533,7 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
         <div class="kv-item"><span>Lote Atual</span><strong>${esc(r.batchName || 'Sem lote')}</strong></div>
         <div class="kv-item"><span>Forma de Pagamento</span><strong>${esc(r.payForm || '—')}</strong></div>
         <div class="kv-item"><span>Contato / E-mail</span><strong>${esc(r.contactPhone)}<br>${esc(r.email)}</strong></div>
-      </div>
+</div>
 
       ${perms.verPagamentos ? renderValueCompositionCard(r) : ''}
 
@@ -4546,11 +4546,11 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
         <div style="background:var(--subtle);border:1px solid var(--line);border-radius:14px;padding:16px">
           <div class="card-eyebrow" style="margin-bottom:12px">Conferência Pedagógica / Coordenadora</div>
           <div class="g2">
-            <div class="field-wrap"><label>Status da Conferência</label><select class="f-sel" id="m-coord-status"><option value="Pendente" ${r.coordStatus === 'Pendente' ? 'selected' : ''}>Pendente</option><option value="Conferido" ${r.coordStatus === 'Conferido' ? 'selected' : ''}>Conferido ✓</option><option value="Divergência" ${r.coordStatus === 'Divergência' ? 'selected' : ''}>Divergência / Ajuste</option></select></div>
+            <div class="field-wrap"><label>Status da Conferência</label><select class="f-sel" id="m-coord-status"><option value="Pendente" ${r.coordStatus === 'Pendente' ? 'selected' : ''}>Pendente</option><option value="Conferido" ${r.coordStatus === 'Conferido' ? 'selected' : ''}>Conferido</option><option value="Divergência" ${r.coordStatus === 'Divergência' ? 'selected' : ''}>Divergência / Ajuste</option></select></div>
             <div class="field-wrap"><label>Observação da Coordenadora</label><input class="f-inp" id="m-coord-obs" type="text" value="${esc(r.coordObs || '')}" placeholder="Ex: Aulas batem com o diário"></div>
-          </div>
+</div>
           <div style="margin-top:12px;text-align:right"><button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveCoordReview('${esc(r.id)}',this)">Salvar Conferência</button></div>
-        </div>` : ''}
+</div>` : ''}
 
       ${isAdmin ? `
       <!-- 4. ADICIONAR / ALTERAR LOTE E PREVISÃO DE PAGAMENTO -->
@@ -4563,24 +4563,24 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
               <option value="">— Sem lote —</option>
               ${state.batches.map(b => `<option value="${b.id}" ${r.batchId === b.id ? 'selected' : ''}>${esc(b.name)} (${fmtDateBr(b.paymentDate)} · ${b.status})</option>`).join('')}
             </select>
-          </div>
+</div>
           <div class="field-wrap">
             <label>Justificativa ${r.batchId ? '<span class="req-star">(obrigatória p/ trocar)</span>' : '(opcional)'}</label>
             <input class="f-inp" id="m-batch-just" type="text" placeholder="Ex: Diluição semanal / exceção sexta">
-          </div>
-        </div>
+</div>
+</div>
         <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--line)">
           <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap">
             <div class="field-wrap" style="min-width:190px">
               <label>Programar Dia Previsto (mesmo sem lote)</label>
               <input class="f-inp mono" id="m-forecast" type="date" value="${esc(forecastIso)}">
-            </div>
-            <button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveForecastQuick('${esc(r.id)}',this)">📅 Programar data</button>
-          </div>
-          <button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="saveBatchAssignment('${esc(r.id)}','${esc(r.batchId || '')}',this)">📦 Salvar no Lote</button>
-        </div>
+</div>
+            <button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="saveForecastQuick('${esc(r.id)}',this)">Programar data</button>
+</div>
+          <button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="saveBatchAssignment('${esc(r.id)}','${esc(r.batchId || '')}',this)">Salvar no Lote</button>
+</div>
         <div class="f-help" style="margin-top:8px">Para diluir pagamentos em dias que ainda não têm lote aberto, basta programar a data acima — a Teacher/Fornecedor verá imediatamente o dia previsto no portal e o PDF da NF será renomeado automaticamente no Drive.</div>
-      </div>
+</div>
 
       <!-- 5. COMPROVANTE DE PAGAMENTO -->
       <div style="background:var(--green-soft);border:1px solid var(--green-border);border-radius:14px;padding:16px">
@@ -4588,10 +4588,10 @@ function openAdminRequestModal(reqId, viewAsAdmin) {
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <input class="f-inp" id="m-receipt-file" type="file" accept=".pdf,image/*" style="flex:1;min-width:200px">
           <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.80rem;font-weight:600;text-transform:none;letter-spacing:0;color:var(--ink)"><input type="checkbox" id="m-receipt-paid" checked> Marcar como Pago</label>
-          <button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="uploadReceiptForRequest('${esc(r.id)}',this)">⬆ Anexar Comprovante</button>
-        </div>
-      </div>` : ''}
-    </div>
+          <button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="uploadReceiptForRequest('${esc(r.id)}',this)">Anexar Comprovante</button>
+</div>
+</div>` : ''}
+</div>
     <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Fechar</button></div>`);
   state.openModalReqId = reqId;
   state.openModalIsAdmin = isAdmin;
@@ -4843,7 +4843,7 @@ function openAdminCreateRequestModal() {
     <div class="pm-head">
       <div><h2>Lançar Solicitação em Nome de um Solicitante</h2><p>Crie uma solicitação diretamente para qualquer membro cadastrado</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
-    </div>
+</div>
     <form onsubmit="handleAdminCreateRequest(event)">
       <div class="pm-body">
         <div class="field-wrap">
@@ -4851,7 +4851,7 @@ function openAdminCreateRequestModal() {
           <select class="f-sel" id="ar-doc" onchange="onAdminReqTargetChange()" required>
             ${state.requesters.map(r => `<option value="${esc(r.doc)}">${esc(r.name)} (${esc(formatDoc(r.doc))} · ${esc(getRequesterCargo(r))}${requesterHasTeacher(r) ? ' ' + fmtMoney(r.hourlyRate) + '/h' : ''})</option>`).join('')}
           </select>
-        </div>
+</div>
         <div class="field-wrap">
           <label>Categorias (obrigatório — selecione uma ou mais) <span class="req-star">*</span></label>
           <div class="chips-wrap" id="ar-cats">
@@ -4860,32 +4860,32 @@ function openAdminCreateRequestModal() {
                 <input type="checkbox" value="${esc(c)}" ${i === 0 ? 'checked' : ''} style="display:none">
                 <span>${esc(c)}</span>
               </label>`).join('')}
-          </div>
-        </div>
+</div>
+</div>
         <div class="g3">
           <div class="field-wrap"><label>Data do Serviço <span class="req-star">*</span></label><input class="f-inp mono" id="ar-sdate" type="date" value="${toIsoDate(new Date())}" required></div>
           <div class="field-wrap"><label>Vencimento / Pagamento <span class="req-star">*</span></label><input class="f-inp mono" id="ar-ddate" type="date" value="${sugWed}" required></div>
           <div class="field-wrap"><label>Valor (R$) <span class="req-star">*</span></label><input class="f-inp mono" id="ar-val" type="number" step="0.01" min="0.01" required placeholder="0.00"></div>
-        </div>
+</div>
         <div id="ar-teacher-quick" class="callout info" style="padding:10px 14px">
-          <span class="callout-icon">👩‍🏫</span>
+
           <div><strong>Aulas (Teacher)</strong>Informe rapidamente a quantidade de horas individuais e de turma ou adicione na descrição abaixo.</div>
-        </div>
+</div>
         <div class="g2" id="ar-teacher-hrs">
           <div class="field-wrap"><label>Total minutos Individuais (ex: 60)</label><input class="f-inp mono" id="ar-ind-min" type="number" step="15" min="0" value="0"></div>
           <div class="field-wrap"><label>Total minutos Turmas (ex: 120)</label><input class="f-inp mono" id="ar-tur-min" type="number" step="15" min="0" value="60"></div>
-        </div>
+</div>
         <div class="field-wrap"><label>Descrição / Observações <span class="req-star">*</span></label><input class="f-inp" id="ar-desc" type="text" required placeholder="Ex: Lançamento referente às aulas/serviços da semana"></div>
         <label class="group-option" style="margin:0">
           <input type="checkbox" id="ar-nonf" checked onchange="document.getElementById('ar-nf-wrap').classList.toggle('hidden',this.checked)">
           <div><strong>Lançar sem anexo de NF (exceção / NF já no Nibo)</strong><span>Desmarque se quiser anexar o PDF da NF agora.</span></div>
         </label>
         <div class="field-wrap hidden" id="ar-nf-wrap"><label>PDF da Nota Fiscal</label><input class="f-inp" id="ar-nf-file" type="file" accept="application/pdf,.pdf"></div>
-      </div>
+</div>
       <div class="pm-foot">
         <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
         <button class="vc-btn vc-btn-primary" id="btn-ar-submit" type="submit">Criar Solicitação →</button>
-      </div>
+</div>
     </form>
   `);
   onAdminReqTargetChange();
@@ -4960,12 +4960,12 @@ function renderTeamBatchesTab(viewAsAdmin) {
         <div>
           <div class="card-eyebrow" style="margin-bottom:4px">Lotes de Pagamento (Pastas em Lotes/ e Comprovantes de Pagamentos/)</div>
           <p style="font-size:0.83rem;color:var(--muted)">Padrão às quartas-feiras; exceções às sextas-feiras. Ao abrir um lote, o Drive cria automaticamente a pasta de NFs e a pasta de Comprovantes.</p>
-        </div>
+</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <span class="badge b-warn" style="padding:7px 12px">${unassigned.length} sem lote</span>
           ${viewAsAdmin ? `<button class="vc-btn vc-btn-primary" type="button" onclick="openCreateBatchModal()">+ Abrir Novo Lote</button>` : ''}
-        </div>
-      </div>
+</div>
+</div>
 
       <div class="batch-grid">
         ${state.batches.map(b => {
@@ -4979,25 +4979,25 @@ function renderTeamBatchesTab(viewAsAdmin) {
             <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px">
               <div><h3 style="font-size:1rem;font-weight:800;color:var(--navy)">${esc(b.name)}</h3><div style="font-size:0.77rem;color:var(--muted)">Pagamento: <strong style="color:var(--blue)">${fmtDateBr(b.paymentDate)}</strong></div></div>
               <span class="badge ${b.status === 'Pago' ? 'b-pago' : (b.status === 'Fechado' ? 'b-warn' : 'b-lancado')}">${esc(b.status)}</span>
-            </div>
+</div>
             <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:10px 12px">
               <div><div style="font-size:0.65rem;color:var(--muted);font-weight:700;text-transform:uppercase">Pagamentos</div><strong class="mono">${items.length}</strong></div>
               <div><div style="font-size:0.65rem;color:var(--muted);font-weight:700;text-transform:uppercase">Comprovantes</div><strong class="mono" style="color:${items.length && linkedReceipts === items.length ? 'var(--green-text)' : 'var(--navy)'}">${linkedReceipts}/${items.length}</strong></div>
               <div><div style="font-size:0.65rem;color:var(--muted);font-weight:700;text-transform:uppercase">Total</div><strong class="mono">${fmtMoney(total)}</strong></div>
-            </div>
+</div>
             <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:8px;border-top:1px solid var(--mist-2)">
-              <button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',${viewAsAdmin})">📋 Ver pagamentos (${items.length})</button>
-              ${viewAsAdmin ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openBatchReceiptsModal('${esc(b.id)}',this)">🔗 Comprovantes${missingReceipts > 0 ? ` (${missingReceipts})` : ''}</button>` : ''}
-              ${viewAsAdmin ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openEditBatchModal('${esc(b.id)}')">✏️ Editar</button>` : ''}
-              ${b.folderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.folderUrl)}','NFs · ${esc(b.name)}')">📁 NFs ↗</button>` : ''}
-              ${b.receiptsFolderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.receiptsFolderUrl)}','Comprovantes · ${esc(b.name)}')">🧾 Pasta Comp. ↗</button>` : ''}
+              <button class="vc-btn vc-btn-xs vc-btn-navy" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',${viewAsAdmin})">Ver pagamentos (${items.length})</button>
+              ${viewAsAdmin ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openBatchReceiptsModal('${esc(b.id)}',this)">Comprovantes${missingReceipts > 0 ? ` (${missingReceipts})` : ''}</button>` : ''}
+              ${viewAsAdmin ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openEditBatchModal('${esc(b.id)}')">Editar</button>` : ''}
+              ${b.folderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.folderUrl)}','NFs · ${esc(b.name)}')">NFs ↗</button>` : ''}
+              ${b.receiptsFolderUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(b.receiptsFolderUrl)}','Comprovantes · ${esc(b.name)}')">Pasta Comp. ↗</button>` : ''}
               ${viewAsAdmin && b.status === 'Aberto' ? `<button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAddRequestsToBatchModal('${esc(b.id)}')">+ Vincular</button><button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado',undefined,this)">Fechar Lote</button>` : ''}
               ${viewAsAdmin && b.status === 'Fechado' ? `<button class="vc-btn vc-btn-xs" type="button" onclick="changeBatchStatus('${esc(b.id)}','Aberto',undefined,this)">Reabrir</button><button class="vc-btn vc-btn-xs vc-btn-cyan" type="button" onclick="changeBatchStatus('${esc(b.id)}','Fechado','Agendado',this)">Agendar todas</button><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="changeBatchStatus('${esc(b.id)}','Pago','Pago',this)">Marcar Pago</button>` : ''}
-            </div>
-          </div>`;
+</div>
+</div>`;
         }).join('')}
-      </div>
-    </div>
+</div>
+</div>
 
     <div class="card">
       <div class="card-eyebrow">Histórico de Alocações &amp; Trocas de Lote</div>
@@ -5007,7 +5007,7 @@ function renderTeamBatchesTab(viewAsAdmin) {
           <tr><td class="mono" style="font-size:0.75rem">${fmtDateTimeBr(h.date)}</td><td class="mono" style="font-weight:700">${esc(h.requestId)}</td><td>${esc(h.requesterName)}</td><td>${esc(h.prevBatchName)} → <strong>${esc(h.newBatchName)}</strong></td><td>${esc(h.justification)}</td><td style="font-size:0.78rem;color:var(--muted)">${esc(h.by)}</td></tr>`).join('')}
         </tbody>
       </table></div>
-    </div>`;
+</div>`;
 }
 
 function copyText(text, successMsg) {
@@ -5037,21 +5037,21 @@ function openBatchDetailsModal(batchId, viewAsAdmin) {
 
   openModal(`
     <div class="pm-head">
-      <div><h2>📦 ${esc(b.name)}</h2><p>Pagamento: ${fmtDateBr(b.paymentDate)} · Status: ${esc(b.status)} · ${items.length} pagamento(s) · Comprovantes: ${linkedCount}/${items.length} · Total: ${fmtMoney(total)}</p></div>
+      <div><h2>${esc(b.name)}</h2><p>Pagamento: ${fmtDateBr(b.paymentDate)} · Status: ${esc(b.status)} · ${items.length} pagamento(s) · Comprovantes: ${linkedCount}/${items.length} · Total: ${fmtMoney(total)}</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
-    </div>
+</div>
     <div class="pm-body">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${isAdmin ? `<button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="openBatchReceiptsModal('${esc(b.id)}',this)">🔗 Vincular Comprovantes${missingCount > 0 ? ` (${missingCount})` : ''}</button>` : ''}
-          ${b.receiptsFolderUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(b.receiptsFolderUrl)}','Comprovantes · ${esc(b.name)}')">🧾 Pasta Comprovantes ↗</button>` : ''}
-          ${b.folderUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(b.folderUrl)}','NFs · ${esc(b.name)}')">📁 Pasta NFs ↗</button>` : ''}
-          ${isAdmin ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openEditBatchModal('${esc(b.id)}')">✏️ Editar Lote</button>` : ''}
+          ${isAdmin ? `<button class="vc-btn vc-btn-sm vc-btn-success" type="button" onclick="openBatchReceiptsModal('${esc(b.id)}',this)">Vincular Comprovantes${missingCount > 0 ? ` (${missingCount})` : ''}</button>` : ''}
+          ${b.receiptsFolderUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(b.receiptsFolderUrl)}','Comprovantes · ${esc(b.name)}')">Pasta Comprovantes ↗</button>` : ''}
+          ${b.folderUrl ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openFileLink('${esc(b.folderUrl)}','NFs · ${esc(b.name)}')">Pasta NFs ↗</button>` : ''}
+          ${isAdmin ? `<button class="vc-btn vc-btn-sm" type="button" onclick="openEditBatchModal('${esc(b.id)}')">Editar Lote</button>` : ''}
           ${isAdmin && b.status === 'Aberto' ? `<button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="openAddRequestsToBatchModal('${esc(b.id)}')">+ Vincular solicitações</button>` : ''}
-        </div>
+</div>
         <button class="vc-btn vc-btn-sm" type="button" onclick="jumpToBatchRequests('${esc(b.id)}')">Filtrar na aba Solicitações →</button>
-      </div>
-      ${b.obs ? `<div class="callout info" style="padding:10px 14px"><span class="callout-icon">📝</span><div><strong>Observações do lote</strong>${esc(b.obs)}</div></div>` : ''}
+</div>
+      ${b.obs ? `<div class="callout info" style="padding:10px 14px"><div><strong>Observações do lote</strong>${esc(b.obs)}</div></div>` : ''}
 
       ${(() => {
         const sums = items.reduce((acc, r) => {
@@ -5067,11 +5067,11 @@ function openBatchDetailsModal(batchId, viewAsAdmin) {
             <div class="exec-stat"><div class="exec-stat-val cyan">${fmtMoney(sums.turma)}</div><div class="exec-stat-lbl">Aulas Turma</div></div>
             <div class="exec-stat"><div class="exec-stat-val amber">${fmtMoney(sums.other)}</div><div class="exec-stat-lbl">Outras categorias</div></div>
             <div class="exec-stat"><div class="exec-stat-val lime">${fmtMoney(total)}</div><div class="exec-stat-lbl">Total do lote</div></div>
-          </div>
+</div>
           ${isAdmin ? `
             <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">
-              <button class="vc-btn vc-btn-sm" type="button" onclick="sendNiboEmailsPendingAction('${esc(b.id)}',this)" ${niboPend ? '' : 'disabled'}>✉ Enviar e-mails Nibo pendentes do lote (${niboPend})</button>
-            </div>` : ''}`;
+              <button class="vc-btn vc-btn-sm" type="button" onclick="sendNiboEmailsPendingAction('${esc(b.id)}',this)" ${niboPend ? '' : 'disabled'}>Enviar e-mails Nibo pendentes do lote (${niboPend})</button>
+</div>` : ''}`;
       })()}
 
       <div class="data-table-wrap">
@@ -5085,20 +5085,20 @@ function openBatchDetailsModal(batchId, viewAsAdmin) {
                   <td><strong style="color:var(--navy)">${esc(r.requesterName)}</strong><div style="font-size:0.72rem;color:var(--muted)"><span class="mono">${esc(r.id)}</span> · ${esc(r.weekRef || 'Avulsa')}</div></td>
                   <td class="mono" style="font-weight:800;color:var(--navy);white-space:nowrap">${fmtMoney(r.declaredValue)}</td>
                   <td>${renderBreakdownSummaryHtml(r)}</td>
-                  <td>${r.nfUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">📄 PDF ↗</button>` : `<span class="badge ${r.noNfApproval === 'Aprovada' ? 'b-pago' : 'b-warn'}" style="font-size:0.65rem">${r.noNfApproval === 'Aprovada' ? 'Sem NF ✓' : 'Sem NF'}</span>`}</td>
+                  <td>${r.nfUrl ? `<button class="vc-btn vc-btn-xs" type="button" onclick="openFileLink('${esc(r.nfUrl)}','${esc(r.nfName || 'NF.pdf')}')">PDF ↗</button>` : `<span class="badge ${r.noNfApproval === 'Aprovada' ? 'b-pago' : 'b-warn'}" style="font-size:0.65rem">${r.noNfApproval === 'Aprovada' ? 'Sem NF' : 'Sem NF'}</span>`}</td>
                   ${perms.verComprovantes ? `<td>${r.receiptUrl
-                    ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Comprovante ↗</button>`
+                    ? `<button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">Comprovante ↗</button>`
                     : `<span style="font-size:0.74rem;color:var(--muted)">Pendente</span>`}</td>` : ''}
                   <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status === 'Enviado' ? 'Pendente' : r.status)}</span></td>
                   ${isAdmin ? `<td>${r.niboEmailSent
-                    ? `<span class="badge b-pago" style="font-size:0.65rem" title="${esc(fmtDateTimeBr(r.niboEmailSentAt))}">✓ Enviado</span>`
-                    : `<button class="vc-btn vc-btn-xs" type="button" onclick="sendNiboEmailAction('${esc(r.id)}',this,'${esc(b.id)}')">✉ Enviar</button>`}</td>` : ''}
+                    ? `<span class="badge b-pago" style="font-size:0.65rem" title="${esc(fmtDateTimeBr(r.niboEmailSentAt))}">Enviado</span>`
+                    : `<button class="vc-btn vc-btn-xs" type="button" onclick="sendNiboEmailAction('${esc(r.id)}',this,'${esc(b.id)}')">Enviar</button>`}</td>` : ''}
                   <td><button class="vc-btn vc-btn-xs vc-btn-primary" type="button" onclick="openAdminRequestModal('${esc(r.id)}',${isAdmin})">Abrir</button></td>
                 </tr>`).join('')}
           </tbody>
         </table>
-      </div>
-    </div>
+</div>
+</div>
     <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Fechar</button></div>`);
 }
 
@@ -5172,43 +5172,43 @@ function renderBatchReceiptsModal() {
   openModal(`
     <div class="pm-head">
       <div>
-        <h2>🔗 Vincular Comprovantes · ${esc(b.name)}</h2>
+        <h2>Vincular Comprovantes · ${esc(b.name)}</h2>
         <p>${pendingItems.length} pagamento(s) sem comprovante · ${remainingFiles.length} arquivo(s) livres na pasta · ${rm.linkedCount} já vinculados</p>
-      </div>
+</div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
-    </div>
+</div>
     <div class="pm-body">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between">
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${b.receiptsFolderUrl ? `<button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="openFileLink('${esc(b.receiptsFolderUrl)}','Comprovantes · ${esc(b.name)}')">📁 Abrir Pasta de Comprovantes no Drive ↗</button>` : ''}
+          ${b.receiptsFolderUrl ? `<button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="openFileLink('${esc(b.receiptsFolderUrl)}','Comprovantes · ${esc(b.name)}')">Abrir Pasta de Comprovantes no Drive ↗</button>` : ''}
           <button class="vc-btn vc-btn-sm" type="button" onclick="reloadBatchReceiptFiles(this)">↻ Recarregar pasta</button>
-          ${pendingItems.length && remainingFiles.length ? `<button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="autoSuggestReceiptMatches()">⚡ Sugerir vínculos pelo nome</button>` : ''}
-        </div>
+          ${pendingItems.length && remainingFiles.length ? `<button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="autoSuggestReceiptMatches()">Sugerir vínculos pelo nome</button>` : ''}
+</div>
         <button class="vc-btn vc-btn-sm" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',true)">← Voltar para o Lote</button>
-      </div>
+</div>
 
       <!-- ARQUIVOS DISPONÍVEIS NA PASTA (SOMEM AUTOMATICAMENTE AO SEREM SELECIONADOS/VINCULADOS) -->
       <div class="rm-files-panel">
         <div class="rm-files-head">
-          <strong>🧾 Comprovantes disponíveis na pasta (${remainingFiles.length})</strong>
+          <strong>Comprovantes disponíveis na pasta (${remainingFiles.length})</strong>
           <span style="font-size:0.74rem;color:var(--muted)">Comprovantes já vinculados somem daqui, mas continuam salvos na pasta do Drive.</span>
-        </div>
+</div>
         ${!rm.files.length ? `
           <div style="font-size:0.82rem;color:var(--muted);line-height:1.5">
             Nenhum comprovante pendente encontrado na pasta deste lote.${rm.linkedCount > 0 ? ` Todos os <strong>${rm.linkedCount}</strong> arquivo(s) da pasta já estão vinculados a pagamentos.` : ' Clique em <strong>Abrir Pasta de Comprovantes no Drive ↗</strong> acima, jogue os arquivos lá e clique em <strong>↻ Recarregar pasta</strong>.'}
-          </div>` : (!remainingFiles.length ? `
+</div>` : (!remainingFiles.length ? `
           <div style="font-size:0.82rem;color:var(--green-text);font-weight:700">
-            ✓ Todos os ${rm.files.length} comprovante(s) disponíveis já foram selecionados abaixo! Clique em "Salvar vínculos" para concluir.
-          </div>` : `
+           Todos os ${rm.files.length} comprovante(s) disponíveis já foram selecionados abaixo! Clique em "Salvar vínculos" para concluir.
+</div>` : `
           <div class="rm-chip-list">
             ${remainingFiles.map(f => `
               <span class="rm-file-chip" title="${esc(f.name)}">
-                <span>📄</span>
+                <span></span>
                 <span class="rm-fname">${esc(f.name)}</span>
-                <button type="button" class="rm-eye" title="Abrir arquivo no Drive para conferir" onclick="openFileLink('${esc(f.url)}','${esc(f.name)}')">👁 Abrir</button>
-              </span>`).join('')}
-          </div>`)}
-      </div>
+                <button type="button" class="rm-eye" title="Abrir arquivo no Drive para conferir" onclick="openFileLink('${esc(f.url)}','${esc(f.name)}')">Abrir</button>
+</span>`).join('')}
+</div>`)}
+</div>
 
       <!-- PAGAMENTOS AGUARDANDO COMPROVANTE -->
       <div>
@@ -5218,7 +5218,7 @@ function renderBatchReceiptsModal() {
             <thead><tr><th>Solicitante</th><th>Valor</th><th>Etapa</th><th>Selecionar comprovante da pasta</th></tr></thead>
             <tbody>
               ${!pendingItems.length ? `
-                <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--green-text);font-weight:700">✅ Todos os pagamentos deste lote já possuem comprovante vinculado!</td></tr>` : pendingItems.map(r => {
+                <tr><td colspan="4" style="text-align:center;padding:24px;color:var(--green-text);font-weight:700">Todos os pagamentos deste lote já possuem comprovante vinculado!</td></tr>` : pendingItems.map(r => {
                 const chosenId = selections[r.id] || '';
                 const chosenFile = chosenId ? fileById[chosenId] : null;
                 // Mostra apenas o arquivo escolhido nesta linha + arquivos ainda livres
@@ -5238,16 +5238,16 @@ function renderBatchReceiptsModal() {
                           ${rowOptions.map(f => `<option value="${esc(f.id)}" ${f.id === chosenId ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}
                         </select>
                         ${chosenFile ? `
-                          <button type="button" class="vc-btn vc-btn-xs" title="Abrir comprovante para conferir" onclick="openFileLink('${esc(chosenFile.url)}','${esc(chosenFile.name)}')">👁</button>
+                          <button type="button" class="vc-btn vc-btn-xs" title="Abrir comprovante para conferir" onclick="openFileLink('${esc(chosenFile.url)}','${esc(chosenFile.name)}')"></button>
                           <button type="button" class="vc-btn vc-btn-xs vc-btn-danger" title="Remover seleção (devolve para a lista)" onclick="clearReceiptMatch('${esc(r.id)}')">×</button>` : ''}
-                      </div>
+</div>
                     </td>
                   </tr>`;
               }).join('')}
             </tbody>
           </table>
-        </div>
-      </div>
+</div>
+</div>
 
       ${linkedItems.length ? `
         <div>
@@ -5262,12 +5262,12 @@ function renderBatchReceiptsModal() {
                     <td><strong style="color:var(--navy)">${esc(r.requesterName)}</strong></td>
                     <td class="mono" style="font-weight:800;color:var(--navy)">${fmtMoney(r.declaredValue)}</td>
                     <td><span class="badge ${statusBadgeClass(r.status)}">${esc(r.status)}</span></td>
-                    <td><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">✅ Ver Comprovante ↗</button></td>
+                    <td><button class="vc-btn vc-btn-xs vc-btn-success" type="button" onclick="openFileLink('${esc(r.receiptUrl)}','${esc(r.receiptName || 'Comprovante.pdf')}')">Ver Comprovante ↗</button></td>
                   </tr>`).join('')}
               </tbody>
             </table>
-          </div>
-        </div>` : ''}
+</div>
+</div>` : ''}
 
       ${pendingItems.length ? `
         <div style="background:var(--subtle);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px">
@@ -5278,14 +5278,14 @@ function renderBatchReceiptsModal() {
             <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.82rem;font-weight:700;cursor:pointer;color:var(--navy)">
               <input type="checkbox" id="rm-mark-batch-paid" checked> Se todas ficarem pagas, marcar o lote como "Pago"
             </label>
-          </div>
+</div>
           <div class="f-help">Ao salvar, cada comprovante vinculado será <strong>renomeado automaticamente no Drive</strong> para <code>DD-MM-AAAA - NOME - VALOR</code>, liberado para visualização da Teacher/Fornecedor e removido da lista de disponíveis.</div>
-        </div>` : ''}
-    </div>
+</div>` : ''}
+</div>
     <div class="pm-foot">
       <button class="vc-btn" type="button" onclick="openBatchDetailsModal('${esc(b.id)}',true)">Voltar ao Lote</button>
-      ${pendingItems.length ? `<button class="vc-btn vc-btn-success" id="btn-rm-save" type="button" ${!selectedCount ? 'disabled' : ''} onclick="saveBatchReceiptLinks(this)">💾 Salvar vínculos (${selectedCount})</button>` : ''}
-    </div>`);
+      ${pendingItems.length ? `<button class="vc-btn vc-btn-success" id="btn-rm-save" type="button" ${!selectedCount ? 'disabled' : ''} onclick="saveBatchReceiptLinks(this)">Salvar vínculos (${selectedCount})</button>` : ''}
+</div>`);
 }
 
 function onSelectReceiptMatch(reqId, fileId) {
@@ -5395,32 +5395,32 @@ function openEditBatchModal(batchId) {
 
   openModal(`
     <div class="pm-head">
-      <div><h2>✏️ Editar Lote de Pagamento</h2><p>Alterar nome ou data renomeia automaticamente as pastas de NFs e Comprovantes no Drive</p></div>
+      <div><h2>Editar Lote de Pagamento</h2><p>Alterar nome ou data renomeia automaticamente as pastas de NFs e Comprovantes no Drive</p></div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
-    </div>
+</div>
     <form onsubmit="handleEditBatch(event,'${esc(b.id)}')">
       <div class="pm-body">
         <div class="callout info" style="padding:10px 14px">
-          <span class="callout-icon">📁</span>
+
           <div><strong>Sincronização automática com o Google Drive</strong>Ao salvar, as subpastas em <code>Lotes/</code> e <code>Comprovantes de Pagamentos/</code> serão renomeadas automaticamente e todas as <strong>${itemsCount} solicitação(ões)</strong> vinculadas receberão o novo nome do lote.</div>
-        </div>
+</div>
         <div class="field-wrap">
           <label>Nome do Lote <span class="req-star">*</span></label>
           <input class="f-inp" id="eb-name" type="text" value="${esc(b.name)}" required>
-        </div>
+</div>
         <div class="g2">
           <div class="field-wrap">
             <label>Data de Pagamento <span class="req-star">*</span></label>
             <input class="f-inp mono" id="eb-date" type="date" value="${esc(payDateIso)}" required>
-          </div>
+</div>
           <div class="field-wrap">
             <label>Semana Referência</label>
             <select class="f-sel" id="eb-week">
               <option value="${esc(b.weekRef || '')}">${esc(b.weekRef || '— Selecionar semana —')}</option>
               ${allWeeks.filter(w => w.label !== b.weekRef).map(w => `<option value="${esc(w.label)}">${esc(w.label)}</option>`).join('')}
             </select>
-          </div>
-        </div>
+</div>
+</div>
         ${itemsCount > 0 ? `
           <label class="group-option" style="margin:0">
             <input type="checkbox" id="eb-prop-date" checked>
@@ -5429,12 +5429,12 @@ function openEditBatchModal(batchId) {
         <div class="field-wrap">
           <label>Observações</label>
           <textarea class="f-txt" id="eb-obs">${esc(b.obs || '')}</textarea>
-        </div>
-      </div>
+</div>
+</div>
       <div class="pm-foot">
         <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
         <button class="vc-btn vc-btn-primary" id="btn-eb-save" type="submit">Salvar e Renomear Pastas no Drive</button>
-      </div>
+</div>
     </form>`, true);
 }
 
@@ -5476,8 +5476,8 @@ function computeBatchValuesForWeek(monIso, kind) {
   const paymentDate = toIsoDate(payDateObj);
   const sn = String(w.weekNum).padStart(2, '0');
   const name = kind === 'sexta'
-    ? `Lote Sexta ${fmtDateBr(paymentDate)} (Exceção · S.${sn})`
-    : `Lote Quarta ${fmtDateBr(paymentDate)} (S.${sn})`;
+    ? `Lote Sexta ${fmtDateBr(paymentDate)} (Exceção · Semana ${sn})`
+    : `Lote Quarta ${fmtDateBr(paymentDate)} (Semana ${sn})`;
   return { weekObj: w, paymentDate, weekRef: w.label, name };
 }
 
@@ -5485,12 +5485,14 @@ function findBatchesForWeek(weekObj) {
   const mon = parseIsoLocal(weekObj.monIso);
   const fri = new Date(mon); fri.setDate(mon.getDate() + 11);
   const friIso = toIsoDate(fri);
-  const sTag = `S.${String(weekObj.weekNum).padStart(2, '0')}`;
+  const sn = String(weekObj.weekNum).padStart(2, '0');
+  const sTag = `Semana ${sn}`;
+  const sLegacy = `S.${sn}`;
   const monBr = fmtDateBr(weekObj.monIso);
   return (state.batches || []).filter(b => {
     const bDate = toInputDate(b.paymentDate);
     const bRef = String(b.weekRef || '');
-    return bDate === weekObj.payWedIso || bDate === friIso || (bRef.includes(monBr)) || (bRef.startsWith(sTag) && bDate && bDate.slice(0, 4) === weekObj.payWedIso.slice(0, 4));
+    return bDate === weekObj.payWedIso || bDate === friIso || (bRef.includes(monBr)) || ((bRef.startsWith(sTag) || bRef.startsWith(sLegacy)) && bDate && bDate.slice(0, 4) === weekObj.payWedIso.slice(0, 4));
   });
 }
 
@@ -5559,10 +5561,12 @@ function renderCreateBatchModal() {
   let sameDateBatch = null;
   if (selWeek) {
     const monBr = fmtDateBr(selWeek.monIso);
-    const sTag = `S.${String(selWeek.weekNum).padStart(2, '0')}`;
+    const sn = String(selWeek.weekNum).padStart(2, '0');
+    const sTag = `Semana ${sn}`;
+    const sLegacy = `S.${sn}`;
     matchingUnassigned = (state.requests || []).filter(r => !r.batchId && (
       String(r.weekRef || '').includes(monBr) ||
-      String(r.weekRef || '').startsWith(sTag) ||
+      String(r.weekRef || '').startsWith(sTag) || String(r.weekRef || '').startsWith(sLegacy) ||
       toInputDate(r.dueDate) === m.paymentDate ||
       toInputDate(r.paymentForecast) === m.paymentDate
     ));
@@ -5575,9 +5579,9 @@ function renderCreateBatchModal() {
       <div>
         <h2>Abrir Novo Lote de Pagamento</h2>
         <p>Escolha a semana das aulas no calendário para preencher automaticamente e revisar antes de criar no Drive</p>
-      </div>
+</div>
       <button class="pm-close" type="button" onclick="closeModal()">×</button>
-    </div>
+</div>
     <form onsubmit="handleCreateBatch(event)">
       <div class="pm-body">
         <!-- ETAPA 1: SELECIONAR A SEMANA NO CALENDÁRIO -->
@@ -5586,15 +5590,15 @@ function renderCreateBatchModal() {
           <div class="week-cal">
             <div class="wcal-head">
               <div class="wcal-nav">
-                <button type="button" class="wcal-nav-btn" title="Mês anterior" onclick="shiftNewBatchCalMonth(-1)">◀</button>
+                <button type="button" class="wcal-nav-btn" title="Mês anterior" onclick="shiftNewBatchCalMonth(-1)">‹</button>
                 <span class="wcal-month-title">${MONTH_NAMES_PT[m.calMonth]} / ${m.calYear}</span>
-                <button type="button" class="wcal-nav-btn" title="Próximo mês" onclick="shiftNewBatchCalMonth(1)">▶</button>
-              </div>
-              <button type="button" class="vc-btn vc-btn-xs" onclick="onSelectNewBatchWeek('${lastClosedMonIso}')">📅 Última semana fechada</button>
-            </div>
+                <button type="button" class="wcal-nav-btn" title="Próximo mês" onclick="shiftNewBatchCalMonth(1)">›</button>
+</div>
+              <button type="button" class="vc-btn vc-btn-xs" onclick="onSelectNewBatchWeek('${lastClosedMonIso}')">Última semana fechada</button>
+</div>
             <div class="wcal-body">
               <div class="wcal-dow-row">
-                <div class="wcal-dow wn-col">Sem</div>
+                <div class="wcal-dow wn-col">Semana</div>
                 <div class="wcal-dow">Seg</div>
                 <div class="wcal-dow">Ter</div>
                 <div class="wcal-dow">Qua</div>
@@ -5602,7 +5606,7 @@ function renderCreateBatchModal() {
                 <div class="wcal-dow">Sex</div>
                 <div class="wcal-dow">Sáb</div>
                 <div class="wcal-dow">Dom</div>
-              </div>
+</div>
               <div class="wcal-rows">
                 ${calRows.map(row => {
                   const isSel = m.selectedMonIso === row.weekObj.monIso;
@@ -5611,80 +5615,80 @@ function renderCreateBatchModal() {
                   return `
                     <button type="button" class="wcal-row ${hasExisting ? 'is-batch' : ''} ${isSel ? 'selected' : ''}" onclick="onSelectNewBatchWeek('${row.weekObj.monIso}')">
                       <span class="wcal-wn">
-                        <span>S.${String(row.weekObj.weekNum).padStart(2, '0')}</span>
+                        <span>Semana ${String(row.weekObj.weekNum).padStart(2, '0')}</span>
                         ${hasExisting ? `<span class="wcal-batch-dot">${existing.length} lote</span>` : ''}
-                      </span>
+</span>
                       ${row.days.map(d => `<span class="wcal-day ${d.inMonth ? '' : 'out'} ${d.isToday ? 'today' : ''}">${String(d.dayNum).padStart(2, '0')}</span>`).join('')}
-                    </button>`;
+</button>`;
                 }).join('')}
-              </div>
-            </div>
+</div>
+</div>
             <div class="wcal-summary">
               ${selWeek ? `
                 <div>
                   <strong>Semana escolhida:</strong> <span class="mono" style="color:var(--blue);font-weight:800">${esc(selWeek.label)}</span>
-                </div>
-                <span class="badge b-pago">✓ Selecionada</span>` : `
-                <div style="color:var(--muted);font-weight:600">👆 Clique em uma semana acima para preencher automaticamente o nome e a data de pagamento</div>`}
-            </div>
-          </div>
-        </div>
+</div>
+                <span class="badge b-pago">Selecionada</span>` : `
+                <div style="color:var(--muted);font-weight:600">Clique em uma semana acima para preencher automaticamente o nome e a data de pagamento</div>`}
+</div>
+</div>
+</div>
 
         <!-- ETAPA 2: TIPO DO LOTE (QUARTA PADRÃO OU SEXTA EXCEÇÃO) -->
         <div class="field-wrap">
           <label>2. Dia de pagamento do lote</label>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="vc-btn vc-btn-sm ${m.kind === 'quarta' ? 'active' : ''}" type="button" onclick="onChangeNewBatchKind('quarta')">
-              📅 Quarta-feira (Padrão)${selWeek ? ` · ${fmtDateBr(computeBatchValuesForWeek(selWeek.monIso, 'quarta').paymentDate)}` : ''}
-            </button>
+              Quarta-feira (Padrão)${selWeek ? ` · ${fmtDateBr(computeBatchValuesForWeek(selWeek.monIso, 'quarta').paymentDate)}` : ''}
+</button>
             <button class="vc-btn vc-btn-sm ${m.kind === 'sexta' ? 'active vc-btn-amber' : 'vc-btn-amber'}" type="button" onclick="onChangeNewBatchKind('sexta')">
-              ⚡ Sexta-feira (Exceção)${selWeek ? ` · ${fmtDateBr(computeBatchValuesForWeek(selWeek.monIso, 'sexta').paymentDate)}` : ''}
-            </button>
-          </div>
-        </div>
+              Sexta-feira (Exceção)${selWeek ? ` · ${fmtDateBr(computeBatchValuesForWeek(selWeek.monIso, 'sexta').paymentDate)}` : ''}
+</button>
+</div>
+</div>
 
         <!-- ETAPA 3: REVISÃO DOS VALORES GERADOS AUTOMATICAMENTE -->
         ${!hasWeek ? `
           <div class="callout info" style="padding:12px 14px">
-            <span class="callout-icon">👆</span>
+
             <div><strong>Selecione a semana no calendário acima</strong>Assim que você escolher a semana, preencheremos automaticamente o <strong>Nome do Lote</strong>, a <strong>Data de Pagamento</strong> e a <strong>Semana Referência</strong> para você revisar e confirmar.</div>
-          </div>` : `
+</div>` : `
           ${sameDateBatch ? `
             <div class="callout warn" style="padding:10px 14px">
-              <span class="callout-icon">⚠️</span>
+
               <div><strong>Já existe um lote para ${fmtDateBr(m.paymentDate)}</strong>Lote existente: <strong>${esc(sameDateBatch.name)}</strong> (${esc(sameDateBatch.status)}). Se for um lote complementar/exceção, você pode mudar para <strong>Sexta-feira (Exceção)</strong> ou ajustar o nome abaixo.</div>
-            </div>` : ''}
+</div>` : ''}
           ${matchingUnassigned.length > 0 ? `
             <div class="callout ok" style="padding:10px 14px">
-              <span class="callout-icon">📊</span>
+
               <div><strong>${matchingUnassigned.length} solicitação(ões) sem lote encontrada(s) para esta semana</strong>Valor somado aguardando vinculação: <strong class="mono">${fmtMoney(matchingTotal)}</strong> (você poderá vincular logo após abrir o lote).</div>
-            </div>` : ''}
+</div>` : ''}
           <div style="background:var(--subtle);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px">
             <div class="f-label" style="color:var(--navy)">3. Revisar dados do lote antes de criar</div>
             <div class="field-wrap">
               <label>Nome do Lote (renomeado automaticamente — pode editar) <span class="req-star">*</span></label>
               <input class="f-inp" id="nb-name" type="text" value="${esc(m.name)}" oninput="if(state.newBatchModal)state.newBatchModal.name=this.value" required>
-            </div>
+</div>
             <div class="g2">
               <div class="field-wrap">
                 <label>Data de Pagamento <span class="req-star">*</span></label>
                 <input class="f-inp mono" id="nb-date" type="date" value="${esc(m.paymentDate)}" oninput="if(state.newBatchModal)state.newBatchModal.paymentDate=this.value" required>
-              </div>
+</div>
               <div class="field-wrap">
                 <label>Semana Referência</label>
                 <input class="f-inp" id="nb-week" type="text" value="${esc(m.weekRef)}" readonly>
-              </div>
-            </div>
+</div>
+</div>
             <div class="field-wrap">
               <label>Observações (opcional)</label>
               <textarea class="f-txt" id="nb-obs" style="min-height:60px" placeholder="Ex: Lote principal da semana ou lote de exceção" oninput="if(state.newBatchModal)state.newBatchModal.obs=this.value">${esc(m.obs)}</textarea>
-            </div>
-          </div>`}
-      </div>
+</div>
+</div>`}
+</div>
       <div class="pm-foot">
         <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
         <button class="vc-btn vc-btn-primary" id="btn-nb-create" type="submit" ${!hasWeek ? 'disabled' : ''}>${hasWeek ? 'Confirmar e Criar Lote no Drive' : 'Selecione uma semana primeiro'}</button>
-      </div>
+</div>
     </form>`, false);
 }
 
@@ -5725,7 +5729,7 @@ function openAddRequestsToBatchModal(batchId) {
         <div style="display:flex;align-items:center;gap:10px"><input type="checkbox" class="bulk-batch-cb" value="${esc(r.id)}" checked><div><strong style="color:var(--navy);font-size:0.86rem">${esc(r.requesterName)}</strong><div style="font-size:0.75rem;color:var(--muted)">${esc(r.id)} · ${esc(r.weekRef || 'Avulsa')}</div></div></div>
         <strong class="mono" style="color:var(--blue)">${fmtMoney(r.declaredValue)}</strong>
       </label>`).join('')}
-    </div>
+</div>
     <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button><button class="vc-btn vc-btn-primary" type="button" onclick="confirmBulkAssignBatch('${esc(batchId)}',this)">Vincular Selecionadas</button></div>`, true);
 }
 async function confirmBulkAssignBatch(batchId, triggerBtn) {
@@ -5810,7 +5814,7 @@ function summarizePerms(p, managerRole) {
   if (p.verComprovantes) list.push('Comprovantes');
   const isSocia = managerRole === 'empresa_socia';
   const cls = isSocia ? 'b-pago' : 'b-cyan';
-  const prefix = isSocia ? '👑 Sócia' : '🎓 Coord';
+  const prefix = isSocia ? 'Sócia' : 'Coord';
   return `<span class="badge ${cls}">${prefix}: ${list.length ? list.join(', ') : 'Acesso básico'}</span>`;
 }
 
@@ -5824,9 +5828,9 @@ function renderTeamUsersTab() {
         <div>
           <div class="card-eyebrow" style="margin-bottom:4px">Equipe de Gestão — Financeiro Admin Geral (${adminsCount}) · Sócia (${sociaCount}) · Coordenação (${coordCount})</div>
           <p style="font-size:0.82rem;color:var(--muted)">Cadastre usuários do <strong>Financeiro · Admin Geral</strong> (acesso total), <strong>Sócia / Diretoria</strong> (visão executiva de acompanhamento) e <strong>Coordenação</strong> com permissões personalizadas.</p>
-        </div>
+</div>
         <button class="vc-btn vc-btn-sm vc-btn-primary" type="button" onclick="openInternalUserModal()">+ Novo Usuário de Gestão</button>
-      </div>
+</div>
       <div class="data-table-wrap"><table class="ptable">
         <thead><tr><th>Nome</th><th>E-mail</th><th>Cargo / Permissões</th><th>Resumo E-mail</th><th>Status</th><th>Ações</th></tr></thead>
         <tbody>${state.internalUsers.map(u => {
@@ -5837,17 +5841,17 @@ function renderTeamUsersTab() {
             <td class="mono" style="font-size:0.80rem">${esc(u.email)}</td>
             <td>
               ${u.role === 'admin_temm'
-                ? `<span class="badge ${rm.badgeClass}">${rm.icon} ${esc(rm.label)}</span>`
-                : `<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start"><span class="badge ${rm.badgeClass}">${rm.icon} ${esc(rm.label)}</span>${summarizePerms(u.permissions, u.role)}</div>`}
+                ? `<span class="badge ${rm.badgeClass}">${esc(rm.label)}</span>`
+                : `<div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start"><span class="badge ${rm.badgeClass}">${esc(rm.label)}</span>${summarizePerms(u.permissions, u.role)}</div>`}
             </td>
-            <td>${u.notifyEmail ? '<span class="badge b-pago">Sim ✓</span>' : '<span style="color:var(--muted)">Não</span>'}</td>
+            <td>${u.notifyEmail ? '<span class="badge b-pago">Sim</span>' : '<span style="color:var(--muted)">Não</span>'}</td>
             <td><span class="badge ${u.active ? 'b-pago' : 'b-danger'}">${u.active ? 'Ativo' : 'Inativo'}</span></td>
             <td><div style="display:flex;gap:6px"><button class="vc-btn vc-btn-xs" type="button" onclick="openInternalUserModal('${esc(u.email)}')">Cargo / Permissões</button>${u.email !== state.session.email ? `<button class="vc-btn vc-btn-xs vc-btn-danger" type="button" onclick="deleteInternalUser('${esc(u.email)}',this)">Excluir</button>` : ''}</div></td>
           </tr>`;
         }).join('')}
         </tbody>
       </table></div>
-    </div>
+</div>
 
     <div class="card">
       <div class="card-eyebrow">Todos os Solicitantes — Teachers &amp; Fornecedores (${state.requesters.length})</div>
@@ -5861,19 +5865,19 @@ function renderTeamUsersTab() {
           <tr>
             <td><strong>${esc(r.name)}</strong><div class="mono" style="font-size:0.75rem;color:var(--muted)">${esc(formatDoc(r.doc))} · ${esc(r.phone)}</div></td>
             <td>${getCargoBadgeHtml(cargo)}${requesterHasTeacher(r) ? `<div class="mono" style="font-size:0.76rem;font-weight:700;margin-top:3px">${fmtMoney(r.hourlyRate)}/h</div>` : ''}</td>
-            <td><div class="mono" style="font-size:0.75rem">${esc(r.pixKey)}</div><span class="badge ${r.pixAccountType === 'PF' ? 'b-warn' : 'b-pago'}" style="font-size:0.63rem;padding:1px 6px">${esc(r.pixAccountType)}</span>${r.pixChangePending ? ' <span class="badge b-danger" style="font-size:0.63rem;padding:1px 6px">🔑 Alterado</span>' : ''}</td>
+            <td><div class="mono" style="font-size:0.75rem">${esc(r.pixKey)}</div><span class="badge ${r.pixAccountType === 'PF' ? 'b-warn' : 'b-pago'}" style="font-size:0.63rem;padding:1px 6px">${esc(r.pixAccountType)}</span>${r.pixChangePending ? ' <span class="badge b-danger" style="font-size:0.63rem;padding:1px 6px">Alterado</span>' : ''}</td>
             <td>${summarizePerms(r.permissions, mgrRole)}</td>
             <td>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
                 <button class="vc-btn vc-btn-xs" type="button" onclick="openEditRequesterModal('${esc(r.doc)}')">Cargo / Permissões</button>
-                <button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}',this)">🎲 Reset PIN</button>
-              </div>
+                <button class="vc-btn vc-btn-xs vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}',this)">Reset PIN</button>
+</div>
             </td>
           </tr>`;
         }).join('')}
         </tbody>
       </table></div>
-    </div>`;
+</div>`;
 }
 
 function renderPermCheckboxes(prefix, perms) {
@@ -5885,7 +5889,7 @@ function renderPermCheckboxes(prefix, perms) {
       <label class="check-card"><input type="checkbox" id="${prefix}-p-lot" ${p.verLotes ? 'checked' : ''}><div><strong>Ver lotes de pagamento</strong><span>Visualizar lotes abertos, fechados e histórico.</span></div></label>
       <label class="check-card"><input type="checkbox" id="${prefix}-p-pag" ${p.verPagamentos ? 'checked' : ''}><div><strong>Ver valores e pagamentos</strong><span>Exibe valores R$, divergências e totais.</span></div></label>
       <label class="check-card"><input type="checkbox" id="${prefix}-p-cmp" ${p.verComprovantes ? 'checked' : ''}><div><strong>Ver comprovantes</strong><span>Permite abrir comprovantes de pagamento.</span></div></label>
-    </div>`;
+</div>`;
 }
 function applyPermPresetToCheckboxes(prefix, preset) {
   const p = Object.assign({}, DEFAULT_PERMS, preset || {});
@@ -5934,35 +5938,35 @@ function openInternalUserModal(email = '') {
         <div class="g2">
           <div class="field-wrap"><label>Nome completo *</label><input class="f-inp" id="iu-name" type="text" value="${esc(u ? u.name : '')}" required></div>
           <div class="field-wrap"><label>E-mail (login) *</label><input class="f-inp" id="iu-email" type="email" value="${esc(u ? u.email : '')}" ${u ? 'readonly' : ''} required></div>
-        </div>
+</div>
         <div class="g2">
           <div class="field-wrap">
             <label>Cargo / Nível de Acesso</label>
             <select class="f-sel" id="iu-role" onchange="onInternalRoleSelectChange(this.value)">
-              <option value="admin_temm" ${roleVal === 'admin_temm' ? 'selected' : ''}>🛡️ Financeiro · Admin Geral (Acesso Total)</option>
-              <option value="empresa_socia" ${roleVal === 'empresa_socia' ? 'selected' : ''}>👑 Sócia / Diretoria (Visão Executiva)</option>
-              <option value="empresa_coord" ${roleVal === 'empresa_coord' ? 'selected' : ''}>🎓 Coordenação (Permissões personalizadas)</option>
+              <option value="admin_temm" ${roleVal === 'admin_temm' ? 'selected' : ''}>Financeiro · Admin Geral (Acesso Total)</option>
+              <option value="empresa_socia" ${roleVal === 'empresa_socia' ? 'selected' : ''}>Sócia / Diretoria (Visão Executiva)</option>
+              <option value="empresa_coord" ${roleVal === 'empresa_coord' ? 'selected' : ''}>Coordenação (Permissões personalizadas)</option>
             </select>
-          </div>
+</div>
           <div class="field-wrap"><label>${u ? 'Novo PIN (opcional)' : 'PIN de acesso *'}</label><input class="f-inp mono" id="iu-pin" type="password" minlength="4" maxlength="12" ${u ? '' : 'required'} placeholder="••••"></div>
-        </div>
+</div>
         <div id="iu-socia-note" class="callout info ${isSociaRole ? '' : 'hidden'}" style="padding:10px 14px">
-          <span class="callout-icon">👑</span>
+
           <div><strong>Visão Executiva da Sócia / Diretoria</strong>Acompanha solicitações, totais, lotes, NFs, comprovantes e pode exportar CSV — sem botões operacionais para alterar status, lotes ou configurações.</div>
-        </div>
+</div>
         <div class="field-wrap">
           <label>CPF/CNPJ vinculado (opcional — permite também enviar solicitações próprias)</label>
           <input class="f-inp mono" id="iu-doc" type="text" value="${esc(u && u.linkedDoc ? formatDoc(u.linkedDoc) : '')}" oninput="this.value=formatDoc(this.value)" placeholder="00.000.000/0000-00">
-        </div>
+</div>
         <div id="iu-perms-box" class="${isAdminRole ? 'hidden' : ''}">
           <label class="f-label" id="iu-perms-label" style="margin-bottom:8px">${isSociaRole ? 'Módulos visíveis para a Sócia / Diretoria (somente leitura + exportar CSV):' : 'O que este usuário pode ver na Visão Coordenação:'}</label>
           ${renderPermCheckboxes('iu', initPerms)}
-        </div>
+</div>
         <div style="display:flex;gap:18px;flex-wrap:wrap">
           <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer"><input type="checkbox" id="iu-notify" ${u && u.notifyEmail ? 'checked' : ''}> Receber resumo por e-mail</label>
           <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer"><input type="checkbox" id="iu-active" ${!u || u.active ? 'checked' : ''}> Ativo</label>
-        </div>
-      </div>
+</div>
+</div>
       <div class="pm-foot"><button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button><button class="vc-btn vc-btn-primary" id="btn-iu-save" type="submit">Salvar Usuário</button></div>
     </form>`);
 }
@@ -6050,37 +6054,37 @@ function openEditRequesterModal(doc) {
           <div class="field-wrap">
             <label>Perfil do Solicitante (pode marcar os dois)</label>
             <div style="display:flex;gap:14px;flex-wrap:wrap;padding-top:6px">
-              <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.86rem;font-weight:700;cursor:pointer"><input type="checkbox" id="er-cargo-teacher" ${hasT ? 'checked' : ''} onchange="onEditRequesterCargoChange()"> 👩‍🏫 Teacher</label>
-              <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.86rem;font-weight:700;cursor:pointer"><input type="checkbox" id="er-cargo-fornecedor" ${hasF || !hasT ? 'checked' : ''} onchange="onEditRequesterCargoChange()"> 🏢 Fornecedor</label>
-            </div>
-          </div>
+              <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.86rem;font-weight:700;cursor:pointer"><input type="checkbox" id="er-cargo-teacher" ${hasT ? 'checked' : ''} onchange="onEditRequesterCargoChange()"> Teacher</label>
+              <label style="display:inline-flex;align-items:center;gap:7px;font-size:0.86rem;font-weight:700;cursor:pointer"><input type="checkbox" id="er-cargo-fornecedor" ${hasF || !hasT ? 'checked' : ''} onchange="onEditRequesterCargoChange()"> Fornecedor</label>
+</div>
+</div>
           <div class="field-wrap ${isTeacher ? '' : 'hidden'}" id="er-rate-wrap"><label>Valor/Hora (R$)</label><input class="f-inp mono" id="er-rate" type="number" step="0.01" min="0" value="${r.hourlyRate}"></div>
-        </div>
+</div>
 
         <div class="field-wrap">
           <label>Cargo Gerencial / Visão Extra no Portal</label>
           <select class="f-sel" id="er-manager-role" onchange="onRequesterManagerRoleChange(this.value)">
             <option value="" ${!mgrRole ? 'selected' : ''}>Somente solicitações próprias (sem visão gerencial)</option>
-            <option value="empresa_coord" ${mgrRole === 'empresa_coord' ? 'selected' : ''}>🎓 Coordenação — libera botão "Visão Coordenação"</option>
-            <option value="empresa_socia" ${mgrRole === 'empresa_socia' ? 'selected' : ''}>👑 Sócia / Diretoria — libera botão "Visão Sócia" (Executiva)</option>
+            <option value="empresa_coord" ${mgrRole === 'empresa_coord' ? 'selected' : ''}>Coordenação — libera botão "Visão Coordenação"</option>
+            <option value="empresa_socia" ${mgrRole === 'empresa_socia' ? 'selected' : ''}>Sócia / Diretoria — libera botão "Visão Sócia" (Executiva)</option>
           </select>
           <span class="f-help">Quem possui visão extra continua enviando as próprias solicitações e pode alternar o painel pelo topo.</span>
-        </div>
+</div>
 
         <div id="er-perms-box" class="${mgrRole ? '' : 'hidden'}">
           ${renderPermCheckboxes('er', r.permissions)}
-        </div>
+</div>
 
         <div style="display:flex;gap:18px;flex-wrap:wrap">
           <label id="er-lock-wrap" class="${isTeacher ? '' : 'hidden'}" style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer"><input type="checkbox" id="er-lock" ${r.rateLocked ? 'checked' : ''}> Travar valor/hora</label>
           <label style="display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;cursor:pointer"><input type="checkbox" id="er-active" ${r.active ? 'checked' : ''}> Cadastro ativo</label>
-        </div>
-      </div>
+</div>
+</div>
       <div class="pm-foot">
-        <button class="vc-btn vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}',this)">🎲 Gerar PIN Temporário</button>
+        <button class="vc-btn vc-btn-amber" type="button" onclick="triggerRandomPinReset('${esc(r.doc)}',this)">Gerar PIN Temporário</button>
         <button class="vc-btn" type="button" onclick="closeModal()">Cancelar</button>
         <button class="vc-btn vc-btn-primary" id="btn-er-save" type="submit">Salvar Cargo e Permissões</button>
-      </div>
+</div>
     </form>`);
 }
 
@@ -6132,22 +6136,22 @@ async function triggerRandomPinReset(doc, triggerBtn) {
       const waDirect = phoneDigits ? `https://wa.me/${phoneDigits.startsWith('55') ? phoneDigits : '55' + phoneDigits}?text=${encodeURIComponent(readyMsg)}` : '';
 
       openModal(`
-        <div class="pm-head"><div><h2>PIN Temporário Aleatório Gerado ✓</h2><p>${esc(res.name)} · Troca obrigatória no próximo acesso</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
+        <div class="pm-head"><div><h2>PIN Temporário Aleatório Gerado</h2><p>${esc(res.name)} · Troca obrigatória no próximo acesso</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
         <div class="pm-body">
           <div style="text-align:center;padding:18px;border-radius:16px;background:linear-gradient(135deg,#071a34,#0b2447);color:#ffffff">
             <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--cyan);font-weight:700">PIN Temporário</div>
             <div class="mono" style="font-size:2.1rem;font-weight:800;letter-spacing:0.22em;color:var(--lime);margin-top:4px">${esc(res.tempPin)}</div>
-          </div>
+</div>
           <div class="field-wrap">
             <label>Mensagem pronta com instruções de troca de PIN</label>
             <textarea class="f-txt" id="reset-msg-box" style="min-height:135px" readonly>${esc(readyMsg)}</textarea>
-          </div>
-        </div>
+</div>
+</div>
         <div class="pm-foot">
           <button class="vc-btn" type="button" onclick="copyText('${esc(res.tempPin)}','PIN copiado!')">Copiar só PIN</button>
-          <button class="vc-btn vc-btn-primary" type="button" onclick="copyText(document.getElementById('reset-msg-box').value,'Mensagem completa copiada!')">📋 Copiar PIN + Mensagem</button>
-          ${waDirect ? `<a class="wa-btn" href="${waDirect}" target="_blank" rel="noopener">💬 Enviar no WhatsApp ↗</a>` : ''}
-        </div>`, true);
+          <button class="vc-btn vc-btn-primary" type="button" onclick="copyText(document.getElementById('reset-msg-box').value,'Mensagem completa copiada!')">Copiar PIN + Mensagem</button>
+          ${waDirect ? `<a class="wa-btn" href="${waDirect}" target="_blank" rel="noopener">Enviar no WhatsApp ↗</a>` : ''}
+</div>`, true);
     } catch (e) { toast(e.message, 'err'); }
   });
 }
@@ -6166,34 +6170,34 @@ function renderTeamConfigTab() {
         <div class="card-eyebrow">Categorias da Solicitação (Obrigatório · Multi-seleção)</div>
         <div class="chips-wrap" style="margin-bottom:12px">
           ${(cfg.categories || []).map((c, i) => `<span class="config-chip">${esc(c)} <button type="button" onclick="removeConfigItem('categories',${i})">×</button></span>`).join('')}
-        </div>
+</div>
         <div style="display:flex;gap:8px">
           <input class="f-inp" id="new-cat-inp" type="text" placeholder="Nova categoria">
           <button class="vc-btn vc-btn-primary" type="button" onclick="addConfigItem('categories','new-cat-inp',this)">+ Adicionar</button>
-        </div>
-      </div>
+</div>
+</div>
 
       <div class="card">
         <div class="card-eyebrow">Perfis de Solicitantes</div>
         <p style="font-size:0.78rem;color:var(--muted);margin-bottom:10px">O cadastro oferece apenas dois perfis. Quem é <strong>Teacher</strong> e também presta serviço fixo marca os dois — a conta passa a ter os dois perfis.</p>
         <div class="chips-wrap">
-          ${roles.map(rName => `<span class="config-chip">${getCargoMeta(rName).icon} ${esc(rName)} <span style="font-size:0.65rem;color:var(--muted);font-weight:600">· ${esc(getCargoMeta(rName).sub)}</span></span>`).join('')}
-        </div>
-      </div>
-    </div>
+          ${roles.map(rName => `<span class="config-chip">${esc(rName)} <span style="font-size:0.65rem;color:var(--muted);font-weight:600">· ${esc(getCargoMeta(rName).sub)}</span></span>`).join('')}
+</div>
+</div>
+</div>
 
     <div class="g2">
       <div class="card">
         <div class="card-eyebrow">Meios de Pagamento</div>
         <div class="chips-wrap" style="margin-bottom:12px">${(cfg.payMethods || []).map((m, i) => `<span class="config-chip">${esc(m)} <button type="button" onclick="removeConfigItem('payMethods',${i})">×</button></span>`).join('')}</div>
         <div style="display:flex;gap:8px"><input class="f-inp" id="new-pm-inp" type="text" placeholder="Novo meio"><button class="vc-btn" type="button" onclick="addConfigItem('payMethods','new-pm-inp',this)">+ Add</button></div>
-      </div>
+</div>
       <div class="card">
         <div class="card-eyebrow">Formas de Pagamento</div>
         <div class="chips-wrap" style="margin-bottom:12px">${(cfg.payForms || []).map((f, i) => `<span class="config-chip">${esc(f)} <button type="button" onclick="removeConfigItem('payForms',${i})">×</button></span>`).join('')}</div>
         <div style="display:flex;gap:8px"><input class="f-inp" id="new-pf-inp" type="text" placeholder="Nova forma"><button class="vc-btn" type="button" onclick="addConfigItem('payForms','new-pf-inp',this)">+ Add</button></div>
-      </div>
-    </div>
+</div>
+</div>
 
     <div class="card">
       <div class="card-eyebrow">WhatsApp de Suporte (Reset PIN), E-mails &amp; Drive</div>
@@ -6203,12 +6207,12 @@ function renderTeamConfigTab() {
             <label>WhatsApp da Empresa p/ "Esqueci meu PIN" (DDI + DDD + Número)</label>
             <input class="f-inp mono" id="cfg-whatsapp" type="text" value="${esc(cfg.whatsappSupport || '')}" placeholder="Ex: 5511999999999">
             <span class="f-help">Quem clicar em "Esqueci meu PIN" será direcionado direto para este WhatsApp com mensagem pronta.</span>
-          </div>
+</div>
           <div class="field-wrap">
             <label>Regra do Valor/Hora da Teacher</label>
             <select class="f-sel" id="cfg-lock-rate"><option value="true" ${cfg.lockHourlyRate ? 'selected' : ''}>Travar após o 1º cadastro (só Admin altera)</option><option value="false" ${!cfg.lockHourlyRate ? 'selected' : ''}>Permitir edição pela Teacher</option></select>
-          </div>
-        </div>
+</div>
+</div>
 
         <label style="display:inline-flex;align-items:center;gap:9px;font-size:0.86rem;font-weight:700;cursor:pointer;color:var(--navy)">
           <input type="checkbox" id="cfg-email-on" ${cfg.notifyEmailActive ? 'checked' : ''}> Enviar resumo automático por e-mail para o financeiro a cada solicitação
@@ -6222,31 +6226,31 @@ function renderTeamConfigTab() {
               <span style="display:block;font-size:0.75rem;font-weight:500;color:var(--muted);margin-top:2px">
                 Os e-mails entram na aba <code>Fila_Emails</code> e são disparados automaticamente a cada 1 minuto.
                 ${triggerOk
-                  ? '<strong style="color:var(--green-text)">Gatilho automático 1 min ativo ✓</strong>'
+                  ? '<strong style="color:var(--green-text)">Gatilho automático 1 min ativo</strong>'
                   : '<strong style="color:#b45309">Execute <code>setupPlanilhaInicial()</code> no Apps Script para ativar o gatilho de 1 min (enquanto isso envia na hora).</strong>'}
-              </span>
-            </span>
+</span>
+</span>
           </label>
-          <button class="vc-btn vc-btn-xs" type="button" onclick="processEmailQueueNowAction(this)">✉ Processar fila agora</button>
-        </div>
+          <button class="vc-btn vc-btn-xs" type="button" onclick="processEmailQueueNowAction(this)">Processar fila agora</button>
+</div>
 
         <div class="g2">
           <div class="field-wrap"><label>E-mails que recebem resumo (separados por vírgula)</label><input class="f-inp" id="cfg-emails" type="text" value="${esc(cfg.notifyEmails || '')}"></div>
           <div class="field-wrap"><label>ID da Pasta Raiz no Google Drive</label><input class="f-inp mono" id="cfg-drive-id" type="text" value="${esc(cfg.rootDriveFolderId || '')}"></div>
-        </div>
+</div>
 
         <div class="field-wrap">
           <label>E-mail de destino Nibo (resumo + PDF da NF por solicitação · apenas Admin Master)</label>
           <input class="f-inp" id="cfg-nibo-email" type="email" value="${esc(cfg.niboEmailTo || '')}" placeholder="ex: empresa@nibo.com.br">
           <span class="f-help">Hoje o envio usa o e-mail do Apps Script. A integração com <strong>Brevo</strong> está registrada e será conectada futuramente.</span>
-        </div>
+</div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
-          <button class="vc-btn" type="button" onclick="openApiConfigModal()">⚙ Conexão Google Apps Script</button>
+          <button class="vc-btn" type="button" onclick="openApiConfigModal()">Conexão Google Apps Script</button>
           <button class="vc-btn vc-btn-lg vc-btn-primary" id="btn-cfg-save" type="submit">Salvar Configurações</button>
-        </div>
+</div>
       </form>
-    </div>`;
+</div>`;
 }
 
 async function processEmailQueueNowAction(triggerBtn) {
@@ -6329,20 +6333,20 @@ function openApiConfigModal() {
   openModal(`
     <div class="pm-head"><div><h2>Conectar Google Apps Script (Produção)</h2><p>Para ficar fixo em qualquer navegador/celular, cole a URL /exec em DEFAULT_API_URL no index.html</p></div><button class="pm-close" type="button" onclick="closeModal()">×</button></div>
     <div class="pm-body">
-      <div class="callout info"><span class="callout-icon">📘</span><div><strong>Acesso permanente de qualquer navegador:</strong>Implantando no Apps Script e fixando a URL <code>/exec</code> em <code>DEFAULT_API_URL</code> no código do site, todo mundo entra direto em produção sem modo demo.</div></div>
+      <div class="callout info"><div><strong>Acesso permanente de qualquer navegador:</strong>Implantando no Apps Script e fixando a URL <code>/exec</code> em <code>DEFAULT_API_URL</code> no código do site, todo mundo entra direto em produção sem modo demo.</div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="copyAppsScriptCode(this)">📋 Copiar código Apps Script (.gs)</button>
+        <button class="vc-btn vc-btn-sm vc-btn-navy" type="button" onclick="copyAppsScriptCode(this)">Copiar código Apps Script (.gs)</button>
         <a class="vc-btn vc-btn-sm" href="portal_pagamentos_apps_script.gs" target="_blank" rel="noopener">Abrir .gs ↗</a>
-      </div>
+</div>
       <div class="field-wrap">
         <label>Testar / Conectar URL do Google Apps Script (/exec) neste navegador</label>
         <input class="f-inp mono" id="api-url-inp" type="url" value="${esc(state.apiUrl)}" placeholder="https://script.google.com/macros/s/.../exec">
-      </div>
-    </div>
+</div>
+</div>
     <div class="pm-foot">
       <button class="vc-btn" type="button" onclick="saveApiUrl('',this)">Usar Modo Demo</button>
       <button class="vc-btn vc-btn-primary" type="button" onclick="saveApiUrl(document.getElementById('api-url-inp').value.trim(),this)">Salvar &amp; Conectar</button>
-    </div>`, true);
+</div>`, true);
 }
 
 async function copyAppsScriptCode(triggerBtn) {
