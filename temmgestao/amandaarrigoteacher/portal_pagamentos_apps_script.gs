@@ -1482,8 +1482,11 @@ function handleApproveNoNf_(body) {
 }
 
 /**
- * Monta e envia o resumo estruturado + PDF da NF (somente a NF em PDF como anexo)
- * para o e-mail do Nibo via API do Brevo, colocando o detalhamento no assunto e no corpo.
+ * Monta e envia o e-mail para o Nibo via API do Brevo:
+ * - Assunto: apenas Valor - Nome da Pessoa
+ * - Corpo: detalhamento de Aulas Individuais / Turma (quando houver) e outras categorias
+ * - Anexo: somente o PDF da NF (quando houver); em solicitações SEM NF, gera automaticamente
+ *   um PDF do resumo para que o Nibo sempre receba PDF e nunca arquivo .html.
  */
 function sendNiboEmailForRow_(sh, row, cfg) {
   const toEmail = String(cfg.email_destino_nibo || '').trim();
@@ -1512,42 +1515,35 @@ function sendNiboEmailForRow_(sh, row, cfg) {
 
   const breakdownRows = [];
   const breakdownPlain = [];
-  const subjectParts = [];
   if (req.lessonsCount > 0) {
     if (req.indivHours > 0 || req.indivValue > 0) {
       breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">Aulas Individuais (' + req.indivHours + 'h)</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.indivValue) + '</td></tr>');
       breakdownPlain.push('- Aulas Individuais (' + req.indivHours + 'h): ' + fmtMoneyBr_(req.indivValue));
-      subjectParts.push('Ind ' + fmtMoneyBr_(req.indivValue));
     }
     if (req.turmaHours > 0 || req.turmaValue > 0) {
       breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">Aulas de Turma (' + req.turmaHours + 'h)</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.turmaValue) + '</td></tr>');
       breakdownPlain.push('- Aulas de Turma (' + req.turmaHours + 'h): ' + fmtMoneyBr_(req.turmaValue));
-      subjectParts.push('Tur ' + fmtMoneyBr_(req.turmaValue));
     }
   }
   (req.extraItems || []).forEach(function (it) {
     breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">' + escapeHtml_(it.category) + (it.desc ? ' — ' + escapeHtml_(it.desc) : '') + '</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(it.value) + '</td></tr>');
     breakdownPlain.push('- ' + it.category + (it.desc ? ' (' + it.desc + ')' : '') + ': ' + fmtMoneyBr_(it.value));
-    subjectParts.push(it.category + ' ' + fmtMoneyBr_(it.value));
   });
   if (!breakdownRows.length) {
     const catTxt = (req.categories || []).join(', ') || 'Serviço';
     breakdownRows.push('<tr><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0">' + escapeHtml_(catTxt) + '</td><td style="padding:6px 10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700">' + fmtMoneyBr_(req.declaredValue) + '</td></tr>');
     breakdownPlain.push('- ' + catTxt + ': ' + fmtMoneyBr_(req.declaredValue));
-    subjectParts.push(catTxt);
   }
 
   const weekTxt = formatWeekDisplay_(req.weekRef || req.serviceDate || '—');
   const forecastTxt = fmtDateBr_(req.paymentForecast || req.dueDate || '');
-  const shortDetail = subjectParts.join(' / ').slice(0, 90);
-  const subject = '[Nibo] ' + req.requesterName + ' · ' + fmtMoneyBr_(req.declaredValue)
-    + (shortDetail ? ' · ' + shortDetail : '')
-    + ' · ' + req.id;
+
+  // Assunto exatamente com Valor e Nome da Pessoa
+  const subject = fmtMoneyBr_(req.declaredValue) + ' - ' + req.requesterName;
 
   const textBody = [
-    'TEMM GESTÃO · RESUMO DA SOLICITAÇÃO PARA NIBO',
-    '--------------------------------------------------',
     'Solicitante: ' + req.requesterName + ' (' + req.doc + ')',
+    'Valor Total: ' + fmtMoneyBr_(req.declaredValue),
     'Protocolo: ' + req.id + ' | Perfil: ' + req.requesterCargo,
     'Categorias: ' + ((req.categories || []).join(', ') || '—'),
     'Semana / Serviço: ' + weekTxt + ' | Previsão Pagto: ' + (forecastTxt || '—'),
@@ -1556,10 +1552,10 @@ function sendNiboEmailForRow_(sh, row, cfg) {
     '',
     'DETALHAMENTO DE VALORES:',
     breakdownPlain.join('\n'),
-    'TOTAL DA SOLICITAÇÃO / NF: ' + fmtMoneyBr_(req.declaredValue),
+    'TOTAL: ' + fmtMoneyBr_(req.declaredValue),
     '',
     req.nfUrl
-      ? 'NF (PDF): ' + req.nfUrl + (attachments.length ? ' (PDF anexado a este e-mail)' : '')
+      ? 'NF (PDF): ' + req.nfUrl + (attachments.length ? ' (anexada em PDF)' : '')
       : 'Sem NF (Exceção): ' + req.noNfApproval + (req.evidenceUrl ? ' | Evidência: ' + req.evidenceUrl : ''),
     req.observations ? 'Observações: ' + req.observations : ''
   ].filter(Boolean).join('\n');
@@ -1567,8 +1563,8 @@ function sendNiboEmailForRow_(sh, row, cfg) {
   const htmlBody =
     '<div style="font-family:Arial,sans-serif;color:#10233e;max-width:640px">' +
       '<div style="background:#071a34;color:#fff;padding:16px 20px;border-radius:10px 10px 0 0">' +
-        '<div style="font-size:11px;letter-spacing:1.2px;color:#00cdd4;text-transform:uppercase;font-weight:700">Temm Gestão · Resumo p/ Nibo</div>' +
-        '<h2 style="margin:4px 0 0;font-size:18px">' + escapeHtml_(req.requesterName) + ' · ' + fmtMoneyBr_(req.declaredValue) + '</h2>' +
+        '<div style="font-size:11px;letter-spacing:1.2px;color:#00cdd4;text-transform:uppercase;font-weight:700">Temm Gestão · Detalhamento da Solicitação</div>' +
+        '<h2 style="margin:4px 0 0;font-size:18px">' + fmtMoneyBr_(req.declaredValue) + ' - ' + escapeHtml_(req.requesterName) + '</h2>' +
       '</div>' +
       '<div style="border:1px solid #dce6ef;border-top:none;padding:16px 20px;border-radius:0 0 10px 10px;background:#fff">' +
         '<p style="margin:0 0 10px;font-size:13px"><strong>Protocolo:</strong> ' + escapeHtml_(req.id) + ' &nbsp;|&nbsp; <strong>CPF/CNPJ:</strong> ' + escapeHtml_(req.doc) + ' &nbsp;|&nbsp; <strong>Perfil:</strong> ' + escapeHtml_(req.requesterCargo) + '</p>' +
@@ -1578,13 +1574,26 @@ function sendNiboEmailForRow_(sh, row, cfg) {
         '<table style="width:100%;border-collapse:collapse;font-size:13px;margin:12px 0;border:1px solid #dce6ef">' +
           '<thead><tr style="background:#f3f7fb"><th style="text-align:left;padding:7px 10px">Detalhamento</th><th style="text-align:right;padding:7px 10px">Valor</th></tr></thead>' +
           '<tbody>' + breakdownRows.join('') +
-            '<tr style="background:#eaf1ff"><td style="padding:8px 10px;font-weight:800">TOTAL DA SOLICITAÇÃO / NF</td><td style="padding:8px 10px;text-align:right;font-weight:800;color:#1559e8">' + fmtMoneyBr_(req.declaredValue) + '</td></tr>' +
+            '<tr style="background:#eaf1ff"><td style="padding:8px 10px;font-weight:800">TOTAL</td><td style="padding:8px 10px;text-align:right;font-weight:800;color:#1559e8">' + fmtMoneyBr_(req.declaredValue) + '</td></tr>' +
           '</tbody>' +
         '</table>' +
-        (req.nfUrl ? '<p style="font-size:12px"><strong>NF (PDF):</strong> <a href="' + escapeHtml_(req.nfUrl) + '">Abrir no Drive</a>' + (attachments.length ? ' (PDF anexado a este e-mail)' : '') + '</p>' : '<p style="font-size:12px;color:#b45309"><strong>Sem NF (Exceção):</strong> ' + escapeHtml_(req.noNfApproval) + (req.evidenceUrl ? ' · <a href="' + escapeHtml_(req.evidenceUrl) + '">Ver Evidência</a>' : '') + '</p>') +
+        (req.nfUrl ? '<p style="font-size:12px"><strong>NF (PDF):</strong> <a href="' + escapeHtml_(req.nfUrl) + '">Abrir no Drive</a>' + (attachments.length ? ' (anexada em PDF)' : '') + '</p>' : '<p style="font-size:12px;color:#b45309"><strong>Sem NF (Exceção):</strong> ' + escapeHtml_(req.noNfApproval) + (req.evidenceUrl ? ' · <a href="' + escapeHtml_(req.evidenceUrl) + '">Ver Evidência</a>' : '') + '</p>') +
         (req.observations ? '<p style="font-size:12px;color:#475569"><strong>Observações:</strong> ' + escapeHtml_(req.observations) + '</p>' : '') +
       '</div>' +
     '</div>';
+
+  // Se for solicitação SEM NF (nenhum PDF anexado), gera um PDF do resumo automaticamente
+  // para que o Nibo receba PDF e não transforme o corpo HTML em anexo .html.
+  if (!attachments.length) {
+    try {
+      const pdfDocHtml = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body style="margin:24px;font-family:Arial,sans-serif">' + htmlBody + '</body></html>';
+      const summaryName = 'RESUMO - ' + buildNfFilename_(req.paymentForecast || req.dueDate, req.requesterName, req.declaredValue);
+      const summaryPdf = Utilities.newBlob(pdfDocHtml, 'text/html', 'resumo.html').getAs('application/pdf').setName(summaryName);
+      attachments.push({ name: summaryName, blob: summaryPdf });
+    } catch (pdfErr) {
+      Logger.log('Aviso ao gerar PDF resumo para solicitação sem NF (' + req.id + '): ' + pdfErr);
+    }
+  }
 
   sendPortalEmail_(cfg, {
     to: toEmail,
@@ -3331,3 +3340,19 @@ function formatBatchHistoryObj_(d) {
     role: String(d['Perfil'] || '')
   };
 }
+
+/**
+ * Função auxiliar para executar manualmente no editor do Apps Script caso precise
+ * autorizar o escopo UrlFetchApp (script.external_request) e testar a chave do Brevo.
+ */
+function autorizarBrevo() {
+  const key = String(PropertiesService.getScriptProperties().getProperty('BREVO_API_KEY') || '').trim();
+  if (!key) throw new Error('Propriedade BREVO_API_KEY não encontrada nas Propriedades do script.');
+  const resp = UrlFetchApp.fetch('https://api.brevo.com/v3/account', {
+    headers: { 'api-key': key, 'accept': 'application/json' },
+    muteHttpExceptions: true
+  });
+  Logger.log('Brevo HTTP ' + resp.getResponseCode() + ': ' + resp.getContentText());
+  return { code: resp.getResponseCode(), body: resp.getContentText() };
+}
+
