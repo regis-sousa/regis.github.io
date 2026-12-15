@@ -14,6 +14,7 @@
     compareIds: [],
     activeInspectorId: null,
     activeOverlay: 'normal',
+    activeScope: 'histogram',
     loupe: { zoom: 2, cx: 0.5, cy: 0.5, imgA: null, imgB: null, dragging: false, lastX: 0, lastY: 0 }
   };
 
@@ -22,11 +23,15 @@
     photoInput: document.getElementById('photoInput'),
     dropZone: document.getElementById('dropZone'),
     pickGalleryBtn: document.getElementById('pickGalleryBtn'),
+    hdrGuideBtn: document.getElementById('hdrGuideBtn'),
     hdrPickBtn: document.getElementById('hdrPickBtn'),
     dockPickBtn: document.getElementById('dockPickBtn'),
     hdrClearBtn: document.getElementById('hdrClearBtn'),
     loadDemoBtn: document.getElementById('loadDemoBtn'),
     heroDemoBtn: document.getElementById('heroDemoBtn'),
+    introModal: document.getElementById('introModal'),
+    introStartBtn: document.getElementById('introStartBtn'),
+    introDemoBtn: document.getElementById('introDemoBtn'),
     batchProgress: document.getElementById('batchProgress'),
     batchProgressText: document.getElementById('batchProgressText'),
     batchProgressPct: document.getElementById('batchProgressPct'),
@@ -62,11 +67,13 @@
     inspSub: document.getElementById('inspSub'),
     inspectorCanvas: document.getElementById('inspectorCanvas'),
     inspectorHistogram: document.getElementById('inspectorHistogram'),
+    scopeToggleBtns: document.getElementById('scopeToggleBtns'),
     histMeta: document.getElementById('histMeta'),
     overlayModeBtns: document.getElementById('overlayModeBtns'),
     overlayLegend: document.getElementById('overlayLegend'),
     inspScoreBadge: document.getElementById('inspScoreBadge'),
     inspDiagnostics: document.getElementById('inspDiagnostics'),
+    inspRecipe: document.getElementById('inspRecipe'),
     inspTechTable: document.getElementById('inspTechTable'),
     compareModal: document.getElementById('compareModal'),
     closeCompareBtn: document.getElementById('closeCompareBtn'),
@@ -493,6 +500,17 @@
         `<div class="diagnosis-item ${d.type}"><strong>${escapeHtml(d.short)}:</strong> ${escapeHtml(d.detail)}</div>`
       ).join('');
 
+      const recipe = Engine.buildEditRecipe(photo);
+      el.inspRecipe.innerHTML = recipe.map(r => `
+        <div class="recipe-row">
+          <div>
+            <strong>${escapeHtml(r.param)}</strong>
+            <small>${escapeHtml(r.note)}</small>
+          </div>
+          <span class="recipe-val">${escapeHtml(r.val)}</span>
+        </div>
+      `).join('');
+
       const rows = [
         ['Câmera / Dispositivo', [photo.exif.make, photo.exif.model].filter(Boolean).join(' ') || 'Não informado'],
         ['Lente (EXIF)', photo.exif.lensModel || (photo.exif.focalLength35 ? `${photo.exif.focalLength35}mm eq.` : 'Não informado')],
@@ -518,6 +536,10 @@
       el.overlayModeBtns.querySelectorAll('.vs-pill').forEach(p =>
         p.classList.toggle('active', p.dataset.overlay === 'normal')
       );
+      state.activeScope = 'histogram';
+      el.scopeToggleBtns.querySelectorAll('.vs-pill').forEach(p =>
+        p.classList.toggle('active', p.dataset.scope === 'histogram')
+      );
       updateOverlayLegend('normal');
 
       el.inspectorModal.classList.remove('hidden');
@@ -542,6 +564,27 @@
         <span><i class="legend-dot" style="background:#d8e600;"></i>Pico de nitidez</span>
         <span><i class="legend-dot" style="background:#00cdd4;"></i>Borda em foco</span>
       `;
+    } else if (mode === 'falsecolor') {
+      el.overlayLegend.innerHTML = `
+        <span><i class="legend-dot" style="background:#6b21a8;"></i>0%</span>
+        <span><i class="legend-dot" style="background:#16a34a;"></i>50% (Cinza)</span>
+        <span><i class="legend-dot" style="background:#f472b6;"></i>65% (Pele)</span>
+        <span><i class="legend-dot" style="background:#ef4444;"></i>100% Clip</span>
+      `;
+    } else if (mode === 'shadowlift') {
+      el.overlayLegend.innerHTML = `
+        <span>Simulação de <strong>+2 EV nas sombras</strong> — verifique se surge ruído ou banding ao recuperar escuros.</span>
+      `;
+    } else if (mode === 'noise') {
+      el.overlayLegend.innerHTML = `
+        <span><i class="legend-dot" style="background:#f43f5e;"></i>Ruído alto em área plana</span>
+        <span><i class="legend-dot" style="background:#f59e0b;"></i>Ruído moderado</span>
+      `;
+    } else if (mode === 'saturation') {
+      el.overlayLegend.innerHTML = `
+        <span><i class="legend-dot" style="background:#ff2d95;"></i>Saturação crítica (&gt;85%)</span>
+        <span><i class="legend-dot" style="background:#f59e0b;"></i>Saturação alta (&gt;65%)</span>
+      `;
     } else {
       el.overlayLegend.innerHTML = `<span>Visualização original sem máscara</span>`;
     }
@@ -559,7 +602,25 @@
 
     await withBtnLoading(pill, async () => {
       await Engine.renderInspectorCanvas(el.inspectorCanvas, photo, mode);
-    }, 240);
+    }, 220);
+  });
+
+  el.scopeToggleBtns.addEventListener('click', async (e) => {
+    const pill = e.target.closest('.vs-pill');
+    if (!pill || !state.activeInspectorId) return;
+    const photo = state.photos.find(p => p.id === state.activeInspectorId);
+    if (!photo) return;
+    const scope = pill.dataset.scope;
+    state.activeScope = scope;
+    el.scopeToggleBtns.querySelectorAll('.vs-pill').forEach(p => p.classList.toggle('active', p === pill));
+
+    await withBtnLoading(pill, async () => {
+      if (scope === 'waveform') {
+        await Engine.renderWaveformCanvas(el.inspectorHistogram, photo);
+      } else {
+        Engine.renderHistogramCanvas(el.inspectorHistogram, photo.histograms);
+      }
+    }, 180);
   });
 
   function closeInspector() {
@@ -572,6 +633,46 @@
   el.inspectorModal.addEventListener('click', (e) => {
     if (e.target === el.inspectorModal) closeInspector();
   });
+
+  /* -------------------- MINI INTRODUÇÃO (PRIMEIRA ABERTURA) -------------------- */
+  const INTRO_STORAGE_KEY = 'fotograde_intro_seen_v1';
+
+  function openIntroModal() {
+    el.introModal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeIntroModal(markSeen = true) {
+    el.introModal.classList.add('hidden');
+    document.body.style.overflow = '';
+    if (markSeen) {
+      try { localStorage.setItem(INTRO_STORAGE_KEY, '1'); } catch (_) {}
+    }
+  }
+
+  el.hdrGuideBtn.addEventListener('click', openIntroModal);
+  el.introStartBtn.addEventListener('click', async () => {
+    await withBtnLoading(el.introStartBtn, async () => {}, 240);
+    closeIntroModal(true);
+  });
+  el.introDemoBtn.addEventListener('click', async () => {
+    await withBtnLoading(el.introDemoBtn, async () => {
+      closeIntroModal(true);
+      const demoEntries = await Engine.generateDemoPhotos();
+      await processBatch(demoEntries, null);
+      showToast('Lote demo carregado! Toque em "Inspecionar" para testar Falsa Cor, Waveform e +2 EV.');
+    }, 320);
+  });
+  el.introModal.addEventListener('click', (e) => {
+    if (e.target === el.introModal) closeIntroModal(true);
+  });
+
+  // Exibe a mini introdução automaticamente apenas na primeira visita
+  try {
+    if (!localStorage.getItem(INTRO_STORAGE_KEY)) {
+      setTimeout(openIntroModal, 220);
+    }
+  } catch (_) {}
 
   /* -------------------- COMPARADOR LOUPE 100% SINCRONIZADO -------------------- */
   function toggleCompareSelection(photoId) {

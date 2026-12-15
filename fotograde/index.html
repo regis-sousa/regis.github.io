@@ -41,6 +41,9 @@
       </div>
 
       <div class="header-actions">
+        <button id="hdrGuideBtn" class="btn-dark" type="button" title="Como funciona">
+          <span class="btn-lbl">Guia</span>
+        </button>
         <button id="hdrPickBtn" class="btn-dark btn-dark-lime" type="button">
           <span class="btn-lbl">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
@@ -244,12 +247,79 @@
       <span class="btn-lbl">+ Galeria</span>
     </button>
     <button id="dockCompareBtn" class="btn-dark" type="button" disabled>
-      <span class="btn-lbl">Loupe (<span id="dockCompareCount">0</span>/2)</span>
+      <span class="btn-lbl">Lupa (<span id="dockCompareCount">0</span>/2)</span>
     </button>
     <button id="dockExportBtn" class="btn-dark" type="button" disabled>
       <span class="btn-lbl">Exportar</span>
     </button>
   </nav>
+
+  <!-- ================= MINI INTRODUÇÃO (PRIMEIRA ABERTURA) ================= -->
+  <div id="introModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+    <div class="modal-sheet intro-sheet">
+      <div class="intro-hero">
+        <div class="intro-eyebrow">
+          <span class="eyebrow-dot"></span>
+          Bem-vindo ao FotoGrade • Guia Rápido
+        </div>
+        <h2 id="introTitle">Descubra quais fotos têm a melhor <em>margem de edição</em></h2>
+        <p>
+          Análise técnica 100% local direto no navegador do iPhone ou computador — nenhuma imagem é enviada para servidores.
+        </p>
+      </div>
+
+      <div class="intro-body">
+        <div class="intro-steps">
+          <div class="intro-step">
+            <div class="intro-step-num">01</div>
+            <div class="intro-step-txt">
+              <strong>Selecione fotos da galeria (ou arraste no PC)</strong>
+              <span>Escolha várias fotos (HEIC, JPEG, PNG ou ProRAW/DNG). No iPhone, mantenha <em>Opções → Atual</em> para preservar os metadados originais da lente.</span>
+            </div>
+          </div>
+
+          <div class="intro-step">
+            <div class="intro-step-num">02</div>
+            <div class="intro-step-txt">
+              <strong>Veja o Ranking Técnico (EditScore 0–100)</strong>
+              <span>O motor mede <strong>Faixa Dinâmica</strong>, <strong>Nitidez no Sujeito</strong>, <strong>Ruído (SNR)</strong> e <strong>Cor</strong>, agrupando sequências parecidas e apontando a melhor de cada clique.</span>
+            </div>
+          </div>
+
+          <div class="intro-step">
+            <div class="intro-step-num">03</div>
+            <div class="intro-step-txt">
+              <strong>Inspecione &amp; Desempate com Lupa 100%</strong>
+              <span>Toque em <em>Inspecionar</em> para abrir ferramentas de cinema e fotografia, ou selecione 2 fotos para comparar lado a lado na <strong>Lupa 100% sincronizada</strong>.</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="font-size:0.70rem;font-weight:800;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:7px;">Ferramentas de análise incluídas</div>
+          <div class="intro-tools-chips">
+            <span class="intro-tool-chip">Zebra Clipping</span>
+            <span class="intro-tool-chip">Focus Peaking</span>
+            <span class="intro-tool-chip">Falsa Cor (IRE)</span>
+            <span class="intro-tool-chip">Simulador +2 EV</span>
+            <span class="intro-tool-chip">Mapa de Ruído</span>
+            <span class="intro-tool-chip">Mapa de Saturação</span>
+            <span class="intro-tool-chip">Waveform (IRE)</span>
+            <span class="intro-tool-chip">Receita Lightroom</span>
+          </div>
+        </div>
+
+        <div class="intro-footer">
+          <button id="introDemoBtn" class="vc-btn vc-btn-cyan vc-btn-lg" type="button">
+            <span class="btn-lbl">Testar com Lote Demo</span>
+          </button>
+          <button id="introStartBtn" class="vc-btn vc-btn-primary vc-btn-lg" type="button">
+            <span class="btn-lbl">Começar Agora</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= MODAL DE INSPEÇÃO TÉCNICA ================= -->
   <div id="inspectorModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="inspTitle">
@@ -265,7 +335,7 @@
       </div>
 
       <div class="modal-body">
-        <!-- Esquerda: Canvas com Overlays + Histograma -->
+        <!-- Esquerda: Canvas com Overlays + Histograma / Waveform -->
         <div style="display:flex;flex-direction:column;gap:12px;">
           <div class="inspector-stage">
             <div class="inspector-canvas-wrap">
@@ -274,32 +344,44 @@
             <div class="overlay-bar">
               <div style="display:flex;gap:6px;flex-wrap:wrap;" id="overlayModeBtns">
                 <button class="vs-pill active" data-overlay="normal" type="button"><span class="btn-lbl">Original</span></button>
-                <button class="vs-pill" data-overlay="zebra" type="button"><span class="btn-lbl">Zebra Clipping</span></button>
+                <button class="vs-pill" data-overlay="zebra" type="button"><span class="btn-lbl">Zebra</span></button>
                 <button class="vs-pill" data-overlay="focus" type="button"><span class="btn-lbl">Focus Peaking</span></button>
+                <button class="vs-pill" data-overlay="falsecolor" type="button"><span class="btn-lbl">Falsa Cor (IRE)</span></button>
+                <button class="vs-pill" data-overlay="shadowlift" type="button"><span class="btn-lbl">Simular +2 EV</span></button>
+                <button class="vs-pill" data-overlay="noise" type="button"><span class="btn-lbl">Mapa Ruído</span></button>
+                <button class="vs-pill" data-overlay="saturation" type="button"><span class="btn-lbl">Saturação</span></button>
               </div>
               <div class="overlay-legend" id="overlayLegend">
-                <span>Visualização sem máscara</span>
+                <span>Visualização original sem máscara</span>
               </div>
             </div>
           </div>
 
           <div class="histogram-box">
             <div class="histogram-box-head">
-              <span>Histograma RGB + Luminância</span>
+              <div class="scope-toggle" id="scopeToggleBtns">
+                <button class="vs-pill active" data-scope="histogram" type="button"><span class="btn-lbl">Histograma RGB</span></button>
+                <button class="vs-pill" data-scope="waveform" type="button"><span class="btn-lbl">Waveform (IRE)</span></button>
+              </div>
               <span id="histMeta" class="mono">—</span>
             </div>
             <canvas id="inspectorHistogram"></canvas>
           </div>
         </div>
 
-        <!-- Direita: Score, Diagnóstico e Telemetria EXIF -->
+        <!-- Direita: Score, Diagnóstico, Receita de Edição e Telemetria EXIF -->
         <div style="display:flex;flex-direction:column;gap:14px;">
           <div class="temm-card" style="margin:0;padding:14px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
               <strong style="font-size:0.86rem;color:var(--navy);">Diagnóstico de Editabilidade</strong>
               <span id="inspScoreBadge" class="verdict-chip excellent mono">0 / 100</span>
             </div>
             <div id="inspDiagnostics" class="diagnosis-list"></div>
+          </div>
+
+          <div class="temm-card" style="margin:0;padding:14px;">
+            <strong style="font-size:0.86rem;color:var(--navy);display:block;margin-bottom:8px;">Sugestão de Edição (Lightroom / Capture One)</strong>
+            <div id="inspRecipe" class="recipe-grid"></div>
           </div>
 
           <div class="temm-card" style="margin:0;padding:14px;">
@@ -311,12 +393,12 @@
     </div>
   </div>
 
-  <!-- ================= MODAL COMPARADOR LOUPE 100% ================= -->
+  <!-- ================= MODAL COMPARADOR LUPA 100% (LOUPE) ================= -->
   <div id="compareModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="compareTitle">
     <div class="modal-sheet">
       <div class="modal-head">
         <div class="modal-head-info">
-          <h3 id="compareTitle">Comparador 100% Sincronizado (Loupe)</h3>
+          <h3 id="compareTitle">Lupa 100% Sincronizada (Loupe)</h3>
           <p>Arraste qualquer imagem para mover o foco sincronizado e comparar nitidez &amp; ruído</p>
         </div>
         <button id="closeCompareBtn" class="btn-dark btn-dark-danger" type="button">

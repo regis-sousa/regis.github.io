@@ -797,6 +797,99 @@ window.FotoGradeEngine = (() => {
             }
           }
           ctx.putImageData(imgData, 0, 0);
+        } else if (mode === 'falsecolor') {
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const ire = ((0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255) * 100;
+            let r, g, b;
+            if (ire <= 3) { r = 107; g = 33; b = 168; }          // Preto esmagado (roxo)
+            else if (ire <= 15) { r = 29; g = 78; b = 216; }     // Sombras profundas (azul)
+            else if (ire <= 38) { r = 6; g = 182; b = 212; }     // Sombras / escuros (ciano)
+            else if (ire <= 55) { r = 22; g = 163; b = 74; }     // Cinza médio 18% (verde)
+            else if (ire <= 70) { r = 244; g = 114; b = 182; }   // Pele iluminada (rosa)
+            else if (ire <= 88) { r = 234; g = 179; b = 8; }     // Altas luzes seguras (amarelo)
+            else if (ire <= 97) { r = 249; g = 115; b = 22; }    // Alerta destaque (laranja)
+            else { r = 239; g = 68; b = 68; }                    // Clipping estourado (vermelho)
+            d[i] = r; d[i + 1] = g; d[i + 2] = b;
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } else if (mode === 'shadowlift') {
+          // Simulador realista de +2 EV nas sombras preservando altas luzes
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          const lut = new Uint8Array(256);
+          for (let v = 0; v < 256; v++) {
+            const norm = v / 255;
+            const shadowWeight = Math.pow(1 - norm, 1.85);
+            const lifted = norm + shadowWeight * norm * 2.4 + shadowWeight * 0.06;
+            lut[v] = clamp(Math.round(Math.pow(Math.min(1, lifted), 0.85) * 255), 0, 255);
+          }
+          for (let i = 0; i < d.length; i += 4) {
+            d[i] = lut[d[i]];
+            d[i + 1] = lut[d[i + 1]];
+            d[i + 2] = lut[d[i + 2]];
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } else if (mode === 'noise') {
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          const gray = new Float32Array(w * h);
+          for (let p = 0, i = 0; i < d.length; i += 4, p++) {
+            gray[p] = 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+            d[i] = d[i] * 0.42;
+            d[i + 1] = d[i + 1] * 0.42;
+            d[i + 2] = d[i + 2] * 0.50;
+          }
+          for (let y = 1; y < h - 1; y++) {
+            const rUp = (y - 1) * w;
+            const rMid = y * w;
+            const rDn = (y + 1) * w;
+            for (let x = 1; x < w - 1; x++) {
+              const localGrad = Math.abs(gray[rMid + x + 1] - gray[rMid + x - 1]) + Math.abs(gray[rDn + x] - gray[rUp + x]);
+              if (localGrad < 34) {
+                const nVal = Math.abs(
+                  gray[rUp + x - 1] - 2 * gray[rUp + x] + gray[rUp + x + 1] -
+                  2 * gray[rMid + x - 1] + 4 * gray[rMid + x] - 2 * gray[rMid + x + 1] +
+                  gray[rDn + x - 1] - 2 * gray[rDn + x] + gray[rDn + x + 1]
+                );
+                if (nVal > 18) {
+                  const i = (rMid + x) * 4;
+                  if (nVal > 42) {
+                    // Ruído severo: Magenta/Vermelho
+                    d[i] = 244; d[i + 1] = 63; d[i + 2] = 94;
+                  } else {
+                    // Ruído moderado: Âmbar
+                    d[i] = 245; d[i + 1] = 158; d[i + 2] = 11;
+                  }
+                }
+              }
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        } else if (mode === 'saturation') {
+          const imgData = ctx.getImageData(0, 0, w, h);
+          const d = imgData.data;
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            const maxC = Math.max(r, g, b);
+            const minC = Math.min(r, g, b);
+            const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+            const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            if (sat > 0.85 && maxC > 120) {
+              // Saturação crítica / risco de gamut clip
+              d[i] = 255; d[i + 1] = 45; d[i + 2] = 149;
+            } else if (sat > 0.65 && maxC > 90) {
+              // Alta saturação
+              d[i] = 245; d[i + 1] = 158; d[i + 2] = 11;
+            } else {
+              // Dessaturar fundo para evidenciar zonas saturadas
+              d[i] = luma * 0.55;
+              d[i + 1] = luma * 0.55;
+              d[i + 2] = luma * 0.62;
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
         }
 
         resolve();
@@ -860,6 +953,99 @@ window.FotoGradeEngine = (() => {
     drawChannel(hist.b, 'rgba(21, 89, 232, 0.40)', 'rgba(96, 165, 250, 0.92)');
     ctx.globalCompositeOperation = 'source-over';
     drawChannel(hist.y, 'rgba(255, 255, 255, 0.12)', 'rgba(226, 232, 240, 0.78)');
+  }
+
+  function renderWaveformCanvas(canvas, photo) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(240, Math.round((rect.width || 300) * dpr));
+        const h = Math.max(96, Math.round((rect.height || 110) * dpr));
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        // Sample source onto compact grid for fast waveform plotting
+        const sw = Math.min(220, Math.max(120, Math.round(w / dpr)));
+        const sh = 90;
+        const tmp = document.createElement('canvas');
+        tmp.width = sw; tmp.height = sh;
+        const tctx = tmp.getContext('2d', { willReadFrequently: true });
+        tctx.drawImage(img, 0, 0, sw, sh);
+        const d = tctx.getImageData(0, 0, sw, sh).data;
+
+        ctx.fillStyle = '#040f1f';
+        ctx.fillRect(0, 0, w, h);
+
+        // Horizontal IRE reference lines (25, 50, 75 IRE)
+        ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+        ctx.lineWidth = 1;
+        [0.25, 0.5, 0.75].forEach((f) => {
+          const y = Math.round(h * (1 - f));
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        });
+
+        // Plot Luma waveform points (left-to-right matches photo X axis)
+        for (let x = 0; x < sw; x++) {
+          const px = (x / sw) * w;
+          for (let y = 0; y < sh; y++) {
+            const i = (y * sw + x) * 4;
+            const luma = (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255;
+            const py = h - 4 * dpr - luma * (h - 8 * dpr);
+            if (luma >= 0.98) ctx.fillStyle = 'rgba(239, 68, 68, 0.55)';
+            else if (luma <= 0.02) ctx.fillStyle = 'rgba(21, 89, 232, 0.55)';
+            else ctx.fillStyle = 'rgba(0, 205, 212, 0.22)';
+            ctx.fillRect(px, py, Math.max(1.2, w / sw), 1.4 * dpr);
+          }
+        }
+
+        // IRE labels
+        ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+        ctx.font = `600 ${9 * dpr}px "Geist Mono", monospace`;
+        ctx.fillText('100 IRE', 6 * dpr, 11 * dpr);
+        ctx.fillText('50 IRE', 6 * dpr, h * 0.5 - 3 * dpr);
+        ctx.fillText('0 IRE', 6 * dpr, h - 4 * dpr);
+        resolve();
+      };
+      img.src = photo.url;
+    });
+  }
+
+  function buildEditRecipe(photo) {
+    const m = photo.metrics;
+    const items = [];
+
+    // Exposição
+    if (m.p50 < 78) items.push({ param: 'Exposição', val: '+0.4 a +0.7 EV', note: 'Foto subexposta nos meios-tons' });
+    else if (m.p50 > 185) items.push({ param: 'Exposição', val: '-0.4 a -0.8 EV', note: 'Meios-tons muito claros' });
+    else items.push({ param: 'Exposição', val: '0.0 EV (OK)', note: 'Base equilibrada' });
+
+    // Realces
+    if (m.highlightClipPct > 2.0) items.push({ param: 'Realces', val: '-60 a -90', note: 'Recuperar bordas do clipping' });
+    else if (m.highlightClipPct > 0.5) items.push({ param: 'Realces', val: '-25 a -45', note: 'Proteger textura no céu/luzes' });
+    else items.push({ param: 'Realces', val: '-10 a 0', note: 'Altas luzes seguras' });
+
+    // Sombras
+    if (m.shadowCrushPct > 5) items.push({ param: 'Sombras', val: '+15 a +30 (cuidado)', note: 'Risco de ruído se puxar muito' });
+    else if (m.shadowNoiseSigma < 2.2) items.push({ param: 'Sombras', val: 'Até +50 livre', note: 'Sombras limpas com folga' });
+    else items.push({ param: 'Sombras', val: '+15 a +35', note: 'Margem moderada' });
+
+    // Redução de Ruído
+    if (m.noiseSigma > 4.0) items.push({ param: 'Red. Ruído', val: 'Luminância 30–45', note: `Ruído alto (σ=${m.noiseSigma})` });
+    else if (m.noiseSigma > 2.2) items.push({ param: 'Red. Ruído', val: 'Luminância 12–22', note: 'Limpeza leve em áreas planas' });
+    else items.push({ param: 'Red. Ruído', val: '0 a 10', note: `Sensor limpo (${m.snrDb} dB)` });
+
+    // Nitidez
+    if (m.motionBlurSuspected) items.push({ param: 'Nitidez', val: 'Não forçar', note: 'Motion blur cria halos ao afiar' });
+    else if (m.subjectSharpness < 28) items.push({ param: 'Nitidez / Textura', val: '+35 / Raio 1.0', note: 'Compensar suavidade leve' });
+    else items.push({ param: 'Nitidez', val: '+15 a +25', note: 'Óptica já bem definida' });
+
+    return items;
   }
 
   /* -------------------- DEMO PHOTOS GENERATOR (TESTE IMEDIATO) -------------------- */
@@ -1052,6 +1238,8 @@ window.FotoGradeEngine = (() => {
     groupBursts,
     renderInspectorCanvas,
     renderHistogramCanvas,
+    renderWaveformCanvas,
+    buildEditRecipe,
     generateDemoPhotos
   };
 })();

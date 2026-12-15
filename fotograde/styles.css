@@ -186,7 +186,8 @@ p {
 @media (max-width: 520px) {
   .brand-divider,
   .brand-role-tag,
-  .brand-title span {
+  .brand-title span,
+  #hdrPickBtn {
     display: none;
   }
   .header-inner {
@@ -1544,6 +1545,188 @@ p {
 .toast.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+/* ================= MINI INTRODUÇÃO (PRIMEIRA ABERTURA) ================= */
+.intro-sheet {
+  max-width: 620px;
+}
+
+.intro-hero {
+  background:
+    radial-gradient(circle at 90% 10%, rgba(0, 205, 212, 0.24), transparent 45%),
+    linear-gradient(135deg, #071a34 0%, #0b2447 100%);
+  padding: 22px 20px 18px;
+  color: #ffffff;
+  border-bottom: 1px solid rgba(0, 205, 212, 0.28);
+}
+
+.intro-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--cyan);
+  margin-bottom: 8px;
+}
+
+.intro-hero h2 {
+  font-size: 1.32rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.18;
+}
+
+.intro-hero h2 em {
+  color: var(--cyan);
+  font-style: normal;
+}
+
+.intro-hero p {
+  margin-top: 6px;
+  font-size: 0.83rem;
+  color: #b7cce0;
+  line-height: 1.48;
+}
+
+.intro-body {
+  padding: 18px 20px 20px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.intro-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.intro-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 13px;
+  border-radius: 12px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+}
+
+.intro-step-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #071a34 0%, #1559e8 100%);
+  color: #ffffff;
+  font-family: 'Geist Mono', monospace;
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(0, 205, 212, 0.45);
+}
+
+.intro-step-txt > strong {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--navy);
+  margin-bottom: 2px;
+}
+
+.intro-step-txt span {
+  font-size: 0.77rem;
+  color: var(--ink-2);
+  line-height: 1.42;
+  display: block;
+}
+
+.intro-tools-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.intro-tool-chip {
+  font-size: 0.70rem;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: var(--blue-soft);
+  border: 1px solid var(--blue-border);
+  color: var(--blue);
+}
+
+.intro-footer {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.intro-footer .vc-btn {
+  flex: 1;
+  min-width: 145px;
+}
+
+/* ================= SCOPE TOGGLE & EDIT RECIPE ================= */
+.scope-toggle {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.scope-toggle .vs-pill {
+  min-height: 26px;
+  padding: 0 9px;
+  font-size: 11px;
+  border-radius: 8px;
+}
+
+.recipe-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recipe-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  font-size: 0.78rem;
+}
+
+.recipe-row strong {
+  color: var(--navy);
+  font-size: 0.78rem;
+}
+
+.recipe-row small {
+  display: block;
+  font-size: 0.69rem;
+  color: var(--muted);
+}
+
+.recipe-val {
+  font-family: 'Geist Mono', monospace;
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--blue);
+  background: var(--blue-soft);
+  border: 1px solid var(--blue-border);
+  padding: 3px 8px;
+  border-radius: 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* ================= RESPONSIVIDADE DESKTOP & TABLET ================= */
