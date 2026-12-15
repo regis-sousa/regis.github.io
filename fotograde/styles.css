@@ -1548,33 +1548,68 @@ p {
 }
 
 /* ================= MINI INTRODUÇÃO (PRIMEIRA ABERTURA) ================= */
+.intro-backdrop {
+  align-items: center !important;
+  padding: 14px !important;
+}
+
 .intro-sheet {
-  max-width: 620px;
+  max-width: 460px;
+  border-radius: 18px !important;
+  max-height: 84dvh;
 }
 
 .intro-hero {
   background:
     radial-gradient(circle at 90% 10%, rgba(0, 205, 212, 0.24), transparent 45%),
     linear-gradient(135deg, #071a34 0%, #0b2447 100%);
-  padding: 22px 20px 18px;
+  padding: 16px 16px 14px;
   color: #ffffff;
   border-bottom: 1px solid rgba(0, 205, 212, 0.28);
+}
+
+.intro-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
 }
 
 .intro-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-weight: 800;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--cyan);
-  margin-bottom: 8px;
+}
+
+.intro-close-x {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.20);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.intro-close-x:hover {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
 }
 
 .intro-hero h2 {
-  font-size: 1.32rem;
+  font-size: 1.15rem;
   font-weight: 800;
   color: #ffffff;
   line-height: 1.18;
@@ -1586,44 +1621,44 @@ p {
 }
 
 .intro-hero p {
-  margin-top: 6px;
-  font-size: 0.83rem;
+  margin-top: 5px;
+  font-size: 0.78rem;
   color: #b7cce0;
-  line-height: 1.48;
+  line-height: 1.4;
 }
 
 .intro-body {
-  padding: 18px 20px 20px;
+  padding: 14px 16px 16px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
 }
 
 .intro-steps {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .intro-step {
   display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 12px 13px;
-  border-radius: 12px;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 11px;
   background: var(--subtle);
   border: 1px solid var(--line);
 }
 
 .intro-step-num {
-  width: 28px;
-  height: 28px;
-  border-radius: 9px;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
   background: linear-gradient(135deg, #071a34 0%, #1559e8 100%);
   color: #ffffff;
   font-family: 'Geist Mono', monospace;
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -1634,44 +1669,28 @@ p {
 
 .intro-step-txt > strong {
   display: block;
-  font-size: 0.85rem;
+  font-size: 0.80rem;
   color: var(--navy);
-  margin-bottom: 2px;
+  margin-bottom: 1px;
 }
 
 .intro-step-txt span {
-  font-size: 0.77rem;
+  font-size: 0.73rem;
   color: var(--ink-2);
-  line-height: 1.42;
+  line-height: 1.35;
   display: block;
 }
 
-.intro-tools-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.intro-tool-chip {
-  font-size: 0.70rem;
-  font-weight: 700;
-  padding: 4px 9px;
-  border-radius: 8px;
-  background: var(--blue-soft);
-  border: 1px solid var(--blue-border);
-  color: var(--blue);
-}
-
 .intro-footer {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
-  flex-wrap: wrap;
-  padding-top: 4px;
+  padding-top: 2px;
 }
 
 .intro-footer .vc-btn {
-  flex: 1;
-  min-width: 145px;
+  width: 100%;
+  min-height: 40px;
 }
 
 /* ================= SCOPE TOGGLE & EDIT RECIPE ================= */
@@ -1731,10 +1750,10 @@ p {
 
 /* ================= ORGANIZAÇÃO E ALINHAMENTO DE BOTÕES NO CELULAR ================= */
 @media (max-width: 639px) {
-  /* Hero: chip e botão demo empilhados com largura total e sem corte de texto */
+  /* Hero: chip e botão demo lado a lado com largura estritamente igual */
   .hero-controls {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
     width: 100%;
   }
@@ -1743,20 +1762,22 @@ p {
     width: 100%;
     min-height: 38px;
     justify-content: center;
-    padding: 0 12px;
-    font-size: 12px;
+    padding: 0 8px;
+    font-size: 11.5px;
   }
 
-  /* Upload: botões empilhados com largura total e mesma altura */
+  /* Upload: 2 botões lado a lado com largura e altura iguais */
   .upload-actions {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     gap: 8px;
     width: 100%;
   }
   .upload-actions .vc-btn {
     width: 100%;
-    min-height: 44px;
+    min-height: 42px;
+    padding: 0 10px;
+    font-size: 12.5px;
   }
 
   /* Perfis de Edição: grade simétrica 2 colunas (5º botão ocupa linha inteira) */
@@ -1877,16 +1898,16 @@ p {
     font-size: 0.68rem;
   }
 
-  /* Mini Introdução: botões empilhados uniformes */
+  /* Mini Introdução: 2 botões lado a lado com largura igual */
   .intro-footer {
     display: grid;
-    grid-template-columns: 1fr;
+    grid-template-columns: 1fr 1fr;
     gap: 8px;
     width: 100%;
   }
   .intro-footer .vc-btn {
     width: 100%;
-    min-height: 44px;
+    min-height: 40px;
   }
 
   /* Comparador Lupa 100%: controles de zoom alinhados */

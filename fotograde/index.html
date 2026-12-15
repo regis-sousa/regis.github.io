@@ -14,7 +14,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=3">
 </head>
 <body>
 
@@ -77,12 +77,12 @@
       <div class="hero-controls">
         <div class="hero-chip">
           <span class="hc-dot"></span>
-          <span>Zero Upload • Privado</span>
+          <span>100% Local • Privado</span>
         </div>
         <button id="heroDemoBtn" class="btn-dark" type="button">
           <span class="btn-lbl">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-            Testar com Lote Demo
+            <span>Testar Demo</span>
           </span>
         </button>
       </div>
@@ -112,14 +112,14 @@
         <div class="upload-actions">
           <button id="pickGalleryBtn" class="vc-btn vc-btn-primary vc-btn-lg" type="button">
             <span class="btn-lbl">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
-              Escolher da Galeria
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+              <span>Abrir Galeria</span>
             </span>
           </button>
           <button id="loadDemoBtn" class="vc-btn vc-btn-cyan vc-btn-lg" type="button">
             <span class="btn-lbl">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"/></svg>
-              Carregar Lote Demo (4 fotos)
+              <span>Lote Demo (4)</span>
             </span>
           </button>
         </div>
@@ -221,11 +221,11 @@
             </select>
 
             <button id="openCompareBtn" class="vc-btn vc-btn-primary vc-btn-sm" type="button" disabled>
-              <span class="btn-lbl">Comparar 100% (<span id="compareCount">0</span>/2)</span>
+              <span class="btn-lbl"><span>Lupa 100% (<span id="compareCount">0</span>/2)</span></span>
             </button>
 
             <button id="exportReportBtn" class="vc-btn vc-btn-success vc-btn-sm" type="button">
-              <span class="btn-lbl">Exportar Ranking</span>
+              <span class="btn-lbl">Exportar CSV</span>
             </button>
           </div>
         </div>
@@ -247,7 +247,7 @@
       <span class="btn-lbl">+ Galeria</span>
     </button>
     <button id="dockCompareBtn" class="btn-dark" type="button" disabled>
-      <span class="btn-lbl">Lupa (<span id="dockCompareCount">0</span>/2)</span>
+      <span class="btn-lbl"><span>Lupa (<span id="dockCompareCount">0</span>/2)</span></span>
     </button>
     <button id="dockExportBtn" class="btn-dark" type="button" disabled>
       <span class="btn-lbl">Exportar</span>
@@ -255,66 +255,53 @@
   </nav>
 
   <!-- ================= MINI INTRODUÇÃO (PRIMEIRA ABERTURA) ================= -->
-  <div id="introModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="introTitle">
+  <div id="introModal" class="modal-backdrop intro-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="introTitle">
     <div class="modal-sheet intro-sheet">
       <div class="intro-hero">
-        <div class="intro-eyebrow">
-          <span class="eyebrow-dot"></span>
-          Bem-vindo ao FotoGrade • Guia Rápido
+        <div class="intro-hero-top">
+          <div class="intro-eyebrow">
+            <span class="eyebrow-dot"></span>
+            Guia Rápido • FotoGrade
+          </div>
+          <button id="introCloseX" class="intro-close-x" type="button" aria-label="Fechar guia">✕</button>
         </div>
-        <h2 id="introTitle">Descubra quais fotos têm a melhor <em>margem de edição</em></h2>
-        <p>
-          Análise técnica 100% local direto no navegador do iPhone ou computador — nenhuma imagem é enviada para servidores.
-        </p>
+        <h2 id="introTitle">Escolha as melhores fotos para <em>editar</em></h2>
+        <p>Análise técnica 100% local no seu iPhone ou PC — nenhuma imagem sai do aparelho.</p>
       </div>
 
       <div class="intro-body">
         <div class="intro-steps">
           <div class="intro-step">
-            <div class="intro-step-num">01</div>
+            <div class="intro-step-num">1</div>
             <div class="intro-step-txt">
-              <strong>Selecione fotos da galeria (ou arraste no PC)</strong>
-              <span>Escolha várias fotos (HEIC, JPEG, PNG ou ProRAW/DNG). No iPhone, mantenha <em>Opções → Atual</em> para preservar os metadados originais da lente.</span>
+              <strong>Selecione fotos da galeria</strong>
+              <span>HEIC, JPEG, PNG ou ProRAW/DNG direto do iPhone.</span>
             </div>
           </div>
 
           <div class="intro-step">
-            <div class="intro-step-num">02</div>
+            <div class="intro-step-num">2</div>
             <div class="intro-step-txt">
-              <strong>Veja o Ranking Técnico (EditScore 0–100)</strong>
-              <span>O motor mede <strong>Faixa Dinâmica</strong>, <strong>Nitidez no Sujeito</strong>, <strong>Ruído (SNR)</strong> e <strong>Cor</strong>, agrupando sequências parecidas e apontando a melhor de cada clique.</span>
+              <strong>Veja o ranking EditScore (0–100)</strong>
+              <span>Avalia faixa dinâmica, foco no sujeito, ruído (SNR) e cor.</span>
             </div>
           </div>
 
           <div class="intro-step">
-            <div class="intro-step-num">03</div>
+            <div class="intro-step-num">3</div>
             <div class="intro-step-txt">
-              <strong>Inspecione &amp; Desempate com Lupa 100%</strong>
-              <span>Toque em <em>Inspecionar</em> para abrir ferramentas de cinema e fotografia, ou selecione 2 fotos para comparar lado a lado na <strong>Lupa 100% sincronizada</strong>.</span>
+              <strong>Inspecione &amp; compare na Lupa 100%</strong>
+              <span>Zebra, Falsa Cor, +2 EV, Waveform e receita Lightroom.</span>
             </div>
-          </div>
-        </div>
-
-        <div>
-          <div style="font-size:0.70rem;font-weight:800;text-transform:uppercase;letter-spacing:0.07em;color:var(--muted);margin-bottom:7px;">Ferramentas de análise incluídas</div>
-          <div class="intro-tools-chips">
-            <span class="intro-tool-chip">Zebra Clipping</span>
-            <span class="intro-tool-chip">Focus Peaking</span>
-            <span class="intro-tool-chip">Falsa Cor (IRE)</span>
-            <span class="intro-tool-chip">Simulador +2 EV</span>
-            <span class="intro-tool-chip">Mapa de Ruído</span>
-            <span class="intro-tool-chip">Mapa de Saturação</span>
-            <span class="intro-tool-chip">Waveform (IRE)</span>
-            <span class="intro-tool-chip">Receita Lightroom</span>
           </div>
         </div>
 
         <div class="intro-footer">
-          <button id="introDemoBtn" class="vc-btn vc-btn-cyan vc-btn-lg" type="button">
-            <span class="btn-lbl">Testar com Lote Demo</span>
+          <button id="introDemoBtn" class="vc-btn vc-btn-cyan" type="button">
+            <span class="btn-lbl">Testar Demo</span>
           </button>
-          <button id="introStartBtn" class="vc-btn vc-btn-primary vc-btn-lg" type="button">
-            <span class="btn-lbl">Começar Agora</span>
+          <button id="introStartBtn" class="vc-btn vc-btn-primary" type="button">
+            <span class="btn-lbl">Começar</span>
           </button>
         </div>
       </div>
@@ -452,7 +439,7 @@
   <!-- Toast de feedback -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./analyzer.js"></script>
-  <script src="./app.js"></script>
+  <script src="./analyzer.js?v=3"></script>
+  <script src="./app.js?v=3"></script>
 </body>
 </html>

@@ -651,6 +651,8 @@
   }
 
   el.hdrGuideBtn.addEventListener('click', openIntroModal);
+  const introCloseX = document.getElementById('introCloseX');
+  if (introCloseX) introCloseX.addEventListener('click', () => closeIntroModal(true));
   el.introStartBtn.addEventListener('click', async () => {
     await withBtnLoading(el.introStartBtn, async () => {}, 240);
     closeIntroModal(true);
