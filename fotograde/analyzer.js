@@ -1231,6 +1231,136 @@ window.FotoGradeEngine = (() => {
     return Math.max(min, Math.min(max, v));
   }
 
+  function buildImprovements(photo) {
+    const m = photo.metrics;
+    const ex = photo.exif || {};
+    const list = [];
+
+    if (m.highlightClipPct > 2.5) {
+      list.push({
+        level: 'high',
+        tag: 'Edição + Captura',
+        text: `Altas luzes estouradas (${m.highlightClipPct}%): reduza Realces (-60 a -90) e, no próximo clique, subexponha -0.7 EV.`
+      });
+    } else if (m.highlightClipPct > 0.4) {
+      list.push({
+        level: 'medium',
+        tag: 'Edição',
+        text: `Pequeno clipping nas luzes (${m.highlightClipPct}%): baixe Realces (-25 a -45) para recuperar textura.`
+      });
+    }
+
+    if (m.motionBlurSuspected) {
+      list.push({
+        level: 'high',
+        tag: 'Captura',
+        text: `Tremido direcional detectado: evite forçar Nitidez na edição e use obturador mais rápido (≥ 1/125s) ou apoie o iPhone.`
+      });
+    } else if (m.subjectSharpness < 32) {
+      list.push({
+        level: 'medium',
+        tag: 'Edição + Foco',
+        text: `Foco levemente suave (${m.subjectSharpness}): aplique Textura +20 / Nitidez +30 com máscara e trave o foco no sujeito.`
+      });
+    }
+
+    if (m.noiseSigma > 3.8) {
+      list.push({
+        level: 'high',
+        tag: 'Edição',
+        text: `Ruído elevado (σ=${m.noiseSigma}, SNR ${m.snrDb} dB): aplique Redução de Ruído (Luminância 30–45) e evite levantar sombras.`
+      });
+    } else if (m.noiseSigma > 2.0) {
+      list.push({
+        level: 'medium',
+        tag: 'Edição',
+        text: `Ruído leve em áreas planas (σ=${m.noiseSigma}): aplique Redução de Ruído suave (12–20) antes de subir o contraste.`
+      });
+    }
+
+    if (m.shadowCrushPct > 3.5) {
+      list.push({
+        level: 'medium',
+        tag: 'Edição',
+        text: `Sombras esmagadas (${m.shadowCrushPct}%): limite o ajuste de Sombras a +15/+25 para evitar granulação e banding.`
+      });
+    }
+
+    if (m.p50 < 85) {
+      list.push({
+        level: 'medium',
+        tag: 'Exposição',
+        text: `Meios-tons escuros (mediana ${m.p50}/255): suba Exposição (+0.4 a +0.7 EV) para equilibrar a leitura da imagem.`
+      });
+    } else if (m.p50 > 180) {
+      list.push({
+        level: 'medium',
+        tag: 'Exposição',
+        text: `Meios-tons muito claros (mediana ${m.p50}/255): reduza Exposição (-0.4 EV) para ganhar volume e contraste.`
+      });
+    }
+
+    if (ex.digitalZoom && ex.digitalZoom > 1.05) {
+      list.push({
+        level: 'medium',
+        tag: 'Óptica',
+        text: `Zoom digital (${ex.digitalZoom.toFixed(1)}x) reduziu a nitidez real: prefira as lentes ópticas nativas (1x/2x/3x) do iPhone.`
+      });
+    }
+
+    if (m.redClipPct > 1.5) {
+      list.push({
+        level: 'medium',
+        tag: 'Cor / Pele',
+        text: `Canal vermelho alto (${m.redClipPct}%): reduza Saturação do Vermelho/Laranja no HSL para evitar manchas na pele.`
+      });
+    }
+
+    if (m.wbCast > 18) {
+      list.push({
+        level: 'refine',
+        tag: 'Balanço de Branco',
+        text: `Desvio de cor detectado (${m.wbCast}): neutralize Temperatura e Matiz antes de aplicar presets.`
+      });
+    }
+
+    if (m.tonalSpan < 170) {
+      list.push({
+        level: 'refine',
+        tag: 'Contraste',
+        text: `Amplitude tonal fechada (${m.tonalSpan}/255): abra Pretos (-10) e Brancos (+15) na Curva de Tons para dar profundidade.`
+      });
+    }
+
+    if (ex.format === 'JPEG' && list.length < 3) {
+      list.push({
+        level: 'refine',
+        tag: 'Formato',
+        text: `Arquivo JPEG 8-bit (${m.kbPerMp} KB/MP): fotografe em Apple ProRAW ou HEIC para ter mais margem de cor na edição.`
+      });
+    }
+
+    // Garante que mesmo fotos nota 95-100 sempre tenham recomendações de refino fino
+    if (list.length < 2) {
+      list.push({
+        level: 'refine',
+        tag: 'Refino Fino',
+        text: `Excelente base técnica: aplique Curva em S suave e Claridade +8 para destacar micro-contraste sem perder naturalidade.`
+      });
+    }
+    if (list.length < 2) {
+      list.push({
+        level: 'refine',
+        tag: 'Finalização',
+        text: `Finalize com Nitidez +15 (Raio 0.8) e confira os tons de pele na ferramenta Falsa Cor (56–70 IRE).`
+      });
+    }
+
+    const order = { high: 0, medium: 1, refine: 2 };
+    list.sort((a, b) => order[a.level] - order[b.level]);
+    return list;
+  }
+
   return {
     PROFILES,
     analyzeImageFile,
@@ -1240,6 +1370,7 @@ window.FotoGradeEngine = (() => {
     renderHistogramCanvas,
     renderWaveformCanvas,
     buildEditRecipe,
+    buildImprovements,
     generateDemoPhotos
   };
 })();

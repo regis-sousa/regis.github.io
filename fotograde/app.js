@@ -73,6 +73,7 @@
     overlayLegend: document.getElementById('overlayLegend'),
     inspScoreBadge: document.getElementById('inspScoreBadge'),
     inspDiagnostics: document.getElementById('inspDiagnostics'),
+    inspImprovements: document.getElementById('inspImprovements'),
     inspRecipe: document.getElementById('inspRecipe'),
     inspTechTable: document.getElementById('inspTechTable'),
     compareModal: document.getElementById('compareModal'),
@@ -389,6 +390,18 @@
 
           <div class="tech-flags">${flagsHtml}</div>
 
+          <div class="improve-box">
+            <div class="improve-box-head">O que melhorar</div>
+            <div class="improve-list">
+              ${Engine.buildImprovements(photo).slice(0, 2).map(imp => `
+                <div class="improve-item">
+                  <span class="improve-tag ${imp.level}">${escapeHtml(imp.tag)}</span>
+                  <span>${escapeHtml(imp.text)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
           <div class="photo-actions">
             <button class="vc-btn vc-btn-primary vc-btn-sm" data-inspect="${photo.id}" type="button">
               <span class="btn-lbl">Inspecionar</span>
@@ -499,6 +512,16 @@
       el.inspDiagnostics.innerHTML = photo.diagnostics.map(d =>
         `<div class="diagnosis-item ${d.type}"><strong>${escapeHtml(d.short)}:</strong> ${escapeHtml(d.detail)}</div>`
       ).join('');
+
+      const improvements = Engine.buildImprovements(photo);
+      if (el.inspImprovements) {
+        el.inspImprovements.innerHTML = improvements.map(imp => `
+          <div class="improve-item">
+            <span class="improve-tag ${imp.level}">${escapeHtml(imp.tag)}</span>
+            <span>${escapeHtml(imp.text)}</span>
+          </div>
+        `).join('');
+      }
 
       const recipe = Engine.buildEditRecipe(photo);
       el.inspRecipe.innerHTML = recipe.map(r => `

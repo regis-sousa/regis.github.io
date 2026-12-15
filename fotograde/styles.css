@@ -1748,6 +1748,68 @@ p {
   flex-shrink: 0;
 }
 
+/* ================= O QUE MELHORAR (SEMPRE VISÍVEL EM CADA FOTO) ================= */
+.improve-box {
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.improve-box-head {
+  font-size: 0.67rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--navy);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.improve-box-head::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--blue);
+  flex-shrink: 0;
+}
+
+.improve-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.improve-item {
+  font-size: 0.74rem;
+  line-height: 1.38;
+  color: var(--ink-2);
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.improve-tag {
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.improve-tag.high { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-border); }
+.improve-tag.medium { background: var(--amber-soft); color: var(--amber-text); border: 1px solid var(--amber-border); }
+.improve-tag.refine { background: var(--blue-soft); color: var(--blue); border: 1px solid var(--blue-border); }
+
 /* ================= ORGANIZAÇÃO E ALINHAMENTO DE BOTÕES NO CELULAR ================= */
 @media (max-width: 639px) {
   /* Hero: chip e botão demo lado a lado com largura estritamente igual */
