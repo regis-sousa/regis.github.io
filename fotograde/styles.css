@@ -1729,6 +1729,203 @@ p {
   flex-shrink: 0;
 }
 
+/* ================= ORGANIZAÇÃO E ALINHAMENTO DE BOTÕES NO CELULAR ================= */
+@media (max-width: 639px) {
+  /* Hero: chip e botão demo empilhados com largura total e sem corte de texto */
+  .hero-controls {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .hero-chip,
+  .hero-controls .btn-dark {
+    width: 100%;
+    min-height: 38px;
+    justify-content: center;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  /* Upload: botões empilhados com largura total e mesma altura */
+  .upload-actions {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .upload-actions .vc-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Perfis de Edição: grade simétrica 2 colunas (5º botão ocupa linha inteira) */
+  .view-switcher-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 13px;
+  }
+  .vs-pills {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    width: 100%;
+  }
+  .vs-pills .vs-pill {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 10px;
+    justify-content: center;
+    text-align: center;
+  }
+  .vs-pills .vs-pill:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Toolbar de Filtros e Ações: grade 2x2 para filtros + select cheio + 2 ações alinhadas */
+  .results-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  #filterBtns {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    width: 100%;
+  }
+  #filterBtns .vc-btn {
+    width: 100%;
+    min-height: 36px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+  .results-toolbar .filter-group:last-child {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
+    width: 100%;
+  }
+  .results-toolbar .sort-select {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-height: 38px;
+  }
+  .results-toolbar .filter-group:last-child .vc-btn {
+    width: 100%;
+    min-height: 38px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  /* Ações dentro do Card de Foto: grade fixa 1fr 1fr 40px */
+  .photo-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr 40px;
+    gap: 7px;
+    width: 100%;
+  }
+  .photo-actions .vc-btn {
+    width: 100%;
+    min-height: 38px;
+    padding: 0 8px;
+  }
+
+  /* Overlays do Inspetor Técnico: Original full-width + 3 linhas de 2 ferramentas */
+  .overlay-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  #overlayModeBtns {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+    width: 100%;
+  }
+  #overlayModeBtns .vs-pill {
+    width: 100%;
+    min-height: 34px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    justify-content: center;
+  }
+  #overlayModeBtns .vs-pill:first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Scope Toggle (Histograma / Waveform): 2 colunas iguais */
+  .histogram-box-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .scope-toggle {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: 100%;
+  }
+  .scope-toggle .vs-pill {
+    width: 100%;
+    min-height: 30px;
+    justify-content: center;
+  }
+  #histMeta {
+    text-align: right;
+    font-size: 0.68rem;
+  }
+
+  /* Mini Introdução: botões empilhados uniformes */
+  .intro-footer {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+  .intro-footer .vc-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  /* Comparador Lupa 100%: controles de zoom alinhados */
+  .compare-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  #zoomBtns {
+    display: grid !important;
+    grid-template-columns: auto repeat(4, 1fr);
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+  #zoomBtns .vc-btn {
+    width: 100%;
+    min-height: 34px;
+    padding: 0;
+  }
+  #resetLoupeBtn {
+    width: 100%;
+    min-height: 36px;
+  }
+
+  /* Barra Inferior Mobile (Dock): 3 colunas estritamente iguais */
+  .mobile-dock {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .mobile-dock .btn-dark {
+    width: 100%;
+    min-height: 42px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+}
+
 /* ================= RESPONSIVIDADE DESKTOP & TABLET ================= */
 @media (min-width: 640px) {
   .exec-summary-band {
