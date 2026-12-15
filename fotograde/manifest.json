@@ -1,0 +1,11 @@
+{
+  "name": "FotoGrade — Análise Técnica para Edição",
+  "short_name": "FotoGrade",
+  "description": "Ferramenta técnica de seleção fotográfica para iPhone e Desktop. Avalia faixa dinâmica, nitidez, ruído (SNR) e margem de edição.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#071a34",
+  "theme_color": "#071a34",
+  "orientation": "portrait-primary",
+  "lang": "pt-BR"
+}
