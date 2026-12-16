@@ -14,7 +14,7 @@
 <body>
 
   <!-- ═══════════════════════════════════════════════════════════════
-       TELA DE LOGIN (ESTILO ANTIGRAVITY.GOOGLE)
+       TELA DE LOGIN (ESTILO ANTIGRAVITY.GOOGLE — LIMPA)
        ═══════════════════════════════════════════════════════════════ -->
   <section id="loginView" class="login-screen">
     <div class="login-card">
@@ -55,15 +55,6 @@
           Entrar no Painel
         </button>
       </form>
-
-      <details id="backendDetails" class="backend-config-details">
-        <summary>Backend conectado (Avançado)</summary>
-        <div class="field">
-          <label for="apiUrlInput">URL da implantação `/exec`</label>
-          <input id="apiUrlInput" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
-          <p class="hint">URL oficial já configurada no código para funcionar em qualquer dispositivo. Só altere se criar uma nova implantação.</p>
-        </div>
-      </details>
     </div>
   </section>
 
@@ -89,7 +80,7 @@
           Drive
         </a>
         <button type="button" id="openHistoryBtn" class="btn btn-sm btn-soft">
-          Histórico
+          CRM &amp; Histórico
         </button>
         <button type="button" id="openSettingsBtn" class="btn btn-sm btn-soft">
           Configurações
@@ -101,112 +92,261 @@
     </header>
 
     <main class="workspace">
-      <!-- COLUNA ESQUERDA: VAGA + ANÁLISE ATS + CONTROLES -->
+      <!-- COLUNA ESQUERDA: ABAS DA SUITE DE CANDIDATURA -->
       <aside class="sidebar-col no-print">
         <div id="geminiWarning" class="alert-error hidden">
           Chave da Gemini API ainda não configurada. Clique em <strong>Configurações</strong> no topo para colar sua chave gratuita do Google AI Studio.
         </div>
 
-        <div class="card">
-          <h2 class="card-title">
-            <span>Vaga alvo</span>
-            <button type="button" id="clearJobBtn" class="btn btn-sm btn-ghost" style="height:28px;padding:0 10px;font-size:12px;">Limpar</button>
-          </h2>
+        <!-- NAVEGAÇÃO EM PILLS (ANTIGRAVITY) -->
+        <nav class="side-tabs" aria-label="Ferramentas da vaga">
+          <button type="button" class="side-tab active" data-tab="match">Vaga &amp; Match</button>
+          <button type="button" class="side-tab" data-tab="messages">Mensagens</button>
+          <button type="button" class="side-tab" data-tab="interview">Entrevista</button>
+          <button type="button" class="side-tab" data-tab="forms">Formulários</button>
+        </nav>
 
-          <div class="stack">
-            <div class="grid-2">
-              <div class="field">
-                <label for="jobCompany">Empresa</label>
-                <input id="jobCompany" class="input" type="text" placeholder="Ex: Nubank, Itaú..." />
+        <!-- ── ABA 1: VAGA & MATCH 100% ── -->
+        <div id="tabMatch" class="tab-panel stack">
+          <div class="card">
+            <h2 class="card-title">
+              <span>Vaga alvo</span>
+              <button type="button" id="clearJobBtn" class="btn btn-sm btn-ghost" style="height:28px;padding:0 10px;font-size:12px;">Limpar</button>
+            </h2>
+
+            <div class="stack">
+              <div class="grid-2">
+                <div class="field">
+                  <label for="jobCompany">Empresa</label>
+                  <input id="jobCompany" class="input" type="text" placeholder="Ex: Nubank, Itaú..." />
+                </div>
+                <div class="field">
+                  <label for="jobRole">Cargo / Vaga</label>
+                  <input id="jobRole" class="input" type="text" placeholder="Ex: Analista Financeiro Jr" />
+                </div>
               </div>
+
               <div class="field">
-                <label for="jobRole">Cargo</label>
-                <input id="jobRole" class="input" type="text" placeholder="Ex: Analista Financeiro Jr" />
+                <label for="jobUrl">Link da vaga (opcional — salvo no CRM)</label>
+                <input id="jobUrl" class="input" type="url" placeholder="https://linkedin.com/jobs/... ou Gupy" />
+              </div>
+
+              <div class="grid-3">
+                <div class="field">
+                  <label for="jobFocus">Foco</label>
+                  <select id="jobFocus" class="select">
+                    <option value="Automático (conforme a vaga)">Automático</option>
+                    <option value="Financeiro e Contábil">Financeiro / Contábil</option>
+                    <option value="Análise de Dados e TI">Dados / TI</option>
+                    <option value="Liderança e Operações">Liderança / Operações</option>
+                    <option value="Atendimento e Processos">Atendimento / Processos</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="jobLang">Idioma</label>
+                  <select id="jobLang" class="select">
+                    <option value="pt">Português</option>
+                    <option value="en">Inglês</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="jobPages">Tamanho</label>
+                  <select id="jobPages" class="select">
+                    <option value="2">Até 2 págs</option>
+                    <option value="1">1 página</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="jobDescription">Descrição da vaga</label>
+                <textarea id="jobDescription" class="textarea" placeholder="Cole aqui a descrição completa da vaga... A IA lê seu Currículo Master no Google Drive e adapta com as palavras-chave reais da vaga."></textarea>
+              </div>
+
+              <button type="button" id="adaptBtn" class="btn btn-ai btn-block" style="height:44px;">
+                <span>Adaptar Currículo com IA (Gemini)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- ANÁLISE ATS + PLANO PARA 100% DE MATCH -->
+          <div id="atsCard" class="card hidden">
+            <h2 class="card-title">Análise ATS &amp; Plano para 100%</h2>
+
+            <div class="ats-header">
+              <div id="atsScoreBadge" class="score-badge">
+                <span id="atsScoreVal">--%</span>
+                <small>MATCH</small>
+              </div>
+              <div>
+                <div style="font-weight:700;font-size:13.5px;color:var(--ink);">Aderência estimada à vaga</div>
+                <div id="atsSummaryNote" style="font-size:12px;color:var(--muted);">Baseado apenas em fatos reais do seu Currículo Master.</div>
               </div>
             </div>
 
-            <div class="grid-3">
-              <div class="field">
-                <label for="jobFocus">Foco</label>
-                <select id="jobFocus" class="select">
-                  <option value="Automático (conforme a vaga)">Automático</option>
-                  <option value="Financeiro e Contábil">Financeiro / Contábil</option>
-                  <option value="Análise de Dados e TI">Dados / TI</option>
-                  <option value="Liderança e Operações">Liderança / Operações</option>
-                  <option value="Atendimento e Processos">Atendimento / Processos</option>
-                </select>
+            <div class="kw-group">
+              <div class="kw-label">Palavras-chave aplicadas no currículo</div>
+              <div id="matchedKeywords" class="kw-list"></div>
+            </div>
+
+            <div id="missingGroup" class="kw-group hidden">
+              <div class="kw-label">Requisitos fora da sua base</div>
+              <div id="missingKeywords" class="kw-list"></div>
+            </div>
+
+            <!-- PLANO PARA CHEGAR A 100% -->
+            <div id="plan100Wrap" class="plan100-box hidden">
+              <div class="plan100-head">
+                <strong>Como chegar a 100% de Match</strong>
+                <span class="pill-tag">Interativo</span>
               </div>
-              <div class="field">
-                <label for="jobLang">Idioma</label>
-                <select id="jobLang" class="select">
-                  <option value="pt">Português</option>
-                  <option value="en">Inglês</option>
-                </select>
+
+              <div id="quickWinsWrap" class="hidden">
+                <div class="kw-label" style="margin-top:8px;">Ganhos rápidos — marque o que você realmente tem vivência:</div>
+                <div id="quickWinsList" class="stack" style="gap:8px;"></div>
+
+                <div class="reopt-box">
+                  <div class="field">
+                    <label for="extraContextInput">Algo mais que você faz e não estava no Master? (opcional)</label>
+                    <input id="extraContextInput" class="input" type="text" placeholder="Ex: Uso Nibo, Controlle e Tabelas Dinâmicas no Excel..." />
+                  </div>
+                  <label class="toggle-item" style="margin-top:8px;">
+                    <input type="checkbox" id="appendMasterChk" checked />
+                    <span>Salvar também no meu Currículo Master (Google Docs)</span>
+                  </label>
+                  <button type="button" id="reoptimizeBtn" class="btn btn-primary btn-block btn-sm" style="margin-top:10px;height:38px;">
+                    Reotimizar currículo com minhas respostas
+                  </button>
+                </div>
               </div>
-              <div class="field">
-                <label for="jobPages">Tamanho</label>
-                <select id="jobPages" class="select">
-                  <option value="2">Até 2 págs</option>
-                  <option value="1">1 página</option>
-                </select>
+
+              <div id="realGapsWrap" class="hidden" style="margin-top:12px;">
+                <div class="kw-label">Lacunas reais — como compensar ou desenvolver:</div>
+                <div id="realGapsList" class="stack" style="gap:7px;"></div>
               </div>
+            </div>
+
+            <div class="kw-group" style="margin-top:14px;margin-bottom:0;">
+              <div class="kw-label">O que foi ajustado</div>
+              <ul id="changesList" class="changes-list"></ul>
+            </div>
+          </div>
+
+          <!-- SEÇÕES VISÍVEIS -->
+          <div class="card">
+            <h2 class="card-title">Seções visíveis</h2>
+            <div class="section-toggles">
+              <label class="toggle-item"><input type="checkbox" data-sec="summary" checked /> Resumo Profissional</label>
+              <label class="toggle-item"><input type="checkbox" data-sec="education" checked /> Educação</label>
+              <label class="toggle-item"><input type="checkbox" data-sec="experience" checked /> Experiência</label>
+              <label class="toggle-item"><input type="checkbox" data-sec="awards" checked /> Prêmios &amp; Conquistas</label>
+              <label class="toggle-item"><input type="checkbox" data-sec="courses" checked /> Cursos</label>
+              <label class="toggle-item"><input type="checkbox" data-sec="activities" checked /> Outras atividades</label>
+              <label class="toggle-item"><input type="checkbox" data-sec="skills" checked /> Habilidades</label>
+            </div>
+            <p class="hint" style="margin-top:10px;">Clique diretamente em qualquer texto na folha ao lado para editar antes de gerar o PDF.</p>
+          </div>
+        </div>
+
+        <!-- ── ABA 2: MENSAGENS PARA RECRUTADOR ── -->
+        <div id="tabMessages" class="tab-panel stack hidden">
+          <div class="card stack">
+            <h2 class="card-title" style="margin-bottom:0;">Mensagens &amp; Carta de Apresentação</h2>
+            <p class="hint" style="margin:0;">Gera textos prontos para copiar usando a vaga preenchida na aba <strong>Vaga &amp; Match</strong> e o seu Currículo Master.</p>
+            <button type="button" id="genMessagesBtn" class="btn btn-ai btn-block" style="height:42px;">
+              <span>Gerar Mensagens para esta Vaga</span>
+            </button>
+          </div>
+
+          <div id="messagesResult" class="stack hidden">
+            <div class="card copy-card">
+              <div class="copy-head">
+                <strong>Abordagem no LinkedIn</strong>
+                <button type="button" class="btn btn-sm btn-soft" data-copy-target="msgLinkedin">Copiar</button>
+              </div>
+              <textarea id="msgLinkedin" class="textarea mini-ta"></textarea>
+            </div>
+
+            <div class="card copy-card">
+              <div class="copy-head">
+                <strong>E-mail de Envio do Currículo</strong>
+                <button type="button" class="btn btn-sm btn-soft" data-copy-target="msgEmail">Copiar</button>
+              </div>
+              <input id="msgEmailSubject" class="input" style="margin-bottom:8px;font-weight:600;" readonly />
+              <textarea id="msgEmail" class="textarea mini-ta" style="min-height:130px;"></textarea>
+            </div>
+
+            <div class="card copy-card">
+              <div class="copy-head">
+                <strong>"Por que esta empresa?" (Gupy / LinkedIn)</strong>
+                <button type="button" class="btn btn-sm btn-soft" data-copy-target="msgWhy">Copiar</button>
+              </div>
+              <textarea id="msgWhy" class="textarea mini-ta" style="min-height:110px;"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── ABA 3: PREPARAÇÃO DE ENTREVISTA (STAR) ── -->
+        <div id="tabInterview" class="tab-panel stack hidden">
+          <div class="card stack">
+            <h2 class="card-title" style="margin-bottom:0;">Preparação Express (Método STAR)</h2>
+            <p class="hint" style="margin:0;">Perguntas prováveis desta vaga + rascunhos de resposta com suas experiências reais e estratégia para eventuais lacunas.</p>
+            <button type="button" id="genInterviewBtn" class="btn btn-ai btn-block" style="height:42px;">
+              <span>Gerar Simulação de Entrevista</span>
+            </button>
+          </div>
+
+          <div id="interviewResult" class="stack hidden">
+            <div class="card">
+              <div class="copy-head" style="margin-bottom:8px;">
+                <strong>Pitch de abertura (30–45s)</strong>
+                <button type="button" class="btn btn-sm btn-soft" data-copy-target="interviewPitch">Copiar</button>
+              </div>
+              <textarea id="interviewPitch" class="textarea mini-ta" style="min-height:95px;"></textarea>
+            </div>
+
+            <div id="interviewQuestionsList" class="stack"></div>
+
+            <div class="card">
+              <div class="kw-label">Perguntas inteligentes para fazer ao recrutador</div>
+              <ul id="recruiterQuestionsList" class="changes-list"></ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- ── ABA 4: ASSISTENTE DE FORMULÁRIOS (GUPY / KENOBY) ── -->
+        <div id="tabForms" class="tab-panel stack hidden">
+          <div class="card stack">
+            <h2 class="card-title" style="margin-bottom:0;">Assistente de Formulários (Gupy / ATS)</h2>
+            <p class="hint" style="margin:0;">Cole qualquer pergunta aberta do processo seletivo e gere uma resposta alinhada ao currículo desta vaga.</p>
+
+            <div class="field">
+              <label for="formQuestionInput">Pergunta do processo seletivo</label>
+              <textarea id="formQuestionInput" class="textarea" style="min-height:95px;" placeholder="Ex: Conte sobre um desafio em que você melhorou um processo ou liderou pessoas..."></textarea>
             </div>
 
             <div class="field">
-              <label for="jobDescription">Descrição da vaga</label>
-              <textarea id="jobDescription" class="textarea" placeholder="Cole aqui a descrição completa da vaga... A IA lê seu Currículo Master no Google Drive e adapta com as palavras-chave reais da vaga."></textarea>
+              <label for="formToneSelect">Formato da resposta</label>
+              <select id="formToneSelect" class="select">
+                <option value="Direto e profissional (1 parágrafo)">Direto e profissional (1 parágrafo)</option>
+                <option value="Estruturado no método STAR (Situação, Tarefa, Ação, Resultado)">Método STAR (detalhado)</option>
+                <option value="Curto e objetivo (2 a 3 frases)">Curto (2 a 3 frases)</option>
+              </select>
             </div>
 
-            <button type="button" id="adaptBtn" class="btn btn-ai btn-block" style="height:44px;">
-              <span>Adaptar Currículo com IA (Gemini)</span>
+            <button type="button" id="genFormAnswerBtn" class="btn btn-ai btn-block" style="height:42px;">
+              <span>Gerar Resposta</span>
             </button>
           </div>
-        </div>
 
-        <!-- ANÁLISE ATS -->
-        <div id="atsCard" class="card hidden">
-          <h2 class="card-title">Análise ATS &amp; Palavras-Chave</h2>
-
-          <div class="ats-header">
-            <div id="atsScoreBadge" class="score-badge">
-              <span id="atsScoreVal">--%</span>
-              <small>MATCH</small>
+          <div id="formAnswerCard" class="card copy-card hidden">
+            <div class="copy-head">
+              <strong>Resposta sugerida</strong>
+              <button type="button" class="btn btn-sm btn-soft" data-copy-target="formAnswerOut">Copiar</button>
             </div>
-            <div>
-              <div style="font-weight:700;font-size:13.5px;color:var(--ink);">Aderência estimada à vaga</div>
-              <div id="atsSummaryNote" style="font-size:12px;color:var(--muted);">Baseado apenas em experiências reais do seu Currículo Master.</div>
-            </div>
+            <textarea id="formAnswerOut" class="textarea mini-ta" style="min-height:130px;"></textarea>
+            <p id="formAnswerTip" class="hint" style="margin-top:8px;"></p>
           </div>
-
-          <div class="kw-group">
-            <div class="kw-label">Palavras-chave aplicadas no currículo</div>
-            <div id="matchedKeywords" class="kw-list"></div>
-          </div>
-
-          <div id="missingGroup" class="kw-group hidden">
-            <div class="kw-label">Requisitos fora da sua base (lacunas)</div>
-            <div id="missingKeywords" class="kw-list"></div>
-          </div>
-
-          <div class="kw-group" style="margin-bottom:0;">
-            <div class="kw-label">O que foi ajustado</div>
-            <ul id="changesList" class="changes-list"></ul>
-          </div>
-        </div>
-
-        <!-- SEÇÕES VISÍVEIS -->
-        <div class="card">
-          <h2 class="card-title">Seções visíveis</h2>
-          <div class="section-toggles">
-            <label class="toggle-item"><input type="checkbox" data-sec="summary" checked /> Resumo Profissional</label>
-            <label class="toggle-item"><input type="checkbox" data-sec="education" checked /> Educação</label>
-            <label class="toggle-item"><input type="checkbox" data-sec="experience" checked /> Experiência</label>
-            <label class="toggle-item"><input type="checkbox" data-sec="awards" checked /> Prêmios &amp; Conquistas</label>
-            <label class="toggle-item"><input type="checkbox" data-sec="courses" checked /> Cursos</label>
-            <label class="toggle-item"><input type="checkbox" data-sec="activities" checked /> Outras atividades</label>
-            <label class="toggle-item"><input type="checkbox" data-sec="skills" checked /> Habilidades</label>
-          </div>
-          <p class="hint" style="margin-top:10px;">Clique diretamente em qualquer texto na folha ao lado para editar antes de gerar o PDF.</p>
         </div>
       </aside>
 
@@ -249,13 +389,21 @@
   </div>
 
   <!-- ═══════════════════════════════════════════════════════════════
-       DRAWER DE HISTÓRICO
+       DRAWER CRM & HISTÓRICO DE CANDIDATURAS
        ═══════════════════════════════════════════════════════════════ -->
   <div id="historyDrawer" class="overlay hidden no-print">
-    <div class="drawer">
+    <div class="drawer" style="max-width:520px;">
       <div class="panel-head">
-        <h2>Histórico de Vagas</h2>
+        <h2>CRM &amp; Histórico de Vagas</h2>
         <button type="button" id="closeHistoryBtn" class="btn btn-sm btn-ghost">Fechar</button>
+      </div>
+      <div class="crm-filters" id="crmFilters">
+        <button type="button" class="crm-pill active" data-status="Todos">Todos</button>
+        <button type="button" class="crm-pill" data-status="Salvo">Salvo</button>
+        <button type="button" class="crm-pill" data-status="Candidatado">Candidatado</button>
+        <button type="button" class="crm-pill" data-status="Entrevista">Entrevista</button>
+        <button type="button" class="crm-pill" data-status="Proposta">Proposta</button>
+        <button type="button" class="crm-pill" data-status="Encerrado">Encerrado</button>
       </div>
       <div id="historyList" class="panel-body">
         <p class="hint">Carregando histórico...</p>

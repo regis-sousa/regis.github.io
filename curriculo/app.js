@@ -166,6 +166,7 @@ const state = {
   resume: deepClone(BASE_RESUME),
   analysis: null,
   history: [],
+  crmFilter: 'Todos',
   showDiffHighlight: true,
 };
 
@@ -179,8 +180,6 @@ const el = {
   togglePassBtn: document.getElementById('togglePassBtn'),
   loginError: document.getElementById('loginError'),
   loginSubmitBtn: document.getElementById('loginSubmitBtn'),
-  backendDetails: document.getElementById('backendDetails'),
-  apiUrlInput: document.getElementById('apiUrlInput'),
 
   masterDocLink: document.getElementById('masterDocLink'),
   driveFolderLink: document.getElementById('driveFolderLink'),
@@ -189,8 +188,14 @@ const el = {
   logoutBtn: document.getElementById('logoutBtn'),
   geminiWarning: document.getElementById('geminiWarning'),
 
+  tabMatch: document.getElementById('tabMatch'),
+  tabMessages: document.getElementById('tabMessages'),
+  tabInterview: document.getElementById('tabInterview'),
+  tabForms: document.getElementById('tabForms'),
+
   jobCompany: document.getElementById('jobCompany'),
   jobRole: document.getElementById('jobRole'),
+  jobUrl: document.getElementById('jobUrl'),
   jobFocus: document.getElementById('jobFocus'),
   jobLang: document.getElementById('jobLang'),
   jobPages: document.getElementById('jobPages'),
@@ -204,7 +209,35 @@ const el = {
   matchedKeywords: document.getElementById('matchedKeywords'),
   missingGroup: document.getElementById('missingGroup'),
   missingKeywords: document.getElementById('missingKeywords'),
+  plan100Wrap: document.getElementById('plan100Wrap'),
+  quickWinsWrap: document.getElementById('quickWinsWrap'),
+  quickWinsList: document.getElementById('quickWinsList'),
+  extraContextInput: document.getElementById('extraContextInput'),
+  appendMasterChk: document.getElementById('appendMasterChk'),
+  reoptimizeBtn: document.getElementById('reoptimizeBtn'),
+  realGapsWrap: document.getElementById('realGapsWrap'),
+  realGapsList: document.getElementById('realGapsList'),
   changesList: document.getElementById('changesList'),
+
+  genMessagesBtn: document.getElementById('genMessagesBtn'),
+  messagesResult: document.getElementById('messagesResult'),
+  msgLinkedin: document.getElementById('msgLinkedin'),
+  msgEmailSubject: document.getElementById('msgEmailSubject'),
+  msgEmail: document.getElementById('msgEmail'),
+  msgWhy: document.getElementById('msgWhy'),
+
+  genInterviewBtn: document.getElementById('genInterviewBtn'),
+  interviewResult: document.getElementById('interviewResult'),
+  interviewPitch: document.getElementById('interviewPitch'),
+  interviewQuestionsList: document.getElementById('interviewQuestionsList'),
+  recruiterQuestionsList: document.getElementById('recruiterQuestionsList'),
+
+  formQuestionInput: document.getElementById('formQuestionInput'),
+  formToneSelect: document.getElementById('formToneSelect'),
+  genFormAnswerBtn: document.getElementById('genFormAnswerBtn'),
+  formAnswerCard: document.getElementById('formAnswerCard'),
+  formAnswerOut: document.getElementById('formAnswerOut'),
+  formAnswerTip: document.getElementById('formAnswerTip'),
 
   toggleDiffHighlight: document.getElementById('toggleDiffHighlight'),
   downloadPdfBtn: document.getElementById('downloadPdfBtn'),
@@ -216,6 +249,7 @@ const el = {
 
   historyDrawer: document.getElementById('historyDrawer'),
   closeHistoryBtn: document.getElementById('closeHistoryBtn'),
+  crmFilters: document.getElementById('crmFilters'),
   historyList: document.getElementById('historyList'),
 
   settingsModal: document.getElementById('settingsModal'),
@@ -251,19 +285,17 @@ function showToast(msg, type = '') {
   el.toast.textContent = msg;
   el.toast.className = 'toast no-print' + (type ? ' ' + type : '');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 3500);
+  toastTimer = setTimeout(() => el.toast.classList.add('hidden'), 3800);
 }
 
 function getApiUrl() {
-  const inputVal = (el.apiUrlInput.value || '').trim();
-  if (inputVal) return inputVal;
-  return (state.apiUrl || DEFAULT_API_URL || '').trim();
+  return (DEFAULT_API_URL || state.apiUrl || '').trim();
 }
 
 async function apiCall(action, payload = {}) {
   const url = getApiUrl();
   if (!url) {
-    throw new Error('Configure a URL do Backend (Apps Script) antes de continuar.');
+    throw new Error('Backend não configurado.');
   }
   const res = await fetch(url, {
     method: 'POST',
@@ -319,17 +351,6 @@ el.loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   el.loginError.classList.add('hidden');
 
-  const url = getApiUrl();
-  if (!url) {
-    el.backendDetails.open = true;
-    el.loginError.textContent = 'Cole a URL /exec do Google Apps Script em "Configurar URL do Backend".';
-    el.loginError.classList.remove('hidden');
-    return;
-  }
-
-  localStorage.setItem(STORAGE_KEYS.API_URL, url);
-  state.apiUrl = url;
-
   const btn = el.loginSubmitBtn;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> Entrando...';
@@ -360,8 +381,39 @@ el.logoutBtn.addEventListener('click', async () => {
   showToast('Sessão encerrada.');
 });
 
-/* ── ADAPTAR COM GEMINI ── */
-el.adaptBtn.addEventListener('click', async () => {
+/* ── ABAS DA SIDEBAR & BOTÕES COPIAR ── */
+document.querySelectorAll('.side-tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const tab = btn.getAttribute('data-tab');
+    document.querySelectorAll('.side-tab').forEach((b) => b.classList.toggle('active', b === btn));
+    el.tabMatch.classList.toggle('hidden', tab !== 'match');
+    el.tabMessages.classList.toggle('hidden', tab !== 'messages');
+    el.tabInterview.classList.toggle('hidden', tab !== 'interview');
+    el.tabForms.classList.toggle('hidden', tab !== 'forms');
+  });
+});
+
+document.addEventListener('click', async (e) => {
+  const copyBtn = e.target.closest('[data-copy-target]');
+  if (!copyBtn) return;
+  const target = document.getElementById(copyBtn.getAttribute('data-copy-target'));
+  if (!target) return;
+  let text = target.value ?? target.textContent ?? '';
+  if (copyBtn.getAttribute('data-copy-target') === 'msgEmail' && el.msgEmailSubject.value) {
+    text = 'Assunto: ' + el.msgEmailSubject.value + '\n\n' + text;
+  }
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Copiado para a área de transferência!', 'success');
+  } catch (_) {
+    target.select?.();
+    document.execCommand('copy');
+    showToast('Copiado!', 'success');
+  }
+});
+
+/* ── ADAPTAR COM GEMINI + PLANO 100% MATCH ── */
+async function runAdapt({ extraContext = '', appendToMaster = false, triggerBtn = el.adaptBtn } = {}) {
   const jobDescription = el.jobDescription.value.trim();
   if (jobDescription.length < 20) {
     showToast('Cole a descrição completa da vaga antes de adaptar.', 'error');
@@ -369,8 +421,9 @@ el.adaptBtn.addEventListener('click', async () => {
     return;
   }
 
-  el.adaptBtn.disabled = true;
-  el.adaptBtn.innerHTML = '<span class="spinner"></span> Lendo Drive &amp; adaptando com Gemini...';
+  const origHtml = triggerBtn.innerHTML;
+  triggerBtn.disabled = true;
+  triggerBtn.innerHTML = '<span class="spinner"></span> Analisando com Gemini...';
 
   try {
     const data = await apiCall('adapt', {
@@ -380,6 +433,8 @@ el.adaptBtn.addEventListener('click', async () => {
       language: el.jobLang.value,
       maxPages: Number(el.jobPages.value),
       jobDescription,
+      extraContext,
+      appendToMaster,
     });
 
     if (data.resume) {
@@ -391,20 +446,54 @@ el.adaptBtn.addEventListener('click', async () => {
       state.analysis = data.analysis;
       renderAnalysis(data.analysis);
     }
-    showToast('Currículo adaptado para a vaga! Revise e clique em Baixar PDF.', 'success');
+    if (data.appendedToMaster) {
+      showToast('Currículo reotimizado e novidades salvas no seu Currículo Master!', 'success');
+    } else {
+      showToast('Currículo adaptado! Alterações destacadas em amarelo no portal.', 'success');
+    }
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
-    el.adaptBtn.disabled = false;
-    el.adaptBtn.textContent = 'Adaptar Currículo com IA (Gemini)';
+    triggerBtn.disabled = false;
+    triggerBtn.innerHTML = origHtml;
   }
+}
+
+el.adaptBtn.addEventListener('click', () => runAdapt({ triggerBtn: el.adaptBtn }));
+
+el.reoptimizeBtn.addEventListener('click', () => {
+  const selected = [];
+  el.quickWinsList.querySelectorAll('.quickwin-item').forEach((item) => {
+    const chk = item.querySelector('input[type="checkbox"]');
+    const inp = item.querySelector('input[type="text"]');
+    if (chk && chk.checked && inp && inp.value.trim()) {
+      selected.push('- ' + inp.value.trim());
+    }
+  });
+  const manual = el.extraContextInput.value.trim();
+  if (manual) selected.push('- ' + manual);
+
+  if (!selected.length) {
+    showToast('Marque ao menos um item ou escreva uma experiência adicional para reotimizar.', 'error');
+    return;
+  }
+
+  runAdapt({
+    extraContext: selected.join('\n'),
+    appendToMaster: Boolean(el.appendMasterChk.checked),
+    triggerBtn: el.reoptimizeBtn,
+  });
+  el.extraContextInput.value = '';
 });
 
 el.clearJobBtn.addEventListener('click', () => {
   el.jobCompany.value = '';
   el.jobRole.value = '';
+  el.jobUrl.value = '';
   el.jobDescription.value = '';
   el.atsCard.classList.add('hidden');
+  el.messagesResult.classList.add('hidden');
+  el.interviewResult.classList.add('hidden');
   state.analysis = null;
 });
 
@@ -440,9 +529,161 @@ function renderAnalysis(a) {
     .map((k) => `<span class="kw-chip miss">${escapeHtml(k)}</span>`)
     .join('');
 
+  // Plano para 100% de Match
+  const plan = a.toReach100 || {};
+  const quickWins = Array.isArray(plan.quickWins) ? plan.quickWins : [];
+  const realGaps = Array.isArray(plan.realGaps) ? plan.realGaps : [];
+  const hasPlan = quickWins.length > 0 || realGaps.length > 0 || score < 100;
+  el.plan100Wrap.classList.toggle('hidden', !hasPlan);
+
+  el.quickWinsWrap.classList.toggle('hidden', quickWins.length === 0 && score >= 100);
+  el.quickWinsList.innerHTML = quickWins
+    .map(
+      (q, i) => `
+      <div class="quickwin-item">
+        <div class="quickwin-top">
+          <label class="toggle-item" style="font-weight:700;color:var(--ink);">
+            <input type="checkbox" data-qw-idx="${i}" />
+            <span>${escapeHtml(q.requirement)}</span>
+          </label>
+          ${q.impactPoints ? `<span class="impact-pill">+${Number(q.impactPoints)}%</span>` : ''}
+        </div>
+        <p class="quickwin-q">${escapeHtml(q.question)}</p>
+        <input type="text" class="input" style="padding:7px 10px;font-size:12px;" value="${escapeHtml(q.suggestedAddition || q.requirement)}" placeholder="Detalhe sua experiência real aqui..." />
+      </div>`
+    )
+    .join('');
+
+  el.realGapsWrap.classList.toggle('hidden', realGaps.length === 0);
+  el.realGapsList.innerHTML = realGaps
+    .map(
+      (g) => `
+      <div class="gap-item">
+        <div class="gap-top">
+          <strong>${escapeHtml(g.requirement)}</strong>
+          ${g.impactPoints ? `<span class="impact-pill gap">+${Number(g.impactPoints)}%</span>` : ''}
+        </div>
+        <div style="font-size:12px;color:var(--muted);">${escapeHtml(g.howToBridge)}</div>
+      </div>`
+    )
+    .join('');
+
   const changes = [...(a.changesSummary || []), ...(a.atsTips || [])];
   el.changesList.innerHTML = changes.map((c) => `<li>${escapeHtml(c)}</li>`).join('');
 }
+
+/* ── GERADOR DE MENSAGENS (LINKEDIN / E-MAIL / GUPY) ── */
+el.genMessagesBtn.addEventListener('click', async () => {
+  const jobDescription = el.jobDescription.value.trim();
+  if (jobDescription.length < 20) {
+    showToast('Cole a descrição da vaga primeiro na aba "Vaga & Match".', 'error');
+    return;
+  }
+  const origHtml = el.genMessagesBtn.innerHTML;
+  el.genMessagesBtn.disabled = true;
+  el.genMessagesBtn.innerHTML = '<span class="spinner"></span> Gerando mensagens...';
+
+  try {
+    const data = await apiCall('generate_messages', {
+      company: el.jobCompany.value.trim(),
+      role: el.jobRole.value.trim(),
+      language: el.jobLang.value,
+      jobDescription,
+      resume: state.resume,
+    });
+    const m = data.messages || {};
+    el.msgLinkedin.value = m.linkedinNote || '';
+    el.msgEmailSubject.value = m.emailSubject || '';
+    el.msgEmail.value = m.emailBody || '';
+    el.msgWhy.value = m.whyCompany || '';
+    el.messagesResult.classList.remove('hidden');
+    showToast('Mensagens geradas! Clique em Copiar no texto desejado.', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    el.genMessagesBtn.disabled = false;
+    el.genMessagesBtn.innerHTML = origHtml;
+  }
+});
+
+/* ── PREPARAÇÃO EXPRESS PARA ENTREVISTA (STAR) ── */
+el.genInterviewBtn.addEventListener('click', async () => {
+  const jobDescription = el.jobDescription.value.trim();
+  if (jobDescription.length < 20) {
+    showToast('Cole a descrição da vaga primeiro na aba "Vaga & Match".', 'error');
+    return;
+  }
+  const origHtml = el.genInterviewBtn.innerHTML;
+  el.genInterviewBtn.disabled = true;
+  el.genInterviewBtn.innerHTML = '<span class="spinner"></span> Preparando entrevista...';
+
+  try {
+    const data = await apiCall('generate_interview', {
+      company: el.jobCompany.value.trim(),
+      role: el.jobRole.value.trim(),
+      language: el.jobLang.value,
+      jobDescription,
+      missingKeywords: (state.analysis && state.analysis.missingKeywords) || [],
+    });
+    const iv = data.interview || {};
+    el.interviewPitch.value = iv.pitch30s || '';
+    el.interviewQuestionsList.innerHTML = (iv.questions || [])
+      .map(
+        (q) => `
+        <div class="interview-q-card">
+          <span class="interview-cat">${escapeHtml(q.category || 'Pergunta')}</span>
+          <p class="interview-question">${escapeHtml(q.question)}</p>
+          ${q.whyTheyAsk ? `<p class="interview-why">O que avaliam: ${escapeHtml(q.whyTheyAsk)}</p>` : ''}
+          <p class="interview-ans">${escapeHtml(q.suggestedAnswer)}</p>
+        </div>`
+      )
+      .join('');
+    el.recruiterQuestionsList.innerHTML = (iv.questionsToAskRecruiter || [])
+      .map((q) => `<li>${escapeHtml(q)}</li>`)
+      .join('');
+    el.interviewResult.classList.remove('hidden');
+    showToast('Simulação de entrevista pronta!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    el.genInterviewBtn.disabled = false;
+    el.genInterviewBtn.innerHTML = origHtml;
+  }
+});
+
+/* ── ASSISTENTE DE PERGUNTAS DE FORMULÁRIO (GUPY / KENOBY) ── */
+el.genFormAnswerBtn.addEventListener('click', async () => {
+  const question = el.formQuestionInput.value.trim();
+  if (question.length < 5) {
+    showToast('Digite ou cole a pergunta do formulário.', 'error');
+    el.formQuestionInput.focus();
+    return;
+  }
+  const origHtml = el.genFormAnswerBtn.innerHTML;
+  el.genFormAnswerBtn.disabled = true;
+  el.genFormAnswerBtn.innerHTML = '<span class="spinner"></span> Gerando resposta...';
+
+  try {
+    const data = await apiCall('answer_form_question', {
+      question,
+      tone: el.formToneSelect.value,
+      company: el.jobCompany.value.trim(),
+      role: el.jobRole.value.trim(),
+      language: el.jobLang.value,
+      jobDescription: el.jobDescription.value.trim(),
+    });
+    const fa = data.formAnswer || {};
+    el.formAnswerOut.value = fa.answer || '';
+    el.formAnswerTip.textContent = fa.tip ? 'Dica: ' + fa.tip : '';
+    el.formAnswerCard.classList.remove('hidden');
+    showToast('Resposta gerada!', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    el.genFormAnswerBtn.disabled = false;
+    el.genFormAnswerBtn.innerHTML = origHtml;
+  }
+});
 
 /* ── RENDERIZAÇÃO FIEL AO LATEX (COM EDIÇÃO INLINE) ── */
 const SVG_ICONS = {
@@ -946,7 +1187,9 @@ el.resetBaseBtn.addEventListener('click', () => {
   showToast('Currículo base restaurado.');
 });
 
-/* ── SALVAR NO GOOGLE DRIVE & HISTÓRICO ── */
+/* ── SALVAR NO GOOGLE DRIVE & CRM HISTÓRICO ── */
+const CRM_STATUSES = ['Salvo', 'Candidatado', 'Entrevista', 'Proposta', 'Encerrado'];
+
 el.saveDriveBtn.addEventListener('click', async () => {
   el.saveDriveBtn.disabled = true;
   el.saveDriveBtn.textContent = 'Salvando...';
@@ -954,6 +1197,8 @@ el.saveDriveBtn.addEventListener('click', async () => {
     const data = await apiCall('save_version', {
       company: el.jobCompany.value.trim() || 'Sem Empresa',
       role: el.jobRole.value.trim() || 'Versão Personalizada',
+      jobUrl: el.jobUrl.value.trim(),
+      status: 'Salvo',
       focus: el.jobFocus.value,
       language: el.jobLang.value,
       jobDescription: el.jobDescription.value.trim(),
@@ -970,37 +1215,75 @@ el.saveDriveBtn.addEventListener('click', async () => {
   }
 });
 
+function renderHistoryList() {
+  const filtered = state.crmFilter === 'Todos'
+    ? state.history
+    : state.history.filter((x) => (x.status || 'Salvo') === state.crmFilter);
+
+  if (!filtered.length) {
+    el.historyList.innerHTML = `<p class="hint">Nenhuma vaga em "${escapeHtml(state.crmFilter)}".</p>`;
+    return;
+  }
+
+  el.historyList.innerHTML = filtered
+    .map(
+      (it) => `
+    <div class="history-item" data-item-id="${escapeHtml(it.id)}">
+      <div class="history-top">
+        <div>
+          <div class="history-title">${escapeHtml(it.role)} — ${escapeHtml(it.company)}</div>
+          <div class="history-meta">${escapeHtml(it.createdAt)} · ${it.language === 'en' ? 'EN' : 'PT'}${it.matchScore ? ' · Match ' + it.matchScore + '%' : ''}</div>
+        </div>
+        <select class="select crm-select" data-crm-status="${escapeHtml(it.id)}" aria-label="Status da candidatura">
+          ${CRM_STATUSES.map((st) => `<option value="${st}" ${(it.status || 'Salvo') === st ? 'selected' : ''}>${st}</option>`).join('')}
+        </select>
+      </div>
+      <textarea class="textarea crm-notes" data-crm-notes="${escapeHtml(it.id)}" placeholder="Anotações da vaga (salário, feedback, data da entrevista)...">${escapeHtml(it.notes || '')}</textarea>
+      <div class="history-actions">
+        <button type="button" class="btn btn-sm btn-primary" data-load-id="${escapeHtml(it.id)}">Carregar</button>
+        <button type="button" class="btn btn-sm btn-soft" data-save-note="${escapeHtml(it.id)}">Salvar nota</button>
+        ${it.jobUrl ? `<a href="${escapeHtml(it.jobUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-soft">Link Vaga</a>` : ''}
+        ${it.folderUrl ? `<a href="${escapeHtml(it.folderUrl)}" target="_blank" rel="noopener" class="btn btn-sm btn-soft">Pasta Drive</a>` : ''}
+        <button type="button" class="btn btn-sm btn-ghost" data-del-id="${escapeHtml(it.id)}">Excluir</button>
+      </div>
+    </div>`
+    )
+    .join('');
+}
+
 async function loadHistory() {
-  el.historyList.innerHTML = '<p class="hint">Carregando histórico do Google Sheets...</p>';
+  el.historyList.innerHTML = '<p class="hint">Carregando CRM do Google Sheets...</p>';
   try {
     const data = await apiCall('list_history');
     state.history = data.items || [];
-    if (!state.history.length) {
-      el.historyList.innerHTML = '<p class="hint">Nenhuma versão salva ainda. Após adaptar um currículo, clique em "Salvar no Drive".</p>';
-      return;
-    }
-    el.historyList.innerHTML = state.history
-      .map(
-        (it) => `
-      <div class="history-item">
-        <div class="history-top">
-          <div>
-            <div class="history-title">${escapeHtml(it.company)} — ${escapeHtml(it.role)}</div>
-            <div class="history-meta">${escapeHtml(it.createdAt)} · ${it.language === 'en' ? 'EN' : 'PT'}${it.matchScore ? ' · Match ' + it.matchScore + '%' : ''}</div>
-          </div>
-        </div>
-        <div class="history-actions">
-          <button type="button" class="btn btn-sm btn-primary" data-load-id="${escapeHtml(it.id)}">Carregar no Editor</button>
-          ${it.folderUrl ? `<a href="${escapeHtml(it.folderUrl)}" target="_blank" rel="noopener" class="btn btn-sm">Pasta Drive</a>` : ''}
-          <button type="button" class="btn btn-sm btn-ghost" data-del-id="${escapeHtml(it.id)}">Excluir</button>
-        </div>
-      </div>`
-      )
-      .join('');
+    renderHistoryList();
   } catch (err) {
     el.historyList.innerHTML = `<div class="alert-error">${escapeHtml(err.message)}</div>`;
   }
 }
+
+el.crmFilters.addEventListener('click', (e) => {
+  const pill = e.target.closest('[data-status]');
+  if (!pill) return;
+  state.crmFilter = pill.getAttribute('data-status');
+  el.crmFilters.querySelectorAll('.crm-pill').forEach((p) => p.classList.toggle('active', p === pill));
+  renderHistoryList();
+});
+
+el.historyList.addEventListener('change', async (e) => {
+  const sel = e.target.closest('[data-crm-status]');
+  if (!sel) return;
+  const id = sel.getAttribute('data-crm-status');
+  const status = sel.value;
+  try {
+    await apiCall('update_history_crm', { id, status });
+    const item = state.history.find((x) => x.id === id);
+    if (item) item.status = status;
+    showToast('Status atualizado para "' + status + '".', 'success');
+  } catch (err) {
+    showToast(err.message, 'error');
+  }
+});
 
 el.historyList.addEventListener('click', async (e) => {
   const loadBtn = e.target.closest('[data-load-id]');
@@ -1009,6 +1292,7 @@ el.historyList.addEventListener('click', async (e) => {
     if (item && item.resume) {
       el.jobCompany.value = item.company || '';
       el.jobRole.value = item.role || '';
+      el.jobUrl.value = item.jobUrl || '';
       el.jobDescription.value = item.jobDescription || '';
       state.resume = normalizeResume(item.resume);
       renderResume();
@@ -1019,6 +1303,22 @@ el.historyList.addEventListener('click', async (e) => {
       }
       el.historyDrawer.classList.add('hidden');
       showToast('Versão carregada! Clique em Baixar PDF quando quiser.', 'success');
+    }
+    return;
+  }
+
+  const saveNoteBtn = e.target.closest('[data-save-note]');
+  if (saveNoteBtn) {
+    const id = saveNoteBtn.getAttribute('data-save-note');
+    const ta = el.historyList.querySelector(`[data-crm-notes="${id}"]`);
+    const notes = ta ? ta.value.trim() : '';
+    try {
+      await apiCall('update_history_crm', { id, notes });
+      const item = state.history.find((x) => x.id === id);
+      if (item) item.notes = notes;
+      showToast('Anotação salva no CRM!', 'success');
+    } catch (err) {
+      showToast(err.message, 'error');
     }
     return;
   }
@@ -1079,13 +1379,7 @@ el.settingsForm.addEventListener('submit', async (e) => {
 
 /* ── INICIALIZAÇÃO ── */
 async function init() {
-  if (state.apiUrl) {
-    el.apiUrlInput.value = state.apiUrl;
-  } else {
-    el.backendDetails.open = true;
-  }
-
-  if (state.token && state.apiUrl) {
+  if (state.token && getApiUrl()) {
     try {
       const data = await apiCall('verify');
       applyWorkspaceInfo(data);
