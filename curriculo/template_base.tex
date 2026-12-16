@@ -1,0 +1,218 @@
+\documentclass[letterpaper,11pt]{article}
+
+\usepackage{latexsym}
+\usepackage[empty]{fullpage}
+\usepackage{titlesec}
+\usepackage{marvosym}
+\usepackage[usenames,dvipsnames]{color}
+\usepackage{verbatim}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage[brazil]{babel}
+\usepackage{tabularx}
+\usepackage{hyphenat}
+\usepackage{fontawesome}
+\input{glyphtounicode}
+\usepackage{ragged2e}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[colorlinks=true, linkcolor=blue, urlcolor=black]{hyperref}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyfoot{}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+
+% Adjust margins
+\addtolength{\oddsidemargin}{-0.5in}
+\addtolength{\evensidemargin}{-0.5in}
+\addtolength{\textwidth}{1in}
+\addtolength{\topmargin}{-.5in}
+\addtolength{\textheight}{1.0in}
+
+\urlstyle{same}
+\raggedbottom
+\raggedright
+\setlength{\tabcolsep}{0in}
+
+% Sections formatting
+\titleformat{\section}{
+  \vspace{-4pt}\scshape\raggedright\large
+}{}{0em}{}[\color{black}\titlerule \vspace{-5pt}]
+
+% Ensure that generated PDF is machine readable / ATS parsable
+\pdfgentounicode=1
+
+% Custom commands
+\newcommand{\resumeItem}[1]{
+  \item\small{
+    {#1 \vspace{-2pt}}
+  }
+}
+
+\newcommand{\resumeSubheading}[4]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{0.97\textwidth}[t]{l@{\extracolsep{\fill}}r}
+      \textbf{#1} & #2 \\
+      \textit{\small#3} & \textit{\small #4} \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\newcommand{\resumeProjectHeading}[2]{
+  \vspace{-2pt}\item
+    \begin{tabular*}{0.97\textwidth}{l@{\extracolsep{\fill}}r}
+      \small#1 & #2 \\
+    \end{tabular*}\vspace{-7pt}
+}
+
+\renewcommand\labelitemii{$\vcenter{\hbox{\tiny$\bullet$}}$}
+
+\newcommand{\resumeSubHeadingListStart}{\begin{itemize}[leftmargin=0.15in, label={}]}
+\newcommand{\resumeSubHeadingListEnd}{\end{itemize}}
+\newcommand{\resumeItemListStart}{\begin{itemize}}
+\newcommand{\resumeItemListEnd}{\end{itemize}\vspace{-5pt}}
+
+\begin{document}
+\justifying
+
+%---------- HEADING ----------
+\begin{center}
+    \textbf{\Huge \scshape Régis Sousa} \\ \vspace{3pt}
+    \small Francisco Régis Sousa da Silva \\ \vspace{4pt}
+    \small
+    \faMobile \hspace{.5pt} \href{https://api.whatsapp.com/send/?phone=558511963154756&text&type=phone_number&app_absent=0}{+55 11 9 6315-4756}
+    $|$
+    \faAt \hspace{.5pt} \href{mailto:regiss.contato@gmail.com}{regiss.contato@gmail.com}
+    $|$
+    \faLinkedinSquare \hspace{.5pt} \href{https://www.linkedin.com/in/regissousa/}{LinkedIn}
+    $|$
+    \faMapMarker \hspace{.5pt} \href{https://maps.app.goo.gl/1hM6NcY9kR1tYn698}{Fortaleza, Ceará}
+\end{center}
+
+%---------- RESUMO PROFISSIONAL ----------
+\section{\centerline{Resumo Profissional}}
+\vspace{4pt}
+{\small\rmfamily\noindent Profissional com experiência em liderança de equipes, análise de processos e desenvolvimento de pessoas, adquirida em ambiente de alta demanda na Concentrix, onde também atuei de forma interina como Team Leader, SME e Trainer. Em transição estruturada para a área financeira, cursando Bacharelado em Ciências Contábeis (UNIFOR) e consolidando experiência prática como Estagiário de Finanças na Temm Gestão. Combinando visão analítica, capacidade de gestão e formação técnica em TI, busco contribuir em ambientes que valorizem organização, resultados e aprendizado contínuo.}
+\vspace{6pt}
+
+%----------- EDUCAÇÃO -----------
+\section{Educação}
+  \vspace{3pt}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {Universidade de Fortaleza - UNIFOR}{Fortaleza, Ceará - Brasil}
+      {Graduação: Bacharelado em Ciências Contábeis}{Ago. 2023 \textbf{--} Atual} \\ \vspace{3pt}
+
+    \resumeSubheading
+      {Faculdade Venda Nova do Imigrante - FAVENI}{Espírito Santo, Brasil}
+      {Especialização Lato Sensu: Arquitetura e Infraestrutura de T.I}{Nov. 2022 \textbf{--} Mar. 2024} \\ \vspace{3pt}
+
+    \resumeSubheading
+      {Instituto Federal de Educação, Ciência e Tecnologia do Ceará - IFCE}{Canindé, Ceará - Brasil}
+      {Graduação: Tecnologia em Redes de Computadores}{Nov. 2017 \textbf{--} Jun. 2021} \\ \vspace{3pt}
+  \resumeSubHeadingListEnd
+
+%----------- EXPERIÊNCIA -----------
+\section{Experiência}
+  \vspace{3pt}
+  \resumeSubHeadingListStart
+    \resumeSubheading
+      {- Temm Gestão}{Fortaleza, Ceará}
+      {Estagiário de Finanças}{Abr. 2026 \textbf{--} Atual}
+      \vspace{2pt}
+      \resumeItemListStart
+        \resumeItem{Atuo no apoio às rotinas financeiras, realizando o lançamento e controle de contas a pagar e a receber, além da conciliação bancária e conferência de extratos. Auxilio na organização de documentos fiscais e financeiros, bem como na categorização de movimentações. Sou responsável por atualizar planilhas de controle e apoiar na elaboração de relatórios gerenciais. Dou suporte às atividades operacionais do setor financeiro e realizo atendimento a clientes por e-mail e plataformas de comunicação, contribuindo para a organização e eficiência dos processos.}
+      \resumeItemListEnd
+
+    \resumeSubheading
+      {- Concentrix}{Fortaleza, Ceará}
+      {Agente de Atendimento L1}{Jun. 2023 \textbf{--} Atual}
+      \vspace{2pt}
+      \resumeItemListStart
+        \resumeItem{Realizo atendimento receptivo prestando suporte técnico e operacional aos usuários, resolvendo dúvidas e problemas com eficiência e qualidade. Ao longo do período, assumi de forma interina as funções de Team Leader, SME e Trainer, ampliando minha atuação para liderança de equipes, análise de processos e capacitação de representantes.} \vspace{5pt}
+
+        \resumeItem{\hspace{4pt}\vrule width 1.5pt\hspace{8pt}%
+        \begin{minipage}[t]{0.90\textwidth} \fbox{\textsc{\footnotesize interino}} \textbf{\textsc{Team Leader}} \hfill \textit{Out. 2024 $|$ Nov.-- Dez. 2025} \\
+        Liderei equipes de 10 a 15 representantes, monitorando KPIs individuais e coletivos para garantir o cumprimento de metas e a qualidade do atendimento ao cliente. Utilizei a análise de métricas para fornecer feedbacks estruturados, identificar oportunidades de melhoria e implementar ações corretivas, otimizando a performance da equipe.
+        \end{minipage}}
+
+        \resumeItem{\hspace{4pt}\vrule width 1.5pt\hspace{8pt}%
+        \begin{minipage}[t]{0.90\textwidth} \fbox{\textsc{\footnotesize interino}} \textbf{\textsc{SME — Analista de Processos}} \hfill \textit{Dez. 2023 -- Jan. 2024 $|$ Jan.-- Fev. 2025 $|$ Set.-- Out. 2025} \\
+        Atuei como referência técnica da operação, esclarecendo dúvidas e garantindo que os processos fossem seguidos corretamente pelos representantes, contribuindo para a melhoria contínua da eficiência e qualidade do atendimento. Desenvolvi material de apoio para um processo operacional que foi adotado pela equipe e posteriormente incorporado ao treinamento de novas turmas. Realizei análises de métricas dos representantes, repassando os resultados ao líder responsável para subsidiar decisões estratégicas.
+        \end{minipage}}
+
+        \resumeItem{\hspace{4pt}\vrule width 1.5pt\hspace{8pt}%
+        \begin{minipage}[t]{0.90\textwidth} \fbox{\textsc{\footnotesize interino}} \textbf{\textsc{Trainer}} \hfill \textit{Abr.-- Maio 2024 $|$ Jun. 2024 $|$ Set.-- Out. 2024} \\
+        Conduzi treinamentos de integração para turmas de até 18 pessoas, preparando novos representantes para o início na operação. Realizei sessões recorrentes de reciclagem com grupos de aproximadamente 5 pessoas, reforçando processos e corrigindo desvios de performance de forma contínua ao longo da operação. Criei e adaptei programas de capacitação, ajustando métodos de ensino conforme o perfil e progresso de cada turma.
+        \end{minipage} \vspace{7pt}}
+      \resumeItemListEnd
+
+    \resumeSubheading
+      {- Meatz Burger}{Fortaleza, Ceará}
+      {Operador de Caixa - Delivery}{Mar. 2022 \textbf{--} Set. 2022}
+      \vspace{2pt}
+      \resumeItemListStart
+        \resumeItem{Gerenciei pedidos via delivery e realizei atendimento a clientes por telefone e WhatsApp, garantindo agilidade e qualidade no suporte. Operei o sistema ERP SAIPOS para controle e fechamento de caixa, assegurando a conferência e integridade dos valores ao fim de cada turno. Recepcionei entregadores e coletei feedbacks de clientes, tratando dúvidas, elogios, sugestões e reclamações de forma proativa.}
+      \resumeItemListEnd
+  \resumeSubHeadingListEnd
+
+%----------- PRÊMIOS & CONQUISTAS -----------
+\section{Prêmios \& Conquistas}
+  \vspace{2pt}
+  \resumeSubHeadingListStart
+    \small{\item{
+      \textbf{- Huawei ICT Competition Brasil 2021-2022:} Membro da equipe representante da Universidade Estadual do Ceará (UECE) na Categoria \textit{Network}. Equipe classificada entre as seis melhores pontuações para a etapa final, e qualificada no terceiro lugar na fase final da competição (Nov. 2021). \vspace{3pt}
+
+      \textbf{- Desempenho Acadêmico:} Premiado com um \textit{notebook} pela Secretaria de Educação do Governo do Estado do Ceará, com base no desempenho no SPAECE/ENEM 2015. (Nov. 2015)
+    }}
+  \resumeSubHeadingListEnd
+
+%----------- CURSOS -----------
+\section{Cursos}
+  \vspace{1pt}
+  \resumeSubHeadingListStart
+    \resumeProjectHeading{\textbf{- Google IT Support Certificate}}{(Google \& Coursera)} \vspace{3pt}
+    \resumeProjectHeading{\textbf{- Ciência de Dados com Reprodutibilidade usando Notebook Jupyter}}{(Google \& Coursera)} \vspace{3pt}
+    \resumeProjectHeading{\textbf{- Blockchain Advanced}}{(Faculdade de Informática e Administração Paulista)} \vspace{3pt}
+    \resumeProjectHeading{\textbf{- Introdução às Tecnologias Blockchain}}{(\textit{Institut Europeen D'Administration Des Affaires} -- INSEAD)} \vspace{3pt}
+    \resumeProjectHeading{\textbf{- Capacitação: Contabilidade Fiscal e Tributária - 240h}}{\textit{Faculdade Venda Nova do Imigrante} (FAVENI)} \vspace{3pt}
+  \resumeSubHeadingListEnd
+
+%----------- OUTRAS ATIVIDADES -----------
+\section{Outras atividades}
+  \vspace{2pt}
+  \resumeSubHeadingListStart
+    \small{\item{
+      \textbf{- Justiça Eleitoral:} 1º Mesário nas Eleições Gerais 2018 (1º e 2º Turno); Presidente de Seção na Eleição Municipal 2020 (1º Turno); 1º Mesário nas Eleições Gerais 2022 (1º e 2º Turno); 1º Mesário na Eleição Municipal 2024 (1º Turno). \vspace{3pt}
+
+      \textbf{- Comissão Eleitoral Local do \textit{Campus} Canindé (2020):} Eleito representante discente da comissão responsável por conduzir o processo de consulta para a escolha do Reitor do IFCE e do Diretor-Geral do IFCE campus Canindé; \vspace{3pt}
+
+      \textbf{- Escritório em Nuvem (2019):} Curso sobre as ferramentas de escritório do Google oferecido no Centro de Educação de Jovens e Adultos (CEJA) Frei José Ademir de Almeida – Canindé/CE. O projeto foi desenvolvido dentro do componente curricular de Projeto Social Aplicado à TIC da graduação em Tecnologia em Redes de Computadores.
+    }}
+  \resumeSubHeadingListEnd
+
+%----------- HABILIDADES -----------
+\section{Habilidades}
+  \vspace{2pt}
+  \resumeSubHeadingListStart
+    \small{\item{
+      \textbf{-- Ferramentas de escritório:} Microsoft Excel, Google Sheets, Google Workspace, Google Docs, Microsoft Word, Google Slides, Microsoft PowerPoint \vspace{3pt}
+
+      \textbf{-- Sistemas ERP:} SAIPOS, ERP de e-commerce (setor de pós-venda), ERP de delivery \vspace{3pt}
+
+      \textbf{-- Gestão e produtividade:} Notion, Trello, Asana, Microsoft Teams, Slack \vspace{3pt}
+
+      \textbf{-- Programação e dados:} Python (análise de dados), Power BI \vspace{3pt}
+
+      \textbf{-- Financeiro e contábil:} Lançamentos contábeis, conciliação bancária, contas a pagar e receber, fluxo de caixa, elaboração de relatórios gerenciais, organização de documentos fiscais \vspace{3pt}
+
+      \textbf{-- Atendimento e processos:} Gestão de KPIs e SLA, atendimento multicanal (telefone, e-mail, chat, WhatsApp), elaboração de materiais de treinamento, gestão de reclamações e resolução de conflitos \vspace{3pt}
+
+      \textbf{-- Competências comportamentais:} Liderança de equipes, capacitação de pessoas, comunicação assertiva, didática, adaptabilidade, trabalho sob pressão \vspace{3pt}
+
+      \textbf{-- Idiomas:} Português (nativo), Inglês (básico), Espanhol (básico)
+    }}
+  \resumeSubHeadingListEnd
+
+\end{document}
