@@ -4,8 +4,8 @@
   "description": "Ferramenta técnica de seleção fotográfica para iPhone e Desktop. Avalia faixa dinâmica, nitidez, ruído (SNR) e margem de edição.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#071a34",
-  "theme_color": "#071a34",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "orientation": "portrait-primary",
   "lang": "pt-BR"
 }
