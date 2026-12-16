@@ -47,7 +47,7 @@ function initCursor() {
 // =============================================
 // GARFIELD TE IGNORA — mouse rápido demais
 // =============================================
-function initMouseSpeed() {
+function initMouseSpeed(estadoEmocional, segredos) {
     let ultimoX = 0, ultimoY = 0;
     let velocidadeTimer = null;
     let dormindo = false;
@@ -59,13 +59,16 @@ function initMouseSpeed() {
         ultimoX = e.clientX;
         ultimoY = e.clientY;
 
-        if (vel > 40 && !dormindo) {
+        if (vel > 40 && !dormindo && !estadoEmocional.dormindoAFK) {
             dormindo = true;
             const olhos = document.querySelectorAll('.eye.left, .eye.right');
             olhos.forEach(o => o.classList.add('dormindo'));
+            segredos.descobrir('mouse_rapido');
             clearTimeout(velocidadeTimer);
             velocidadeTimer = setTimeout(() => {
-                olhos.forEach(o => o.classList.remove('dormindo'));
+                if (!estadoEmocional.dormindoAFK) {
+                    olhos.forEach(o => o.classList.remove('dormindo'));
+                }
                 dormindo = false;
             }, 2000);
         }
@@ -100,7 +103,16 @@ function initPiscar() {
 // HORA ATUAL EM TEMPO REAL
 // =============================================
 function initClock() {
-    function frasePorHora(hora) {
+    const relogios = ['🕛', '🕐', '🕑', '🕒', '🕓', '🕔', '🕕', '🕖', '🕗', '🕘', '🕙', '🕚'];
+    const relogioEmojiEl = document.getElementById('relogio-emoji');
+    const horaTextoEl = document.getElementById('hora-texto');
+
+    function frasePorHora(hora, min) {
+        if (hora === 0 && min === 0)   return `Meia-noite cravada. Hora oficial da lasanha clandestina.`;
+        if (hora === 4 && min === 20)  return `04:20. Nem vou comentar, só tô com larica de lasanha.`;
+        if (hora === 11 && min === 11) return `11:11 — faz um pedido. Pede lasanha.`;
+        if (hora === 12 && min === 0)  return `12:00 CRAVADO. SOLTA A LASANHA!`;
+
         if (hora >= 0 && hora < 6)   return `São ${hora}h da manhã?! Isso é ilegal.`;
         if (hora >= 6 && hora < 9)   return `Só ${hora}h?! De jeito nenhum.`;
         if (hora >= 9 && hora < 12)  return `${hora}h. Ainda não é hora do almoço. Inaceitável.`;
@@ -115,10 +127,13 @@ function initClock() {
     function atualizarHora() {
         const agora = new Date();
         const hora = agora.getHours();
-        const min = String(agora.getMinutes()).padStart(2, '0');
+        const minNum = agora.getMinutes();
+        const min = String(minNum).padStart(2, '0');
         const seg = String(agora.getSeconds()).padStart(2, '0');
-        document.getElementById('hora-texto').textContent =
-            ` ${hora}:${min}:${seg} — ${frasePorHora(hora)}`;
+
+        relogioEmojiEl.textContent = relogios[hora % 12];
+        horaTextoEl.textContent =
+            ` ${hora}:${min}:${seg} — ${frasePorHora(hora, minNum)}`;
     }
     atualizarHora();
     setInterval(atualizarHora, 1000);
@@ -198,7 +213,7 @@ function initConfeteKeyframes() {
 // BALÃO DE FALA — DICA DO NARIZ + FRASES DO GARFIELD
 // =============================================
 function initSpeechBubble() {
-    const frases = [
+    const frasesBase = [
         "Me alimenta. Agora.",
         "Segunda-feira? Que ódio.",
         "Lasanha é o único motivo de eu existir.",
@@ -210,7 +225,48 @@ function initSpeechBubble() {
         "Se o amor fosse lasanha, eu seria o cara mais apaixonado do mundo.",
         "Eu não odeio manhãs. Só prefiro não estar acordado nelas.",
         "Sentar e não fazer nada é uma arte. E eu sou artista.",
+        // Novas clássicas / preguiça e comida
+        "Não estou procrastinando. Estou em modo de economia de energia.",
+        "Minha dieta é simples: se eu vejo comida, eu como.",
+        "O segredo da felicidade é uma soneca depois da soneca.",
+        "Você chama de preguiça, eu chamo de gerenciamento eficiente de calorias.",
+        "Se o exercício fosse bom mesmo, os gatos fariam.",
+        "Eu até ajudaria, mas meu sofá está me segurando como refém.",
+        "Café não resolve meus problemas, mas me ajuda a ignorá-los mais rápido.",
+        "Meu plano de hoje é o mesmo de ontem: sobreviver até a próxima refeição.",
+        "A vida é curta demais pra comer salada.",
+        "Não me julgue. Você também queria estar deitado agora.",
+        // Meta / quebrando a quarta parede
+        "Você realmente clicou no nariz de um gato feito de CSS.",
+        "Tem dois menus ali nos cantos, mas tudo bem, pode ficar me apertando.",
+        "O dono desse site passou horas me desenhando e você só fica clicando no meu nariz.",
+        "Se você continuar clicando, não vai desbloquear nada. Ou vai?",
+        "Sim, eu tô te olhando. E não, eu não vou fazer nada sobre isso.",
     ];
+
+    function obterFrasesAtuais() {
+        const agora = new Date();
+        const dia = agora.getDay();
+        const hora = agora.getHours();
+        const extras = [];
+
+        if (dia === 1) {
+            extras.push(
+                "É segunda-feira de verdade. Por que você abriu o navegador?",
+                "Segunda deveria ser opcional."
+            );
+        } else if (dia === 5) {
+            extras.push("Sexta-feira. O único dia da semana que tem meu respeito.");
+        } else if (dia === 0 && hora >= 18) {
+            extras.push("Já tô sentindo o cheiro da segunda-feira. Que nojo.");
+        }
+
+        if (hora >= 0 && hora < 5) {
+            extras.push("O que você tá fazendo acordado a essa hora? Vai dormir, eu mando.");
+        }
+
+        return [...frasesBase, ...extras];
+    }
 
     const dicaNariz = document.getElementById('dica-nariz');
     const nariz = document.getElementById('nariz');
@@ -219,6 +275,7 @@ function initSpeechBubble() {
 
     let dicaSumiu = false;
     let balaoTimeout;
+    let ultimaFrase = null;
 
     function esconderDica() {
         if (!dicaSumiu) {
@@ -230,7 +287,8 @@ function initSpeechBubble() {
     // A dica aparece ao carregar a página e some sozinha depois de 5s
     setTimeout(esconderDica, 5000);
 
-    function mostrarFrase(frase) {
+    function mostrarFrase(frase, duracao = 3500) {
+        esconderDica();
         textoBalao.textContent = frase;
         balao.classList.remove('escondido');
         balao.classList.add('aparecendo');
@@ -238,25 +296,30 @@ function initSpeechBubble() {
         balaoTimeout = setTimeout(() => {
             balao.classList.remove('aparecendo');
             balao.classList.add('escondido');
-        }, 3500);
+        }, duracao);
     }
 
     nariz.addEventListener('click', () => {
         esconderDica();
         tocarMiado();
-        const frase = frases[Math.floor(Math.random() * frases.length)];
+        const pool = obterFrasesAtuais();
+        let frase;
+        do {
+            frase = pool[Math.floor(Math.random() * pool.length)];
+        } while (pool.length > 1 && frase === ultimaFrase);
+        ultimaFrase = frase;
         mostrarFrase(frase);
     });
 
     // Exposto para outras interações usarem o mesmo balão
-    return { textoBalao, balao };
+    return { textoBalao, balao, mostrarFrase, esconderDica };
 }
 
 
 // =============================================
 // WHATSAPP (easter egg — clique no emoji do relógio)
 // =============================================
-function initWhatsapp() {
+function initWhatsapp(segredos) {
     const relogioEmoji = document.getElementById('relogio-emoji');
     const wppOverlay = document.getElementById('wpp-overlay');
     const wppPopup = document.getElementById('wpp-popup');
@@ -264,6 +327,7 @@ function initWhatsapp() {
 
     function abrirWpp() {
         dispararConfete();
+        segredos.descobrir('wpp');
         wppOverlay.classList.remove('escondido');
         wppPopup.classList.remove('escondido');
         wppPopup.classList.add('aparecendo');
@@ -323,7 +387,7 @@ function initSpotify() {
 // =============================================
 // JOGO DA VELHA
 // =============================================
-function initTicTacToe() {
+function initTicTacToe(speechBubble, segredos) {
     const velhaOverlay = document.getElementById('velha-overlay');
     const velhaPopup = document.getElementById('velha-popup');
     const fecharVelha = document.getElementById('fechar-velha');
@@ -338,6 +402,9 @@ function initTicTacToe() {
     let velhaAtivo = true;
     let velhaModo = 'ia'; // 'ia' ou '2p'
     let velhaVez = 'X'; // para 2 jogadores
+    let empatesSeguidos = 0;
+    let garfieldComPreguica = false;
+    let jogadasIA = 0;
 
     const combinacoes = [
         [0, 1, 2], [3, 4, 5], [6, 7, 8],
@@ -385,6 +452,19 @@ function initTicTacToe() {
         return idx;
     }
 
+    function piorJogadaIA() {
+        let pior = Infinity, idx = -1;
+        for (let i = 0; i < 9; i++) {
+            if (!velhaBoard[i]) {
+                velhaBoard[i] = 'O';
+                const score = minimax(velhaBoard, false);
+                velhaBoard[i] = null;
+                if (score < pior) { pior = score; idx = i; }
+            }
+        }
+        return idx;
+    }
+
     function renderVelha() {
         velhaCells.forEach((cell, i) => {
             cell.textContent = velhaBoard[i] || '';
@@ -402,15 +482,26 @@ function initTicTacToe() {
             const res = verificarVencedor(velhaBoard);
             if (res) { encerrarVelha(res); return; }
             velhaAtivo = false;
-            velhaStatus.textContent = 'Garfield pensando...';
+            velhaStatus.textContent = garfieldComPreguica && jogadasIA >= 1
+                ? '😼 bocejando...'
+                : 'Garfield pensando...';
             setTimeout(() => {
-                const ia = melhorJogadaIA();
+                const usarJogadaPreguicosa = garfieldComPreguica && jogadasIA >= 1;
+                const ia = usarJogadaPreguicosa ? piorJogadaIA() : melhorJogadaIA();
+                jogadasIA++;
                 if (ia !== -1) velhaBoard[ia] = 'O';
                 renderVelha();
                 const res2 = verificarVencedor(velhaBoard);
                 if (res2) { encerrarVelha(res2); return; }
                 velhaAtivo = true;
-                velhaStatus.textContent = 'sua vez — você é o ✕';
+                if (usarJogadaPreguicosa) {
+                    velhaStatus.textContent = '😼 cansei de pensar, joga aí';
+                    if (jogadasIA === 2) {
+                        speechBubble.mostrarFrase('Cansei de pensar. Joga aí.', 3500);
+                    }
+                } else {
+                    velhaStatus.textContent = 'sua vez — você é o ✕';
+                }
             }, 500);
         } else {
             velhaBoard[i] = velhaVez;
@@ -425,9 +516,25 @@ function initTicTacToe() {
     function encerrarVelha(res) {
         velhaAtivo = false;
         if (velhaModo === 'ia') {
-            if (res.vencedor === 'X') velhaStatus.textContent = '🎉 você ganhou! (impossível)';
-            else if (res.vencedor === 'O') velhaStatus.textContent = '😼 Garfield ganhou. Claro.';
-            else velhaStatus.textContent = '😐 empate. satisfatório pra ninguém.';
+            if (res.vencedor === 'X') {
+                empatesSeguidos = 0;
+                garfieldComPreguica = false;
+                velhaStatus.textContent = '🎉 você ganhou! (só porque eu deixei)';
+                dispararConfete();
+                speechBubble.mostrarFrase('Eu deixei você ganhar. Agora me traz uma lasanha.', 4500);
+                segredos.descobrir('velha');
+            } else if (res.vencedor === 'O') {
+                empatesSeguidos = 0;
+                garfieldComPreguica = false;
+                velhaStatus.textContent = '😼 Garfield ganhou. Claro.';
+            } else {
+                empatesSeguidos++;
+                if (empatesSeguidos >= 3) {
+                    velhaStatus.textContent = '😐 3 empates seguidos... tô ficando com preguiça.';
+                } else {
+                    velhaStatus.textContent = '😐 empate. satisfatório pra ninguém.';
+                }
+            }
         } else {
             if (res.vencedor === 'empate') velhaStatus.textContent = '😐 empate!';
             else velhaStatus.textContent = `🎉 ${res.vencedor === 'X' ? '✕' : '○'} ganhou!`;
@@ -439,8 +546,15 @@ function initTicTacToe() {
         velhaBoard = Array(9).fill(null);
         velhaAtivo = true;
         velhaVez = 'X';
-        if (velhaModo === 'ia') velhaStatus.textContent = 'sua vez — você é o ✕';
-        else velhaStatus.textContent = 'vez do ✕';
+        jogadasIA = 0;
+        if (velhaModo === 'ia') {
+            garfieldComPreguica = empatesSeguidos >= 3;
+            velhaStatus.textContent = garfieldComPreguica
+                ? '😼 ok, joga logo... tô com sono'
+                : 'sua vez — você é o ✕';
+        } else {
+            velhaStatus.textContent = 'vez do ✕';
+        }
         renderVelha();
     }
 
@@ -577,9 +691,8 @@ function initFloatingMenu({ abrirSpotify, abrirVelha } = {}) {
 // =============================================
 // REAÇÃO A CLIQUES NO CORPO DO GARFIELD
 // =============================================
-function initGarfieldInteracoes(speechBubble, estadoEmocional) {
+function initGarfieldInteracoes(speechBubble, estadoEmocional, segredos) {
     const garfieldInner = document.querySelector('.garfield-inner');
-    const { textoBalao, balao } = speechBubble;
 
     const frasesIrritado = [
         'PARA. DE. ME. COÇAR.',
@@ -592,7 +705,6 @@ function initGarfieldInteracoes(speechBubble, estadoEmocional) {
     let ultimoCliqueTs = 0;
     const JANELA_CLIQUE_MS = 700; // tempo máx. entre cliques pra contar como sequência
     const LIMITE_IRRITADO = 10;
-    let balaoTimeout;
 
     function reagirIrritado() {
         if (estadoEmocional.ocupado) return;
@@ -600,14 +712,8 @@ function initGarfieldInteracoes(speechBubble, estadoEmocional) {
 
         garfieldInner.classList.add('careta');
         const frase = frasesIrritado[Math.floor(Math.random() * frasesIrritado.length)];
-        textoBalao.textContent = frase;
-        balao.classList.remove('escondido');
-        balao.classList.add('aparecendo');
-        clearTimeout(balaoTimeout);
-        balaoTimeout = setTimeout(() => {
-            balao.classList.remove('aparecendo');
-            balao.classList.add('escondido');
-        }, 2200);
+        speechBubble.mostrarFrase(frase, 2200);
+        segredos.descobrir('irritado');
 
         setTimeout(() => {
             garfieldInner.classList.remove('careta');
@@ -627,6 +733,308 @@ function initGarfieldInteracoes(speechBubble, estadoEmocional) {
             cliquesRapidos = 0;
             reagirIrritado();
         }
+    });
+}
+
+
+// =============================================
+// CONTADOR SECRETO DE EASTER EGGS
+// =============================================
+function initSegredos() {
+    const STORAGE_KEY = 'garfield_segredos';
+    const CATALOGO = [
+        { id: 'wpp', icone: '🕐', nome: 'Relógio secreto' },
+        { id: 'irritado', icone: '😾', nome: 'Garfield irritado' },
+        { id: 'mouse_rapido', icone: '💨', nome: 'Ignorado no vácuo' },
+        { id: 'soneca', icone: '💤', nome: 'Soneca interrompida' },
+        { id: 'aba', icone: '👀', nome: 'Abandonou a aba' },
+        { id: 'velha', icone: '🏆', nome: 'Venceu o imbatível' },
+        { id: 'chacoalhar', icone: '📱', nome: 'Terremoto no Garfield' },
+        { id: 'bateria', icone: '🪫', nome: 'Bateria no fim' }
+    ];
+
+    const btn = document.getElementById('segredos-contador');
+    const texto = document.getElementById('segredos-texto');
+    const overlay = document.getElementById('segredos-overlay');
+    const popup = document.getElementById('segredos-popup');
+    const fecharBtn = document.getElementById('fechar-segredos');
+    const subtitulo = document.getElementById('segredos-subtitulo');
+    const lista = document.getElementById('segredos-lista');
+
+    const descobertos = new Set();
+    try {
+        const salvos = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        if (Array.isArray(salvos)) {
+            salvos.forEach(id => {
+                if (CATALOGO.some(item => item.id === id)) descobertos.add(id);
+            });
+        }
+    } catch (err) {
+        // localStorage indisponível — segue apenas em memória
+    }
+
+    function salvar() {
+        try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify([...descobertos]));
+        } catch (err) {
+            // falha silenciosa
+        }
+    }
+
+    function renderizar() {
+        const total = CATALOGO.length;
+        const qtd = descobertos.size;
+        texto.textContent = `🐾 ${qtd}/${total} segredos`;
+        subtitulo.textContent = qtd === total
+            ? `todos os ${total} segredos descobertos! 🍝`
+            : `${qtd} de ${total} descobertos`;
+
+        if (qtd > 0) {
+            btn.classList.remove('escondido');
+        }
+
+        lista.innerHTML = CATALOGO.map(item => {
+            const achou = descobertos.has(item.id);
+            return `<li class="segredo-item${achou ? '' : ' bloqueado'}">
+                <span class="segredo-icone">${achou ? item.icone : '🔒'}</span>
+                <span>${achou ? item.nome : '???'}</span>
+            </li>`;
+        }).join('');
+    }
+
+    function descobrir(id) {
+        if (!CATALOGO.some(item => item.id === id) || descobertos.has(id)) return;
+        descobertos.add(id);
+        salvar();
+        renderizar();
+
+        if (typeof gsap !== 'undefined') {
+            gsap.fromTo(btn,
+                { scale: 1 },
+                { scale: 1.14, duration: 0.18, yoyo: true, repeat: 1, ease: 'power2.out' }
+            );
+        }
+    }
+
+    function abrirPopup() {
+        renderizar();
+        overlay.classList.remove('escondido');
+        popup.classList.remove('escondido');
+        popup.classList.add('aparecendo');
+    }
+
+    function fecharPopup() {
+        overlay.classList.add('escondido');
+        popup.classList.remove('aparecendo');
+        popup.classList.add('escondido');
+    }
+
+    btn.addEventListener('click', abrirPopup);
+    fecharBtn.addEventListener('click', fecharPopup);
+    overlay.addEventListener('click', fecharPopup);
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && !popup.classList.contains('escondido')) fecharPopup();
+    });
+
+    renderizar();
+    return { descobrir };
+}
+
+
+// =============================================
+// MODO SONECA (AFK)
+// =============================================
+function initModoSoneca(speechBubble, estadoEmocional, segredos) {
+    const TEMPO_AFK_MS = 25000;
+    const zzzContainer = document.getElementById('zzz-container');
+    const face = document.querySelector('.face');
+    let afkTimer = null;
+    let zzzInterval = null;
+
+    function criarZzz() {
+        if (!zzzContainer) return;
+        const letra = document.createElement('span');
+        letra.className = 'zzz-letra';
+        letra.textContent = Math.random() > 0.4 ? 'Z' : 'z';
+        letra.style.fontSize = `${18 + Math.floor(Math.random() * 12)}px`;
+        letra.style.left = `${10 + Math.floor(Math.random() * 25)}px`;
+        zzzContainer.appendChild(letra);
+        setTimeout(() => letra.remove(), 2500);
+    }
+
+    function dormirAFK() {
+        if (estadoEmocional.dormindoAFK) return;
+        estadoEmocional.dormindoAFK = true;
+        const olhos = document.querySelectorAll('.eye.left, .eye.right');
+        olhos.forEach(o => o.classList.add('dormindo'));
+        criarZzz();
+        zzzInterval = setInterval(criarZzz, 950);
+    }
+
+    function acordarAFK() {
+        if (!estadoEmocional.dormindoAFK) return;
+        estadoEmocional.dormindoAFK = false;
+        clearInterval(zzzInterval);
+        zzzInterval = null;
+        if (zzzContainer) zzzContainer.innerHTML = '';
+
+        const olhos = document.querySelectorAll('.eye.left, .eye.right');
+        olhos.forEach(o => o.classList.remove('dormindo'));
+
+        if (face && typeof gsap !== 'undefined') {
+            gsap.fromTo(face,
+                { y: 0 },
+                { y: -12, duration: 0.12, yoyo: true, repeat: 1, ease: 'power2.out' }
+            );
+        }
+
+        speechBubble.mostrarFrase('EU TAVA ACORDADO! Só descansando as pálpebras.', 4000);
+        segredos.descobrir('soneca');
+    }
+
+    function registrarAtividade() {
+        if (estadoEmocional.dormindoAFK) {
+            acordarAFK();
+        }
+        clearTimeout(afkTimer);
+        afkTimer = setTimeout(dormirAFK, TEMPO_AFK_MS);
+    }
+
+    ['mousemove', 'mousedown', 'touchstart', 'keydown', 'scroll'].forEach(evt => {
+        document.addEventListener(evt, registrarAtividade, { passive: true });
+    });
+
+    afkTimer = setTimeout(dormirAFK, TEMPO_AFK_MS);
+}
+
+
+// =============================================
+// CHACOALHAR O CELULAR (devicemotion)
+// =============================================
+function initChacoalhar(speechBubble, estadoEmocional, segredos) {
+    if (typeof window.DeviceMotionEvent === 'undefined') return;
+
+    const garfieldInner = document.querySelector('.garfield-inner');
+    let ultimoX = null, ultimoY = null, ultimoZ = null;
+    let emCooldown = false;
+    const LIMITE_CHACOALHO = 22;
+
+    window.addEventListener('devicemotion', event => {
+        const acc = event.accelerationIncludingGravity || event.acceleration;
+        if (!acc || acc.x === null || acc.y === null || acc.z === null) return;
+
+        if (ultimoX !== null) {
+            const delta = Math.abs(acc.x - ultimoX) + Math.abs(acc.y - ultimoY) + Math.abs(acc.z - ultimoZ);
+            if (delta > LIMITE_CHACOALHO && !emCooldown) {
+                emCooldown = true;
+                garfieldInner.classList.add('tremendo', 'careta');
+                speechBubble.mostrarFrase('PARA DE BALANÇAR, EU ACABEI DE COMER!', 3800);
+                segredos.descobrir('chacoalhar');
+
+                setTimeout(() => {
+                    garfieldInner.classList.remove('tremendo');
+                    if (!estadoEmocional.ocupado) {
+                        garfieldInner.classList.remove('careta');
+                    }
+                }, 1200);
+
+                setTimeout(() => {
+                    emCooldown = false;
+                }, 3000);
+            }
+        }
+
+        ultimoX = acc.x;
+        ultimoY = acc.y;
+        ultimoZ = acc.z;
+    });
+}
+
+
+// =============================================
+// TROCA DE ABA (visibilitychange)
+// =============================================
+function initTrocaAba(speechBubble, segredos) {
+    const tituloOriginal = document.title || 'regiss.me';
+    const titulosSaida = [
+        'ei, volta com a lasanha 🍝',
+        'tá me ignorando? ok.'
+    ];
+    let saiuDaAba = false;
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+            saiuDaAba = true;
+            document.title = titulosSaida[Math.floor(Math.random() * titulosSaida.length)];
+        } else if (saiuDaAba) {
+            saiuDaAba = false;
+            document.title = tituloOriginal;
+            speechBubble.mostrarFrase('Achei que tinha ido buscar comida. Decepcionado.', 4000);
+            segredos.descobrir('aba');
+        }
+    });
+}
+
+
+// =============================================
+// MEMÓRIA DE VISITAS (localStorage)
+// =============================================
+function initMemoriaVisitas(speechBubble) {
+    const STORAGE_KEY = 'garfield_visitas';
+    let visitas = 1;
+    try {
+        visitas = (parseInt(localStorage.getItem(STORAGE_KEY), 10) || 0) + 1;
+        localStorage.setItem(STORAGE_KEY, String(visitas));
+    } catch (err) {
+        return;
+    }
+
+    if (visitas <= 1) return;
+
+    let mensagem;
+    if (visitas === 2) {
+        mensagem = 'Você de novo?';
+    } else if (visitas === 3) {
+        mensagem = 'Terceira vez aqui. Já tá virando rotina.';
+    } else if (visitas === 5) {
+        mensagem = 'Já pode dividir o aluguel.';
+    } else if (visitas === 10) {
+        mensagem = 'A gente já é oficialmente colegas de sofá.';
+    } else {
+        mensagem = `Visita #${visitas}. Ainda não tem lasanha.`;
+    }
+
+    setTimeout(() => {
+        if (speechBubble.balao.classList.contains('escondido')) {
+            speechBubble.mostrarFrase(mensagem, 4000);
+        }
+    }, 1800);
+}
+
+
+// =============================================
+// BATERIA BAIXA (navigator.getBattery)
+// =============================================
+function initBateriaBaixa(speechBubble, segredos) {
+    if (typeof navigator.getBattery !== 'function') return;
+
+    let alertou = false;
+
+    function verificarBateria(battery) {
+        if (alertou) return;
+        if (battery.level < 0.2 && !battery.charging) {
+            alertou = true;
+            speechBubble.mostrarFrase('Sua bateria tá acabando. Igual minha vontade de levantar.', 4500);
+            segredos.descobrir('bateria');
+        }
+    }
+
+    navigator.getBattery().then(battery => {
+        setTimeout(() => verificarBateria(battery), 3500);
+        battery.addEventListener('levelchange', () => verificarBateria(battery));
+        battery.addEventListener('chargingchange', () => verificarBateria(battery));
+    }).catch(() => {
+        // API indisponível — falha silenciosa
     });
 }
 
@@ -712,19 +1120,20 @@ function initProjetosPopup() {
 // =============================================
 initEscalaResponsiva();
 initCursor();
-initMouseSpeed();
 initPiscar();
 initClock();
 initConfeteKeyframes();
 
 // Estado compartilhado entre reações que mexem na expressão do Garfield
 // (evita interações simultâneas com a expressão do Garfield)
-const estadoEmocional = { ocupado: false };
+const estadoEmocional = { ocupado: false, dormindoAFK: false };
 
+const segredos = initSegredos();
 const speechBubble = initSpeechBubble();
-initWhatsapp();
+initMouseSpeed(estadoEmocional, segredos);
+initWhatsapp(segredos);
 const spotify = initSpotify();
-const ticTacToe = initTicTacToe();
+const ticTacToe = initTicTacToe(speechBubble, segredos);
 
 initFloatingMenu({
     abrirSpotify: spotify.abrirPopup,
@@ -732,4 +1141,9 @@ initFloatingMenu({
 });
 
 initProjetosPopup();
-initGarfieldInteracoes(speechBubble, estadoEmocional);
+initGarfieldInteracoes(speechBubble, estadoEmocional, segredos);
+initModoSoneca(speechBubble, estadoEmocional, segredos);
+initChacoalhar(speechBubble, estadoEmocional, segredos);
+initTrocaAba(speechBubble, segredos);
+initMemoriaVisitas(speechBubble);
+initBateriaBaixa(speechBubble, segredos);
