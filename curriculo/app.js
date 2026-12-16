@@ -685,18 +685,18 @@ function syncSectionCheckboxes() {
 
 /* ── EXPORTAÇÃO: PDF (ATS VETORIAL) + .TEX + OVERLEAF ── */
 function buildPdfFileName() {
-  const parts = ['Curriculo_Regis_Sousa'];
-  const comp = el.jobCompany.value.trim();
+  const parts = ['Régis Sousa'];
   const role = el.jobRole.value.trim();
-  if (comp) parts.push(comp);
+  const comp = el.jobCompany.value.trim();
   if (role) parts.push(role);
+  if (comp) parts.push(comp);
+  if (parts.length === 1) parts.push('Currículo');
   return parts
-    .join('_')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9_-]+/g, '_')
-    .replace(/_+/g, '_')
-    .slice(0, 70);
+    .join(' - ')
+    .replace(/[\\/:*?"<>|]+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 100);
 }
 
 function triggerBrowserPrintFallback() {

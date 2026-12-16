@@ -35,7 +35,7 @@ const APP_CONFIG = {
   HISTORY_SHEET_NAME: 'Curriculo IA - Historico',
   DEFAULT_USER: 'regis',
   DEFAULT_PASS: 'regis1234',
-  DEFAULT_MODEL: 'gemini-2.5-flash',
+  DEFAULT_MODEL: 'gemini-3.5-flash-lite',
   TOKEN_TTL_SECONDS: 21600, // 6 horas
 };
 
@@ -233,13 +233,23 @@ function verifyToken_(token) {
   }
 }
 
+function getActiveGeminiModel_(props) {
+  const deprecated = ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro'];
+  let model = String(props.getProperty('GEMINI_MODEL') || '').trim();
+  if (!model || deprecated.indexOf(model) !== -1) {
+    model = APP_CONFIG.DEFAULT_MODEL;
+    props.setProperty('GEMINI_MODEL', model);
+  }
+  return model;
+}
+
 function getWorkspaceInfo_(user) {
   const props = PropertiesService.getScriptProperties();
   const masterDocId = props.getProperty('MASTER_DOC_ID') || '';
   const rootFolderId = props.getProperty('ROOT_FOLDER_ID') || '';
   const sheetId = props.getProperty('HISTORY_SHEET_ID') || '';
   const hasGeminiKey = Boolean(props.getProperty('GEMINI_API_KEY'));
-  const model = props.getProperty('GEMINI_MODEL') || APP_CONFIG.DEFAULT_MODEL;
+  const model = getActiveGeminiModel_(props);
 
   return {
     user: user,
@@ -320,7 +330,7 @@ function handleAdapt_(body) {
   const focus = String(body.focus || 'Automático (conforme a vaga)').trim();
   const language = String(body.language || 'pt').trim();
   const maxPages = Number(body.maxPages) === 1 ? 1 : 2;
-  const model = props.getProperty('GEMINI_MODEL') || APP_CONFIG.DEFAULT_MODEL;
+  const model = getActiveGeminiModel_(props);
 
   const prompt = buildGeminiPrompt_({
     masterText: masterText,
@@ -590,7 +600,12 @@ function handleSaveVersion_(body) {
     subFolder.createFile('curriculo.tex', latexSource, MimeType.PLAIN_TEXT);
     const compiled = compileLatexToPdfBytes_(latexSource);
     if (compiled.ok) {
-      const pdfBlob = Utilities.newBlob(compiled.bytes, 'application/pdf', 'Curriculo_Regis_Sousa.pdf');
+      const pdfParts = ['Régis Sousa'];
+      if (role && role !== 'Vaga' && role !== 'Versão Personalizada') pdfParts.push(role);
+      if (company && company !== 'Empresa' && company !== 'Sem Empresa') pdfParts.push(company);
+      if (pdfParts.length === 1) pdfParts.push('Currículo');
+      const pdfFileName = pdfParts.join(' - ').replace(/[\\/:*?"<>|]+/g, '').slice(0, 100) + '.pdf';
+      const pdfBlob = Utilities.newBlob(compiled.bytes, 'application/pdf', pdfFileName);
       subFolder.createFile(pdfBlob);
     }
   }
