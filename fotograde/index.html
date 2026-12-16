@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>FotoGrade</title>
   <meta name="description" content="Ferramenta técnica de análise fotográfica para iPhone e Desktop. Analisa faixa dinâmica, clipping, nitidez, motion blur, ruído (SNR) e EXIF 100% localmente.">
-  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" id="metaThemeColor" content="#ffffff">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="FotoGrade">
@@ -14,11 +14,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./styles.css?v=5">
+  <link rel="stylesheet" href="./styles.css?v=6">
+  <script>
+    (function(){try{var t=localStorage.getItem('fotograde_theme_v1');if(t==='dark'){document.documentElement.dataset.theme='dark';var m=document.getElementById('metaThemeColor');if(m)m.setAttribute('content','#0b0c0f');}}catch(_){}})();
+  </script>
 </head>
 <body>
 
-  <!-- ================= HEADER ESCURO (PORTAL STYLE) ================= -->
+  <!-- ================= HEADER ================= -->
   <header class="portal-header">
     <div class="header-inner">
       <div class="brand-wrap">
@@ -41,6 +44,11 @@
       </div>
 
       <div class="header-actions">
+        <button id="hdrThemeBtn" class="btn-dark theme-toggle-btn" type="button" title="Alternar modo noturno" aria-label="Alternar modo noturno">
+          <span class="btn-lbl" id="hdrThemeIcon">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          </span>
+        </button>
         <button id="hdrGuideBtn" class="btn-dark" type="button" title="Como funciona">
           <span class="btn-lbl">Guia</span>
         </button>
@@ -57,13 +65,13 @@
     </div>
   </header>
 
-  <!-- ================= HERO BAND (CARD GRADIENTE ESCURO) ================= -->
+  <!-- ================= HERO BAND ================= -->
   <section class="hero-band">
     <div class="hero-inner">
       <div class="hero-copy">
         <div class="eyebrow">
           <span class="eyebrow-dot"></span>
-          Processamento 100% Local • iPhone &amp; Desktop
+          Processamento 100% Local
         </div>
         <h1>
           <span>Foto<em>Grade</em></span>
@@ -444,7 +452,7 @@
   <!-- Toast de feedback -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./analyzer.js?v=5"></script>
-  <script src="./app.js?v=5"></script>
+  <script src="./analyzer.js?v=6"></script>
+  <script src="./app.js?v=6"></script>
 </body>
 </html>
