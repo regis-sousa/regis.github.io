@@ -79,13 +79,15 @@ function initMouseSpeed(estadoEmocional, segredos) {
 // =============================================
 // PISCAR PREGUIÇOSO
 // =============================================
-function initPiscar() {
+function initPiscar(estadoEmocional) {
     function piscarOlhos() {
+        if (estadoEmocional.ocupado || estadoEmocional.dormindoAFK) return;
         const olhos = document.querySelectorAll('.eye.left, .eye.right');
+        if ([...olhos].some(olho => olho.classList.contains('dormindo'))) return;
         olhos.forEach(olho => olho.classList.add('piscando'));
         setTimeout(() => {
             olhos.forEach(olho => olho.classList.remove('piscando'));
-        }, 400);
+        }, 420);
     }
 
     function agendarPiscar() {
@@ -1120,13 +1122,14 @@ function initProjetosPopup() {
 // =============================================
 initEscalaResponsiva();
 initCursor();
-initPiscar();
 initClock();
 initConfeteKeyframes();
 
 // Estado compartilhado entre reações que mexem na expressão do Garfield
 // (evita interações simultâneas com a expressão do Garfield)
 const estadoEmocional = { ocupado: false, dormindoAFK: false };
+
+initPiscar(estadoEmocional);
 
 const segredos = initSegredos();
 const speechBubble = initSpeechBubble();
