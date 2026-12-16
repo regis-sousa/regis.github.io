@@ -7,22 +7,29 @@
   <title>Currículo Studio — Régis Sousa</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400;1,600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/dreampulse/computer-modern-web-font@master/fonts.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
 
   <!-- ═══════════════════════════════════════════════════════════════
-       TELA DE LOGIN (PROTEGIDA PELO BACKEND APPS SCRIPT)
+       TELA DE LOGIN (ESTILO ANTIGRAVITY.GOOGLE)
        ═══════════════════════════════════════════════════════════════ -->
   <section id="loginView" class="login-screen">
     <div class="login-card">
+      <div class="login-eyebrow">
+        <span class="login-eyebrow-dot"></span>
+        <span>Workspace Privado · regiss.me/curriculo</span>
+      </div>
+
       <div class="login-brand">
-        <div class="brand-badge">RS</div>
+        <div class="ag-orb" style="width:44px;height:44px;border-radius:14px;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+        </div>
         <div>
           <h1>Currículo Studio</h1>
-          <p>Acesso restrito — regiss.me/curriculo</p>
+          <p>Gemini ATS + LaTeX PDF nativo</p>
         </div>
       </div>
 
@@ -44,7 +51,7 @@
 
         <div id="loginError" class="alert-error hidden"></div>
 
-        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block" style="height:44px;">
           Entrar no Painel
         </button>
       </form>
@@ -61,28 +68,30 @@
   </section>
 
   <!-- ═══════════════════════════════════════════════════════════════
-       PAINEL PRINCIPAL (AUTENTICADO)
+       PAINEL PRINCIPAL (ESTILO ANTIGRAVITY.GOOGLE)
        ═══════════════════════════════════════════════════════════════ -->
   <div id="appView" class="hidden">
     <header class="topbar no-print">
       <div class="topbar-left">
-        <div class="brand-badge" style="width:34px;height:34px;font-size:13px;border-radius:10px;">RS</div>
+        <div class="ag-orb">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+        </div>
         <span class="topbar-title">Currículo Studio</span>
-        <span class="pill-tag">Gemini ATS</span>
+        <span class="pill-tag">Gemini + pdflatex</span>
       </div>
 
       <div class="topbar-actions">
-        <a id="masterDocLink" href="#" target="_blank" rel="noopener" class="btn btn-sm hidden">
+        <a id="masterDocLink" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-soft hidden">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-          Currículo Master (Docs)
+          Currículo Master
         </a>
-        <a id="driveFolderLink" href="#" target="_blank" rel="noopener" class="btn btn-sm hidden">
+        <a id="driveFolderLink" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-soft hidden">
           Drive
         </a>
-        <button type="button" id="openHistoryBtn" class="btn btn-sm">
+        <button type="button" id="openHistoryBtn" class="btn btn-sm btn-soft">
           Histórico
         </button>
-        <button type="button" id="openSettingsBtn" class="btn btn-sm">
+        <button type="button" id="openSettingsBtn" class="btn btn-sm btn-soft">
           Configurações
         </button>
         <button type="button" id="logoutBtn" class="btn btn-sm btn-ghost">
@@ -100,8 +109,8 @@
 
         <div class="card">
           <h2 class="card-title">
-            <span>Dados da Vaga</span>
-            <button type="button" id="clearJobBtn" class="btn btn-sm btn-ghost" style="height:26px;padding:0 8px;font-size:11.5px;">Limpar</button>
+            <span>Vaga alvo</span>
+            <button type="button" id="clearJobBtn" class="btn btn-sm btn-ghost" style="height:28px;padding:0 10px;font-size:12px;">Limpar</button>
           </h2>
 
           <div class="stack">
@@ -144,12 +153,12 @@
             </div>
 
             <div class="field">
-              <label for="jobDescription">Descrição da Vaga (cole os requisitos e responsabilidades)</label>
-              <textarea id="jobDescription" class="textarea" placeholder="Cole aqui a descrição completa da vaga... A IA vai ler sua Base Master no Google Drive e adaptar o currículo com as palavras-chave reais da vaga."></textarea>
+              <label for="jobDescription">Descrição da vaga</label>
+              <textarea id="jobDescription" class="textarea" placeholder="Cole aqui a descrição completa da vaga... A IA lê seu Currículo Master no Google Drive e adapta com as palavras-chave reais da vaga."></textarea>
             </div>
 
-            <button type="button" id="adaptBtn" class="btn btn-primary btn-block" style="height:42px;">
-              Adaptar Currículo com IA (Gemini)
+            <button type="button" id="adaptBtn" class="btn btn-ai btn-block" style="height:44px;">
+              <span>Adaptar Currículo com IA (Gemini)</span>
             </button>
           </div>
         </div>
@@ -164,7 +173,7 @@
               <small>MATCH</small>
             </div>
             <div>
-              <div style="font-weight:700;font-size:13.5px;color:var(--navy);">Aderência estimada à vaga</div>
+              <div style="font-weight:700;font-size:13.5px;color:var(--ink);">Aderência estimada à vaga</div>
               <div id="atsSummaryNote" style="font-size:12px;color:var(--muted);">Baseado apenas em experiências reais do seu Currículo Master.</div>
             </div>
           </div>
@@ -175,7 +184,7 @@
           </div>
 
           <div id="missingGroup" class="kw-group hidden">
-            <div class="kw-label">Requisitos da vaga fora da sua base (lacunas)</div>
+            <div class="kw-label">Requisitos fora da sua base (lacunas)</div>
             <div id="missingKeywords" class="kw-list"></div>
           </div>
 
@@ -187,7 +196,7 @@
 
         <!-- SEÇÕES VISÍVEIS -->
         <div class="card">
-          <h2 class="card-title">Seções Visíveis no PDF</h2>
+          <h2 class="card-title">Seções visíveis</h2>
           <div class="section-toggles">
             <label class="toggle-item"><input type="checkbox" data-sec="summary" checked /> Resumo Profissional</label>
             <label class="toggle-item"><input type="checkbox" data-sec="education" checked /> Educação</label>
@@ -197,30 +206,30 @@
             <label class="toggle-item"><input type="checkbox" data-sec="activities" checked /> Outras atividades</label>
             <label class="toggle-item"><input type="checkbox" data-sec="skills" checked /> Habilidades</label>
           </div>
-          <p class="hint" style="margin-top:8px;">Clique em qualquer texto diretamente na folha ao lado para editar antes de baixar o PDF.</p>
+          <p class="hint" style="margin-top:10px;">Clique diretamente em qualquer texto na folha ao lado para editar antes de gerar o PDF.</p>
         </div>
       </aside>
 
-      <!-- COLUNA DIREITA: TOOLBAR + PREVIEW FIEL AO LATEX -->
+      <!-- COLUNA DIREITA: TOOLBAR + PREVIEW EXATO DO LATEX -->
       <section class="preview-col">
         <div class="preview-toolbar no-print">
           <div class="toolbar-info">
             <span class="dot-live"></span>
-            <span>Preview fiel ao LaTeX · texto 100% selecionável para ATS</span>
+            <span>Compilação <strong>pdflatex real</strong> · links clicáveis &amp; texto selecionável</span>
           </div>
 
           <div class="toolbar-actions">
-            <button type="button" id="downloadPdfBtn" class="btn btn-success">
+            <button type="button" id="downloadPdfBtn" class="btn btn-primary">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              Baixar PDF
+              Baixar PDF (LaTeX)
             </button>
-            <button type="button" id="saveDriveBtn" class="btn">
+            <button type="button" id="saveDriveBtn" class="btn btn-soft">
               Salvar no Drive
             </button>
-            <button type="button" id="downloadTexBtn" class="btn btn-sm">
+            <button type="button" id="downloadTexBtn" class="btn btn-sm btn-ghost">
               .tex
             </button>
-            <button type="button" id="openOverleafBtn" class="btn btn-sm">
+            <button type="button" id="openOverleafBtn" class="btn btn-sm btn-ghost">
               Overleaf
             </button>
             <button type="button" id="resetBaseBtn" class="btn btn-sm btn-ghost" title="Restaurar currículo base original">
@@ -264,7 +273,7 @@
         <div class="field">
           <label for="setGeminiKey">Chave da Google Gemini API (Google AI Studio)</label>
           <input id="setGeminiKey" class="input" type="password" placeholder="AIzaSy... (deixe vazio para manter a atual)" />
-          <p class="hint">Crie grátis em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Fica salva apenas no Apps Script (nunca no GitHub).</p>
+          <p class="hint">Crie grátis em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Fica salva apenas no Apps Script.</p>
         </div>
 
         <div class="field">
@@ -289,14 +298,13 @@
           </div>
         </div>
 
-        <button type="submit" id="saveSettingsBtn" class="btn btn-primary btn-block">
+        <button type="submit" id="saveSettingsBtn" class="btn btn-primary btn-block" style="height:42px;">
           Salvar Configurações
         </button>
       </form>
     </div>
   </div>
 
-  <!-- Form oculto para abrir o .tex direto no Overleaf se necessário -->
   <form id="overleafForm" action="https://www.overleaf.com/docs" method="post" target="_blank" class="hidden">
     <input type="hidden" name="snip" id="overleafSnip" />
     <input type="hidden" name="snip_name" id="overleafName" value="curriculo_regis.tex" />

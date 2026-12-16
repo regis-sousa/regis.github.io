@@ -699,14 +699,60 @@ function buildPdfFileName() {
     .slice(0, 70);
 }
 
-el.downloadPdfBtn.addEventListener('click', () => {
+function triggerBrowserPrintFallback() {
   const prevTitle = document.title;
   document.title = buildPdfFileName();
-  showToast('Escolha "Salvar como PDF" (desmarque cabeçalhos/rodapés para layout limpo).');
+  const editables = Array.from(el.resumeSheet.querySelectorAll('[contenteditable="true"]'));
+  editables.forEach((node) => node.removeAttribute('contenteditable'));
+
   setTimeout(() => {
     window.print();
-    setTimeout(() => { document.title = prevTitle; }, 600);
-  }, 150);
+    setTimeout(() => {
+      editables.forEach((node) => node.setAttribute('contenteditable', 'true'));
+      document.title = prevTitle;
+    }, 600);
+  }, 120);
+}
+
+function downloadBase64Pdf(base64Str, fileName) {
+  const binary = atob(base64Str);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  const blob = new Blob([bytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName + '.pdf';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+el.downloadPdfBtn.addEventListener('click', async () => {
+  const originalHtml = el.downloadPdfBtn.innerHTML;
+  el.downloadPdfBtn.disabled = true;
+  el.downloadPdfBtn.innerHTML = '<span class="spinner"></span> Compilando PDF (LaTeX)...';
+
+  try {
+    const latexSource = generateLatexSource(state.resume);
+    const data = await apiCall('compile_pdf', { latexSource });
+    if (data.pdfBase64) {
+      downloadBase64Pdf(data.pdfBase64, buildPdfFileName());
+      showToast('PDF compilado em LaTeX baixado com links clicáveis e texto selecionável!', 'success');
+      return;
+    }
+    throw new Error('Resposta sem PDF.');
+  } catch (err) {
+    showToast('Compilador LaTeX indisponível (' + err.message + '). Abrindo impressão do navegador...', 'error');
+    triggerBrowserPrintFallback();
+  } finally {
+    el.downloadPdfBtn.disabled = false;
+    el.downloadPdfBtn.innerHTML = originalHtml;
+  }
 });
 
 function escapeLatex(str) {
@@ -714,28 +760,41 @@ function escapeLatex(str) {
     .replace(/\\/g, '\\textbackslash{}')
     .replace(/([&%$#_{}])/g, '\\$1')
     .replace(/~/g, '\\textasciitilde{}')
-    .replace(/\^/g, '\\textasciicircum{}');
+    .replace(/\^/g, '\\textasciicircum{}')
+    .replace(/—/g, '---')
+    .replace(/–/g, '--')
+    .replace(/\|/g, '$|$')
+    .replace(/[“”]/g, '"')
+    .replace(/[‘’]/g, "'")
+    .replace(/º/g, '\\textordmasculine{}')
+    .replace(/ª/g, '\\textordfeminine{}');
 }
 
 function generateLatexSource(r) {
   const vis = r.sectionVisibility || BASE_RESUME.sectionVisibility;
   const lbl = sectionLabels(r.language);
   const h = r.header || BASE_RESUME.header;
-  const babelLang = r.language === 'en' ? 'english' : 'brazil';
 
   const lines = [
     '\\documentclass[letterpaper,11pt]{article}',
+    '\\usepackage[utf8]{inputenc}',
+    '\\usepackage[T1]{fontenc}',
     '\\usepackage{latexsym}',
     '\\usepackage[empty]{fullpage}',
     '\\usepackage{titlesec}',
+    '\\usepackage{marvosym}',
     '\\usepackage[usenames,dvipsnames]{color}',
+    '\\usepackage{verbatim}',
     '\\usepackage{enumitem}',
     '\\usepackage{fancyhdr}',
-    `\\usepackage[${babelLang}]{babel}`,
+    '\\usepackage[english]{babel}',
     '\\usepackage{tabularx}',
+    '\\usepackage{hyphenat}',
     '\\usepackage{fontawesome}',
     '\\input{glyphtounicode}',
     '\\usepackage{ragged2e}',
+    '\\usepackage{graphicx}',
+    '\\usepackage{xcolor}',
     '\\usepackage[colorlinks=true, linkcolor=blue, urlcolor=black]{hyperref}',
     '\\pagestyle{fancy}\\fancyhf{}\\fancyfoot{}',
     '\\renewcommand{\\headrulewidth}{0pt}\\renewcommand{\\footrulewidth}{0pt}',
@@ -747,6 +806,7 @@ function generateLatexSource(r) {
     '\\newcommand{\\resumeItem}[1]{\\item\\small{{#1 \\vspace{-2pt}}}}',
     '\\newcommand{\\resumeSubheading}[4]{\\vspace{-2pt}\\item\\begin{tabular*}{0.97\\textwidth}[t]{l@{\\extracolsep{\\fill}}r}\\textbf{#1} & #2 \\\\ \\textit{\\small#3} & \\textit{\\small #4} \\\\ \\end{tabular*}\\vspace{-7pt}}',
     '\\newcommand{\\resumeProjectHeading}[2]{\\vspace{-2pt}\\item\\begin{tabular*}{0.97\\textwidth}{l@{\\extracolsep{\\fill}}r}\\small#1 & #2 \\\\ \\end{tabular*}\\vspace{-7pt}}',
+    '\\renewcommand\\labelitemii{$\\vcenter{\\hbox{\\tiny$\\bullet$}}$}',
     '\\newcommand{\\resumeSubHeadingListStart}{\\begin{itemize}[leftmargin=0.15in, label={}]}',
     '\\newcommand{\\resumeSubHeadingListEnd}{\\end{itemize}}',
     '\\newcommand{\\resumeItemListStart}{\\begin{itemize}}',
@@ -778,7 +838,8 @@ function generateLatexSource(r) {
       lines.push(`  \\resumeSubheading{- ${escapeLatex(ex.company)}}{${escapeLatex(ex.location)}}{${escapeLatex(ex.role)}}{${escapeLatex(ex.period)}}\\vspace{2pt}\\resumeItemListStart`);
       (ex.bullets || []).forEach((b) => lines.push(`    \\resumeItem{${escapeLatex(b)}}`));
       (ex.subroles || []).forEach((sr) => {
-        lines.push(`    \\resumeItem{\\hspace{4pt}\\vrule width 1.5pt\\hspace{8pt}\\begin{minipage}[t]{0.90\\textwidth}\\fbox{\\textsc{\\footnotesize ${escapeLatex(sr.badge || 'interino')}}} \\textbf{\\textsc{${escapeLatex(sr.title)}}} \\hfill \\textit{${escapeLatex(sr.period)}} \\\\ ${escapeLatex(sr.description)}\\end{minipage}}`);
+        const badgeText = escapeLatex((sr.badge || 'interino').toLowerCase());
+        lines.push(`    \\resumeItem{\\hspace{4pt}\\vrule width 1.5pt\\hspace{8pt}\\begin{minipage}[t]{0.90\\textwidth}\\fbox{\\textsc{\\footnotesize ${badgeText}}} \\textbf{\\textsc{${escapeLatex(sr.title)}}} \\hfill \\textit{${escapeLatex(sr.period)}} \\\\ ${escapeLatex(sr.description)}\\end{minipage}}`);
       });
       lines.push('  \\resumeItemListEnd');
     });

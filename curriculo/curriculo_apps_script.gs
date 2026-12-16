@@ -160,6 +160,8 @@ function doPost(e) {
         return jsonOut_({ ok: true });
       case 'adapt':
         return handleAdapt_(body);
+      case 'compile_pdf':
+        return handleCompilePdf_(body);
       case 'save_version':
         return handleSaveVersion_(body);
       case 'list_history':
@@ -504,6 +506,59 @@ function buildGeminiPrompt_(ctx) {
 }
 
 /* ════════════════════════════════════════════════════════════════════════════
+   4.5 COMPILAÇÃO LATEX REAL → PDF (PDFLATEX VIA LATEX.YTOTECH.COM)
+   ════════════════════════════════════════════════════════════════════════════ */
+function compileLatexToPdfBytes_(latexSource) {
+  const payload = {
+    compiler: 'pdflatex',
+    resources: [
+      {
+        main: true,
+        content: latexSource
+      }
+    ]
+  };
+
+  const res = UrlFetchApp.fetch('https://latex.ytotech.com/builds/sync', {
+    method: 'post',
+    contentType: 'application/json',
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true
+  });
+
+  const code = res.getResponseCode();
+  const contentType = String(res.getHeaders()['Content-Type'] || res.getHeaders()['content-type'] || '').toLowerCase();
+
+  if (code >= 200 && code < 300 && contentType.indexOf('application/pdf') !== -1) {
+    return { ok: true, bytes: res.getContent() };
+  }
+
+  let errDetail = 'Falha ao compilar LaTeX (HTTP ' + code + ').';
+  try {
+    const txt = res.getContentText();
+    if (txt) errDetail += ' ' + txt.slice(0, 320);
+  } catch (e) {}
+  return { ok: false, error: errDetail };
+}
+
+function handleCompilePdf_(body) {
+  const latexSource = String(body.latexSource || '').trim();
+  if (!latexSource) {
+    return jsonOut_({ ok: false, error: 'Código LaTeX vazio.' });
+  }
+
+  const compiled = compileLatexToPdfBytes_(latexSource);
+  if (!compiled.ok) {
+    return jsonOut_({ ok: false, error: compiled.error });
+  }
+
+  return jsonOut_({
+    ok: true,
+    pdfBase64: Utilities.base64Encode(compiled.bytes)
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════════════════
    5. SALVAR VERSÃO NO DRIVE & HISTÓRICO NO SHEETS
    ════════════════════════════════════════════════════════════════════════════ */
 function handleSaveVersion_(body) {
@@ -533,6 +588,11 @@ function handleSaveVersion_(body) {
 
   if (latexSource) {
     subFolder.createFile('curriculo.tex', latexSource, MimeType.PLAIN_TEXT);
+    const compiled = compileLatexToPdfBytes_(latexSource);
+    if (compiled.ok) {
+      const pdfBlob = Utilities.newBlob(compiled.bytes, 'application/pdf', 'Curriculo_Regis_Sousa.pdf');
+      subFolder.createFile(pdfBlob);
+    }
   }
   if (jobDescription) {
     subFolder.createFile('vaga.txt', jobDescription, MimeType.PLAIN_TEXT);
