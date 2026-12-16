@@ -922,6 +922,36 @@ code {
   margin: 0.45in 0.5in;
 }
 
+/* Destaque em amarelo SOMENTE no portal para o que foi alterado pela IA ou editado */
+.cv-changed {
+  background: #fef08a;
+  border-radius: 3px;
+  padding: 0.5pt 2.5pt;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.diff-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: #fef9c3;
+  border: 1px solid #fde047;
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  cursor: pointer;
+  user-select: none;
+}
+.diff-toggle-pill input {
+  accent-color: #ca8a04;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  cursor: pointer;
+}
+
 @media print {
   html, body {
     background: #ffffff !important;
@@ -951,6 +981,11 @@ code {
     margin: 0 !important;
     border: none !important;
     box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+  .cv-changed {
+    background: transparent !important;
+    padding: 0 !important;
     border-radius: 0 !important;
   }
 }

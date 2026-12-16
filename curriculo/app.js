@@ -166,6 +166,7 @@ const state = {
   resume: deepClone(BASE_RESUME),
   analysis: null,
   history: [],
+  showDiffHighlight: true,
 };
 
 /* ── ELEMENTOS DOM ── */
@@ -205,6 +206,7 @@ const el = {
   missingKeywords: document.getElementById('missingKeywords'),
   changesList: document.getElementById('changesList'),
 
+  toggleDiffHighlight: document.getElementById('toggleDiffHighlight'),
   downloadPdfBtn: document.getElementById('downloadPdfBtn'),
   saveDriveBtn: document.getElementById('saveDriveBtn'),
   downloadTexBtn: document.getElementById('downloadTexBtn'),
@@ -473,6 +475,35 @@ function sectionLabels(lang) {
   };
 }
 
+function normText(s) {
+  return String(s ?? '').replace(/\s+/g, ' ').trim();
+}
+
+const BASE_TEXT_SETS = (() => {
+  const b = BASE_RESUME;
+  return {
+    summary: new Set([normText(b.summary)]),
+    edInst: new Set(b.education.map((x) => normText(x.institution))),
+    edDeg: new Set(b.education.map((x) => normText(x.degree))),
+    exRole: new Set(b.experience.map((x) => normText(x.role))),
+    exBullets: new Set(b.experience.flatMap((x) => (x.bullets || []).map(normText))),
+    exSubDesc: new Set(b.experience.flatMap((x) => (x.subroles || []).map((sr) => normText(sr.description)))),
+    exSubTitle: new Set(b.experience.flatMap((x) => (x.subroles || []).map((sr) => normText(sr.title)))),
+    awards: new Set(b.awards.map((x) => normText(x.description))),
+    courses: new Set(b.courses.map((x) => normText(x.name))),
+    activities: new Set(b.activities.map((x) => normText(x.description))),
+    skillCat: new Set(b.skills.map((x) => normText(x.category))),
+    skillItems: new Set(b.skills.map((x) => normText(x.items))),
+  };
+})();
+
+function diffCls(value, baseSet) {
+  if (!state.showDiffHighlight) return '';
+  const n = normText(value);
+  if (!n) return '';
+  return baseSet.has(n) ? '' : ' cv-changed';
+}
+
 function renderResume() {
   const r = state.resume;
   const vis = r.sectionVisibility || BASE_RESUME.sectionVisibility;
@@ -499,7 +530,7 @@ function renderResume() {
     html += `
       <section class="cv-section">
         <h2 class="cv-section-title centered">${escapeHtml(lbl.summary)}</h2>
-        <p class="cv-summary-text" contenteditable="true" data-path="summary">${escapeHtml(r.summary)}</p>
+        <p class="cv-summary-text${diffCls(r.summary, BASE_TEXT_SETS.summary)}" contenteditable="true" data-path="summary" data-diff-key="summary">${escapeHtml(r.summary)}</p>
       </section>
     `;
   }
@@ -513,11 +544,11 @@ function renderResume() {
             (ed, i) => `
           <div class="cv-entry">
             <div class="cv-row">
-              <span class="cv-entry-title" contenteditable="true" data-path="education.${i}.institution">${escapeHtml(ed.institution)}</span>
+              <span class="cv-entry-title${diffCls(ed.institution, BASE_TEXT_SETS.edInst)}" contenteditable="true" data-path="education.${i}.institution" data-diff-key="edInst">${escapeHtml(ed.institution)}</span>
               <span class="cv-entry-loc" contenteditable="true" data-path="education.${i}.location">${escapeHtml(ed.location)}</span>
             </div>
             <div class="cv-row">
-              <span class="cv-entry-sub" contenteditable="true" data-path="education.${i}.degree">${escapeHtml(ed.degree)}</span>
+              <span class="cv-entry-sub${diffCls(ed.degree, BASE_TEXT_SETS.edDeg)}" contenteditable="true" data-path="education.${i}.degree" data-diff-key="edDeg">${escapeHtml(ed.degree)}</span>
               <span class="cv-entry-date" contenteditable="true" data-path="education.${i}.period">${escapeHtml(ed.period)}</span>
             </div>
           </div>`
@@ -540,14 +571,14 @@ function renderResume() {
               <span class="cv-entry-loc" contenteditable="true" data-path="experience.${i}.location">${escapeHtml(ex.location)}</span>
             </div>
             <div class="cv-row">
-              <span class="cv-entry-sub" contenteditable="true" data-path="experience.${i}.role">${escapeHtml(ex.role)}</span>
+              <span class="cv-entry-sub${diffCls(ex.role, BASE_TEXT_SETS.exRole)}" contenteditable="true" data-path="experience.${i}.role" data-diff-key="exRole">${escapeHtml(ex.role)}</span>
               <span class="cv-entry-date" contenteditable="true" data-path="experience.${i}.period">${escapeHtml(ex.period)}</span>
             </div>
             <ul class="cv-bullets">
               ${(ex.bullets || [])
                 .map(
                   (b, bi) =>
-                    `<li contenteditable="true" data-path="experience.${i}.bullets.${bi}">${escapeHtml(b)}</li>`
+                    `<li class="${diffCls(b, BASE_TEXT_SETS.exBullets).trim()}" contenteditable="true" data-path="experience.${i}.bullets.${bi}" data-diff-key="exBullets">${escapeHtml(b)}</li>`
                 )
                 .join('')}
               ${(ex.subroles || [])
@@ -557,12 +588,12 @@ function renderResume() {
                   <div class="cv-subrole-box">
                     <div class="cv-subrole-head">
                       <span class="cv-subrole-left">
-                        <span class="cv-interino-badge">${escapeHtml(sr.badge || 'INTERINO')}</span>
-                        <span class="cv-subrole-title" contenteditable="true" data-path="experience.${i}.subroles.${si}.title">${escapeHtml(sr.title)}</span>
+                        <span class="cv-interino-badge">${escapeHtml(sr.badge || 'interino')}</span>
+                        <span class="cv-subrole-title${diffCls(sr.title, BASE_TEXT_SETS.exSubTitle)}" contenteditable="true" data-path="experience.${i}.subroles.${si}.title" data-diff-key="exSubTitle">${escapeHtml(sr.title)}</span>
                       </span>
                       <span class="cv-subrole-period" contenteditable="true" data-path="experience.${i}.subroles.${si}.period">${escapeHtml(sr.period)}</span>
                     </div>
-                    <p class="cv-subrole-desc" contenteditable="true" data-path="experience.${i}.subroles.${si}.description">${escapeHtml(sr.description)}</p>
+                    <p class="cv-subrole-desc${diffCls(sr.description, BASE_TEXT_SETS.exSubDesc)}" contenteditable="true" data-path="experience.${i}.subroles.${si}.description" data-diff-key="exSubDesc">${escapeHtml(sr.description)}</p>
                   </div>
                 </li>`
                 )
@@ -585,7 +616,7 @@ function renderResume() {
               (aw, i) => `
             <p class="cv-plain-item">
               <strong>- <span contenteditable="true" data-path="awards.${i}.title">${escapeHtml(aw.title)}</span>:</strong>
-              <span contenteditable="true" data-path="awards.${i}.description">${escapeHtml(aw.description)}</span>
+              <span class="${diffCls(aw.description, BASE_TEXT_SETS.awards).trim()}" contenteditable="true" data-path="awards.${i}.description" data-diff-key="awards">${escapeHtml(aw.description)}</span>
             </p>`
             )
             .join('')}
@@ -602,7 +633,7 @@ function renderResume() {
           .map(
             (c, i) => `
           <div class="cv-course-row">
-            <strong>- <span contenteditable="true" data-path="courses.${i}.name">${escapeHtml(c.name)}</span></strong>
+            <strong>- <span class="${diffCls(c.name, BASE_TEXT_SETS.courses).trim()}" contenteditable="true" data-path="courses.${i}.name" data-diff-key="courses">${escapeHtml(c.name)}</span></strong>
             <span class="cv-course-inst" contenteditable="true" data-path="courses.${i}.institution">${escapeHtml(c.institution)}</span>
           </div>`
           )
@@ -621,7 +652,7 @@ function renderResume() {
               (ac, i) => `
             <p class="cv-plain-item">
               <strong>- <span contenteditable="true" data-path="activities.${i}.title">${escapeHtml(ac.title)}</span>:</strong>
-              <span contenteditable="true" data-path="activities.${i}.description">${escapeHtml(ac.description)}</span>
+              <span class="${diffCls(ac.description, BASE_TEXT_SETS.activities).trim()}" contenteditable="true" data-path="activities.${i}.description" data-diff-key="activities">${escapeHtml(ac.description)}</span>
             </p>`
             )
             .join('')}
@@ -639,8 +670,8 @@ function renderResume() {
             .map(
               (sk, i) => `
             <p class="cv-plain-item">
-              <strong>– <span contenteditable="true" data-path="skills.${i}.category">${escapeHtml(sk.category)}</span>:</strong>
-              <span contenteditable="true" data-path="skills.${i}.items">${escapeHtml(sk.items)}</span>
+              <strong>– <span class="${diffCls(sk.category, BASE_TEXT_SETS.skillCat).trim()}" contenteditable="true" data-path="skills.${i}.category" data-diff-key="skillCat">${escapeHtml(sk.category)}</span>:</strong>
+              <span class="${diffCls(sk.items, BASE_TEXT_SETS.skillItems).trim()}" contenteditable="true" data-path="skills.${i}.items" data-diff-key="skillItems">${escapeHtml(sk.items)}</span>
             </p>`
             )
             .join('')}
@@ -652,7 +683,14 @@ function renderResume() {
   el.resumeSheet.innerHTML = html;
 }
 
-/* Sincroniza edições inline no preview direto com state.resume */
+if (el.toggleDiffHighlight) {
+  el.toggleDiffHighlight.addEventListener('change', () => {
+    state.showDiffHighlight = el.toggleDiffHighlight.checked;
+    renderResume();
+  });
+}
+
+/* Sincroniza edições inline no preview direto com state.resume e atualiza destaque amarelo */
 el.resumeSheet.addEventListener('input', (e) => {
   const target = e.target.closest('[data-path]');
   if (!target) return;
@@ -662,7 +700,13 @@ el.resumeSheet.addEventListener('input', (e) => {
     ref = ref[path[i]];
     if (ref === undefined) return;
   }
-  ref[path[path.length - 1]] = target.textContent.trim();
+  const newVal = target.textContent.trim();
+  ref[path[path.length - 1]] = newVal;
+
+  const diffKey = target.getAttribute('data-diff-key');
+  if (diffKey && BASE_TEXT_SETS[diffKey] && state.showDiffHighlight) {
+    target.classList.toggle('cv-changed', !BASE_TEXT_SETS[diffKey].has(normText(newVal)));
+  }
 });
 
 /* Toggles de visibilidade de seções */
@@ -778,7 +822,6 @@ function generateLatexSource(r) {
   const lines = [
     '\\documentclass[letterpaper,11pt]{article}',
     '\\usepackage[utf8]{inputenc}',
-    '\\usepackage[T1]{fontenc}',
     '\\usepackage{latexsym}',
     '\\usepackage[empty]{fullpage}',
     '\\usepackage{titlesec}',
@@ -786,6 +829,7 @@ function generateLatexSource(r) {
     '\\usepackage[usenames,dvipsnames]{color}',
     '\\usepackage{verbatim}',
     '\\usepackage{enumitem}',
+    '\\usepackage[hidelinks]{hyperref}',
     '\\usepackage{fancyhdr}',
     '\\usepackage[english]{babel}',
     '\\usepackage{tabularx}',
@@ -795,7 +839,6 @@ function generateLatexSource(r) {
     '\\usepackage{ragged2e}',
     '\\usepackage{graphicx}',
     '\\usepackage{xcolor}',
-    '\\usepackage[colorlinks=true, linkcolor=blue, urlcolor=black]{hyperref}',
     '\\pagestyle{fancy}\\fancyhf{}\\fancyfoot{}',
     '\\renewcommand{\\headrulewidth}{0pt}\\renewcommand{\\footrulewidth}{0pt}',
     '\\addtolength{\\oddsidemargin}{-0.5in}\\addtolength{\\evensidemargin}{-0.5in}',
@@ -918,7 +961,7 @@ el.saveDriveBtn.addEventListener('click', async () => {
       analysis: state.analysis || {},
       latexSource: generateLatexSource(state.resume),
     });
-    showToast(data.message || 'Salvo no Drive!', 'success');
+    showToast(data.message || 'Salvo no Drive!', data.pdfSaved === false ? 'error' : 'success');
   } catch (err) {
     showToast(err.message, 'error');
   } finally {

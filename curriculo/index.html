@@ -57,11 +57,11 @@
       </form>
 
       <details id="backendDetails" class="backend-config-details">
-        <summary>Configurar URL do Backend (Apps Script)</summary>
+        <summary>Backend conectado (Avançado)</summary>
         <div class="field">
           <label for="apiUrlInput">URL da implantação `/exec`</label>
           <input id="apiUrlInput" class="input" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
-          <p class="hint">Salva apenas neste navegador. Para deixar fixo em qualquer dispositivo, cole em <code>DEFAULT_API_URL</code> no arquivo <code>curriculo/app.js</code>.</p>
+          <p class="hint">URL oficial já configurada no código para funcionar em qualquer dispositivo. Só altere se criar uma nova implantação.</p>
         </div>
       </details>
     </div>
@@ -215,7 +215,10 @@
         <div class="preview-toolbar no-print">
           <div class="toolbar-info">
             <span class="dot-live"></span>
-            <span>Compilação <strong>pdflatex real</strong> · links clicáveis &amp; texto selecionável</span>
+            <label class="diff-toggle-pill" title="Destaca em amarelo apenas no portal o que mudou em relação ao currículo base (nunca sai no PDF)">
+              <input type="checkbox" id="toggleDiffHighlight" checked />
+              <span>Destacar alterações</span>
+            </label>
           </div>
 
           <div class="toolbar-actions">
@@ -223,14 +226,14 @@
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               Baixar PDF (LaTeX)
             </button>
+            <button type="button" id="openOverleafBtn" class="btn btn-soft">
+              Abrir no Overleaf
+            </button>
             <button type="button" id="saveDriveBtn" class="btn btn-soft">
               Salvar no Drive
             </button>
             <button type="button" id="downloadTexBtn" class="btn btn-sm btn-ghost">
               .tex
-            </button>
-            <button type="button" id="openOverleafBtn" class="btn btn-sm btn-ghost">
-              Overleaf
             </button>
             <button type="button" id="resetBaseBtn" class="btn btn-sm btn-ghost" title="Restaurar currículo base original">
               Restaurar

@@ -590,12 +590,19 @@ function handleSaveVersion_(body) {
   const latexSource = String(body.latexSource || '');
 
   const now = new Date();
-  const stamp = Utilities.formatDate(now, 'America/Fortaleza', 'yyyy-MM-dd_HHmm');
-  const safeName = (stamp + ' - ' + company + ' - ' + role).replace(/[\\/:*?"<>|]+/g, '').slice(0, 90);
+  const folderParts = [];
+  if (role && role !== 'Vaga' && role !== 'Versão Personalizada') folderParts.push(role);
+  if (company && company !== 'Empresa' && company !== 'Sem Empresa') folderParts.push(company);
+  if (!folderParts.length) {
+    folderParts.push('Currículo ' + Utilities.formatDate(now, 'America/Fortaleza', 'yyyy-MM-dd HHmm'));
+  }
+  const safeName = folderParts.join(' - ').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 95);
 
   const versionsFolder = DriveApp.getFolderById(versionsFolderId);
   const subFolder = versionsFolder.createFolder(safeName);
 
+  let pdfSaved = false;
+  let pdfError = '';
   if (latexSource) {
     subFolder.createFile('curriculo.tex', latexSource, MimeType.PLAIN_TEXT);
     const compiled = compileLatexToPdfBytes_(latexSource);
@@ -604,9 +611,12 @@ function handleSaveVersion_(body) {
       if (role && role !== 'Vaga' && role !== 'Versão Personalizada') pdfParts.push(role);
       if (company && company !== 'Empresa' && company !== 'Sem Empresa') pdfParts.push(company);
       if (pdfParts.length === 1) pdfParts.push('Currículo');
-      const pdfFileName = pdfParts.join(' - ').replace(/[\\/:*?"<>|]+/g, '').slice(0, 100) + '.pdf';
+      const pdfFileName = pdfParts.join(' - ').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 100) + '.pdf';
       const pdfBlob = Utilities.newBlob(compiled.bytes, 'application/pdf', pdfFileName);
       subFolder.createFile(pdfBlob);
+      pdfSaved = true;
+    } else {
+      pdfError = compiled.error || 'Falha ao compilar PDF.';
     }
   }
   if (jobDescription) {
@@ -635,8 +645,13 @@ function handleSaveVersion_(body) {
   return jsonOut_({
     ok: true,
     id: id,
+    folderName: safeName,
     folderUrl: subFolder.getUrl(),
-    message: 'Versão salva no Google Drive e registrada no histórico.'
+    pdfSaved: pdfSaved,
+    pdfError: pdfError,
+    message: pdfSaved
+      ? 'Pasta "' + safeName + '" salva no Drive com PDF e .tex!'
+      : 'Pasta "' + safeName + '" salva no Drive (.tex e dados). PDF não compilou: ' + pdfError
   });
 }
 
