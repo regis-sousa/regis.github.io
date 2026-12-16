@@ -765,7 +765,7 @@ button, input, textarea, select {
 .garfield-inner.olho-direita  .eyeball1 { left: 83px !important; top: 166px; }
 .garfield-inner.olho-direita  .eyeball2 { left: 20px !important; top: 166px; }
 
-.eyeball1, .eyeball2 { transition: left 0.12s ease-out, top 0.12s ease-out; }
+.eyeball1, .eyeball2 { transition: left 0.3s ease; }
 
 /* Piscar preguiçoso */
 .eye.left.piscando::before,

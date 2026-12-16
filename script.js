@@ -779,106 +779,8 @@ function initFaviconVivo() {
 
 
 // =============================================
-// OLHOS SEGUEM O CURSOR EM TEMPO REAL
+// CARINHO NA TESTA
 // =============================================
-function initOlhosSeguemCursor(estadoEmocional) {
-    const eyesContainer = document.getElementById('eyes');
-    const eyeball1 = document.querySelector('.eyeball1');
-    const eyeball2 = document.querySelector('.eyeball2');
-    if (!eyesContainer || !eyeball1 || !eyeball2) return;
-
-    function moverPupilas(clientX, clientY) {
-        if (estadoEmocional.dormindoAFK) return;
-        const rect = eyesContainer.getBoundingClientRect();
-        const centroX = rect.left + rect.width / 2;
-        const centroY = rect.top + rect.height / 2;
-
-        const nx = Math.max(-1, Math.min(1, (clientX - centroX) / (window.innerWidth * 0.42)));
-        const ny = Math.max(-1, Math.min(1, (clientY - centroY) / (window.innerHeight * 0.42)));
-
-        const tx = (nx + 1) / 2;
-        const ty = (ny + 1) / 2;
-
-        const left1 = 44 + tx * 38;
-        const left2 = 2 + tx * 38;
-        const top = 164 + ty * 9;
-
-        eyeball1.style.left = `${left1.toFixed(1)}px`;
-        eyeball2.style.left = `${left2.toFixed(1)}px`;
-        eyeball1.style.top = `${top.toFixed(1)}px`;
-        eyeball2.style.top = `${top.toFixed(1)}px`;
-    }
-
-    document.addEventListener('mousemove', e => {
-        moverPupilas(e.clientX, e.clientY);
-    }, { passive: true });
-
-    document.addEventListener('touchstart', e => {
-        if (e.touches && e.touches[0]) {
-            moverPupilas(e.touches[0].clientX, e.touches[0].clientY);
-        }
-    }, { passive: true });
-
-    document.addEventListener('touchmove', e => {
-        if (e.touches && e.touches[0]) {
-            moverPupilas(e.touches[0].clientX, e.touches[0].clientY);
-        }
-    }, { passive: true });
-}
-
-
-// =============================================
-// CARINHO NA TESTA (RONRONADO SINTETIZADO)
-// =============================================
-function tocarRonronar(duracaoSeg = 2.6) {
-    try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AudioCtx();
-        const agora = ctx.currentTime;
-
-        const osc1 = ctx.createOscillator();
-        const osc2 = ctx.createOscillator();
-        osc1.type = 'triangle';
-        osc2.type = 'sine';
-        osc1.frequency.setValueAtTime(26, agora);
-        osc2.frequency.setValueAtTime(52, agora);
-
-        const filtro = ctx.createBiquadFilter();
-        filtro.type = 'lowpass';
-        filtro.frequency.setValueAtTime(160, agora);
-
-        const lfo = ctx.createOscillator();
-        const lfoGain = ctx.createGain();
-        lfo.frequency.setValueAtTime(0.45, agora);
-        lfoGain.gain.setValueAtTime(0.08, agora);
-
-        const masterGain = ctx.createGain();
-        masterGain.gain.setValueAtTime(0.001, agora);
-        masterGain.gain.linearRampToValueAtTime(0.18, agora + 0.35);
-        masterGain.gain.setValueAtTime(0.18, agora + duracaoSeg - 0.5);
-        masterGain.gain.linearRampToValueAtTime(0.0001, agora + duracaoSeg);
-
-        lfo.connect(lfoGain);
-        lfoGain.connect(masterGain.gain);
-
-        osc1.connect(filtro);
-        osc2.connect(filtro);
-        filtro.connect(masterGain);
-        masterGain.connect(ctx.destination);
-
-        osc1.start(agora);
-        osc2.start(agora);
-        lfo.start(agora);
-
-        osc1.stop(agora + duracaoSeg + 0.05);
-        osc2.stop(agora + duracaoSeg + 0.05);
-        lfo.stop(agora + duracaoSeg + 0.05);
-        setTimeout(() => ctx.close().catch(() => {}), (duracaoSeg + 0.2) * 1000);
-    } catch (err) {
-        // Web Audio indisponível — falha silenciosa
-    }
-}
-
 function initCarinhoTesta(speechBubble, estadoEmocional, segredos, favicon) {
     const zona = document.getElementById('zona-carinho');
     const garfieldInner = document.querySelector('.garfield-inner');
@@ -887,7 +789,7 @@ function initCarinhoTesta(speechBubble, estadoEmocional, segredos, favicon) {
 
     const frasesCarinho = [
         'ok… não para. só mais cinco minutos.',
-        'purrrr… você acabou de ganhar pontos comigo.',
+        'você acabou de ganhar pontos comigo.',
         'tá aprovado. pode continuar fazendo carinho.',
         'se continuar assim eu até esqueço que tô com fome. quase.'
     ];
@@ -922,7 +824,6 @@ function initCarinhoTesta(speechBubble, estadoEmocional, segredos, favicon) {
 
         garfieldInner.classList.add('carinho');
         favicon.setEstado('dormindo');
-        tocarRonronar(2.6);
         soltarCoracoes();
 
         const frase = frasesCarinho[Math.floor(Math.random() * frasesCarinho.length)];
@@ -1523,7 +1424,6 @@ initPiscar(estadoEmocional);
 const favicon = initFaviconVivo();
 const segredos = initSegredos();
 const speechBubble = initSpeechBubble();
-initOlhosSeguemCursor(estadoEmocional);
 initMouseSpeed(estadoEmocional, segredos, favicon);
 initWhatsapp(segredos);
 const spotify = initSpotify();
