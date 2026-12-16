@@ -47,7 +47,7 @@ function initCursor() {
 // =============================================
 // GARFIELD TE IGNORA — mouse rápido demais
 // =============================================
-function initMouseSpeed(estadoEmocional, segredos) {
+function initMouseSpeed(estadoEmocional, segredos, favicon) {
     let ultimoX = 0, ultimoY = 0;
     let velocidadeTimer = null;
     let dormindo = false;
@@ -63,11 +63,13 @@ function initMouseSpeed(estadoEmocional, segredos) {
             dormindo = true;
             const olhos = document.querySelectorAll('.eye.left, .eye.right');
             olhos.forEach(o => o.classList.add('dormindo'));
+            favicon.setEstado('dormindo');
             segredos.descobrir('mouse_rapido');
             clearTimeout(velocidadeTimer);
             velocidadeTimer = setTimeout(() => {
                 if (!estadoEmocional.dormindoAFK) {
                     olhos.forEach(o => o.classList.remove('dormindo'));
+                    if (!estadoEmocional.ocupado) favicon.setEstado('normal');
                 }
                 dormindo = false;
             }, 2000);
@@ -600,13 +602,14 @@ function initTicTacToe(speechBubble, segredos) {
 // =============================================
 // MENU FLUTUANTE
 // =============================================
-function initFloatingMenu({ abrirSpotify, abrirVelha } = {}) {
+function initFloatingMenu({ abrirSpotify, abrirVelha, alternarRelax } = {}) {
     const wrapper = document.getElementById('menu-flutuante');
     const toggle = document.getElementById('menu-toggle');
     const painel = document.getElementById('menu-painel');
     const itens = painel.querySelectorAll('.menu-item');
     const btnSpotify = document.getElementById('menu-btn-spotify');
     const btnVelha = document.getElementById('menu-btn-velha');
+    const btnRelax = document.getElementById('menu-btn-relax');
 
     let aberto = false;
 
@@ -680,6 +683,12 @@ function initFloatingMenu({ abrirSpotify, abrirVelha } = {}) {
             fecharMenu();
         });
     }
+    if (btnRelax && typeof alternarRelax === 'function') {
+        btnRelax.addEventListener('click', () => {
+            alternarRelax();
+            fecharMenu();
+        });
+    }
 
     // Links externos (Instagram, Refract, stats.fm, Discord) apenas fecham o menu
     itens.forEach(item => {
@@ -693,7 +702,7 @@ function initFloatingMenu({ abrirSpotify, abrirVelha } = {}) {
 // =============================================
 // REAÇÃO A CLIQUES NO CORPO DO GARFIELD
 // =============================================
-function initGarfieldInteracoes(speechBubble, estadoEmocional, segredos) {
+function initGarfieldInteracoes(speechBubble, estadoEmocional, segredos, favicon) {
     const garfieldInner = document.querySelector('.garfield-inner');
 
     const frasesIrritado = [
@@ -713,6 +722,7 @@ function initGarfieldInteracoes(speechBubble, estadoEmocional, segredos) {
         estadoEmocional.ocupado = true;
 
         garfieldInner.classList.add('careta');
+        favicon.setEstado('bravo');
         const frase = frasesIrritado[Math.floor(Math.random() * frasesIrritado.length)];
         speechBubble.mostrarFrase(frase, 2200);
         segredos.descobrir('irritado');
@@ -720,6 +730,7 @@ function initGarfieldInteracoes(speechBubble, estadoEmocional, segredos) {
         setTimeout(() => {
             garfieldInner.classList.remove('careta');
             estadoEmocional.ocupado = false;
+            if (!estadoEmocional.dormindoAFK) favicon.setEstado('normal');
         }, 1600);
     }
 
@@ -740,6 +751,377 @@ function initGarfieldInteracoes(speechBubble, estadoEmocional, segredos) {
 
 
 // =============================================
+// FAVICON VIVO DO GARFIELD
+// =============================================
+function initFaviconVivo() {
+    const link = document.getElementById('favicon-garfield');
+    if (!link) return { setEstado: () => {} };
+
+    const baseInicio = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="34" r="26" fill="#fba919" stroke="#010101" stroke-width="3"/><polygon points="10,20 14,4 26,14" fill="#fba919" stroke="#010101" stroke-width="3" stroke-linejoin="round"/><polygon points="54,20 50,4 38,14" fill="#fba919" stroke="#010101" stroke-width="3" stroke-linejoin="round"/>`;
+    const nariz = `<ellipse cx="32" cy="41" rx="5" ry="3.5" fill="#fbbfcb" stroke="#010101" stroke-width="2"/>`;
+
+    const SVGS = {
+        normal: `${baseInicio}<ellipse cx="24" cy="30" rx="8" ry="11" fill="#fff" stroke="#010101" stroke-width="2.5"/><ellipse cx="40" cy="30" rx="8" ry="11" fill="#fff" stroke="#010101" stroke-width="2.5"/><path d="M15 26 Q24 30 32 28 L32 18 L15 18 Z" fill="#fba919"/><path d="M32 28 Q40 30 49 26 L49 18 L32 18 Z" fill="#fba919"/><path d="M16 28 Q24 31 32 29" fill="none" stroke="#010101" stroke-width="2.5"/><path d="M32 29 Q40 31 48 28" fill="none" stroke="#010101" stroke-width="2.5"/><circle cx="28" cy="33" r="2.5" fill="#010101"/><circle cx="36" cy="33" r="2.5" fill="#010101"/>${nariz}<path d="M25 48 Q32 53 39 48" fill="none" stroke="#010101" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+        dormindo: `${baseInicio}<ellipse cx="24" cy="30" rx="8" ry="11" fill="#fba919" stroke="#010101" stroke-width="2.5"/><ellipse cx="40" cy="30" rx="8" ry="11" fill="#fba919" stroke="#010101" stroke-width="2.5"/><path d="M17 34 Q24 38 31 34" fill="none" stroke="#010101" stroke-width="2.5" stroke-linecap="round"/><path d="M33 34 Q40 38 47 34" fill="none" stroke="#010101" stroke-width="2.5" stroke-linecap="round"/>${nariz}<path d="M27 49 Q32 51 37 49" fill="none" stroke="#010101" stroke-width="2.5" stroke-linecap="round"/><text x="46" y="18" font-family="sans-serif" font-weight="700" font-size="14" fill="#010101">Z</text></svg>`,
+        bravo: `${baseInicio}<ellipse cx="24" cy="30" rx="8" ry="11" fill="#fff" stroke="#010101" stroke-width="2.5"/><ellipse cx="40" cy="30" rx="8" ry="11" fill="#fff" stroke="#010101" stroke-width="2.5"/><path d="M15 23 L32 32 L32 18 L15 18 Z" fill="#fba919"/><path d="M32 32 L49 23 L49 18 L32 18 Z" fill="#fba919"/><line x1="16" y1="24" x2="32" y2="32" stroke="#010101" stroke-width="3" stroke-linecap="round"/><line x1="48" y1="24" x2="32" y2="32" stroke="#010101" stroke-width="3" stroke-linecap="round"/><circle cx="27" cy="34" r="2.5" fill="#010101"/><circle cx="37" cy="34" r="2.5" fill="#010101"/>${nariz}<path d="M25 51 Q32 46 39 51" fill="none" stroke="#010101" stroke-width="2.5" stroke-linecap="round"/></svg>`
+    };
+
+    let estadoAtual = 'normal';
+
+    function setEstado(estado) {
+        if (!SVGS[estado] || estado === estadoAtual) return;
+        estadoAtual = estado;
+        link.href = 'data:image/svg+xml,' + encodeURIComponent(SVGS[estado]);
+    }
+
+    return { setEstado };
+}
+
+
+// =============================================
+// OLHOS SEGUEM O CURSOR EM TEMPO REAL
+// =============================================
+function initOlhosSeguemCursor(estadoEmocional) {
+    const eyesContainer = document.getElementById('eyes');
+    const eyeball1 = document.querySelector('.eyeball1');
+    const eyeball2 = document.querySelector('.eyeball2');
+    if (!eyesContainer || !eyeball1 || !eyeball2) return;
+
+    function moverPupilas(clientX, clientY) {
+        if (estadoEmocional.dormindoAFK) return;
+        const rect = eyesContainer.getBoundingClientRect();
+        const centroX = rect.left + rect.width / 2;
+        const centroY = rect.top + rect.height / 2;
+
+        const nx = Math.max(-1, Math.min(1, (clientX - centroX) / (window.innerWidth * 0.42)));
+        const ny = Math.max(-1, Math.min(1, (clientY - centroY) / (window.innerHeight * 0.42)));
+
+        const tx = (nx + 1) / 2;
+        const ty = (ny + 1) / 2;
+
+        const left1 = 44 + tx * 38;
+        const left2 = 2 + tx * 38;
+        const top = 164 + ty * 9;
+
+        eyeball1.style.left = `${left1.toFixed(1)}px`;
+        eyeball2.style.left = `${left2.toFixed(1)}px`;
+        eyeball1.style.top = `${top.toFixed(1)}px`;
+        eyeball2.style.top = `${top.toFixed(1)}px`;
+    }
+
+    document.addEventListener('mousemove', e => {
+        moverPupilas(e.clientX, e.clientY);
+    }, { passive: true });
+
+    document.addEventListener('touchstart', e => {
+        if (e.touches && e.touches[0]) {
+            moverPupilas(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+
+    document.addEventListener('touchmove', e => {
+        if (e.touches && e.touches[0]) {
+            moverPupilas(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+}
+
+
+// =============================================
+// CARINHO NA TESTA (RONRONADO SINTETIZADO)
+// =============================================
+function tocarRonronar(duracaoSeg = 2.6) {
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioCtx();
+        const agora = ctx.currentTime;
+
+        const osc1 = ctx.createOscillator();
+        const osc2 = ctx.createOscillator();
+        osc1.type = 'triangle';
+        osc2.type = 'sine';
+        osc1.frequency.setValueAtTime(26, agora);
+        osc2.frequency.setValueAtTime(52, agora);
+
+        const filtro = ctx.createBiquadFilter();
+        filtro.type = 'lowpass';
+        filtro.frequency.setValueAtTime(160, agora);
+
+        const lfo = ctx.createOscillator();
+        const lfoGain = ctx.createGain();
+        lfo.frequency.setValueAtTime(0.45, agora);
+        lfoGain.gain.setValueAtTime(0.08, agora);
+
+        const masterGain = ctx.createGain();
+        masterGain.gain.setValueAtTime(0.001, agora);
+        masterGain.gain.linearRampToValueAtTime(0.18, agora + 0.35);
+        masterGain.gain.setValueAtTime(0.18, agora + duracaoSeg - 0.5);
+        masterGain.gain.linearRampToValueAtTime(0.0001, agora + duracaoSeg);
+
+        lfo.connect(lfoGain);
+        lfoGain.connect(masterGain.gain);
+
+        osc1.connect(filtro);
+        osc2.connect(filtro);
+        filtro.connect(masterGain);
+        masterGain.connect(ctx.destination);
+
+        osc1.start(agora);
+        osc2.start(agora);
+        lfo.start(agora);
+
+        osc1.stop(agora + duracaoSeg + 0.05);
+        osc2.stop(agora + duracaoSeg + 0.05);
+        lfo.stop(agora + duracaoSeg + 0.05);
+        setTimeout(() => ctx.close().catch(() => {}), (duracaoSeg + 0.2) * 1000);
+    } catch (err) {
+        // Web Audio indisponível — falha silenciosa
+    }
+}
+
+function initCarinhoTesta(speechBubble, estadoEmocional, segredos, favicon) {
+    const zona = document.getElementById('zona-carinho');
+    const garfieldInner = document.querySelector('.garfield-inner');
+    const face = document.querySelector('.face');
+    if (!zona || !garfieldInner || !face) return;
+
+    const frasesCarinho = [
+        'ok… não para. só mais cinco minutos.',
+        'purrrr… você acabou de ganhar pontos comigo.',
+        'tá aprovado. pode continuar fazendo carinho.',
+        'se continuar assim eu até esqueço que tô com fome. quase.'
+    ];
+
+    let ultimoX = null;
+    let ultimaDirecao = 0;
+    let trocasDirecao = 0;
+    let distanciaAcumulada = 0;
+    let resetTimer = null;
+    let emCooldown = false;
+
+    function soltarCoracoes() {
+        const icones = ['🧡', '✨', '💛'];
+        for (let i = 0; i < 4; i++) {
+            setTimeout(() => {
+                const el = document.createElement('span');
+                el.className = 'coracao-carinho';
+                el.textContent = icones[i % icones.length];
+                el.style.left = `${95 + Math.random() * 150}px`;
+                el.style.top = `${25 + Math.random() * 45}px`;
+                el.style.setProperty('--dx', `${Math.round((Math.random() - 0.5) * 45)}px`);
+                face.appendChild(el);
+                setTimeout(() => el.remove(), 1500);
+            }, i * 240);
+        }
+    }
+
+    function ativarCarinho() {
+        if (emCooldown || estadoEmocional.ocupado) return;
+        emCooldown = true;
+        estadoEmocional.ocupado = true;
+
+        garfieldInner.classList.add('carinho');
+        favicon.setEstado('dormindo');
+        tocarRonronar(2.6);
+        soltarCoracoes();
+
+        const frase = frasesCarinho[Math.floor(Math.random() * frasesCarinho.length)];
+        speechBubble.mostrarFrase(frase, 3600);
+        segredos.descobrir('carinho');
+
+        setTimeout(() => {
+            garfieldInner.classList.remove('carinho');
+            estadoEmocional.ocupado = false;
+            if (!estadoEmocional.dormindoAFK) favicon.setEstado('normal');
+        }, 2600);
+
+        setTimeout(() => {
+            emCooldown = false;
+        }, 4200);
+    }
+
+    function processarMovimento(clientX) {
+        if (emCooldown || estadoEmocional.ocupado) return;
+        if (ultimoX !== null) {
+            const dx = clientX - ultimoX;
+            const absDx = Math.abs(dx);
+            if (absDx > 1 && absDx < 35) {
+                distanciaAcumulada += absDx;
+                const dir = dx > 0 ? 1 : -1;
+                if (ultimaDirecao !== 0 && dir !== ultimaDirecao) {
+                    trocasDirecao++;
+                }
+                ultimaDirecao = dir;
+
+                if (distanciaAcumulada >= 160 && trocasDirecao >= 1) {
+                    distanciaAcumulada = 0;
+                    trocasDirecao = 0;
+                    ultimoX = null;
+                    ativarCarinho();
+                    return;
+                }
+            }
+        }
+        ultimoX = clientX;
+        clearTimeout(resetTimer);
+        resetTimer = setTimeout(() => {
+            ultimoX = null;
+            ultimaDirecao = 0;
+            trocasDirecao = 0;
+            distanciaAcumulada = 0;
+        }, 1200);
+    }
+
+    zona.addEventListener('mousemove', e => processarMovimento(e.clientX), { passive: true });
+    zona.addEventListener('mouseleave', () => { ultimoX = null; });
+    zona.addEventListener('touchmove', e => {
+        if (e.touches && e.touches[0]) processarMovimento(e.touches[0].clientX);
+    }, { passive: true });
+    zona.addEventListener('touchend', () => { ultimoX = null; });
+}
+
+
+// =============================================
+// MODO SONECA RELAX (CHUVA + RONRONADO AMBIENTE)
+// =============================================
+function initModoRelax(speechBubble) {
+    const btnMenu = document.getElementById('menu-btn-relax');
+    const labelMenu = document.getElementById('relax-label');
+    const indicador = document.getElementById('relax-indicador');
+
+    let ativo = false;
+    let ctx = null;
+    let masterGain = null;
+
+    function atualizarUI() {
+        if (btnMenu) btnMenu.classList.toggle('ativo', ativo);
+        if (labelMenu) labelMenu.textContent = ativo ? 'Modo Relax: ON' : 'Modo Relax';
+        if (indicador) indicador.classList.toggle('escondido', !ativo);
+    }
+
+    function iniciarAudio() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            ctx = new AudioCtx();
+            const agora = ctx.currentTime;
+
+            masterGain = ctx.createGain();
+            masterGain.gain.setValueAtTime(0.0001, agora);
+            masterGain.gain.linearRampToValueAtTime(1, agora + 0.8);
+            masterGain.connect(ctx.destination);
+
+            // 1. Chuva suave (ruído rosa filtrado em loop)
+            const sampleRate = ctx.sampleRate;
+            const bufferLen = sampleRate * 3;
+            const noiseBuffer = ctx.createBuffer(1, bufferLen, sampleRate);
+            const data = noiseBuffer.getChannelData(0);
+            let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+            for (let i = 0; i < bufferLen; i++) {
+                const white = Math.random() * 2 - 1;
+                b0 = 0.99886 * b0 + white * 0.0555179;
+                b1 = 0.99332 * b1 + white * 0.0750759;
+                b2 = 0.96900 * b2 + white * 0.1538520;
+                b3 = 0.86650 * b3 + white * 0.3104856;
+                b4 = 0.55000 * b4 + white * 0.5329522;
+                b5 = -0.7616 * b5 - white * 0.0168980;
+                data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.04;
+                b6 = white * 0.115926;
+            }
+
+            const rainSource = ctx.createBufferSource();
+            rainSource.buffer = noiseBuffer;
+            rainSource.loop = true;
+
+            const rainFilter = ctx.createBiquadFilter();
+            rainFilter.type = 'lowpass';
+            rainFilter.frequency.setValueAtTime(950, agora);
+
+            const rainGain = ctx.createGain();
+            rainGain.gain.setValueAtTime(0.32, agora);
+
+            rainSource.connect(rainFilter);
+            rainFilter.connect(rainGain);
+            rainGain.connect(masterGain);
+            rainSource.start(agora);
+
+            // 2. Ronronado ritmado suave
+            const purrOsc1 = ctx.createOscillator();
+            const purrOsc2 = ctx.createOscillator();
+            purrOsc1.type = 'triangle';
+            purrOsc2.type = 'sine';
+            purrOsc1.frequency.setValueAtTime(25, agora);
+            purrOsc2.frequency.setValueAtTime(50, agora);
+
+            const purrFilter = ctx.createBiquadFilter();
+            purrFilter.type = 'lowpass';
+            purrFilter.frequency.setValueAtTime(140, agora);
+
+            const purrGain = ctx.createGain();
+            purrGain.gain.setValueAtTime(0.08, agora);
+
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+            lfo.frequency.setValueAtTime(0.38, agora);
+            lfoGain.gain.setValueAtTime(0.05, agora);
+
+            lfo.connect(lfoGain);
+            lfoGain.connect(purrGain.gain);
+
+            purrOsc1.connect(purrFilter);
+            purrOsc2.connect(purrFilter);
+            purrFilter.connect(purrGain);
+            purrGain.connect(masterGain);
+
+            purrOsc1.start(agora);
+            purrOsc2.start(agora);
+            lfo.start(agora);
+        } catch (err) {
+            // Web Audio indisponível — falha silenciosa
+        }
+    }
+
+    function pararAudio() {
+        if (!ctx) return;
+        const contextoAtual = ctx;
+        const ganhoAtual = masterGain;
+        ctx = null;
+        masterGain = null;
+        try {
+            const agora = contextoAtual.currentTime;
+            if (ganhoAtual) {
+                ganhoAtual.gain.cancelScheduledValues(agora);
+                ganhoAtual.gain.setValueAtTime(ganhoAtual.gain.value, agora);
+                ganhoAtual.gain.linearRampToValueAtTime(0.0001, agora + 0.45);
+            }
+            setTimeout(() => contextoAtual.close().catch(() => {}), 500);
+        } catch (err) {
+            // falha silenciosa
+        }
+    }
+
+    function alternarRelax() {
+        ativo = !ativo;
+        atualizarUI();
+        if (ativo) {
+            iniciarAudio();
+            speechBubble.mostrarFrase('Modo soneca ativado. Só chuva, ronronado e zero obrigações.', 4000);
+        } else {
+            pararAudio();
+        }
+    }
+
+    if (indicador) {
+        indicador.addEventListener('click', () => {
+            if (ativo) alternarRelax();
+        });
+    }
+
+    atualizarUI();
+    return { alternarRelax };
+}
+
+
+// =============================================
 // CONTADOR SECRETO DE EASTER EGGS
 // =============================================
 function initSegredos() {
@@ -752,7 +1134,8 @@ function initSegredos() {
         { id: 'aba', icone: '👀', nome: 'Abandonou a aba' },
         { id: 'velha', icone: '🏆', nome: 'Venceu o imbatível' },
         { id: 'chacoalhar', icone: '📱', nome: 'Terremoto no Garfield' },
-        { id: 'bateria', icone: '🪫', nome: 'Bateria no fim' }
+        { id: 'bateria', icone: '🪫', nome: 'Bateria no fim' },
+        { id: 'carinho', icone: '🧡', nome: 'Carinho na testa' }
     ];
 
     const btn = document.getElementById('segredos-contador');
@@ -846,7 +1229,7 @@ function initSegredos() {
 // =============================================
 // MODO SONECA (AFK)
 // =============================================
-function initModoSoneca(speechBubble, estadoEmocional, segredos) {
+function initModoSoneca(speechBubble, estadoEmocional, segredos, favicon) {
     const TEMPO_AFK_MS = 25000;
     const zzzContainer = document.getElementById('zzz-container');
     const face = document.querySelector('.face');
@@ -869,6 +1252,7 @@ function initModoSoneca(speechBubble, estadoEmocional, segredos) {
         estadoEmocional.dormindoAFK = true;
         const olhos = document.querySelectorAll('.eye.left, .eye.right');
         olhos.forEach(o => o.classList.add('dormindo'));
+        favicon.setEstado('dormindo');
         criarZzz();
         zzzInterval = setInterval(criarZzz, 950);
     }
@@ -882,6 +1266,7 @@ function initModoSoneca(speechBubble, estadoEmocional, segredos) {
 
         const olhos = document.querySelectorAll('.eye.left, .eye.right');
         olhos.forEach(o => o.classList.remove('dormindo'));
+        if (!estadoEmocional.ocupado) favicon.setEstado('normal');
 
         if (face && typeof gsap !== 'undefined') {
             gsap.fromTo(face,
@@ -913,7 +1298,7 @@ function initModoSoneca(speechBubble, estadoEmocional, segredos) {
 // =============================================
 // CHACOALHAR O CELULAR (devicemotion)
 // =============================================
-function initChacoalhar(speechBubble, estadoEmocional, segredos) {
+function initChacoalhar(speechBubble, estadoEmocional, segredos, favicon) {
     if (typeof window.DeviceMotionEvent === 'undefined') return;
 
     const garfieldInner = document.querySelector('.garfield-inner');
@@ -930,6 +1315,7 @@ function initChacoalhar(speechBubble, estadoEmocional, segredos) {
             if (delta > LIMITE_CHACOALHO && !emCooldown) {
                 emCooldown = true;
                 garfieldInner.classList.add('tremendo', 'careta');
+                favicon.setEstado('bravo');
                 speechBubble.mostrarFrase('PARA DE BALANÇAR, EU ACABEI DE COMER!', 3800);
                 segredos.descobrir('chacoalhar');
 
@@ -937,6 +1323,7 @@ function initChacoalhar(speechBubble, estadoEmocional, segredos) {
                     garfieldInner.classList.remove('tremendo');
                     if (!estadoEmocional.ocupado) {
                         garfieldInner.classList.remove('careta');
+                        if (!estadoEmocional.dormindoAFK) favicon.setEstado('normal');
                     }
                 }, 1200);
 
@@ -956,7 +1343,7 @@ function initChacoalhar(speechBubble, estadoEmocional, segredos) {
 // =============================================
 // TROCA DE ABA (visibilitychange)
 // =============================================
-function initTrocaAba(speechBubble, segredos) {
+function initTrocaAba(speechBubble, segredos, favicon) {
     const tituloOriginal = document.title || 'regiss.me';
     const titulosSaida = [
         'ei, volta com a lasanha 🍝',
@@ -968,9 +1355,11 @@ function initTrocaAba(speechBubble, segredos) {
         if (document.hidden) {
             saiuDaAba = true;
             document.title = titulosSaida[Math.floor(Math.random() * titulosSaida.length)];
+            favicon.setEstado('bravo');
         } else if (saiuDaAba) {
             saiuDaAba = false;
             document.title = tituloOriginal;
+            favicon.setEstado('normal');
             speechBubble.mostrarFrase('Achei que tinha ido buscar comida. Decepcionado.', 4000);
             segredos.descobrir('aba');
         }
@@ -1131,22 +1520,27 @@ const estadoEmocional = { ocupado: false, dormindoAFK: false };
 
 initPiscar(estadoEmocional);
 
+const favicon = initFaviconVivo();
 const segredos = initSegredos();
 const speechBubble = initSpeechBubble();
-initMouseSpeed(estadoEmocional, segredos);
+initOlhosSeguemCursor(estadoEmocional);
+initMouseSpeed(estadoEmocional, segredos, favicon);
 initWhatsapp(segredos);
 const spotify = initSpotify();
 const ticTacToe = initTicTacToe(speechBubble, segredos);
+const modoRelax = initModoRelax(speechBubble);
 
 initFloatingMenu({
     abrirSpotify: spotify.abrirPopup,
-    abrirVelha: ticTacToe.abrirVelha
+    abrirVelha: ticTacToe.abrirVelha,
+    alternarRelax: modoRelax.alternarRelax
 });
 
 initProjetosPopup();
-initGarfieldInteracoes(speechBubble, estadoEmocional, segredos);
-initModoSoneca(speechBubble, estadoEmocional, segredos);
-initChacoalhar(speechBubble, estadoEmocional, segredos);
-initTrocaAba(speechBubble, segredos);
+initGarfieldInteracoes(speechBubble, estadoEmocional, segredos, favicon);
+initCarinhoTesta(speechBubble, estadoEmocional, segredos, favicon);
+initModoSoneca(speechBubble, estadoEmocional, segredos, favicon);
+initChacoalhar(speechBubble, estadoEmocional, segredos, favicon);
+initTrocaAba(speechBubble, segredos, favicon);
 initMemoriaVisitas(speechBubble);
 initBateriaBaixa(speechBubble, segredos);
