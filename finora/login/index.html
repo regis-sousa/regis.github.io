@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acesso — Finora</title>
+  <meta name="description" content="Acesse sua conta Finora ou crie sua conta buscando automaticamente seu nome pelo CPF." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2318181b'/%3E%3Cpath d='M10 23V10.5C10 9.67 10.67 9 11.5 9H22M10 16.5H19' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="../assets/arc-finora.css" />
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--background);
+    }
+
+    .auth-header {
+      padding: 18px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      max-width: 1120px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .auth-main {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px 64px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 440px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-surface);
+      padding: 32px 28px;
+      box-shadow: var(--shadow-raised);
+    }
+
+    .auth-head {
+      margin-bottom: 22px;
+    }
+
+    .auth-head h1 {
+      font-size: 1.55rem;
+      margin-bottom: 6px;
+    }
+
+    .auth-head p {
+      font-size: var(--text-sm);
+      color: var(--text-secondary);
+    }
+
+    .auth-tabs-wrap {
+      margin-bottom: 22px;
+    }
+
+    .auth-tabs-wrap .arc-tabs {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .cpf-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      min-height: 18px;
+      color: var(--text-muted);
+    }
+
+    .cpf-status.is-found {
+      color: var(--success);
+    }
+
+    .demo-box {
+      margin-top: 20px;
+      padding: 14px 16px;
+      border-radius: var(--radius-control);
+      background: var(--surface-muted);
+      border: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .demo-box-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+    }
+
+    .demo-creds {
+      font-size: 12px;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+    }
+
+    .demo-creds strong {
+      color: var(--foreground);
+      font-weight: 500;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <header class="auth-header">
+    <a href="../" class="finora-brand">
+      <span class="finora-mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M7 18V7.5C7 6.67 7.67 6 8.5 6H17" />
+          <path d="M7 12.5H14.5" />
+        </svg>
+      </span>
+      <span>Finora</span>
+    </a>
+
+    <div style="display:flex;align-items:center;gap:8px">
+      <a href="../" class="arc-btn arc-btn-ghost arc-btn-sm">Voltar ao início</a>
+      <button class="arc-btn arc-btn-ghost arc-btn-sm arc-btn-icon" id="btn-theme" type="button" aria-label="Alternar tema">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <section class="auth-card">
+      <div class="auth-head">
+        <h1 id="auth-title">Entrar no Finora</h1>
+        <p id="auth-sub">Acesse seu controle financeiro ou crie uma nova conta.</p>
+      </div>
+
+      <div class="auth-tabs-wrap">
+        <div class="arc-tabs" role="tablist">
+          <button type="button" class="arc-tab is-active" id="tab-login" role="tab" aria-selected="true">Entrar</button>
+          <button type="button" class="arc-tab" id="tab-signup" role="tab" aria-selected="false">Criar conta</button>
+        </div>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="form-login" class="auth-form">
+        <div class="arc-field">
+          <label class="arc-label" for="login-id">E-mail ou CPF</label>
+          <input class="arc-input" id="login-id" type="text" placeholder="teste@finora.app ou 123.456.789-00" value="teste@finora.app" required />
+        </div>
+        <div class="arc-field">
+          <label class="arc-label" for="login-pass">Senha</label>
+          <input class="arc-input" id="login-pass" type="password" placeholder="••••••••" value="finora123" required />
+        </div>
+        <button type="submit" class="arc-btn arc-btn-primary" style="width:100%;margin-top:4px">
+          Entrar no portal
+        </button>
+
+        <div class="demo-box">
+          <div class="demo-box-top">
+            <span>Conta teste pré-configurada</span>
+            <span class="arc-badge arc-badge-success">Pronta para uso</span>
+          </div>
+          <div class="demo-creds">
+            <span>E-mail: <strong>teste@finora.app</strong></span>
+            <span>Senha: <strong>finora123</strong></span>
+            <span>CPF: <strong>123.456.789-00</strong></span>
+          </div>
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-demo-fast" style="width:100%">
+            Entrar direto na conta teste (Lucas)
+          </button>
+        </div>
+      </form>
+
+      <!-- SIGNUP FORM (CPF Auto-Lookup) -->
+      <form id="form-signup" class="auth-form is-hidden">
+        <div class="arc-field">
+          <label class="arc-label" for="signup-cpf">CPF</label>
+          <input class="arc-input mono" id="signup-cpf" type="text" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" required />
+          <div class="cpf-status" id="cpf-status">Digite os 11 dígitos do CPF para buscar seu nome completo automaticamente.</div>
+        </div>
+
+        <div class="arc-field">
+          <label class="arc-label" for="signup-fullname">Nome completo (busca automática pelo CPF)</label>
+          <input class="arc-input" id="signup-fullname" type="text" placeholder="Preenchido automaticamente..." readonly required />
+        </div>
+
+        <div class="arc-field">
+          <label class="arc-label" for="signup-preferred">Como prefere ser chamado?</label>
+          <input class="arc-input" id="signup-preferred" type="text" placeholder="Ex: Regis, Lucas, Mari..." required />
+        </div>
+
+        <div class="arc-field">
+          <label class="arc-label" for="signup-email">E-mail</label>
+          <input class="arc-input" id="signup-email" type="email" placeholder="voce@email.com" required />
+        </div>
+
+        <div class="arc-field">
+          <label class="arc-label" for="signup-pass">Criar senha</label>
+          <input class="arc-input" id="signup-pass" type="password" placeholder="Mínimo 6 caracteres" minlength="6" required />
+        </div>
+
+        <button type="submit" class="arc-btn arc-btn-primary" style="width:100%;margin-top:4px">
+          Criar minha conta Finora
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <script src="../assets/arc-ui.js"></script>
+  <script src="../assets/finora-store.js"></script>
+  <script>
+    const tabLogin = document.getElementById('tab-login');
+    const tabSignup = document.getElementById('tab-signup');
+    const formLogin = document.getElementById('form-login');
+    const formSignup = document.getElementById('form-signup');
+    const authTitle = document.getElementById('auth-title');
+    const authSub = document.getElementById('auth-sub');
+
+    document.getElementById('btn-theme').addEventListener('click', () => window.ArcUI.toggleTheme());
+
+    function switchTab(mode) {
+      const isSignup = mode === 'signup';
+      tabLogin.classList.toggle('is-active', !isSignup);
+      tabSignup.classList.toggle('is-active', isSignup);
+      tabLogin.setAttribute('aria-selected', String(!isSignup));
+      tabSignup.setAttribute('aria-selected', String(isSignup));
+      formLogin.classList.toggle('is-hidden', isSignup);
+      formSignup.classList.toggle('is-hidden', !isSignup);
+      authTitle.textContent = isSignup ? 'Criar conta no Finora' : 'Entrar no Finora';
+      authSub.textContent = isSignup
+        ? 'Informe seu CPF para localizarmos seu nome completo automaticamente.'
+        : 'Acesse seu controle financeiro ou entre com a conta teste.';
+    }
+
+    tabLogin.addEventListener('click', () => switchTab('login'));
+    tabSignup.addEventListener('click', () => switchTab('signup'));
+
+    if (new URLSearchParams(window.location.search).get('tab') === 'signup') {
+      switchTab('signup');
+    }
+
+    // CPF Mask + Automatic Full Name Lookup
+    const cpfInput = document.getElementById('signup-cpf');
+    const fullNameInput = document.getElementById('signup-fullname');
+    const preferredInput = document.getElementById('signup-preferred');
+    const cpfStatus = document.getElementById('cpf-status');
+    let lookupTimeout = null;
+
+    cpfInput.addEventListener('input', () => {
+      cpfInput.value = window.FinoraStore.formatCPF(cpfInput.value);
+      const digits = window.FinoraStore.onlyDigits(cpfInput.value);
+      clearTimeout(lookupTimeout);
+
+      if (digits.length < 11) {
+        fullNameInput.value = '';
+        cpfStatus.classList.remove('is-found');
+        cpfStatus.textContent = 'Digite os 11 dígitos do CPF para buscar seu nome completo automaticamente.';
+        return;
+      }
+
+      cpfStatus.classList.remove('is-found');
+      cpfStatus.textContent = 'Consultando base cadastral do CPF...';
+      lookupTimeout = setTimeout(() => {
+        const found = window.FinoraStore.lookupCPF(digits);
+        if (found) {
+          fullNameInput.value = found;
+          cpfStatus.classList.add('is-found');
+          cpfStatus.textContent = 'CPF localizado — nome completo preenchido automaticamente.';
+          if (!preferredInput.value) {
+            preferredInput.placeholder = `Ex: ${found.split(' ')[0]}`;
+          }
+        }
+      }, 360);
+    });
+
+    function openPortal(email, preferredName, isDemo = false) {
+      window.FinoraStore.setSession({
+        loggedIn: true,
+        email,
+        preferredName,
+        isDemo,
+      });
+      window.location.href = '../app/';
+    }
+
+    document.getElementById('btn-demo-fast').addEventListener('click', () => {
+      const state = window.FinoraStore.loadState();
+      openPortal(state.user.email, state.user.preferredName, true);
+    });
+
+    formLogin.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const state = window.FinoraStore.loadState();
+      const id = document.getElementById('login-id').value.trim();
+      openPortal(id || state.user.email, state.user.preferredName, id === 'teste@finora.app');
+    });
+
+    formSignup.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const cpf = cpfInput.value.trim();
+      const fullName = fullNameInput.value.trim();
+      const preferredName = preferredInput.value.trim();
+      const email = document.getElementById('signup-email').value.trim();
+
+      if (!fullName) {
+        window.ArcUI.toast('Informe um CPF completo com 11 dígitos.', 'warning');
+        return;
+      }
+
+      const state = window.FinoraStore.loadState();
+      state.user = {
+        cpf,
+        fullName,
+        preferredName: preferredName || fullName.split(' ')[0],
+        email,
+        plan: 'Essencial',
+      };
+      window.FinoraStore.saveState(state);
+      openPortal(email, state.user.preferredName, false);
+    });
+  </script>
+</body>
+</html>
