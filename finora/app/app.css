@@ -432,6 +432,309 @@ body {
   color: var(--text-muted);
 }
 
+/* Predicted Ledger Row (lighter/muted until marked received/paid) */
+.data-row.is-predicted {
+  opacity: 0.68;
+  background: color-mix(in oklab, var(--surface-muted) 55%, transparent);
+  padding: 11px 12px;
+  margin: 4px -12px;
+  border-radius: 12px;
+  border: 1px dashed var(--border);
+  transition: opacity var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard);
+}
+
+.data-row.is-predicted:hover {
+  opacity: 0.92;
+  background: var(--surface-muted);
+}
+
+/* Minimal Empty State */
+.empty-state {
+  padding: 36px 20px;
+  text-align: center;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.empty-state h3 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+
+.empty-state p {
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  max-width: 400px;
+}
+
+/* ==========================================================================
+   UIStacks-Inspired Leaderboard Component (FLIP glide + Static Ranks + Rolling Score)
+   ========================================================================== */
+.lb-card {
+  background: var(--surface);
+  border-radius: 20px;
+  padding: 20px;
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent),
+    0 1px 2px oklch(0% 0 0 / 0.04),
+    0 4px 12px oklch(0% 0 0 / 0.04);
+}
+
+[data-theme="dark"] .lb-card {
+  box-shadow: 0 0 0 1px oklch(100% 0 0 / 0.12);
+}
+
+.lb-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.lb-title {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+}
+
+.lb-desc {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--text-muted);
+}
+
+.lb-pills {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.lb-pill-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 28px;
+  border-radius: 9999px;
+  background: color-mix(in oklab, var(--info) 14%, var(--surface));
+  pointer-events: none;
+  z-index: 0;
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), width 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lb-pill {
+  position: relative;
+  z-index: 1;
+  height: 28px;
+  min-width: 44px;
+  border: none;
+  border-radius: 9999px;
+  padding: 0 12px;
+  background: transparent;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
+}
+
+.lb-pill:hover:not(.is-active) {
+  background: color-mix(in oklab, var(--foreground) 5%, transparent);
+  color: var(--foreground);
+}
+
+.lb-pill.is-active {
+  color: var(--info);
+}
+
+.lb-viewport {
+  position: relative;
+  margin: 12px -8px 0;
+}
+
+.lb-scroll {
+  overflow-y: auto;
+  max-height: 312px;
+  border-radius: 12px;
+  padding: 4px 8px;
+  scrollbar-width: thin;
+}
+
+.lb-list {
+  position: relative;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.lb-ranks-static {
+  pointer-events: none;
+  position: absolute;
+  left: 8px;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+}
+
+.lb-rank-slot {
+  height: 48px;
+  display: flex;
+  align-items: center;
+}
+
+.lb-medal {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.lb-medal-1 {
+  background: var(--foreground);
+  color: var(--background);
+}
+
+.lb-medal-2 {
+  background: color-mix(in oklab, var(--foreground) 48%, var(--surface));
+  color: var(--background);
+}
+
+.lb-medal-3 {
+  background: color-mix(in oklab, var(--foreground) 16%, var(--surface));
+  color: var(--foreground);
+}
+
+.lb-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  border-radius: 12px;
+  padding: 0 8px;
+  gap: 12px;
+  will-change: transform;
+}
+
+.lb-row.is-highlight {
+  background: var(--surface-muted);
+}
+
+.lb-rank-spacer {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.lb-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 9999px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-subtle);
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.lb-ident {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lb-name-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.lb-name {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--foreground);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-tag {
+  display: inline-flex;
+  height: 19px;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0 7px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.lb-meta {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lb-score {
+  flex-shrink: 0;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
+}
+
+.lb-delta {
+  width: 38px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.lb-delta.is-up {
+  color: var(--success);
+}
+
+.lb-delta.is-down {
+  color: var(--danger);
+}
+
 /* Sidebar mobile overlay */
 .sidebar-backdrop {
   display: none;

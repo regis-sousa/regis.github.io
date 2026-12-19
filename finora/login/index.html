@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Acesso — Finora</title>
-  <meta name="description" content="Acesse sua conta Finora ou crie sua conta buscando automaticamente seu nome pelo CPF." />
+  <meta name="description" content="Acesse sua conta Finora ou crie uma conta com e-mail, telefone e como prefere ser chamado." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2318181b'/%3E%3Cpath d='M10 23V10.5C10 9.67 10.67 9 11.5 9H22M10 16.5H19' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="../assets/arc-finora.css" />
   <style>
@@ -73,19 +73,6 @@
       gap: 14px;
     }
 
-    .cpf-status {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      min-height: 18px;
-      color: var(--text-muted);
-    }
-
-    .cpf-status.is-found {
-      color: var(--success);
-    }
-
     .demo-box {
       margin-top: 20px;
       padding: 14px 16px;
@@ -151,7 +138,7 @@
     <section class="auth-card">
       <div class="auth-head">
         <h1 id="auth-title">Entrar no Finora</h1>
-        <p id="auth-sub">Acesse seu controle financeiro ou crie uma nova conta.</p>
+        <p id="auth-sub">Acesse seu controle financeiro ou comece do zero com a conta teste.</p>
       </div>
 
       <div class="auth-tabs-wrap">
@@ -164,8 +151,8 @@
       <!-- LOGIN FORM -->
       <form id="form-login" class="auth-form">
         <div class="arc-field">
-          <label class="arc-label" for="login-id">E-mail ou CPF</label>
-          <input class="arc-input" id="login-id" type="text" placeholder="teste@finora.app ou 123.456.789-00" value="teste@finora.app" required />
+          <label class="arc-label" for="login-id">E-mail</label>
+          <input class="arc-input" id="login-id" type="email" placeholder="teste@finora.app" value="teste@finora.app" required />
         </div>
         <div class="arc-field">
           <label class="arc-label" for="login-pass">Senha</label>
@@ -177,45 +164,38 @@
 
         <div class="demo-box">
           <div class="demo-box-top">
-            <span>Conta teste pré-configurada</span>
-            <span class="arc-badge arc-badge-success">Pronta para uso</span>
+            <span>Conta teste (inicia zerada)</span>
+            <span class="arc-badge arc-badge-success">Pronta para testar</span>
           </div>
           <div class="demo-creds">
             <span>E-mail: <strong>teste@finora.app</strong></span>
             <span>Senha: <strong>finora123</strong></span>
-            <span>CPF: <strong>123.456.789-00</strong></span>
           </div>
           <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-demo-fast" style="width:100%">
-            Entrar direto na conta teste (Lucas)
+            Entrar direto na conta teste
           </button>
         </div>
       </form>
 
-      <!-- SIGNUP FORM (CPF Auto-Lookup) -->
+      <!-- SIGNUP FORM (Apenas E-mail, Telefone, Como prefere ser chamado e Senha) -->
       <form id="form-signup" class="auth-form is-hidden">
-        <div class="arc-field">
-          <label class="arc-label" for="signup-cpf">CPF</label>
-          <input class="arc-input mono" id="signup-cpf" type="text" inputmode="numeric" maxlength="14" placeholder="000.000.000-00" required />
-          <div class="cpf-status" id="cpf-status">Digite os 11 dígitos do CPF para buscar seu nome completo automaticamente.</div>
-        </div>
-
-        <div class="arc-field">
-          <label class="arc-label" for="signup-fullname">Nome completo (busca automática pelo CPF)</label>
-          <input class="arc-input" id="signup-fullname" type="text" placeholder="Preenchido automaticamente..." readonly required />
-        </div>
-
-        <div class="arc-field">
-          <label class="arc-label" for="signup-preferred">Como prefere ser chamado?</label>
-          <input class="arc-input" id="signup-preferred" type="text" placeholder="Ex: Regis, Lucas, Mari..." required />
-        </div>
-
         <div class="arc-field">
           <label class="arc-label" for="signup-email">E-mail</label>
           <input class="arc-input" id="signup-email" type="email" placeholder="voce@email.com" required />
         </div>
 
         <div class="arc-field">
-          <label class="arc-label" for="signup-pass">Criar senha</label>
+          <label class="arc-label" for="signup-phone">Telefone (WhatsApp)</label>
+          <input class="arc-input mono" id="signup-phone" type="tel" inputmode="tel" maxlength="15" placeholder="(11) 99999-9999" required />
+        </div>
+
+        <div class="arc-field">
+          <label class="arc-label" for="signup-preferred">Como prefere ser chamado?</label>
+          <input class="arc-input" id="signup-preferred" type="text" placeholder="Ex: Regis" required />
+        </div>
+
+        <div class="arc-field">
+          <label class="arc-label" for="signup-pass">Senha</label>
           <input class="arc-input" id="signup-pass" type="password" placeholder="Mínimo 6 caracteres" minlength="6" required />
         </div>
 
@@ -248,8 +228,8 @@
       formSignup.classList.toggle('is-hidden', !isSignup);
       authTitle.textContent = isSignup ? 'Criar conta no Finora' : 'Entrar no Finora';
       authSub.textContent = isSignup
-        ? 'Informe seu CPF para localizarmos seu nome completo automaticamente.'
-        : 'Acesse seu controle financeiro ou entre com a conta teste.';
+        ? 'Cadastre seu e-mail, telefone, como prefere ser chamado e sua senha.'
+        : 'Acesse seu controle financeiro ou comece do zero com a conta teste.';
     }
 
     tabLogin.addEventListener('click', () => switchTab('login'));
@@ -259,38 +239,9 @@
       switchTab('signup');
     }
 
-    // CPF Mask + Automatic Full Name Lookup
-    const cpfInput = document.getElementById('signup-cpf');
-    const fullNameInput = document.getElementById('signup-fullname');
-    const preferredInput = document.getElementById('signup-preferred');
-    const cpfStatus = document.getElementById('cpf-status');
-    let lookupTimeout = null;
-
-    cpfInput.addEventListener('input', () => {
-      cpfInput.value = window.FinoraStore.formatCPF(cpfInput.value);
-      const digits = window.FinoraStore.onlyDigits(cpfInput.value);
-      clearTimeout(lookupTimeout);
-
-      if (digits.length < 11) {
-        fullNameInput.value = '';
-        cpfStatus.classList.remove('is-found');
-        cpfStatus.textContent = 'Digite os 11 dígitos do CPF para buscar seu nome completo automaticamente.';
-        return;
-      }
-
-      cpfStatus.classList.remove('is-found');
-      cpfStatus.textContent = 'Consultando base cadastral do CPF...';
-      lookupTimeout = setTimeout(() => {
-        const found = window.FinoraStore.lookupCPF(digits);
-        if (found) {
-          fullNameInput.value = found;
-          cpfStatus.classList.add('is-found');
-          cpfStatus.textContent = 'CPF localizado — nome completo preenchido automaticamente.';
-          if (!preferredInput.value) {
-            preferredInput.placeholder = `Ex: ${found.split(' ')[0]}`;
-          }
-        }
-      }, 360);
+    const phoneInput = document.getElementById('signup-phone');
+    phoneInput.addEventListener('input', () => {
+      phoneInput.value = window.FinoraStore.formatPhone(phoneInput.value);
     });
 
     function openPortal(email, preferredName, isDemo = false) {
@@ -317,22 +268,15 @@
 
     formSignup.addEventListener('submit', (e) => {
       e.preventDefault();
-      const cpf = cpfInput.value.trim();
-      const fullName = fullNameInput.value.trim();
-      const preferredName = preferredInput.value.trim();
       const email = document.getElementById('signup-email').value.trim();
+      const phone = phoneInput.value.trim();
+      const preferredName = document.getElementById('signup-preferred').value.trim();
 
-      if (!fullName) {
-        window.ArcUI.toast('Informe um CPF completo com 11 dígitos.', 'warning');
-        return;
-      }
-
-      const state = window.FinoraStore.loadState();
+      const state = window.FinoraStore.resetState();
       state.user = {
-        cpf,
-        fullName,
-        preferredName: preferredName || fullName.split(' ')[0],
+        preferredName: preferredName || 'Usuário',
         email,
+        phone,
         plan: 'Essencial',
       };
       window.FinoraStore.saveState(state);
