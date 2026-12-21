@@ -31,7 +31,8 @@
         totalAttemptsSum: parsed.totalAttemptsSum || 0,
         totalSupports: parsed.totalSupports || 0,
         byGame: parsed.byGame || {},
-        topOpeners: parsed.topOpeners || {}
+        topOpeners: parsed.topOpeners || {},
+        byState: parsed.byState || {}
       };
     } catch {
       return {
@@ -41,7 +42,8 @@
         totalAttemptsSum: 0,
         totalSupports: 0,
         byGame: {},
-        topOpeners: {}
+        topOpeners: {},
+        byState: {}
       };
     }
   }
@@ -88,7 +90,8 @@
         avgAttempts,
         totalSupports: active.totalSupports || 0,
         byGame: active.byGame || {},
-        topOpeners: active.topOpeners || {}
+        topOpeners: active.topOpeners || {},
+        byState: active.byState || {}
       },
       personal: { ...state.local }
     };
@@ -131,7 +134,8 @@
           totalAttemptsSum: Number(data.totalAttemptsSum) || 0,
           totalSupports: Number(data.totalSupports) || 0,
           byGame: data.byGame || {},
-          topOpeners: data.topOpeners || {}
+          topOpeners: data.topOpeners || {},
+          byState: data.byState || {}
         };
         state.mode = 'global';
         notify();
@@ -245,7 +249,71 @@
   /* ========================================================================
      Public Tracking API
      ======================================================================== */
+  const BR_STATE_NAME_TO_UF = {
+    acre: 'AC', alagoas: 'AL', amapa: 'AP', amazonas: 'AM', bahia: 'BA',
+    ceara: 'CE', 'distrito federal': 'DF', 'espirito santo': 'ES', goias: 'GO',
+    maranhao: 'MA', 'mato grosso': 'MT', 'mato grosso do sul': 'MS',
+    'minas gerais': 'MG', para: 'PA', paraiba: 'PB', parana: 'PR',
+    pernambuco: 'PE', piaui: 'PI', 'rio de janeiro': 'RJ',
+    'rio grande do norte': 'RN', 'rio grande do sul': 'RS', rondonia: 'RO',
+    roraima: 'RR', 'santa catarina': 'SC', 'sao paulo': 'SP',
+    sergipe: 'SE', tocantins: 'TO'
+  };
+
+  function resolveBrazilUF(regionStr, regionCode) {
+    if (regionCode && /^[A-Z]{2}$/.test(regionCode.toUpperCase()) && Object.values(BR_STATE_NAME_TO_UF).includes(regionCode.toUpperCase())) {
+      return regionCode.toUpperCase();
+    }
+    if (!regionStr) return null;
+    const clean = regionStr
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/^state of /, '')
+      .trim();
+    return BR_STATE_NAME_TO_UF[clean] || null;
+  }
+
+  async function recordBrazilStateOnce() {
+    const GEO_KEY = 'cinco_geo_uf_recorded';
+    if (sessionStorage.getItem(GEO_KEY)) return;
+    sessionStorage.setItem(GEO_KEY, '1');
+
+    let uf = null;
+    try {
+      const res = await fetch('https://get.geojs.io/v1/ip/geo.json');
+      if (res.ok) {
+        const d = await res.json();
+        if (d && (d.country_code === 'BR' || d.country === 'Brazil')) {
+          uf = resolveBrazilUF(d.region, d.region_code);
+        }
+      }
+    } catch { /* fallback below */ }
+
+    if (!uf) {
+      try {
+        const res2 = await fetch('https://ipwho.is/');
+        if (res2.ok) {
+          const d2 = await res2.json();
+          if (d2 && d2.country_code === 'BR') {
+            uf = resolveBrazilUF(d2.region, d2.region_code);
+          }
+        }
+      } catch { /* silent */ }
+    }
+
+    if (!uf) return;
+    state.local.byState[uf] = (state.local.byState[uf] || 0) + 1;
+    saveLocalStats(state.local);
+    if (state.global) {
+      state.global.byState[uf] = (state.global.byState[uf] || 0) + 1;
+    }
+    notify();
+    fbIncrement(`stats/byState/${uf}`, 1);
+  }
+
   function recordVisit() {
+    recordBrazilStateOnce();
     if (sessionStorage.getItem(SESSION_KEY)) return;
     sessionStorage.setItem(SESSION_KEY, '1');
     state.local.totalVisits++;

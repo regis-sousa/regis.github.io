@@ -104,6 +104,9 @@
     statSupports: document.getElementById('stat-supports'),
     statPersonalCompleted: document.getElementById('stat-personal-completed'),
     statsLocalNotice: document.getElementById('stats-local-notice'),
+    brMapSvg: document.getElementById('br-map-svg'),
+    brMapTooltip: document.getElementById('br-map-tooltip'),
+    brRankingList: document.getElementById('br-ranking-list'),
 
     // Support Tab
     btnShareSite: document.getElementById('btn-share-site'),
