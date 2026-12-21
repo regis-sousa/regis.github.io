@@ -11,7 +11,7 @@
    * Assim que preenchida, celular + computador + todos os visitantes passam a sincronizar em tempo real!
    */
   const CONFIG = {
-    firebaseDatabaseURL: '', // <-- Cole aqui a URL do seu Firebase Realtime Database
+    firebaseDatabaseURL: 'https://cinco-stats-default-rtdb.firebaseio.com',
     heartbeatMs: 18000,
     staleAfterMs: 55000,
     pollStatsMs: 20000

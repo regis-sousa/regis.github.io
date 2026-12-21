@@ -626,7 +626,7 @@
     updateKeyboardStates();
     checkAutoWin();
     recalculate();
-    showToast(`${displayWord.toUpperCase()} inserida na linha ${targetRow + 1} — toque nas letras para mudar as cores`);
+    showToast(`${displayWord.toUpperCase()} inserida na linha ${targetRow + 1}. Toque nas letras para mudar as cores.`);
   }
 
   function handleLetterInput(ch) {
@@ -866,14 +866,14 @@
     if (dom.statAvgAttempts) {
       dom.statAvgAttempts.textContent = snapshot.stats.avgAttempts > 0
         ? `${snapshot.stats.avgAttempts.toFixed(1).replace('.', ',')} tentativas`
-        : '—';
+        : '-';
     }
 
     if (dom.statTopOpener) {
       const openers = Object.entries(snapshot.stats.topOpeners || {}).sort((a, b) => b[1] - a[1]);
       dom.statTopOpener.textContent = openers.length > 0
         ? `${openers[0][0].toUpperCase()} (${openers[0][1]}×)`
-        : '—';
+        : '-';
     }
 
     if (dom.statDictSize) {
