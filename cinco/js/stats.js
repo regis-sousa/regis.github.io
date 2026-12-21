@@ -361,6 +361,13 @@
       window.CincoSolver.addWord(wordNorm, 6);
     }
     saveLocalCustomWord(wordNorm);
+    if (CONFIG.firebaseDatabaseURL) {
+      fetch(fbUrl(`customWords/${wordNorm}`), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: 'true'
+      }).catch(() => {});
+    }
     fbIncrement(`wordSuggestions/${wordNorm}`, 1);
     return { ok: true };
   }

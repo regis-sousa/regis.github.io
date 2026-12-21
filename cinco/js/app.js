@@ -1461,7 +1461,7 @@
 
     refreshDictionaryLabels();
     recalculate();
-    showToast(`${norm.toUpperCase()} adicionada ao dicionário e enviada como sugestão!`);
+    showToast(`${norm.toUpperCase()} adicionada ao dicionário do Cinco!`);
   }
 
   function init() {
