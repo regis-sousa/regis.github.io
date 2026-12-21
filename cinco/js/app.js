@@ -1017,7 +1017,9 @@
       renderCandidateList();
     });
 
-    dom.btnWatchAd.addEventListener('click', startSupportAd);
+    if (dom.btnWatchAd) {
+      dom.btnWatchAd.addEventListener('click', startSupportAd);
+    }
     dom.btnShareSite.addEventListener('click', async () => {
       const url = window.location.href;
       try {

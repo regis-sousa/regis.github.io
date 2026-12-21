@@ -331,22 +331,17 @@
             <div class="support-card-head">
               <div class="support-icon" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <polygon points="6 3 20 12 6 21 6 3"/>
+                  <rect width="20" height="14" x="2" y="5" rx="2"/><path d="M8 21h8M12 17v4"/>
                 </svg>
               </div>
-              <span class="status-badge is-live">Disponível</span>
+              <span class="status-badge is-live">Publicidade</span>
             </div>
-            <h3>Assistir um anúncio</h3>
-            <p>Apoie gratuitamente assistindo a uma exibição rápida e opcional. Nunca colocamos pop-ups ou banners atrapalhando o tabuleiro.</p>
-            <div class="ad-slot-box">
-              <div id="ad-status-text">Toque abaixo para iniciar um apoio rápido de 5 segundos.</div>
-              <div class="ad-progress-bar">
-                <div class="ad-progress-inner" id="ad-progress-inner"></div>
-              </div>
+            <h3>Anúncio da página</h3>
+            <p>Mantemos o tabuleiro 100% livre de banners. Este card na aba Apoiar é o único espaço de publicidade do Cinco.</p>
+            <div class="ad-slot-box adsense-card-slot" id="adsense-support-slot">
+              <!-- GOOGLE ADSENSE: cole aqui o bloco <ins class="adsbygoogle"> quando a conta for aprovada -->
+              <span class="ad-slot-placeholder">Espaço reservado para Google AdSense</span>
             </div>
-            <button type="button" class="btn-primary" id="btn-watch-ad">
-              Assistir anúncio (5s)
-            </button>
           </article>
 
           <article class="surface-card spotlight-card support-card">
@@ -359,7 +354,7 @@
               <span class="status-badge">Em breve</span>
             </div>
             <h3>Doações diretas</h3>
-            <p>Em breve você poderá apoiar diretamente via Pix ou café simbólico para ajudar nos custos de domínio, hospedagem e novos modos de jogo.</p>
+            <p>Em breve você poderá apoiar diretamente via Pix ou café simbólico para ajudar nos custos de domínio e manutenção do site.</p>
             <div class="ad-slot-box">
               Enquanto isso, compartilhar o Cinco com quem joga Vogal ou Termo já ajuda muito.
             </div>
@@ -368,18 +363,17 @@
             </button>
           </article>
         </div>
-
-        <div class="support-stats">
-          <span id="support-count-label">Nenhum apoio registrado neste navegador ainda.</span>
-          <span style="font-family: var(--font-mono); font-size: 11.5px;">100% opcional</span>
-        </div>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
     <span id="footer-dict-label">Cinco · Base PT-BR com 15.125 palavras</span>
-    <a href="https://regiss.me" target="_blank" rel="noopener noreferrer">regiss.me</a>
+    <div class="footer-links">
+      <a href="./privacidade.html">Privacidade</a>
+      <span aria-hidden="true">·</span>
+      <a href="https://regiss.me" target="_blank" rel="noopener noreferrer">regiss.me</a>
+    </div>
   </footer>
 
   <!-- Arc UI Toast Stack -->

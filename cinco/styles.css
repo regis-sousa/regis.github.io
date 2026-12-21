@@ -2177,3 +2177,21 @@ a {
     padding: 15px 14px;
   }
 }
+
+.adsense-card-slot {
+  min-height: 112px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.ad-slot-placeholder {
+  font-size: 12px;
+  color: var(--fg-muted);
+}
+
+.footer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
