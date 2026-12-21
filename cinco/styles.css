@@ -1587,6 +1587,11 @@ a {
    Responsive — Mobile-First Ergonomics (Zero Native Keyboard Popups)
    ========================================================================== */
 @media (max-width: 860px) {
+  html, body {
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
   .solver-grid {
     grid-template-columns: 1fr;
     gap: 14px;
@@ -1638,13 +1643,60 @@ a {
     grid-template-columns: auto 1fr auto;
     padding: 10px 14px;
   }
+}
+
+/* 2-row mobile header so logo, live counter, theme toggle, and all 4 tabs ALWAYS fit with zero horizontal overflow */
+@media (max-width: 680px) {
+  .header-inner {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: auto auto;
+    row-gap: 10px;
+    column-gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .brand {
+    grid-column: 1;
+    grid-row: 1;
+    justify-self: start;
+  }
 
   .brand-name {
-    display: none;
+    display: inline;
+  }
+
+  .header-meta {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+    gap: 6px;
   }
 
   .live-text {
-    display: none;
+    display: inline;
+  }
+
+  .live-pill {
+    padding: 5px 9px;
+    font-size: 12px;
+  }
+
+  .nav-tabs {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    justify-self: stretch;
+  }
+
+  .nav-tab {
+    flex: 1 1 auto;
+    padding: 7px 6px;
+    font-size: 12px;
+    text-align: center;
+    white-space: nowrap;
   }
 }
 
@@ -1676,6 +1728,7 @@ a {
     scrollbar-width: none;
     padding-bottom: 4px;
     margin-bottom: 14px;
+    max-width: 100%;
   }
 
   .quick-games-row::-webkit-scrollbar {
@@ -1688,7 +1741,7 @@ a {
   }
 
   .board-card {
-    padding: 14px 12px;
+    padding: 14px 10px;
   }
 
   .board-header {
@@ -1700,29 +1753,53 @@ a {
 
   .board-actions {
     justify-content: space-between;
+    flex-wrap: wrap;
   }
 
   .board-actions .btn-ghost {
     flex: 1;
     justify-content: center;
-    padding: 7px 10px;
+    padding: 7px 8px;
+    font-size: 12px;
   }
 
   .word-board {
-    gap: 7px;
+    gap: 6px;
     margin: 2px 0 14px;
+    width: 100%;
+  }
+
+  .word-row {
+    width: 100%;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .row-index {
+    width: 14px;
+    font-size: 10.5px;
   }
 
   .row-tiles {
-    grid-template-columns: repeat(5, minmax(46px, 54px));
-    gap: 6px;
+    flex: 1;
+    max-width: 268px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
   }
 
   .tile {
     width: 100%;
-    height: 50px;
-    font-size: 21px;
-    border-radius: 11px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-height: 52px;
+    font-size: 20px;
+    border-radius: 10px;
+  }
+
+  .row-clear-btn {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
   }
 
   .color-legend {
@@ -1734,7 +1811,7 @@ a {
 
   /* Full-width responsive built-in keyboard on phones */
   .kb-row {
-    gap: 4px;
+    gap: 3px;
   }
 
   .kb-key {
@@ -1742,30 +1819,35 @@ a {
     min-width: 0;
     height: 44px;
     padding: 0 2px;
-    font-size: 13.5px;
+    font-size: 13px;
     border-radius: 8px;
   }
 
   .kb-key.is-wide {
     flex: 1.55;
     min-width: 0;
-    font-size: 11.5px;
+    font-size: 11px;
   }
 
   .best-card,
   .candidates-card,
   .metrics-card {
-    padding: 16px 14px;
+    padding: 15px 12px;
+  }
+
+  .best-word-row {
+    gap: 10px;
   }
 
   .best-letter-chip {
-    width: 36px;
-    height: 40px;
-    font-size: 17px;
+    width: 34px;
+    height: 38px;
+    font-size: 16px;
   }
 
   .best-word-row .btn-primary {
     flex: 1;
+    min-width: 130px;
   }
 
   /* Prevent iOS Safari auto-zoom on text inputs */
@@ -1776,7 +1858,19 @@ a {
 
   .candidates-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
     max-height: 240px;
+  }
+
+  .word-pill {
+    padding: 7px 8px;
+    font-size: 12px;
+  }
+
+  .game-tip-box {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
   }
 
   .support-grid {
@@ -1785,6 +1879,7 @@ a {
 
   .game-picker-trigger {
     width: 100%;
+    min-width: 0;
   }
 
   .game-picker-wrap {
@@ -1795,6 +1890,10 @@ a {
     left: 0;
     right: auto;
     width: 100%;
+  }
+
+  .games-directory-grid {
+    grid-template-columns: 1fr;
   }
 
   .toast-stack {
