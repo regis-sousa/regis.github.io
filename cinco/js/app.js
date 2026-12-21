@@ -182,6 +182,22 @@
     dom.navIndicator.style.transform = `translateX(${activeBtn.offsetLeft - 4}px)`;
   }
 
+  let adSenseInitialized = false;
+
+  function initSupportAdSense() {
+    if (adSenseInitialized) return;
+    const slot = document.querySelector('#adsense-support-slot .adsbygoogle');
+    if (!slot) return;
+    adSenseInitialized = true;
+    requestAnimationFrame(() => {
+      try {
+        (window.adsbygoogle = window.adsbygoogle || []).push({});
+      } catch {
+        // AdSense script blocked or not yet ready
+      }
+    });
+  }
+
   function switchTab(tabId) {
     dismissNativeKeyboard();
     appState.activeTab = tabId;
@@ -194,6 +210,9 @@
       panel.classList.toggle('is-active', panel.id === `view-${tabId}`);
     });
     updateTabIndicator();
+    if (tabId === 'support') {
+      initSupportAdSense();
+    }
   }
 
   /* ========================================================================
