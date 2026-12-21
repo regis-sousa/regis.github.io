@@ -27,10 +27,23 @@
   let lbMode = 'all'; // 'all' | 'realized' | 'predicted'
   let prevLbScores = {};
 
+  const nowDate = new Date();
+  let calYear = nowDate.getFullYear();
+  let calMonth = nowDate.getMonth(); // 0-11
+  let calSelectedIncomeId = 'all';
+
+  const WEEKDAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const MONTH_NAMES = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ];
+
   const VIEW_TITLES = {
     overview: 'Visão Geral',
     transactions: 'Lançamentos & Contas Fixas',
     income: 'Rendas, Escala & Holerite',
+    schedule: 'Escala & Folgas',
     accounts: 'Contas & Subcontas',
     cards: 'Cartões de Crédito',
     debts: 'Dívidas & Consignado CLT',
@@ -162,8 +175,10 @@
   function showModal(html, large = false) {
     modalBox.classList.toggle('arc-dialog-lg', large);
     modalBox.innerHTML = html;
+    modalBox.scrollTop = 0;
     modalBackdrop.classList.add('is-open');
     modalBox.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', closeModal));
+    UI.initMoneyInputs(modalBox);
   }
 
   // =========================================================================
@@ -352,12 +367,14 @@
     if (currentView === 'overview') renderOverview();
     else if (currentView === 'transactions') renderTransactions();
     else if (currentView === 'income') renderIncome();
+    else if (currentView === 'schedule') renderSchedule();
     else if (currentView === 'accounts') renderAccounts();
     else if (currentView === 'cards') renderCards();
     else if (currentView === 'debts') renderDebts();
     else if (currentView === 'settings') renderSettings();
 
     UI.initDropdowns(contentEl);
+    UI.initMoneyInputs(contentEl);
   }
 
   // 1. OVERVIEW
@@ -695,8 +712,9 @@
                 <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;color:var(--text-secondary)">
                   <span class="arc-badge">Escala ${esc(income.scheduleType)}</span>
                   <span class="arc-badge">${esc(income.shiftStart)} às ${esc(income.shiftEnd)}</span>
-                  <span class="arc-badge">${income.dayOffMode === 'fixa' ? 'Folgas: ' + ((income.daysOff || []).join(', ') || 'Fixas') : 'Folgas aleatórias'}</span>
+                  <span class="arc-badge">${income.dayOffMode === 'fixa' ? 'Folgas: ' + ((income.daysOff || []).join(', ') || 'Fixas') : 'Folgas alternadas'}</span>
                   ${income.accountId ? `<span class="arc-badge">Cai em: ${esc(accountName(income.accountId))}</span>` : ''}
+                  <button class="arc-btn arc-btn-ghost arc-btn-sm" style="margin-left:auto" onclick="window.FinoraApp.openScheduleFor('${income.id}')">Calendário do mês →</button>
                 </div>
 
                 ${myAbs.length > 0 ? `
@@ -741,6 +759,169 @@
               </div>
             </div>
           `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhum holerite registrado ainda.</p>'}
+        </div>
+      </section>
+    `;
+  }
+
+  // 3B. MONTHLY WORK SCHEDULE CALENDAR (Escala & Folgas)
+  function renderSchedule() {
+    if (state.incomes.length === 0) {
+      contentEl.innerHTML = `
+        <div class="empty-state">
+          <h3>Nenhuma fonte de renda cadastrada para montar escala</h3>
+          <p>Cadastre seu emprego CLT, estágio ou freelancer em Rendas &amp; Holerite para visualizar o calendário do mês, suas folgas fixas ou marcar suas folgas alternadas.</p>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Cadastrar fonte de renda</button>
+        </div>
+      `;
+      return;
+    }
+
+    // Validate selected income still exists
+    if (calSelectedIncomeId !== 'all' && !state.incomes.some((i) => i.id === calSelectedIncomeId)) {
+      calSelectedIncomeId = 'all';
+    }
+
+    const selectedInc = calSelectedIncomeId === 'all' ? null : state.incomes.find((i) => i.id === calSelectedIncomeId);
+    const ym = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+    const firstDow = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const todayStr = todayISO();
+
+    // Summary counters for selected income or all
+    let workDaysCount = 0;
+    let offDaysCount = 0;
+    let absenceCount = 0;
+    const targetIncomes = selectedInc ? [selectedInc] : state.incomes;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${ym}-${String(d).padStart(2, '0')}`;
+      if (selectedInc) {
+        const isOff = Store.isIncomeDayOff(selectedInc, calYear, calMonth, d);
+        const hasAbs = state.absences.some((a) => a.incomeId === selectedInc.id && a.date === iso);
+        if (hasAbs) absenceCount++;
+        if (isOff) offDaysCount++;
+        else workDaysCount++;
+      } else {
+        const anyWork = targetIncomes.some((inc) => !Store.isIncomeDayOff(inc, calYear, calMonth, d));
+        if (anyWork) workDaysCount++;
+        else offDaysCount++;
+        absenceCount += state.absences.filter((a) => a.date === iso).length;
+      }
+    }
+
+    const hintText = selectedInc
+      ? selectedInc.dayOffMode === 'aleatoria'
+        ? `Escala com folgas alternadas (${esc(selectedInc.company || selectedInc.name)}): clique nos dias de FOLGA deste mês. Os dias não marcados ficam automaticamente como escalado.`
+        : `Escala com folgas fixas (${(selectedInc.daysOff || []).join(', ') || 'Sábado, Domingo'}): já preenchida automaticamente. Clique em qualquer dia se quiser ajustar uma exceção.`
+      : 'Visão unificada de todos os seus trabalhos. Cada dia mostra a tag de trabalho ou folga de cada fonte de renda. Selecione um trabalho específico acima para clicar e marcar folgas.';
+
+    // Build calendar cells
+    let cellsHtml = '';
+    for (let i = 0; i < firstDow; i++) {
+      cellsHtml += `<div class="cal-cell is-empty"></div>`;
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${ym}-${String(day).padStart(2, '0')}`;
+      const isToday = iso === todayStr;
+
+      let tagsHtml = '';
+      let cellDayOff = false;
+
+      if (selectedInc) {
+        const isOff = Store.isIncomeDayOff(selectedInc, calYear, calMonth, day);
+        const hasAbs = state.absences.some((a) => a.incomeId === selectedInc.id && a.date === iso);
+        cellDayOff = isOff && !hasAbs;
+
+        if (hasAbs) {
+          tagsHtml += `<span class="cal-tag cal-tag-absence">Falta</span>`;
+        } else if (isOff) {
+          tagsHtml += `<span class="cal-tag cal-tag-off">Folga</span>`;
+        } else {
+          const shortName = selectedInc.company || selectedInc.name;
+          tagsHtml += `<span class="cal-tag cal-tag-work">${esc(shortName)}</span>`;
+          if (selectedInc.shiftStart && selectedInc.shiftEnd) {
+            tagsHtml += `<span style="font-size:10px;color:var(--text-muted)">${esc(selectedInc.shiftStart)}–${esc(selectedInc.shiftEnd)}</span>`;
+          }
+        }
+      } else {
+        const allOff = targetIncomes.every((inc) => Store.isIncomeDayOff(inc, calYear, calMonth, day));
+        cellDayOff = allOff;
+        targetIncomes.forEach((inc) => {
+          const isOff = Store.isIncomeDayOff(inc, calYear, calMonth, day);
+          const hasAbs = state.absences.some((a) => a.incomeId === inc.id && a.date === iso);
+          const label = inc.company || inc.name;
+          if (hasAbs) {
+            tagsHtml += `<span class="cal-tag cal-tag-absence">Falta · ${esc(label)}</span>`;
+          } else if (isOff) {
+            tagsHtml += `<span class="cal-tag cal-tag-off">Folga · ${esc(label)}</span>`;
+          } else {
+            tagsHtml += `<span class="cal-tag cal-tag-work">${esc(label)}</span>`;
+          }
+        });
+      }
+
+      const clickAttr = selectedInc ? `onclick="window.FinoraApp.toggleCalDayOff('${selectedInc.id}', ${day})"` : '';
+      cellsHtml += `
+        <button type="button" class="cal-cell ${selectedInc ? 'is-interactive' : ''} ${cellDayOff ? 'is-dayoff' : ''} ${isToday ? 'is-today' : ''}" ${clickAttr}>
+          <div class="cal-day-num">
+            <span>${day}</span>
+            ${isToday ? '<span style="font-size:10px;color:var(--foreground)">Hoje</span>' : ''}
+          </div>
+          <div class="cal-tags">${tagsHtml}</div>
+        </button>
+      `;
+    }
+
+    contentEl.innerHTML = `
+      <div class="cal-toolbar">
+        <div class="cal-month-nav">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftCalMonth(-1)" aria-label="Mês anterior">‹</button>
+          <div class="cal-month-label">${MONTH_NAMES[calMonth]} ${calYear}</div>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftCalMonth(1)" aria-label="Próximo mês">›</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${selectedInc ? `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('schedule', '${selectedInc.id}')">Configurar escala</button>` : ''}
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('absence', '${selectedInc ? selectedInc.id : ''}')">Registrar Falta (DSR)</button>
+        </div>
+      </div>
+
+      <div class="cal-job-pills">
+        <button type="button" class="arc-btn ${calSelectedIncomeId === 'all' ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" onclick="window.FinoraApp.selectCalIncome('all')">
+          Todos os trabalhos (${state.incomes.length})
+        </button>
+        ${state.incomes.map((inc) => `
+          <button type="button" class="arc-btn ${calSelectedIncomeId === inc.id ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" onclick="window.FinoraApp.selectCalIncome('${inc.id}')">
+            ${esc(inc.company || inc.name)} · ${inc.dayOffMode === 'aleatoria' ? 'Folgas alternadas' : 'Folgas fixas'}
+          </button>
+        `).join('')}
+      </div>
+
+      <section class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Dias escalados</span><span class="arc-badge">${MONTH_NAMES[calMonth]}</span></div>
+          <div class="kpi-value tabular">${workDaysCount} dias</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Folgas no mês</span><span class="arc-badge arc-badge-success">Folga</span></div>
+          <div class="kpi-value tabular" style="color:var(--success)">${offDaysCount} dias</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Faltas registradas</span><span class="arc-badge ${absenceCount > 0 ? 'arc-badge-danger' : ''}">DSR</span></div>
+          <div class="kpi-value tabular">${absenceCount}</div>
+        </div>
+      </section>
+
+      <div class="cal-hint">${hintText}</div>
+
+      <section class="arc-card" style="padding:16px">
+        <div class="cal-grid" style="margin-bottom:6px">
+          ${WEEKDAY_SHORT.map((d) => `<div class="cal-dow">${d}</div>`).join('')}
+        </div>
+        <div class="cal-grid">
+          ${cellsHtml}
         </div>
       </section>
     `;
@@ -1089,11 +1270,11 @@
               <div class="form-grid">
                 <div class="arc-field">
                   <label class="arc-label" for="set-sub-bal">Saldo inicial (R$)</label>
-                  <input class="arc-input" id="set-sub-bal" type="number" step="0.01" value="0" />
+                  <input class="arc-input mono arc-money" id="set-sub-bal" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
                 </div>
                 <div class="arc-field">
                   <label class="arc-label" for="set-sub-goal">Meta opcional (R$)</label>
-                  <input class="arc-input" id="set-sub-goal" type="number" step="0.01" placeholder="Ex: 5000" />
+                  <input class="arc-input mono arc-money" id="set-sub-goal" type="text" inputmode="numeric" placeholder="R$ 0,00" />
                 </div>
               </div>
               <div>
@@ -1144,8 +1325,8 @@
           name: document.getElementById('set-sub-name').value.trim(),
           bank: parent ? parent.bank : 'Banco',
           type: document.getElementById('set-sub-type').value,
-          balance: Number(document.getElementById('set-sub-bal').value) || 0,
-          goal: Number(document.getElementById('set-sub-goal').value) || 0,
+          balance: UI.parseMoney(document.getElementById('set-sub-bal').value) || 0,
+          goal: UI.parseMoney(document.getElementById('set-sub-goal').value) || 0,
           isSubaccount: true,
           parentId,
         });
@@ -1188,7 +1369,7 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Valor (R$)</label>
-            <input class="arc-input" id="m-tx-amount" type="number" step="0.01" min="0.01" value="${existing ? existing.amount : ''}" required />
+            <input class="arc-input mono arc-money" id="m-tx-amount" type="text" inputmode="numeric" value="${existing ? existing.amount : ''}" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field form-span-2">
             <label class="arc-label">Descrição</label>
@@ -1217,7 +1398,7 @@
       document.getElementById('m-tx-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const txType = document.getElementById('m-tx-type').value;
-        const amount = Number(document.getElementById('m-tx-amount').value);
+        const amount = UI.parseMoney(document.getElementById('m-tx-amount').value);
         const accId = document.getElementById('m-tx-acc').value || null;
 
         if (existing) {
@@ -1280,7 +1461,7 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Valor (R$)</label>
-            <input class="arc-input" id="m-tr-amount" type="number" step="0.01" min="0.01" required />
+            <input class="arc-input mono arc-money" id="m-tr-amount" type="text" inputmode="numeric" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Data</label>
@@ -1304,7 +1485,7 @@
           UI.toast('Escolha contas diferentes.', 'warning');
           return;
         }
-        const amount = Number(document.getElementById('m-tr-amount').value);
+        const amount = UI.parseMoney(document.getElementById('m-tr-amount').value);
         const fromAcc = state.accounts.find((a) => a.id === fromId);
         const toAcc = state.accounts.find((a) => a.id === toId);
         if (fromAcc) fromAcc.balance = Store.round2(fromAcc.balance - amount);
@@ -1340,7 +1521,7 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Valor (R$)</label>
-            <input class="arc-input" id="m-bill-val" type="number" step="0.01" value="${existing ? existing.amount : ''}" required />
+            <input class="arc-input mono arc-money" id="m-bill-val" type="text" inputmode="numeric" value="${existing ? existing.amount : ''}" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Dia de vencimento</label>
@@ -1376,7 +1557,7 @@
         const data = {
           name: document.getElementById('m-bill-name').value.trim(),
           category: document.getElementById('m-bill-cat').value.trim(),
-          amount: Number(document.getElementById('m-bill-val').value),
+          amount: UI.parseMoney(document.getElementById('m-bill-val').value),
           dueDay: Number(document.getElementById('m-bill-day').value),
           accountId: document.getElementById('m-bill-acc').value || null,
         };
@@ -1411,7 +1592,7 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Valor Bruto Mensal (R$)</label>
-            <input class="arc-input" id="m-inc-gross" type="number" step="0.01" value="${existing ? existing.grossAmount : ''}" required />
+            <input class="arc-input mono arc-money" id="m-inc-gross" type="text" inputmode="numeric" value="${existing ? existing.grossAmount : ''}" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Cargo / Título</label>
@@ -1455,7 +1636,7 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Teto VT (R$)</label>
-            <input class="arc-input" id="m-inc-vtcap" type="number" step="0.01" value="${existing ? existing.vtCap || 220 : 220}" />
+            <input class="arc-input mono arc-money" id="m-inc-vtcap" type="text" inputmode="numeric" value="${existing ? existing.vtCap || 220 : 220}" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Escala de trabalho</label>
@@ -1471,11 +1652,24 @@
             </div>
           </div>
           <div class="arc-field form-span-2">
-            <label class="arc-label">Folgas</label>
+            <label class="arc-label">Regime de folgas</label>
             <select class="arc-select" id="m-inc-dayoff">
-              <option value="fixa" ${!existing || existing.dayOffMode === 'fixa' ? 'selected' : ''}>Folgas fixas (Sáb/Dom)</option>
-              <option value="aleatoria" ${existing?.dayOffMode === 'aleatoria' ? 'selected' : ''}>Folgas aleatórias / escala móvel</option>
+              <option value="fixa" ${!existing || existing.dayOffMode === 'fixa' ? 'selected' : ''}>Folgas fixas (preenche automático no calendário)</option>
+              <option value="aleatoria" ${existing?.dayOffMode === 'aleatoria' ? 'selected' : ''}>Folgas alternadas (você clica nas folgas no calendário do mês)</option>
             </select>
+          </div>
+          <div class="arc-field form-span-2" id="m-inc-fixed-wrap" style="${existing?.dayOffMode === 'aleatoria' ? 'display:none' : ''}">
+            <label class="arc-label">Dias da semana de folga fixa</label>
+            <div class="weekday-chips">
+              ${WEEKDAY_SHORT.map((lbl, idx) => {
+                const defaultFixed = existing?.fixedWeekdays
+                  ? existing.fixedWeekdays.includes(idx)
+                  : existing?.daysOff?.length
+                  ? existing.daysOff.some((d) => d.toLowerCase().startsWith(lbl.toLowerCase().slice(0, 3)))
+                  : idx === 0 || idx === 6;
+                return `<label class="weekday-chip"><input type="checkbox" class="m-inc-wd" value="${idx}" ${defaultFixed ? 'checked' : ''} />${lbl}</label>`;
+              }).join('')}
+            </div>
           </div>
           <div class="arc-dialog-foot form-span-2">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
@@ -1483,31 +1677,36 @@
           </div>
         </form>
       `, true);
+      document.getElementById('m-inc-dayoff').addEventListener('change', (e) => {
+        document.getElementById('m-inc-fixed-wrap').style.display = e.target.value === 'fixa' ? '' : 'none';
+      });
       document.getElementById('m-inc-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const dayOffMode = document.getElementById('m-inc-dayoff').value;
+        const checkedWds = Array.from(document.querySelectorAll('.m-inc-wd:checked')).map((el) => Number(el.value));
         const payload = {
           type: document.getElementById('m-inc-type').value,
           name: document.getElementById('m-inc-name').value.trim(),
           company: document.getElementById('m-inc-comp').value.trim(),
-          grossAmount: Number(document.getElementById('m-inc-gross').value),
+          grossAmount: UI.parseMoney(document.getElementById('m-inc-gross').value),
           hasAdvance: document.getElementById('m-inc-adv').value === 'yes',
           advancePercent: Number(document.getElementById('m-inc-adv-pct').value) || 40,
           advanceDay: Number(document.getElementById('m-inc-adv-day').value) || 15,
           payDay: Number(document.getElementById('m-inc-payday').value) || 30,
           accountId: document.getElementById('m-inc-acc').value || null,
           hasVT: document.getElementById('m-inc-vt').value === 'yes',
-          vtCap: Number(document.getElementById('m-inc-vtcap').value) || 0,
+          vtCap: UI.parseMoney(document.getElementById('m-inc-vtcap').value) || 0,
           scheduleType: document.getElementById('m-inc-sched').value,
           dayOffMode,
-          daysOff: dayOffMode === 'fixa' ? (existing?.daysOff?.length ? existing.daysOff : ['Sábado', 'Domingo']) : [],
+          fixedWeekdays: dayOffMode === 'fixa' ? checkedWds : [],
+          daysOff: dayOffMode === 'fixa' ? checkedWds.map((i) => WEEKDAY_NAMES[i]) : [],
           shiftStart: document.getElementById('m-inc-start').value,
           shiftEnd: document.getElementById('m-inc-end').value,
         };
         if (existing) {
           Object.assign(existing, payload);
         } else {
-          state.incomes.push({ id: Store.uid('inc'), ...payload });
+          state.incomes.push({ id: Store.uid('inc'), ...payload, customDaysOffByMonth: {}, fixedOverridesByMonth: {} });
         }
         closeModal();
         saveAndRender();
@@ -1522,8 +1721,8 @@
       showModal(`
         <div class="arc-dialog-head">
           <div>
-            <h3 class="arc-dialog-title">Escala de trabalho — ${esc(inc.company)}</h3>
-            <p class="arc-dialog-desc">Configure escala, folgas e horário.</p>
+            <h3 class="arc-dialog-title">Escala de trabalho — ${esc(inc.company || inc.name)}</h3>
+            <p class="arc-dialog-desc">Configure escala, horário e se as folgas são fixas ou alternadas.</p>
           </div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
         </div>
@@ -1538,12 +1737,19 @@
             <label class="arc-label">Regime de folgas</label>
             <select class="arc-select" id="m-sc-mode">
               <option value="fixa" ${inc.dayOffMode === 'fixa' ? 'selected' : ''}>Folgas fixas</option>
-              <option value="aleatoria" ${inc.dayOffMode === 'aleatoria' ? 'selected' : ''}>Folgas aleatórias / escala móvel</option>
+              <option value="aleatoria" ${inc.dayOffMode === 'aleatoria' ? 'selected' : ''}>Folgas alternadas (marcar no calendário)</option>
             </select>
           </div>
-          <div class="arc-field form-span-2">
-            <label class="arc-label">Dias de folga fixa (separados por vírgula)</label>
-            <input class="arc-input" id="m-sc-days" value="${esc((inc.daysOff || []).join(', '))}" placeholder="Ex: Sábado, Domingo" />
+          <div class="arc-field form-span-2" id="m-sc-fixed-wrap" style="${inc.dayOffMode === 'aleatoria' ? 'display:none' : ''}">
+            <label class="arc-label">Dias da semana de folga fixa</label>
+            <div class="weekday-chips">
+              ${WEEKDAY_SHORT.map((lbl, idx) => {
+                const isChecked = Array.isArray(inc.fixedWeekdays) && inc.fixedWeekdays.length
+                  ? inc.fixedWeekdays.includes(idx)
+                  : (inc.daysOff || []).some((d) => d.toLowerCase().startsWith(lbl.toLowerCase().slice(0, 3)));
+                return `<label class="weekday-chip"><input type="checkbox" class="m-sc-wd" value="${idx}" ${isChecked ? 'checked' : ''} />${lbl}</label>`;
+              }).join('')}
+            </div>
           </div>
           <div class="arc-field">
             <label class="arc-label">Início</label>
@@ -1559,11 +1765,17 @@
           </div>
         </form>
       `);
+      document.getElementById('m-sc-mode').addEventListener('change', (e) => {
+        document.getElementById('m-sc-fixed-wrap').style.display = e.target.value === 'fixa' ? '' : 'none';
+      });
       document.getElementById('m-sched-form').addEventListener('submit', (e) => {
         e.preventDefault();
+        const mode = document.getElementById('m-sc-mode').value;
+        const checkedWds = Array.from(document.querySelectorAll('.m-sc-wd:checked')).map((el) => Number(el.value));
         inc.scheduleType = document.getElementById('m-sc-type').value;
-        inc.dayOffMode = document.getElementById('m-sc-mode').value;
-        inc.daysOff = document.getElementById('m-sc-days').value.split(',').map((s) => s.trim()).filter(Boolean);
+        inc.dayOffMode = mode;
+        inc.fixedWeekdays = mode === 'fixa' ? checkedWds : [];
+        inc.daysOff = mode === 'fixa' ? checkedWds.map((i) => WEEKDAY_NAMES[i]) : [];
         inc.shiftStart = document.getElementById('m-sc-start').value;
         inc.shiftEnd = document.getElementById('m-sc-end').value;
         closeModal();
@@ -1663,35 +1875,35 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Salário Base (R$)</label>
-            <input class="arc-input h-num" id="h-gross" type="number" step="0.01" value="0" />
+            <input class="arc-input mono arc-money h-num" id="h-gross" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Adicionais / Extras (R$)</label>
-            <input class="arc-input h-num" id="h-bonus" type="number" step="0.01" value="0" />
+            <input class="arc-input mono arc-money h-num" id="h-bonus" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Desc. Adiantamento (R$)</label>
-            <input class="arc-input h-num" id="h-adv" type="number" step="0.01" value="0" />
+            <input class="arc-input mono arc-money h-num" id="h-adv" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">INSS (R$)</label>
-            <input class="arc-input h-num" id="h-inss" type="number" step="0.01" value="0" />
+            <input class="arc-input mono arc-money h-num" id="h-inss" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">IRRF (R$)</label>
-            <input class="arc-input h-num" id="h-irrf" type="number" step="0.01" value="0" />
+            <input class="arc-input mono arc-money h-num" id="h-irrf" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Vale Transporte (R$)</label>
-            <input class="arc-input h-num" id="h-vt" type="number" step="0.01" value="0" />
+            <input class="arc-input mono arc-money h-num" id="h-vt" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Empréstimo Consignado (R$)</label>
-            <input class="arc-input h-num" id="h-loan" type="number" step="0.01" value="0" />
+            <input class="arc-input mono arc-money h-num" id="h-loan" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Faltas / DSR (R$)</label>
-            <input class="arc-input h-num" id="h-abs" type="number" step="0.01" value="0" />
+            <input class="arc-input mono arc-money h-num" id="h-abs" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field form-span-2">
             <div class="payroll-breakdown">
@@ -1709,14 +1921,14 @@
       `, true);
 
       function recalcHolNet() {
-        const g = Number(document.getElementById('h-gross').value) || 0;
-        const b = Number(document.getElementById('h-bonus').value) || 0;
-        const adv = Number(document.getElementById('h-adv').value) || 0;
-        const inss = Number(document.getElementById('h-inss').value) || 0;
-        const irrf = Number(document.getElementById('h-irrf').value) || 0;
-        const vt = Number(document.getElementById('h-vt').value) || 0;
-        const loan = Number(document.getElementById('h-loan').value) || 0;
-        const abs = Number(document.getElementById('h-abs').value) || 0;
+        const g = UI.parseMoney(document.getElementById('h-gross').value) || 0;
+        const b = UI.parseMoney(document.getElementById('h-bonus').value) || 0;
+        const adv = UI.parseMoney(document.getElementById('h-adv').value) || 0;
+        const inss = UI.parseMoney(document.getElementById('h-inss').value) || 0;
+        const irrf = UI.parseMoney(document.getElementById('h-irrf').value) || 0;
+        const vt = UI.parseMoney(document.getElementById('h-vt').value) || 0;
+        const loan = UI.parseMoney(document.getElementById('h-loan').value) || 0;
+        const abs = UI.parseMoney(document.getElementById('h-abs').value) || 0;
         const net = Store.round2(Math.max(0, g + b - adv - inss - irrf - vt - loan - abs));
         document.getElementById('h-net-preview').textContent = fmt(net);
         return net;
@@ -1733,14 +1945,14 @@
         const parsed = Store.parseHoleriteText(document.getElementById('m-hol-raw').value);
         document.getElementById('h-company').value = parsed.company || 'Minha Empresa';
         document.getElementById('h-comp').value = parsed.competence;
-        document.getElementById('h-gross').value = parsed.gross;
-        document.getElementById('h-bonus').value = parsed.bonus;
-        document.getElementById('h-adv').value = parsed.advance;
-        document.getElementById('h-inss').value = parsed.inss;
-        document.getElementById('h-irrf').value = parsed.irrf;
-        document.getElementById('h-vt').value = parsed.vt;
-        document.getElementById('h-loan').value = parsed.cltLoan;
-        document.getElementById('h-abs').value = parsed.absences;
+        document.getElementById('h-gross').value = UI.formatMoneyInput(parsed.gross);
+        document.getElementById('h-bonus').value = UI.formatMoneyInput(parsed.bonus);
+        document.getElementById('h-adv').value = UI.formatMoneyInput(parsed.advance);
+        document.getElementById('h-inss').value = UI.formatMoneyInput(parsed.inss);
+        document.getElementById('h-irrf').value = UI.formatMoneyInput(parsed.irrf);
+        document.getElementById('h-vt').value = UI.formatMoneyInput(parsed.vt);
+        document.getElementById('h-loan').value = UI.formatMoneyInput(parsed.cltLoan);
+        document.getElementById('h-abs').value = UI.formatMoneyInput(parsed.absences);
         recalcHolNet();
         UI.toast('Holerite interpretado — revise antes de confirmar.', 'success');
       });
@@ -1753,14 +1965,14 @@
           incomeId: targetId || (state.incomes[0] && state.incomes[0].id) || null,
           company: document.getElementById('h-company').value.trim(),
           competence: document.getElementById('h-comp').value.trim(),
-          gross: Number(document.getElementById('h-gross').value) || 0,
-          bonus: Number(document.getElementById('h-bonus').value) || 0,
-          advance: Number(document.getElementById('h-adv').value) || 0,
-          inss: Number(document.getElementById('h-inss').value) || 0,
-          irrf: Number(document.getElementById('h-irrf').value) || 0,
-          vt: Number(document.getElementById('h-vt').value) || 0,
-          cltLoan: Number(document.getElementById('h-loan').value) || 0,
-          absences: Number(document.getElementById('h-abs').value) || 0,
+          gross: UI.parseMoney(document.getElementById('h-gross').value) || 0,
+          bonus: UI.parseMoney(document.getElementById('h-bonus').value) || 0,
+          advance: UI.parseMoney(document.getElementById('h-adv').value) || 0,
+          inss: UI.parseMoney(document.getElementById('h-inss').value) || 0,
+          irrf: UI.parseMoney(document.getElementById('h-irrf').value) || 0,
+          vt: UI.parseMoney(document.getElementById('h-vt').value) || 0,
+          cltLoan: UI.parseMoney(document.getElementById('h-loan').value) || 0,
+          absences: UI.parseMoney(document.getElementById('h-abs').value) || 0,
           net,
           createdAt: todayISO(),
         });
@@ -1794,12 +2006,12 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Saldo atual (R$)</label>
-            <input class="arc-input" id="m-acc-bal" type="number" step="0.01" value="${existing ? existing.balance : 0}" />
+            <input class="arc-input mono arc-money" id="m-acc-bal" type="text" inputmode="numeric" value="${existing ? existing.balance : 0}" placeholder="R$ 0,00" />
           </div>
           ${isSub ? `
             <div class="arc-field form-span-2">
               <label class="arc-label">Meta (R$)</label>
-              <input class="arc-input" id="m-acc-goal" type="number" step="0.01" value="${existing.goal || 0}" />
+              <input class="arc-input mono arc-money" id="m-acc-goal" type="text" inputmode="numeric" value="${existing.goal || 0}" placeholder="R$ 0,00" />
             </div>
           ` : ''}
           <div class="arc-dialog-foot form-span-2">
@@ -1823,11 +2035,11 @@
           name: document.getElementById('m-acc-name').value.trim(),
           bank: document.getElementById('m-acc-bank').value.trim(),
           type: document.getElementById('m-acc-type').value.trim(),
-          balance: Number(document.getElementById('m-acc-bal').value) || 0,
+          balance: UI.parseMoney(document.getElementById('m-acc-bal').value) || 0,
         };
         if (existing) {
           Object.assign(existing, data);
-          if (isSub) existing.goal = Number(document.getElementById('m-acc-goal').value) || 0;
+          if (isSub) existing.goal = UI.parseMoney(document.getElementById('m-acc-goal').value) || 0;
         } else {
           state.accounts.push({ id: Store.uid('acc'), ...data, isSubaccount: false, parentId: null });
         }
@@ -1873,11 +2085,11 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Saldo inicial (R$)</label>
-            <input class="arc-input" id="m-sub-bal" type="number" step="0.01" value="0" />
+            <input class="arc-input mono arc-money" id="m-sub-bal" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Meta opcional (R$)</label>
-            <input class="arc-input" id="m-sub-goal" type="number" step="0.01" placeholder="Ex: 5000" />
+            <input class="arc-input mono arc-money" id="m-sub-goal" type="text" inputmode="numeric" placeholder="R$ 0,00" />
           </div>
           <div class="arc-dialog-foot form-span-2">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
@@ -1894,8 +2106,8 @@
           name: document.getElementById('m-sub-name').value.trim(),
           bank: parent ? parent.bank : 'Banco',
           type: document.getElementById('m-sub-type').value,
-          balance: Number(document.getElementById('m-sub-bal').value) || 0,
-          goal: Number(document.getElementById('m-sub-goal').value) || 0,
+          balance: UI.parseMoney(document.getElementById('m-sub-bal').value) || 0,
+          goal: UI.parseMoney(document.getElementById('m-sub-goal').value) || 0,
           isSubaccount: true,
           parentId: pid,
         });
@@ -1928,7 +2140,7 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Limite total (R$)</label>
-            <input class="arc-input" id="m-c-limit" type="number" step="0.01" value="${existing ? existing.limit : ''}" required />
+            <input class="arc-input mono arc-money" id="m-c-limit" type="text" inputmode="numeric" value="${existing ? existing.limit : ''}" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Dia de fechamento</label>
@@ -1950,7 +2162,7 @@
           name: document.getElementById('m-c-name').value.trim(),
           bank: document.getElementById('m-c-bank').value.trim(),
           last4: document.getElementById('m-c-last4').value.trim(),
-          limit: Number(document.getElementById('m-c-limit').value),
+          limit: UI.parseMoney(document.getElementById('m-c-limit').value),
           closingDay: Number(document.getElementById('m-c-close').value),
           dueDay: Number(document.getElementById('m-c-due').value),
         };
@@ -1978,7 +2190,7 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Valor da parcela / mês (R$)</label>
-            <input class="arc-input" id="m-cp-val" type="number" step="0.01" required />
+            <input class="arc-input mono arc-money" id="m-cp-val" type="text" inputmode="numeric" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Modalidade</label>
@@ -2008,7 +2220,7 @@
         card.purchases.unshift({
           id: Store.uid('cp'),
           description: document.getElementById('m-cp-desc').value.trim(),
-          amount: Number(document.getElementById('m-cp-val').value),
+          amount: UI.parseMoney(document.getElementById('m-cp-val').value),
           date: todayISO(),
           recurring: mode === 'recurring',
           installments: mode === 'recurring' ? 'Recorrente' : mode === 'installments' ? (document.getElementById('m-cp-inst').value || '1/3') : 'À vista',
@@ -2050,11 +2262,11 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Valor original (R$)</label>
-            <input class="arc-input" id="m-d-orig" type="number" step="0.01" value="${existing ? existing.originalAmount : ''}" required />
+            <input class="arc-input mono arc-money" id="m-d-orig" type="text" inputmode="numeric" value="${existing ? existing.originalAmount : ''}" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Valor atual (R$)</label>
-            <input class="arc-input" id="m-d-curr" type="number" step="0.01" value="${existing ? existing.currentAmount : ''}" required />
+            <input class="arc-input mono arc-money" id="m-d-curr" type="text" inputmode="numeric" value="${existing ? existing.currentAmount : ''}" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Empresa CLT (se consignado)</label>
@@ -2064,7 +2276,7 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Parcela mensal CLT (R$)</label>
-            <input class="arc-input" id="m-d-inst" type="number" step="0.01" value="${existing ? existing.monthlyInstallment || 0 : 0}" />
+            <input class="arc-input mono arc-money" id="m-d-inst" type="text" inputmode="numeric" value="${existing ? existing.monthlyInstallment || 0 : 0}" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field form-span-2">
             <label class="arc-label">Situação / Decisão atual</label>
@@ -2098,9 +2310,9 @@
           isCltLoan: isClt,
           incomeId: isClt ? incSel.value : null,
           company: isClt ? comp : '',
-          originalAmount: Number(document.getElementById('m-d-orig').value),
-          currentAmount: Number(document.getElementById('m-d-curr').value),
-          monthlyInstallment: isClt ? Number(document.getElementById('m-d-inst').value) || 0 : 0,
+          originalAmount: UI.parseMoney(document.getElementById('m-d-orig').value),
+          currentAmount: UI.parseMoney(document.getElementById('m-d-curr').value),
+          monthlyInstallment: isClt ? UI.parseMoney(document.getElementById('m-d-inst').value) || 0 : 0,
           status: document.getElementById('m-d-status').value,
         };
         if (existing) {
@@ -2143,7 +2355,7 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Por quanto estava (R$)</label>
-            <input class="arc-input" id="m-du-val" type="number" step="0.01" value="${debt.currentAmount}" required />
+            <input class="arc-input mono arc-money" id="m-du-val" type="text" inputmode="numeric" value="${debt.currentAmount}" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Decisão no momento</label>
@@ -2167,7 +2379,7 @@
       `);
       document.getElementById('m-du-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const val = Number(document.getElementById('m-du-val').value);
+        const val = UI.parseMoney(document.getElementById('m-du-val').value);
         const dec = document.getElementById('m-du-dec').value;
         debt.currentAmount = val;
         debt.status = dec;
@@ -2207,7 +2419,7 @@
       <form id="m-pred-confirm" class="form-grid">
         <div class="arc-field">
           <label class="arc-label">Valor efetivo (R$)</label>
-          <input class="arc-input" id="m-pc-val" type="number" step="0.01" value="${item.amount}" required />
+          <input class="arc-input mono arc-money" id="m-pc-val" type="text" inputmode="numeric" value="${item.amount}" required placeholder="R$ 0,00" />
         </div>
         <div class="arc-field">
           <label class="arc-label">Data</label>
@@ -2228,7 +2440,7 @@
 
     document.getElementById('m-pred-confirm').addEventListener('submit', (e) => {
       e.preventDefault();
-      const val = Number(document.getElementById('m-pc-val').value);
+      const val = UI.parseMoney(document.getElementById('m-pc-val').value);
       const dt = document.getElementById('m-pc-date').value;
       const accId = document.getElementById('m-pc-acc').value || null;
 
@@ -2266,6 +2478,45 @@
     navigate,
     openModal,
     confirmPredicted,
+    openScheduleFor(incomeId) {
+      calSelectedIncomeId = incomeId || 'all';
+      navigate('schedule');
+    },
+    shiftCalMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) {
+        calMonth = 11;
+        calYear -= 1;
+      } else if (calMonth > 11) {
+        calMonth = 0;
+        calYear += 1;
+      }
+      renderSchedule();
+    },
+    selectCalIncome(incomeId) {
+      calSelectedIncomeId = incomeId;
+      renderSchedule();
+    },
+    toggleCalDayOff(incomeId, day) {
+      const inc = state.incomes.find((i) => i.id === incomeId);
+      if (!inc) return;
+      const ym = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+
+      if (inc.dayOffMode === 'aleatoria') {
+        inc.customDaysOffByMonth = inc.customDaysOffByMonth || {};
+        const list = inc.customDaysOffByMonth[ym] || [];
+        const idx = list.indexOf(day);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(day);
+        inc.customDaysOffByMonth[ym] = list;
+      } else {
+        const currentlyOff = Store.isIncomeDayOff(inc, calYear, calMonth, day);
+        inc.fixedOverridesByMonth = inc.fixedOverridesByMonth || {};
+        inc.fixedOverridesByMonth[ym] = inc.fixedOverridesByMonth[ym] || {};
+        inc.fixedOverridesByMonth[ym][day] = !currentlyOff;
+      }
+      saveAndRender();
+    },
     setTxFilter(f) {
       txFilter = f;
       renderTransactions();

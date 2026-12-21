@@ -331,6 +331,40 @@
     localStorage.removeItem(SESSION_KEY);
   }
 
+  // Determine if a specific date (year, month 0-11, day 1-31) is a day off for an income source
+  const WEEKDAY_MAP = {
+    domingo: 0, dom: 0,
+    segunda: 1, seg: 1, 'segunda-feira': 1,
+    terça: 2, terca: 2, ter: 2, 'terça-feira': 2,
+    quarta: 3, qua: 3, 'quarta-feira': 3,
+    quinta: 4, qui: 4, 'quinta-feira': 4,
+    sexta: 5, sex: 5, 'sexta-feira': 5,
+    sábado: 6, sabado: 6, sab: 6, sáb: 6,
+  };
+
+  function isIncomeDayOff(income, year, monthIndex, day) {
+    const ym = `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+    const customMap = income.customDaysOffByMonth || {};
+
+    if (income.dayOffMode === 'aleatoria') {
+      const list = customMap[ym] || [];
+      return list.includes(day);
+    }
+
+    // Fixed days off mode (check fixedWeekdayIndices or daysOff names, with optional per-day override)
+    const overrides = (income.fixedOverridesByMonth || {})[ym] || {};
+    if (typeof overrides[day] === 'boolean') return overrides[day];
+
+    const dow = new Date(year, monthIndex, day).getDay();
+    if (Array.isArray(income.fixedWeekdays) && income.fixedWeekdays.length > 0) {
+      return income.fixedWeekdays.includes(dow);
+    }
+    const parsed = (income.daysOff || [])
+      .map((name) => WEEKDAY_MAP[String(name).trim().toLowerCase()])
+      .filter((v) => typeof v === 'number');
+    return parsed.includes(dow);
+  }
+
   window.FinoraStore = {
     loadState,
     saveState,
@@ -344,6 +378,7 @@
     calcIRRF,
     calculateIncomePayroll,
     getPredictedItems,
+    isIncomeDayOff,
     parseHoleriteText,
     formatBRL,
     round2,

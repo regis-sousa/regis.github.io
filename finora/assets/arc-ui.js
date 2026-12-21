@@ -182,6 +182,74 @@
     }, 3200);
   }
 
+  // Live BRL Currency Input Mask (R$ 1.234,56)
+  function formatMoneyInput(num) {
+    const val = Number(num) || 0;
+    return (
+      'R$ ' +
+      val.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      })
+    );
+  }
+
+  function parseMoney(raw) {
+    if (typeof raw === 'number') return raw;
+    const str = String(raw || '').trim();
+    if (!str) return 0;
+    // If formatted with comma as decimal separator (Brazilian format)
+    if (str.includes(',')) {
+      const cleaned = str.replace(/[^\d,-]/g, '').replace(',', '.');
+      const n = parseFloat(cleaned);
+      return isNaN(n) ? 0 : n;
+    }
+    const cleaned = str.replace(/[^\d.-]/g, '');
+    const n = parseFloat(cleaned);
+    return isNaN(n) ? 0 : n;
+  }
+
+  function maskMoneyFromDigits(str) {
+    const digits = String(str || '').replace(/\D/g, '');
+    if (!digits) return '';
+    const cents = parseInt(digits, 10);
+    return formatMoneyInput(cents / 100);
+  }
+
+  function initMoneyInputs(root = document) {
+    root.querySelectorAll('.arc-money').forEach((input) => {
+      if (input.dataset.moneyBound === '1') return;
+      input.dataset.moneyBound = '1';
+
+      // Format initial value if numeric
+      if (input.value !== '' && !input.value.startsWith('R$')) {
+        const initNum = parseMoney(input.value);
+        input.value = initNum > 0 ? formatMoneyInput(initNum) : input.value === '0' ? formatMoneyInput(0) : '';
+      }
+
+      input.addEventListener('input', () => {
+        const masked = maskMoneyFromDigits(input.value);
+        input.value = masked;
+        input.dispatchEvent(new Event('moneychange', { bubbles: true }));
+      });
+
+      input.addEventListener('paste', (e) => {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData).getData('text');
+        const num = parseMoney(text);
+        input.value = formatMoneyInput(num);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+
+      input.addEventListener('focus', () => {
+        setTimeout(() => {
+          const len = input.value.length;
+          input.setSelectionRange(len, len);
+        }, 0);
+      });
+    });
+  }
+
   window.ArcUI = {
     initTheme,
     applyTheme,
@@ -189,12 +257,19 @@
     initDropdowns,
     closeAllDropdowns,
     toast,
+    formatMoneyInput,
+    parseMoney,
+    initMoneyInputs,
   };
 
   initTheme();
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => initDropdowns());
+    document.addEventListener('DOMContentLoaded', () => {
+      initDropdowns();
+      initMoneyInputs();
+    });
   } else {
     initDropdowns();
+    initMoneyInputs();
   }
 })();
