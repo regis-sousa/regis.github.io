@@ -1,11 +1,13 @@
 /* ==========================================================================
-   Cinco — Controlador Principal de Interface, Solver e Estatísticas
+   Cinco - Controlador Principal de Interface, Multi-Tabuleiro e Estatísticas
    ========================================================================== */
 
 (function () {
   const GAMES = window.CINCO_GAMES || [];
   const Solver = window.CincoSolver;
   const Stats = window.CincoStats;
+
+  const SESSIONS_STORAGE_KEY = 'cinco_sessions_v1';
 
   const KEYBOARD_ROWS = [
     ['Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P'],
@@ -15,17 +17,24 @@
 
   const STATE_CYCLE = ['wrong', 'present', 'correct'];
 
+  function loadSavedSessions() {
+    try {
+      const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
   const appState = {
     activeTab: 'solver',
     selectedGameId: localStorage.getItem('cinco_selected_game') || 'termo',
-    rows: [],
-    activeRow: 0,
-    activeCol: 0,
+    sessionsByGame: loadSavedSessions(),
     candidateFilter: '',
     lastResult: null,
-    roundCountedWon: false,
-    countedRowWords: {},
-    adWatching: false
+    boardResults: [],
+    adSenseInitialized: false
   };
 
   // DOM References
@@ -52,6 +61,7 @@
     gamesDirectoryGrid: document.getElementById('games-directory-grid'),
 
     // Board & Keyboard
+    boardSwitcher: document.getElementById('board-switcher'),
     wordBoard: document.getElementById('word-board'),
     boardStatusText: document.getElementById('board-status-text'),
     btnToggleKeyboard: document.getElementById('btn-toggle-keyboard'),
@@ -89,16 +99,87 @@
     statsLocalNotice: document.getElementById('stats-local-notice'),
 
     // Support Tab
-    btnWatchAd: document.getElementById('btn-watch-ad'),
-    adStatusText: document.getElementById('ad-status-text'),
-    adProgressInner: document.getElementById('ad-progress-inner'),
-    supportCountLabel: document.getElementById('support-count-label'),
     btnShareSite: document.getElementById('btn-share-site'),
 
     // Footer & Toast
     footerDictLabel: document.getElementById('footer-dict-label'),
     toastStack: document.getElementById('toast-stack')
   };
+
+  /* ========================================================================
+     Per-Game Session Management (Isolated State + Multi-Board)
+     ======================================================================== */
+  function getSelectedGame() {
+    return GAMES.find((g) => g.id === appState.selectedGameId) || GAMES[0];
+  }
+
+  function createFreshSession(game) {
+    const numRows = game.rows || 6;
+    const numBoards = game.boards || 1;
+    return {
+      activeBoard: 0,
+      activeRow: 0,
+      activeCol: 0,
+      words: Array.from({ length: numRows }, () => ['', '', '', '', '']),
+      boardStates: Array.from({ length: numBoards }, () =>
+        Array.from({ length: numRows }, () => ['empty', 'empty', 'empty', 'empty', 'empty'])
+      ),
+      boardSolvedAt: Array.from({ length: numBoards }, () => -1),
+      roundCountedWon: false,
+      countedRowWords: {}
+    };
+  }
+
+  function validateSession(session, game) {
+    const numRows = game.rows || 6;
+    const numBoards = game.boards || 1;
+    if (
+      !session ||
+      !Array.isArray(session.words) ||
+      session.words.length !== numRows ||
+      !Array.isArray(session.boardStates) ||
+      session.boardStates.length !== numBoards ||
+      !Array.isArray(session.boardSolvedAt) ||
+      session.boardSolvedAt.length !== numBoards
+    ) {
+      return createFreshSession(game);
+    }
+    if (session.activeBoard < 0 || session.activeBoard >= numBoards) session.activeBoard = 0;
+    if (session.activeRow < 0 || session.activeRow >= numRows) session.activeRow = 0;
+    if (session.activeCol < 0 || session.activeCol > 4) session.activeCol = 0;
+    if (!session.countedRowWords || typeof session.countedRowWords !== 'object') {
+      session.countedRowWords = {};
+    }
+    return session;
+  }
+
+  function getSession() {
+    const game = getSelectedGame();
+    const existing = appState.sessionsByGame[game.id];
+    const valid = validateSession(existing, game);
+    appState.sessionsByGame[game.id] = valid;
+    return valid;
+  }
+
+  function persistSessions() {
+    try {
+      localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(appState.sessionsByGame));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function isWordComplete(letters) {
+    return Array.isArray(letters) && letters.every((l) => l !== '');
+  }
+
+  function isWordEmpty(letters) {
+    return Array.isArray(letters) && letters.every((l) => l === '');
+  }
+
+  function hasAnyContent(session) {
+    return session.words.some((w) => !isWordEmpty(w));
+  }
 
   /* ========================================================================
      Helpers: Theme, Toast, Spotlight, Rolling Ticker, Mobile Keyboard
@@ -173,7 +254,7 @@
   }
 
   /* ========================================================================
-     Arc UI Sliding Pill Tabs
+     Arc UI Sliding Pill Tabs & Lazy AdSense Init
      ======================================================================== */
   function updateTabIndicator() {
     const activeBtn = dom.tabButtons.find((b) => b.dataset.tab === appState.activeTab);
@@ -182,18 +263,16 @@
     dom.navIndicator.style.transform = `translateX(${activeBtn.offsetLeft - 4}px)`;
   }
 
-  let adSenseInitialized = false;
-
   function initSupportAdSense() {
-    if (adSenseInitialized) return;
+    if (appState.adSenseInitialized) return;
     const slot = document.querySelector('#adsense-support-slot .adsbygoogle');
     if (!slot) return;
-    adSenseInitialized = true;
+    appState.adSenseInitialized = true;
     requestAnimationFrame(() => {
       try {
         (window.adsbygoogle = window.adsbygoogle || []).push({});
       } catch {
-        // AdSense script blocked or not yet ready
+        // AdSense blocked or not yet ready
       }
     });
   }
@@ -216,52 +295,58 @@
   }
 
   /* ========================================================================
-     Game Selection & Directory
+     Game Selection & Directory (Preserves Individual Progress per Game!)
      ======================================================================== */
-  function getSelectedGame() {
-    return GAMES.find((g) => g.id === appState.selectedGameId) || GAMES[0];
-  }
-
-  function createEmptyRows(count) {
-    return Array.from({ length: count }, () => ({
-      letters: ['', '', '', '', ''],
-      states: ['empty', 'empty', 'empty', 'empty', 'empty']
-    }));
-  }
-
   function selectGame(gameId, silent = false) {
     const game = GAMES.find((g) => g.id === gameId) || GAMES[0];
-    const prevRows = appState.rows;
     appState.selectedGameId = game.id;
     localStorage.setItem('cinco_selected_game', game.id);
 
-    const nextRows = createEmptyRows(game.rows);
-    for (let i = 0; i < Math.min(prevRows.length, nextRows.length); i++) {
-      nextRows[i] = prevRows[i];
-    }
-    appState.rows = nextRows;
-    if (appState.activeRow >= game.rows) {
-      appState.activeRow = game.rows - 1;
-    }
+    // Garante sessão independente para este jogo (limpa se nova, ou restaurada de onde parou)
+    const session = getSession();
+    appState.candidateFilter = '';
+    if (dom.candidateSearch) dom.candidateSearch.value = '';
 
     renderGamePicker();
     renderQuickGames();
     renderGamesDirectory();
     renderGameTip();
-    renderBoard();
     recalculate();
+    renderBoard();
+    updateKeyboardStates();
+    persistSessions();
 
     closeGameDropdown();
     if (!silent) {
-      showToast(`Modo ${game.name} (${game.rows} tentativas) ativado`);
+      const resumed = hasAnyContent(session);
+      const boardsLabel = (game.boards || 1) > 1 ? ` · ${game.boards} palavras` : '';
+      showToast(
+        resumed
+          ? `${game.name} retomado de onde você parou`
+          : `${game.name} (${game.rows} tentativas${boardsLabel})`
+      );
     }
+  }
+
+  function switchActiveBoard(boardIdx) {
+    dismissNativeKeyboard();
+    const game = getSelectedGame();
+    const numBoards = game.boards || 1;
+    if (boardIdx < 0 || boardIdx >= numBoards) return;
+    const session = getSession();
+    session.activeBoard = boardIdx;
+    persistSessions();
+    recalculate();
+    renderBoard();
+    updateKeyboardStates();
   }
 
   function renderGamePicker() {
     const game = getSelectedGame();
     dom.gameTriggerDot.style.background = game.accentColor;
     dom.gameTriggerName.textContent = game.name;
-    dom.gameTriggerSub.textContent = `${game.platform} · ${game.rows} tentativas`;
+    const extra = (game.boards || 1) > 1 ? ` · ${game.boards} palavras` : '';
+    dom.gameTriggerSub.textContent = `${game.platform} · ${game.rows} tentativas${extra}`;
     renderGameDropdownList(dom.gameSearchInput.value || '');
   }
 
@@ -283,6 +368,7 @@
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'game-option' + (game.id === appState.selectedGameId ? ' is-selected' : '');
+      const meta = (game.boards || 1) > 1 ? `${game.boards}× (${game.rows})` : `${game.rows}×5`;
       btn.innerHTML = `
         <span class="game-badge-dot" style="background:${game.accentColor}"></span>
         <span class="game-option-main">
@@ -292,7 +378,7 @@
           </span>
           <span class="game-option-desc">${game.subtitle}</span>
         </span>
-        <span class="game-option-meta">${game.rows}×5</span>
+        <span class="game-option-meta">${meta}</span>
       `;
       btn.addEventListener('click', () => selectGame(game.id));
       dom.gameDropdownList.appendChild(btn);
@@ -342,6 +428,7 @@
           <span>${game.wordLength} letras</span>
           <span>·</span>
           <span>${game.rows} tentativas</span>
+          ${(game.boards || 1) > 1 ? `<span>·</span><span>${game.boards} palavras</span>` : ''}
           <span>·</span>
           <span>${game.subtitle}</span>
         </div>
@@ -388,62 +475,63 @@
   }
 
   /* ========================================================================
-     Board, Word Tracking & Win Detection
+     Multi-Board Switcher & Board Rendering
      ======================================================================== */
-  function isRowComplete(row) {
-    return row.letters.every((l) => l !== '');
-  }
+  function renderBoardSwitcher() {
+    const game = getSelectedGame();
+    const numBoards = game.boards || 1;
+    if (!dom.boardSwitcher) return;
 
-  function isRowEmpty(row) {
-    return row.letters.every((l) => l === '');
-  }
-
-  function trackRowWord(rowIdx) {
-    const row = appState.rows[rowIdx];
-    if (!row || !isRowComplete(row)) return;
-    const norm = Solver.normalizeWord(row.letters.join(''));
-    if (norm.length !== 5) return;
-    if (appState.countedRowWords[rowIdx] === norm) return;
-    appState.countedRowWords[rowIdx] = norm;
-    if (Stats) {
-      Stats.recordWordSubmitted(norm, appState.selectedGameId, rowIdx === 0);
-    }
-  }
-
-  function checkAutoWin() {
-    if (appState.roundCountedWon) return;
-    const winIdx = appState.rows.findIndex(
-      (r) => isRowComplete(r) && r.states.every((s) => s === 'correct')
-    );
-    if (winIdx !== -1) {
-      markCurrentGameWon(winIdx + 1);
-    }
-  }
-
-  function markCurrentGameWon(attemptsOverride) {
-    if (appState.roundCountedWon) {
-      showToast('Esta partida já foi registrada como concluída!');
+    if (numBoards <= 1) {
+      dom.boardSwitcher.style.display = 'none';
+      dom.boardSwitcher.innerHTML = '';
       return;
     }
-    const completeCount = appState.rows.filter(isRowComplete).length;
-    const attempts = attemptsOverride || Math.max(1, completeCount);
-    appState.roundCountedWon = true;
-    if (Stats) {
-      Stats.recordGameCompleted(attempts, appState.selectedGameId);
+
+    const session = getSession();
+    dom.boardSwitcher.style.display = 'flex';
+    dom.boardSwitcher.innerHTML = '';
+
+    for (let b = 0; b < numBoards; b++) {
+      const isSolved = session.boardSolvedAt[b] !== -1;
+      const res = appState.boardResults[b];
+      const countText = isSolved
+        ? '✓'
+        : (res ? res.remainingCount.toLocaleString('pt-BR') : '...');
+      const label = numBoards <= 4 ? `Palavra ${b + 1}` : `#${b + 1}`;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.role = 'tab';
+      btn.setAttribute('aria-selected', String(b === session.activeBoard));
+      btn.className = 'board-tab'
+        + (b === session.activeBoard ? ' is-active' : '')
+        + (isSolved ? ' is-solved' : '');
+      btn.innerHTML = `<span>${label}</span><span class="board-tab-badge">${countText}</span>`;
+      btn.addEventListener('click', () => switchActiveBoard(b));
+      dom.boardSwitcher.appendChild(btn);
     }
-    updateBoardStatus();
-    showToast(`Vitória registrada em ${attempts} ${attempts === 1 ? 'tentativa' : 'tentativas'}!`);
   }
 
   function renderBoard(animateRowIdx = -1) {
+    const session = getSession();
+    const b = session.activeBoard;
+    const statesList = session.boardStates[b];
+    const solvedAt = session.boardSolvedAt[b];
+
     dom.wordBoard.innerHTML = '';
 
-    appState.rows.forEach((row, rIdx) => {
+    session.words.forEach((letters, rIdx) => {
+      const states = statesList[rIdx];
+      const isFrozen = solvedAt !== -1 && rIdx > solvedAt;
+      const visibleLetters = isFrozen ? ['', '', '', '', ''] : letters;
+      const hasContent = !isWordEmpty(visibleLetters);
+
       const rowEl = document.createElement('div');
-      const hasContent = !isRowEmpty(row);
       rowEl.className = 'word-row'
-        + (rIdx === appState.activeRow ? ' is-active-row' : '')
-        + (hasContent ? ' has-content' : '');
+        + (rIdx === session.activeRow && !isFrozen ? ' is-active-row' : '')
+        + (hasContent ? ' has-content' : '')
+        + (isFrozen ? ' is-frozen' : '');
       rowEl.dataset.row = String(rIdx);
 
       const idxEl = document.createElement('span');
@@ -455,13 +543,14 @@
       tilesWrap.className = 'row-tiles';
 
       for (let cIdx = 0; cIdx < 5; cIdx++) {
-        const letter = row.letters[cIdx];
-        const state = row.states[cIdx];
+        const letter = visibleLetters[cIdx];
+        const state = isFrozen ? 'empty' : states[cIdx];
         const tile = document.createElement('button');
         tile.type = 'button';
+        tile.disabled = isFrozen;
         tile.className = 'tile'
           + (letter ? ' is-filled' : '')
-          + (rIdx === appState.activeRow && cIdx === appState.activeCol ? ' is-cursor' : '');
+          + (!isFrozen && rIdx === session.activeRow && cIdx === session.activeCol ? ' is-cursor' : '');
         tile.dataset.row = String(rIdx);
         tile.dataset.col = String(cIdx);
         if (state && state !== 'empty') {
@@ -495,33 +584,117 @@
       dom.wordBoard.appendChild(rowEl);
     });
 
+    renderBoardSwitcher();
     updateBoardStatus();
   }
 
   function updateBoardStatus() {
-    const completeRows = appState.rows.filter(isRowComplete).length;
+    const game = getSelectedGame();
+    const session = getSession();
+    const numBoards = game.boards || 1;
+    const completeRows = session.words.filter(isWordComplete).length;
+
     if (dom.btnMarkWon) {
-      dom.btnMarkWon.style.display = completeRows > 0 && !appState.roundCountedWon ? 'inline-flex' : 'none';
+      dom.btnMarkWon.style.display = completeRows > 0 && !session.roundCountedWon ? 'inline-flex' : 'none';
     }
-    if (appState.roundCountedWon) {
+
+    if (session.roundCountedWon) {
       dom.boardStatusText.innerHTML = `<strong>Jogo concluído!</strong> · Limpe para iniciar o próximo`;
     } else if (completeRows === 0) {
       dom.boardStatusText.innerHTML = `Digite uma palavra ou <strong>toque em qualquer sugestão</strong>`;
+    } else if (numBoards > 1) {
+      const b = session.activeBoard;
+      const solved = session.boardSolvedAt[b] !== -1;
+      dom.boardStatusText.innerHTML = solved
+        ? `<strong>Palavra ${b + 1} resolvida ✓</strong> · Selecione outra palavra acima`
+        : `<strong>Palavra ${b + 1} · Linha ${session.activeRow + 1}</strong> · Toque nas letras para mudar as cores`;
     } else {
-      dom.boardStatusText.innerHTML = `<strong>Linha ${appState.activeRow + 1}</strong> · Toque nas letras para mudar as cores`;
+      dom.boardStatusText.innerHTML = `<strong>Linha ${session.activeRow + 1}</strong> · Toque nas letras para mudar as cores`;
     }
   }
 
+  /* ========================================================================
+     Word Tracking, Multi-Board Solved State & Win Detection
+     ======================================================================== */
+  function trackRowWord(rowIdx) {
+    const session = getSession();
+    const letters = session.words[rowIdx];
+    if (!isWordComplete(letters)) return;
+    const norm = Solver.normalizeWord(letters.join(''));
+    if (norm.length !== 5) return;
+    if (session.countedRowWords[rowIdx] === norm) return;
+    session.countedRowWords[rowIdx] = norm;
+    if (Stats) {
+      Stats.recordWordSubmitted(norm, appState.selectedGameId, rowIdx === 0);
+    }
+  }
+
+  function updateSolvedBoards() {
+    const game = getSelectedGame();
+    const session = getSession();
+    const numBoards = game.boards || 1;
+    let newlySolvedBoard = -1;
+
+    for (let b = 0; b < numBoards; b++) {
+      const prevSolved = session.boardSolvedAt[b];
+      const statesList = session.boardStates[b];
+      const winIdx = session.words.findIndex(
+        (letters, rIdx) => isWordComplete(letters) && statesList[rIdx].every((s) => s === 'correct')
+      );
+      session.boardSolvedAt[b] = winIdx;
+      if (prevSolved === -1 && winIdx !== -1) {
+        newlySolvedBoard = b;
+      }
+    }
+
+    const allSolved = session.boardSolvedAt.every((idx) => idx !== -1);
+    if (allSolved && !session.roundCountedWon) {
+      const maxRow = Math.max(...session.boardSolvedAt) + 1;
+      markCurrentGameWon(maxRow);
+    } else if (newlySolvedBoard !== -1 && numBoards > 1) {
+      const nextUnsolved = session.boardSolvedAt.findIndex((idx) => idx === -1);
+      if (nextUnsolved !== -1) {
+        showToast(`Palavra ${newlySolvedBoard + 1} resolvida! Alternando para Palavra ${nextUnsolved + 1}.`);
+        session.activeBoard = nextUnsolved;
+      }
+    }
+  }
+
+  function markCurrentGameWon(attemptsOverride) {
+    const session = getSession();
+    if (session.roundCountedWon) {
+      showToast('Esta partida já foi registrada como concluída!');
+      return;
+    }
+    const completeCount = session.words.filter(isWordComplete).length;
+    const attempts = attemptsOverride || Math.max(1, completeCount);
+    session.roundCountedWon = true;
+    persistSessions();
+    if (Stats) {
+      Stats.recordGameCompleted(attempts, appState.selectedGameId);
+    }
+    updateBoardStatus();
+    showToast(`Vitória registrada em ${attempts} ${attempts === 1 ? 'tentativa' : 'tentativas'}!`);
+  }
+
+  /* ========================================================================
+     Tile Click, Input & 1-Click Suggestion Insert (Shared Across Boards)
+     ======================================================================== */
   function handleTileClick(rIdx, cIdx, tileEl) {
     dismissNativeKeyboard();
 
-    const row = appState.rows[rIdx];
-    const letter = row.letters[cIdx];
+    const session = getSession();
+    const b = session.activeBoard;
+    if (session.boardSolvedAt[b] !== -1 && rIdx > session.boardSolvedAt[b]) return;
+
+    const letters = session.words[rIdx];
+    const letter = letters[cIdx];
 
     if (!letter) {
-      appState.activeRow = rIdx;
-      const firstEmpty = row.letters.findIndex((l) => l === '');
-      appState.activeCol = firstEmpty === -1 ? cIdx : firstEmpty;
+      session.activeRow = rIdx;
+      const firstEmpty = letters.findIndex((l) => l === '');
+      session.activeCol = firstEmpty === -1 ? cIdx : firstEmpty;
+      persistSessions();
       renderBoard();
       if (isMobileViewport()) {
         setMobileKeyboardOpen(true);
@@ -529,59 +702,73 @@
       return;
     }
 
-    const cur = row.states[cIdx];
+    const states = session.boardStates[b][rIdx];
+    const cur = states[cIdx];
     const nextIdx = (STATE_CYCLE.indexOf(cur) + 1) % STATE_CYCLE.length;
-    row.states[cIdx] = STATE_CYCLE[nextIdx];
-    appState.activeRow = rIdx;
+    states[cIdx] = STATE_CYCLE[nextIdx];
+    session.activeRow = rIdx;
 
     if (tileEl) {
-      tileEl.dataset.state = row.states[cIdx];
-      tileEl.setAttribute('aria-label', `Linha ${rIdx + 1}, letra ${letter.toUpperCase()}, status ${row.states[cIdx]}`);
+      tileEl.dataset.state = states[cIdx];
+      tileEl.setAttribute('aria-label', `Linha ${rIdx + 1}, letra ${letter.toUpperCase()}, status ${states[cIdx]}`);
       tileEl.classList.remove('anim-flip');
       void tileEl.offsetWidth;
       tileEl.classList.add('anim-flip');
     }
 
-    updateKeyboardStates();
-    checkAutoWin();
+    const prevBoard = session.activeBoard;
+    updateSolvedBoards();
+    persistSessions();
     recalculate();
+    if (session.activeBoard !== prevBoard || session.boardSolvedAt[b] !== -1) {
+      renderBoard();
+    } else {
+      renderBoardSwitcher();
+    }
+    updateKeyboardStates();
   }
 
   function clearRow(rIdx) {
     dismissNativeKeyboard();
-    appState.rows[rIdx] = {
-      letters: ['', '', '', '', ''],
-      states: ['empty', 'empty', 'empty', 'empty', 'empty']
-    };
-    delete appState.countedRowWords[rIdx];
-    appState.activeRow = rIdx;
-    appState.activeCol = 0;
+    const game = getSelectedGame();
+    const session = getSession();
+    const numBoards = game.boards || 1;
+
+    session.words[rIdx] = ['', '', '', '', ''];
+    for (let b = 0; b < numBoards; b++) {
+      session.boardStates[b][rIdx] = ['empty', 'empty', 'empty', 'empty', 'empty'];
+    }
+    delete session.countedRowWords[rIdx];
+    session.activeRow = rIdx;
+    session.activeCol = 0;
+
+    updateSolvedBoards();
+    persistSessions();
+    recalculate();
     renderBoard();
     updateKeyboardStates();
-    recalculate();
   }
 
   function resetBoard() {
     dismissNativeKeyboard();
     const game = getSelectedGame();
-    appState.rows = createEmptyRows(game.rows);
-    appState.activeRow = 0;
-    appState.activeCol = 0;
+    appState.sessionsByGame[game.id] = createFreshSession(game);
     appState.candidateFilter = '';
-    appState.roundCountedWon = false;
-    appState.countedRowWords = {};
-    dom.candidateSearch.value = '';
+    if (dom.candidateSearch) dom.candidateSearch.value = '';
+
+    persistSessions();
+    recalculate();
     renderBoard();
     updateKeyboardStates();
-    recalculate();
-    showToast('Tabuleiro limpo');
+    showToast(`Tabuleiro do ${game.name} limpo`);
   }
 
   function advanceToNextRow() {
     dismissNativeKeyboard();
-    const current = appState.rows[appState.activeRow];
-    if (!isRowComplete(current)) {
-      const rowEl = dom.wordBoard.querySelector(`.word-row[data-row="${appState.activeRow}"]`);
+    const session = getSession();
+    const current = session.words[session.activeRow];
+    if (!isWordComplete(current)) {
+      const rowEl = dom.wordBoard.querySelector(`.word-row[data-row="${session.activeRow}"]`);
       if (rowEl) {
         rowEl.classList.remove('anim-shake');
         void rowEl.offsetWidth;
@@ -590,16 +777,30 @@
       showToast('Complete as 5 letras da linha atual');
       return;
     }
-    const nextEmpty = appState.rows.findIndex((r, idx) => idx > appState.activeRow && isRowEmpty(r));
+    const nextEmpty = session.words.findIndex((w, idx) => idx > session.activeRow && isWordEmpty(w));
     if (nextEmpty !== -1) {
-      appState.activeRow = nextEmpty;
-      appState.activeCol = 0;
-      renderBoard();
-    } else if (appState.activeRow < appState.rows.length - 1) {
-      appState.activeRow++;
-      appState.activeCol = 0;
-      renderBoard();
+      session.activeRow = nextEmpty;
+      session.activeCol = 0;
+    } else if (session.activeRow < session.words.length - 1) {
+      session.activeRow++;
+      session.activeCol = 0;
     }
+    persistSessions();
+    renderBoard();
+  }
+
+  function getKnownGreensForBoard(session, boardIdx, upToRow) {
+    const greens = ['', '', '', '', ''];
+    const statesList = session.boardStates[boardIdx];
+    for (let r = 0; r < session.words.length; r++) {
+      if (r === upToRow || !isWordComplete(session.words[r])) continue;
+      for (let i = 0; i < 5; i++) {
+        if (statesList[r][i] === 'correct') {
+          greens[i] = Solver.normalizeWord(session.words[r][i]);
+        }
+      }
+    }
+    return greens;
   }
 
   function insertSuggestionWord(displayWord) {
@@ -607,9 +808,13 @@
     const letters = displayWord.toUpperCase().split('');
     if (letters.length !== 5) return;
 
-    let targetRow = appState.activeRow;
-    if (isRowComplete(appState.rows[targetRow])) {
-      const emptyIdx = appState.rows.findIndex(isRowEmpty);
+    const game = getSelectedGame();
+    const session = getSession();
+    const numBoards = game.boards || 1;
+
+    let targetRow = session.activeRow;
+    if (isWordComplete(session.words[targetRow])) {
+      const emptyIdx = session.words.findIndex(isWordEmpty);
       if (emptyIdx !== -1) {
         targetRow = emptyIdx;
       } else {
@@ -618,99 +823,127 @@
       }
     }
 
-    const knownGreens = ['', '', '', '', ''];
-    appState.rows.forEach((r) => {
-      if (!isRowComplete(r)) return;
-      for (let i = 0; i < 5; i++) {
-        if (r.states[i] === 'correct') {
-          knownGreens[i] = Solver.normalizeWord(r.letters[i]);
-        }
-      }
-    });
+    session.words[targetRow] = letters;
+    for (let b = 0; b < numBoards; b++) {
+      if (session.boardSolvedAt[b] !== -1 && targetRow > session.boardSolvedAt[b]) continue;
+      const knownGreens = getKnownGreensForBoard(session, b, targetRow);
+      session.boardStates[b][targetRow] = letters.map((l, i) =>
+        knownGreens[i] && knownGreens[i] === Solver.normalizeWord(l) ? 'correct' : 'wrong'
+      );
+    }
 
-    appState.rows[targetRow] = {
-      letters,
-      states: letters.map((l, i) => (knownGreens[i] && knownGreens[i] === Solver.normalizeWord(l) ? 'correct' : 'wrong'))
-    };
-
-    appState.activeRow = targetRow;
-    appState.activeCol = 4;
+    session.activeRow = targetRow;
+    session.activeCol = 4;
 
     if (isMobileViewport()) {
       setMobileKeyboardOpen(false);
     }
 
     trackRowWord(targetRow);
+    updateSolvedBoards();
+    persistSessions();
+    recalculate();
     renderBoard(targetRow);
     updateKeyboardStates();
-    checkAutoWin();
-    recalculate();
-    showToast(`${displayWord.toUpperCase()} inserida na linha ${targetRow + 1}. Toque nas letras para mudar as cores.`);
+
+    const extra = numBoards > 1 ? ` nos ${numBoards} tabuleiros` : '';
+    showToast(`${displayWord.toUpperCase()} inserida na linha ${targetRow + 1}${extra}. Toque nas letras para marcar as cores.`);
   }
 
   function handleLetterInput(ch) {
-    const row = appState.rows[appState.activeRow];
-    if (isRowComplete(row)) {
-      const nextEmpty = appState.rows.findIndex((r, idx) => idx > appState.activeRow && isRowEmpty(r));
+    const game = getSelectedGame();
+    const session = getSession();
+    const numBoards = game.boards || 1;
+
+    if (isWordComplete(session.words[session.activeRow])) {
+      const nextEmpty = session.words.findIndex((w, idx) => idx > session.activeRow && isWordEmpty(w));
       if (nextEmpty !== -1) {
-        appState.activeRow = nextEmpty;
-        appState.activeCol = 0;
+        session.activeRow = nextEmpty;
+        session.activeCol = 0;
       } else {
         return;
       }
     }
 
-    const activeRowObj = appState.rows[appState.activeRow];
-    const col = activeRowObj.letters.findIndex((l) => l === '');
+    const rowIdx = session.activeRow;
+    const letters = session.words[rowIdx];
+    const col = letters.findIndex((l) => l === '');
     if (col === -1) return;
 
-    activeRowObj.letters[col] = ch.toUpperCase();
-    activeRowObj.states[col] = 'wrong';
-    appState.activeCol = Math.min(4, col + 1);
-
-    renderBoard();
-
-    const tile = dom.wordBoard.querySelector(`.tile[data-row="${appState.activeRow}"][data-col="${col}"]`);
-    if (tile) {
-      tile.classList.add('anim-pop');
+    const upper = ch.toUpperCase();
+    letters[col] = upper;
+    for (let b = 0; b < numBoards; b++) {
+      if (session.boardSolvedAt[b] !== -1 && rowIdx > session.boardSolvedAt[b]) continue;
+      session.boardStates[b][rowIdx][col] = 'wrong';
     }
+    session.activeCol = Math.min(4, col + 1);
 
-    if (isRowComplete(activeRowObj)) {
-      trackRowWord(appState.activeRow);
-      updateKeyboardStates();
+    if (isWordComplete(letters)) {
+      // Herda verdes já conhecidos em cada tabuleiro ao completar a palavra
+      for (let b = 0; b < numBoards; b++) {
+        if (session.boardSolvedAt[b] !== -1 && rowIdx > session.boardSolvedAt[b]) continue;
+        const greens = getKnownGreensForBoard(session, b, rowIdx);
+        for (let i = 0; i < 5; i++) {
+          if (greens[i] && greens[i] === Solver.normalizeWord(letters[i])) {
+            session.boardStates[b][rowIdx][i] = 'correct';
+          }
+        }
+      }
+      trackRowWord(rowIdx);
+      updateSolvedBoards();
       recalculate();
       if (isMobileViewport()) {
         setMobileKeyboardOpen(false);
       }
     }
+
+    persistSessions();
+    renderBoard();
+
+    const tile = dom.wordBoard.querySelector(`.tile[data-row="${rowIdx}"][data-col="${col}"]`);
+    if (tile) tile.classList.add('anim-pop');
+
+    if (isWordComplete(letters)) {
+      updateKeyboardStates();
+    }
   }
 
   function handleBackspace() {
-    const row = appState.rows[appState.activeRow];
+    const game = getSelectedGame();
+    const session = getSession();
+    const numBoards = game.boards || 1;
+    const rowIdx = session.activeRow;
+    const letters = session.words[rowIdx];
+
     let lastFilled = -1;
     for (let i = 4; i >= 0; i--) {
-      if (row.letters[i] !== '') {
+      if (letters[i] !== '') {
         lastFilled = i;
         break;
       }
     }
 
     if (lastFilled === -1) {
-      if (appState.activeRow > 0) {
-        appState.activeRow--;
-        appState.activeCol = 4;
+      if (session.activeRow > 0) {
+        session.activeRow--;
+        session.activeCol = 4;
+        persistSessions();
         renderBoard();
       }
       return;
     }
 
-    row.letters[lastFilled] = '';
-    row.states[lastFilled] = 'empty';
-    appState.activeCol = lastFilled;
+    letters[lastFilled] = '';
+    for (let b = 0; b < numBoards; b++) {
+      session.boardStates[b][rowIdx][lastFilled] = 'empty';
+    }
+    session.activeCol = lastFilled;
 
+    updateSolvedBoards();
+    persistSessions();
+    recalculate();
     renderBoard();
     updateKeyboardStates();
-    recalculate();
   }
 
   /* ========================================================================
@@ -748,14 +981,19 @@
   }
 
   function updateKeyboardStates() {
+    const session = getSession();
+    const b = session.activeBoard;
+    const statesList = session.boardStates[b];
+    const solvedAt = session.boardSolvedAt[b];
     const priority = { wrong: 1, present: 2, correct: 3 };
     const map = {};
 
-    appState.rows.forEach((row) => {
-      if (!isRowComplete(row)) return;
+    session.words.forEach((letters, rIdx) => {
+      if (solvedAt !== -1 && rIdx > solvedAt) return;
+      if (!isWordComplete(letters)) return;
       for (let i = 0; i < 5; i++) {
-        const ch = Solver.normalizeWord(row.letters[i]).toUpperCase();
-        const st = row.states[i];
+        const ch = Solver.normalizeWord(letters[i]).toUpperCase();
+        const st = statesList[rIdx][i];
         if (!ch || !priority[st]) continue;
         if (!map[ch] || priority[st] > priority[map[ch]]) {
           map[ch] = st;
@@ -772,24 +1010,51 @@
   }
 
   /* ========================================================================
-     Solver Recalculation & Suggestions Rendering
+     Solver Recalculation (Per Board!)
      ======================================================================== */
-  function recalculate() {
-    const guesses = appState.rows
-      .filter(isRowComplete)
-      .map((row) => ({
-        word: row.letters.join(''),
-        states: row.states
-      }));
+  function solveBoard(session, boardIdx) {
+    const statesList = session.boardStates[boardIdx];
+    const solvedAt = session.boardSolvedAt[boardIdx];
+    const guesses = [];
 
-    const result = Solver.solve(guesses);
-    appState.lastResult = result;
+    session.words.forEach((letters, rIdx) => {
+      if (solvedAt !== -1 && rIdx > solvedAt) return;
+      if (!isWordComplete(letters)) return;
+      guesses.push({
+        word: letters.join(''),
+        states: statesList[rIdx]
+      });
+    });
+
+    return { guessesCount: guesses.length, result: Solver.solve(guesses) };
+  }
+
+  function recalculate() {
+    const game = getSelectedGame();
+    const session = getSession();
+    const numBoards = game.boards || 1;
+
+    appState.boardResults = [];
+    let activeGuessesCount = 0;
+
+    for (let b = 0; b < numBoards; b++) {
+      const { guessesCount, result } = solveBoard(session, b);
+      appState.boardResults[b] = result;
+      if (b === session.activeBoard) {
+        appState.lastResult = result;
+        activeGuessesCount = guessesCount;
+      }
+    }
+
+    const result = appState.lastResult;
+    if (!result) return;
 
     animateTicker(dom.remainingCount, result.remainingCount.toLocaleString('pt-BR'));
-    dom.eliminatedPct.textContent = guesses.length === 0
-      ? 'Base completa'
-      : `${result.eliminatedPct.toFixed(1)}% filtrado`;
-    dom.progressFill.style.width = `${guesses.length === 0 ? 4 : Math.max(6, result.eliminatedPct)}%`;
+    const boardPrefix = numBoards > 1 ? `Palavra ${session.activeBoard + 1} · ` : '';
+    dom.eliminatedPct.textContent = activeGuessesCount === 0
+      ? `${boardPrefix}Base completa`
+      : `${boardPrefix}${result.eliminatedPct.toFixed(1)}% filtrado`;
+    dom.progressFill.style.width = `${activeGuessesCount === 0 ? 4 : Math.max(6, result.eliminatedPct)}%`;
 
     if (result.best) {
       dom.bestWordDisplay.innerHTML = result.best.display
@@ -812,6 +1077,7 @@
     }
 
     renderCandidateList();
+    renderBoardSwitcher();
   }
 
   function renderCandidateList() {
@@ -861,13 +1127,11 @@
   function renderStatsUI(snapshot) {
     if (!snapshot) return;
 
-    // Header Live Counter
     animateTicker(dom.liveCount, snapshot.onlineCount.toLocaleString('pt-BR'));
     dom.livePill.title = snapshot.isConnected
       ? `${snapshot.onlineCount} ${snapshot.onlineCount === 1 ? 'pessoa online' : 'pessoas online'} agora (tempo real)`
       : `${snapshot.onlineCount} online neste navegador · toque para ver Estatísticas`;
 
-    // Sync Badge & Notice
     if (dom.statsSyncLabel) {
       dom.statsSyncLabel.textContent = snapshot.isConnected ? 'Global · tempo real' : 'Modo local';
     }
@@ -875,13 +1139,11 @@
       dom.statsLocalNotice.style.display = snapshot.isConnected ? 'none' : 'block';
     }
 
-    // KPI Cards
     animateTicker(dom.statOnline, snapshot.onlineCount.toLocaleString('pt-BR'));
     animateTicker(dom.statVisits, snapshot.stats.totalVisits.toLocaleString('pt-BR'));
     animateTicker(dom.statWords, snapshot.stats.totalWords.toLocaleString('pt-BR'));
     animateTicker(dom.statCompleted, snapshot.stats.totalGamesCompleted.toLocaleString('pt-BR'));
 
-    // Secondary Insights
     if (dom.statAvgAttempts) {
       dom.statAvgAttempts.textContent = snapshot.stats.avgAttempts > 0
         ? `${snapshot.stats.avgAttempts.toFixed(1).replace('.', ',')} tentativas`
@@ -907,15 +1169,6 @@
       dom.statPersonalCompleted.textContent = (snapshot.personal.totalGamesCompleted || 0).toLocaleString('pt-BR');
     }
 
-    // Support Tab personal count
-    if (dom.supportCountLabel) {
-      const mySup = snapshot.personal.totalSupports || 0;
-      dom.supportCountLabel.textContent = mySup === 0
-        ? 'Nenhum apoio registrado neste navegador ainda.'
-        : `Você já apoiou ${mySup} ${mySup === 1 ? 'vez' : 'vezes'} por aqui. Obrigado!`;
-    }
-
-    // Games Usage Horizontal Bars
     if (dom.statsGamesBars) {
       const byGame = snapshot.stats.byGame || {};
       const entries = Object.entries(byGame)
@@ -950,39 +1203,6 @@
   }
 
   /* ========================================================================
-     Support Tab — Watch Ad & Share
-     ======================================================================== */
-  function startSupportAd() {
-    if (appState.adWatching) return;
-    appState.adWatching = true;
-    dom.btnWatchAd.disabled = true;
-    dom.btnWatchAd.textContent = 'Exibindo apoio (5s)...';
-    dom.adStatusText.textContent = 'Espaço reservado para anúncio leve (AdSense / Rewarded). Aguarde 5 segundos...';
-
-    const duration = 5000;
-    const start = performance.now();
-
-    function step(now) {
-      const elapsed = now - start;
-      const pct = Math.min(100, (elapsed / duration) * 100);
-      dom.adProgressInner.style.width = `${pct}%`;
-
-      if (elapsed < duration) {
-        requestAnimationFrame(step);
-      } else {
-        appState.adWatching = false;
-        if (Stats) Stats.recordSupport();
-        dom.btnWatchAd.disabled = false;
-        dom.btnWatchAd.textContent = 'Assistir novamente';
-        dom.adStatusText.textContent = 'Apoio concluído! Obrigado por manter o Cinco gratuito e sem anúncios intrusivos.';
-        showToast('Obrigado pelo apoio!');
-      }
-    }
-
-    requestAnimationFrame(step);
-  }
-
-  /* ========================================================================
      Events & Bootstrap
      ======================================================================== */
   function bindEvents() {
@@ -991,7 +1211,6 @@
     });
     window.addEventListener('resize', updateTabIndicator);
 
-    // Clicar no contador online no header leva direto para a aba Estatísticas
     dom.livePill.addEventListener('click', () => switchTab('stats'));
 
     dom.themeToggle.addEventListener('click', () => {
@@ -1036,18 +1255,17 @@
       renderCandidateList();
     });
 
-    if (dom.btnWatchAd) {
-      dom.btnWatchAd.addEventListener('click', startSupportAd);
+    if (dom.btnShareSite) {
+      dom.btnShareSite.addEventListener('click', async () => {
+        const url = window.location.href;
+        try {
+          await navigator.clipboard.writeText(url);
+          showToast('Link copiado para a área de transferência');
+        } catch {
+          showToast('Copie o endereço na barra do navegador para compartilhar');
+        }
+      });
     }
-    dom.btnShareSite.addEventListener('click', async () => {
-      const url = window.location.href;
-      try {
-        await navigator.clipboard.writeText(url);
-        showToast('Link copiado para a área de transferência');
-      } catch {
-        showToast('Copie o endereço na barra do navegador para compartilhar');
-      }
-    });
 
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {

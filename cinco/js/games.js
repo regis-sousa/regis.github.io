@@ -38,11 +38,12 @@ window.CINCO_GAMES = [
     platform: 'Web',
     url: 'https://term.ooo/2',
     rows: 7,
+    boards: 2,
     wordLength: 5,
     accentColor: '#0ea5e9',
     featured: true,
     description: 'Duas palavras simultâneas no Termo com 7 tentativas compartilhadas.',
-    tip: 'No Dueto, resolva uma palavra por vez no Cinco usando as 7 linhas disponíveis.'
+    tip: 'No Dueto, a palavra inserida entra nos dois tabuleiros ao mesmo tempo. Alterne entre Palavra 1 e Palavra 2 para marcar as cores de cada uma.'
   },
   {
     id: 'quarteto',
@@ -51,11 +52,12 @@ window.CINCO_GAMES = [
     platform: 'Web',
     url: 'https://term.ooo/4',
     rows: 9,
+    boards: 4,
     wordLength: 5,
     accentColor: '#6366f1',
     featured: true,
     description: 'Quatro tabuleiros ao mesmo tempo no Termo com 9 tentativas no total.',
-    tip: 'No Quarteto, priorize os tabuleiros que já têm mais letras verdes e amarelas para economizar jogadas.'
+    tip: 'No Quarteto, as palavras são compartilhadas nos 4 tabuleiros. Alterne entre Palavra 1 a 4 para marcar as cores e ver sugestões de cada tabuleiro.'
   },
   {
     id: 'letreco',
@@ -155,6 +157,7 @@ window.CINCO_GAMES = [
     platform: 'Web',
     url: 'https://wordle.global/pt/sedecordle',
     rows: 9,
+    boards: 8,
     wordLength: 5,
     accentColor: '#06b6d4',
     featured: false,
