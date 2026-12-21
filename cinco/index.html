@@ -200,9 +200,26 @@
           <!-- All Other Clickable Suggestions -->
           <div class="surface-card candidates-card">
             <div class="candidates-header">
-              <span class="candidates-title">Outras sugestões</span>
-              <span class="candidates-sub" id="candidates-sub">Mostrando 60 opções</span>
+              <div>
+                <span class="candidates-title">Outras sugestões</span>
+                <span class="candidates-sub" id="candidates-sub" style="margin-left:8px">Mostrando 60 opções</span>
+              </div>
+              <button type="button" class="btn-ghost btn-suggest-toggle" id="btn-toggle-suggest" aria-expanded="false" title="Sugerir uma palavra que faltou no dicionário">
+                + Sugerir
+              </button>
             </div>
+            <form class="suggest-word-form" id="suggest-word-form" style="display:none">
+              <input
+                type="text"
+                class="suggest-word-input"
+                id="suggest-word-input"
+                maxlength="5"
+                placeholder="Palavra de 5 letras..."
+                autocomplete="off"
+                aria-label="Nova palavra de 5 letras para adicionar ao dicionário"
+              />
+              <button type="submit" class="btn-primary btn-suggest-submit">Adicionar</button>
+            </form>
             <input
               type="text"
               class="candidate-search"

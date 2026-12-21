@@ -206,10 +206,26 @@
     };
   }
 
+  const DICTIONARY_SET = new Set(DICTIONARY.map((item) => item.norm));
+
+  function hasWord(word) {
+    return DICTIONARY_SET.has(normalizeWord(word));
+  }
+
+  function addWord(word, freqTier = 6) {
+    const norm = normalizeWord(word);
+    if (norm.length !== 5 || DICTIONARY_SET.has(norm)) return false;
+    DICTIONARY_SET.add(norm);
+    DICTIONARY.push({ display: norm, norm, freqTier });
+    return true;
+  }
+
   window.CincoSolver = {
     normalizeWord,
     evaluatePattern,
     solve,
+    hasWord,
+    addWord,
     getTotalWords: () => DICTIONARY.length
   };
 })();

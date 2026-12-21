@@ -85,6 +85,9 @@
     candidateSearch: document.getElementById('candidate-search'),
     candidatesGrid: document.getElementById('candidates-grid'),
     candidatesSub: document.getElementById('candidates-sub'),
+    btnToggleSuggest: document.getElementById('btn-toggle-suggest'),
+    suggestWordForm: document.getElementById('suggest-word-form'),
+    suggestWordInput: document.getElementById('suggest-word-input'),
     gameTipText: document.getElementById('game-tip-text'),
     gameTipLink: document.getElementById('game-tip-link'),
 
@@ -1202,12 +1205,20 @@
 
     dom.candidatesGrid.innerHTML = '';
     if (visible.length === 0) {
+      const canQuickAdd = filterNorm.length === 5 && !Solver.hasWord(filterNorm);
       dom.candidatesGrid.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1">
           <strong>Sem resultados</strong>
-          Ajuste as cores das letras na grade ou limpe o filtro de busca.
+          ${canQuickAdd
+            ? `A palavra <b>${filterNorm.toUpperCase()}</b> ainda não está na base.`
+            : 'Ajuste as cores das letras na grade ou limpe o filtro de busca.'}
+          ${canQuickAdd ? `<div style="margin-top:10px"><button type="button" class="btn-primary" id="btn-quick-add-word">+ Adicionar "${filterNorm.toUpperCase()}"</button></div>` : ''}
         </div>
       `;
+      const quickBtn = document.getElementById('btn-quick-add-word');
+      if (quickBtn) {
+        quickBtn.addEventListener('click', () => submitSuggestedWord(filterNorm));
+      }
       return;
     }
 
@@ -1365,6 +1376,22 @@
       renderCandidateList();
     });
 
+    if (dom.btnToggleSuggest && dom.suggestWordForm) {
+      dom.btnToggleSuggest.addEventListener('click', () => {
+        const isOpen = dom.suggestWordForm.style.display !== 'none';
+        dom.suggestWordForm.style.display = isOpen ? 'none' : 'flex';
+        dom.btnToggleSuggest.setAttribute('aria-expanded', String(!isOpen));
+        if (!isOpen && dom.suggestWordInput) {
+          dom.suggestWordInput.focus();
+        }
+      });
+
+      dom.suggestWordForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitSuggestedWord(dom.suggestWordInput ? dom.suggestWordInput.value : '');
+      });
+    }
+
     if (dom.btnShareSite) {
       dom.btnShareSite.addEventListener('click', async () => {
         const url = window.location.href;
@@ -1402,16 +1429,48 @@
     });
   }
 
+  function refreshDictionaryLabels() {
+    const total = Solver.getTotalWords().toLocaleString('pt-BR');
+    if (dom.footerDictLabel) {
+      dom.footerDictLabel.textContent = `Cinco · Base PT-BR com ${total} palavras`;
+    }
+    if (dom.statDictSize) {
+      dom.statDictSize.textContent = total;
+    }
+  }
+
+  function submitSuggestedWord(raw) {
+    const norm = Solver.normalizeWord(raw || '');
+    if (norm.length !== 5) {
+      showToast('Digite uma palavra válida de exatamente 5 letras.');
+      return;
+    }
+    const res = Stats ? Stats.suggestWord(norm) : { ok: Solver.addWord(norm, 6), reason: 'exists' };
+    if (!res.ok) {
+      if (res.reason === 'exists') {
+        showToast(`${norm.toUpperCase()} já está no dicionário!`);
+      } else {
+        showToast('Digite uma palavra válida de 5 letras.');
+      }
+      return;
+    }
+
+    if (dom.suggestWordInput) dom.suggestWordInput.value = '';
+    if (dom.suggestWordForm) dom.suggestWordForm.style.display = 'none';
+    if (dom.btnToggleSuggest) dom.btnToggleSuggest.setAttribute('aria-expanded', 'false');
+
+    refreshDictionaryLabels();
+    recalculate();
+    showToast(`${norm.toUpperCase()} adicionada ao dicionário e enviada como sugestão!`);
+  }
+
   function init() {
     initTheme();
     initSpotlights();
     renderKeyboard();
     bindEvents();
     selectGame(appState.selectedGameId, true);
-
-    if (dom.footerDictLabel) {
-      dom.footerDictLabel.textContent = `Cinco · Base PT-BR com ${Solver.getTotalWords().toLocaleString('pt-BR')} palavras`;
-    }
+    refreshDictionaryLabels();
 
     requestAnimationFrame(updateTabIndicator);
     if (document.fonts && document.fonts.ready) {
@@ -1419,7 +1478,10 @@
     }
 
     if (Stats) {
-      Stats.init(renderStatsUI);
+      Stats.init(renderStatsUI, () => {
+        refreshDictionaryLabels();
+        recalculate();
+      });
     }
   }
 

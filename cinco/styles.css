@@ -2423,3 +2423,60 @@ a {
     max-height: 34px;
   }
 }
+
+/* ==========================================================================
+   Suggest & Add Custom Word UI
+   ========================================================================== */
+.btn-suggest-toggle {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.suggest-word-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  animation: viewEnter 200ms var(--ease-spring) forwards;
+}
+
+.suggest-word-input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  outline: none;
+  transition: border-color var(--dur-fast), background-color var(--dur-fast);
+}
+
+.suggest-word-input::placeholder {
+  font-family: var(--font-sans);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: normal;
+  color: var(--fg-muted);
+}
+
+.suggest-word-input:focus {
+  border-color: var(--fg);
+  background: var(--bg);
+}
+
+.btn-suggest-submit {
+  padding: 8px 14px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .suggest-word-input {
+    font-size: 16px;
+  }
+}

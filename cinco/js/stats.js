@@ -304,10 +304,72 @@
     fbIncrement('stats/totalSupports', 1);
   }
 
+  const CUSTOM_WORDS_KEY = 'cinco_custom_words_v1';
+
+  function loadLocalCustomWords() {
+    try {
+      const list = JSON.parse(localStorage.getItem(CUSTOM_WORDS_KEY) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveLocalCustomWord(wordNorm) {
+    const list = loadLocalCustomWords();
+    if (!list.includes(wordNorm)) {
+      list.push(wordNorm);
+      try {
+        localStorage.setItem(CUSTOM_WORDS_KEY, JSON.stringify(list));
+      } catch { /* ignore */ }
+    }
+  }
+
+  async function syncCustomWords(onWordsLoaded) {
+    let addedAny = false;
+    if (window.CincoSolver) {
+      loadLocalCustomWords().forEach((w) => {
+        if (window.CincoSolver.addWord(w, 6)) addedAny = true;
+      });
+    }
+
+    if (CONFIG.firebaseDatabaseURL && window.CincoSolver) {
+      try {
+        const res = await fetch(fbUrl('customWords'));
+        if (res.ok) {
+          const data = await res.json();
+          if (data && typeof data === 'object') {
+            Object.keys(data).forEach((w) => {
+              if (data[w] && window.CincoSolver.addWord(w, 6)) addedAny = true;
+            });
+          }
+        }
+      } catch { /* ignore offline */ }
+    }
+
+    if (addedAny && typeof onWordsLoaded === 'function') {
+      onWordsLoaded();
+    }
+  }
+
+  function suggestWord(wordNorm) {
+    if (!wordNorm || wordNorm.length !== 5) return { ok: false, reason: 'invalid' };
+    if (window.CincoSolver && window.CincoSolver.hasWord(wordNorm)) {
+      return { ok: false, reason: 'exists' };
+    }
+    if (window.CincoSolver) {
+      window.CincoSolver.addWord(wordNorm, 6);
+    }
+    saveLocalCustomWord(wordNorm);
+    fbIncrement(`wordSuggestions/${wordNorm}`, 1);
+    return { ok: true };
+  }
+
   window.CincoStats = {
-    init(listener) {
+    init(listener, onWordsLoaded) {
       if (typeof listener === 'function') listeners.add(listener);
       recordVisit();
+      syncCustomWords(onWordsLoaded);
       if (CONFIG.firebaseDatabaseURL) {
         startFirebasePresence();
       } else {
@@ -321,6 +383,7 @@
     getSnapshot,
     recordWordSubmitted,
     recordGameCompleted,
-    recordSupport
+    recordSupport,
+    suggestWord
   };
 })();
