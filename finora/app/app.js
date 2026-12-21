@@ -1604,12 +1604,13 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Recebe adiantamento?</label>
-            <select class="arc-select" id="m-inc-adv">
-              <option value="yes" ${!existing || existing.hasAdvance ? 'selected' : ''}>Sim</option>
-              <option value="no" ${existing && !existing.hasAdvance ? 'selected' : ''}>Não</option>
-            </select>
+            <input type="hidden" id="m-inc-adv" value="${!existing || existing.hasAdvance ? 'yes' : 'no'}" />
+            <div class="arc-tabs" id="m-inc-adv-toggle" style="width:100%;display:grid;grid-template-columns:1fr 1fr">
+              <button type="button" class="arc-tab ${!existing || existing.hasAdvance ? 'is-active' : ''}" data-val="yes">Sim</button>
+              <button type="button" class="arc-tab ${existing && !existing.hasAdvance ? 'is-active' : ''}" data-val="no">Não</button>
+            </div>
           </div>
-          <div class="arc-field">
+          <div class="arc-field" id="m-inc-adv-details" style="${existing && !existing.hasAdvance ? 'display:none' : ''}">
             <label class="arc-label">% Adiantamento / Dia</label>
             <div style="display:flex;gap:8px">
               <input class="arc-input" id="m-inc-adv-pct" type="number" value="${existing ? existing.advancePercent : 40}" placeholder="%" />
@@ -1629,12 +1630,13 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Desconta Vale Transporte?</label>
-            <select class="arc-select" id="m-inc-vt">
-              <option value="no" ${!existing?.hasVT ? 'selected' : ''}>Não</option>
-              <option value="yes" ${existing?.hasVT ? 'selected' : ''}>Sim (até 6%)</option>
-            </select>
+            <input type="hidden" id="m-inc-vt" value="${existing?.hasVT ? 'yes' : 'no'}" />
+            <div class="arc-tabs" id="m-inc-vt-toggle" style="width:100%;display:grid;grid-template-columns:1fr 1fr">
+              <button type="button" class="arc-tab ${existing?.hasVT ? 'is-active' : ''}" data-val="yes">Sim</button>
+              <button type="button" class="arc-tab ${!existing?.hasVT ? 'is-active' : ''}" data-val="no">Não</button>
+            </div>
           </div>
-          <div class="arc-field">
+          <div class="arc-field" id="m-inc-vt-details" style="${!existing?.hasVT ? 'display:none' : ''}">
             <label class="arc-label">Teto VT (R$)</label>
             <input class="arc-input mono arc-money" id="m-inc-vtcap" type="text" inputmode="numeric" value="${existing ? existing.vtCap || 220 : 220}" placeholder="R$ 0,00" />
           </div>
@@ -1677,6 +1679,23 @@
           </div>
         </form>
       `, true);
+
+      function bindYesNoToggle(toggleId, inputId, detailsId) {
+        const wrap = document.getElementById(toggleId);
+        const hidden = document.getElementById(inputId);
+        const details = document.getElementById(detailsId);
+        wrap.querySelectorAll('.arc-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const val = btn.dataset.val;
+            hidden.value = val;
+            wrap.querySelectorAll('.arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
+            details.style.display = val === 'yes' ? '' : 'none';
+          });
+        });
+      }
+      bindYesNoToggle('m-inc-adv-toggle', 'm-inc-adv', 'm-inc-adv-details');
+      bindYesNoToggle('m-inc-vt-toggle', 'm-inc-vt', 'm-inc-vt-details');
+
       document.getElementById('m-inc-dayoff').addEventListener('change', (e) => {
         document.getElementById('m-inc-fixed-wrap').style.display = e.target.value === 'fixa' ? '' : 'none';
       });
@@ -1684,18 +1703,20 @@
         e.preventDefault();
         const dayOffMode = document.getElementById('m-inc-dayoff').value;
         const checkedWds = Array.from(document.querySelectorAll('.m-inc-wd:checked')).map((el) => Number(el.value));
+        const hasAdv = document.getElementById('m-inc-adv').value === 'yes';
+        const hasVT = document.getElementById('m-inc-vt').value === 'yes';
         const payload = {
           type: document.getElementById('m-inc-type').value,
           name: document.getElementById('m-inc-name').value.trim(),
           company: document.getElementById('m-inc-comp').value.trim(),
           grossAmount: UI.parseMoney(document.getElementById('m-inc-gross').value),
-          hasAdvance: document.getElementById('m-inc-adv').value === 'yes',
-          advancePercent: Number(document.getElementById('m-inc-adv-pct').value) || 40,
-          advanceDay: Number(document.getElementById('m-inc-adv-day').value) || 15,
+          hasAdvance: hasAdv,
+          advancePercent: hasAdv ? Number(document.getElementById('m-inc-adv-pct').value) || 40 : 0,
+          advanceDay: hasAdv ? Number(document.getElementById('m-inc-adv-day').value) || 15 : 15,
           payDay: Number(document.getElementById('m-inc-payday').value) || 30,
           accountId: document.getElementById('m-inc-acc').value || null,
-          hasVT: document.getElementById('m-inc-vt').value === 'yes',
-          vtCap: UI.parseMoney(document.getElementById('m-inc-vtcap').value) || 0,
+          hasVT,
+          vtCap: hasVT ? UI.parseMoney(document.getElementById('m-inc-vtcap').value) || 0 : 0,
           scheduleType: document.getElementById('m-inc-sched').value,
           dayOffMode,
           fixedWeekdays: dayOffMode === 'fixa' ? checkedWds : [],
