@@ -62,7 +62,7 @@ A página inicial mistura ilustração feita 100% em CSS, animações fluidas co
 
 ## 🐾 Easter Eggs
 
-A página inicial esconde **9 segredos** acompanhados por um contador discreto que só aparece depois que você descobre o primeiro.
+A página inicial esconde **9 easter eggs** espalhados pelas interações com o Garfield.
 
 <details>
 <summary><strong>Ver pistas dos 9 segredos (contém spoilers leves)</strong></summary>

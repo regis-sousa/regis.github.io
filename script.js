@@ -47,7 +47,7 @@ function initCursor() {
 // =============================================
 // GARFIELD TE IGNORA — mouse rápido demais
 // =============================================
-function initMouseSpeed(estadoEmocional, segredos, favicon) {
+function initMouseSpeed(estadoEmocional, favicon) {
     let ultimoX = 0, ultimoY = 0;
     let velocidadeTimer = null;
     let dormindo = false;
@@ -64,7 +64,6 @@ function initMouseSpeed(estadoEmocional, segredos, favicon) {
             const olhos = document.querySelectorAll('.eye.left, .eye.right');
             olhos.forEach(o => o.classList.add('dormindo'));
             favicon.setEstado('dormindo');
-            segredos.descobrir('mouse_rapido');
             clearTimeout(velocidadeTimer);
             velocidadeTimer = setTimeout(() => {
                 if (!estadoEmocional.dormindoAFK) {
@@ -323,7 +322,7 @@ function initSpeechBubble() {
 // =============================================
 // WHATSAPP (easter egg — clique no emoji do relógio)
 // =============================================
-function initWhatsapp(segredos) {
+function initWhatsapp() {
     const relogioEmoji = document.getElementById('relogio-emoji');
     const wppOverlay = document.getElementById('wpp-overlay');
     const wppPopup = document.getElementById('wpp-popup');
@@ -331,7 +330,6 @@ function initWhatsapp(segredos) {
 
     function abrirWpp() {
         dispararConfete();
-        segredos.descobrir('wpp');
         wppOverlay.classList.remove('escondido');
         wppPopup.classList.remove('escondido');
         wppPopup.classList.add('aparecendo');
@@ -391,7 +389,7 @@ function initSpotify() {
 // =============================================
 // JOGO DA VELHA
 // =============================================
-function initTicTacToe(speechBubble, segredos) {
+function initTicTacToe(speechBubble) {
     const velhaOverlay = document.getElementById('velha-overlay');
     const velhaPopup = document.getElementById('velha-popup');
     const fecharVelha = document.getElementById('fechar-velha');
@@ -526,7 +524,6 @@ function initTicTacToe(speechBubble, segredos) {
                 velhaStatus.textContent = '🎉 você ganhou! (só porque eu deixei)';
                 dispararConfete();
                 speechBubble.mostrarFrase('Eu deixei você ganhar. Agora me traz uma lasanha.', 4500);
-                segredos.descobrir('velha');
             } else if (res.vencedor === 'O') {
                 empatesSeguidos = 0;
                 garfieldComPreguica = false;
@@ -702,7 +699,7 @@ function initFloatingMenu({ abrirSpotify, abrirVelha, alternarRelax } = {}) {
 // =============================================
 // REAÇÃO A CLIQUES NO CORPO DO GARFIELD
 // =============================================
-function initGarfieldInteracoes(speechBubble, estadoEmocional, segredos, favicon) {
+function initGarfieldInteracoes(speechBubble, estadoEmocional, favicon) {
     const garfieldInner = document.querySelector('.garfield-inner');
 
     const frasesIrritado = [
@@ -725,7 +722,6 @@ function initGarfieldInteracoes(speechBubble, estadoEmocional, segredos, favicon
         favicon.setEstado('bravo');
         const frase = frasesIrritado[Math.floor(Math.random() * frasesIrritado.length)];
         speechBubble.mostrarFrase(frase, 2200);
-        segredos.descobrir('irritado');
 
         setTimeout(() => {
             garfieldInner.classList.remove('careta');
@@ -781,7 +777,7 @@ function initFaviconVivo() {
 // =============================================
 // CARINHO NA TESTA
 // =============================================
-function initCarinhoTesta(speechBubble, estadoEmocional, segredos, favicon) {
+function initCarinhoTesta(speechBubble, estadoEmocional, favicon) {
     const zona = document.getElementById('zona-carinho');
     const garfieldInner = document.querySelector('.garfield-inner');
     const face = document.querySelector('.face');
@@ -828,7 +824,6 @@ function initCarinhoTesta(speechBubble, estadoEmocional, segredos, favicon) {
 
         const frase = frasesCarinho[Math.floor(Math.random() * frasesCarinho.length)];
         speechBubble.mostrarFrase(frase, 3600);
-        segredos.descobrir('carinho');
 
         setTimeout(() => {
             garfieldInner.classList.remove('carinho');
@@ -1023,114 +1018,9 @@ function initModoRelax(speechBubble) {
 
 
 // =============================================
-// CONTADOR SECRETO DE EASTER EGGS
-// =============================================
-function initSegredos() {
-    const STORAGE_KEY = 'garfield_segredos';
-    const CATALOGO = [
-        { id: 'wpp', icone: '🕐', nome: 'Relógio secreto' },
-        { id: 'irritado', icone: '😾', nome: 'Garfield irritado' },
-        { id: 'mouse_rapido', icone: '💨', nome: 'Ignorado no vácuo' },
-        { id: 'soneca', icone: '💤', nome: 'Soneca interrompida' },
-        { id: 'aba', icone: '👀', nome: 'Abandonou a aba' },
-        { id: 'velha', icone: '🏆', nome: 'Venceu o imbatível' },
-        { id: 'chacoalhar', icone: '📱', nome: 'Terremoto no Garfield' },
-        { id: 'bateria', icone: '🪫', nome: 'Bateria no fim' },
-        { id: 'carinho', icone: '🧡', nome: 'Carinho na testa' }
-    ];
-
-    const btn = document.getElementById('segredos-contador');
-    const texto = document.getElementById('segredos-texto');
-    const overlay = document.getElementById('segredos-overlay');
-    const popup = document.getElementById('segredos-popup');
-    const fecharBtn = document.getElementById('fechar-segredos');
-    const subtitulo = document.getElementById('segredos-subtitulo');
-    const lista = document.getElementById('segredos-lista');
-
-    const descobertos = new Set();
-    try {
-        const salvos = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-        if (Array.isArray(salvos)) {
-            salvos.forEach(id => {
-                if (CATALOGO.some(item => item.id === id)) descobertos.add(id);
-            });
-        }
-    } catch (err) {
-        // localStorage indisponível — segue apenas em memória
-    }
-
-    function salvar() {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify([...descobertos]));
-        } catch (err) {
-            // falha silenciosa
-        }
-    }
-
-    function renderizar() {
-        const total = CATALOGO.length;
-        const qtd = descobertos.size;
-        texto.textContent = `🐾 ${qtd}/${total} segredos`;
-        subtitulo.textContent = qtd === total
-            ? `todos os ${total} segredos descobertos! 🍝`
-            : `${qtd} de ${total} descobertos`;
-
-        if (qtd > 0) {
-            btn.classList.remove('escondido');
-        }
-
-        lista.innerHTML = CATALOGO.map(item => {
-            const achou = descobertos.has(item.id);
-            return `<li class="segredo-item${achou ? '' : ' bloqueado'}">
-                <span class="segredo-icone">${achou ? item.icone : '🔒'}</span>
-                <span>${achou ? item.nome : '???'}</span>
-            </li>`;
-        }).join('');
-    }
-
-    function descobrir(id) {
-        if (!CATALOGO.some(item => item.id === id) || descobertos.has(id)) return;
-        descobertos.add(id);
-        salvar();
-        renderizar();
-
-        if (typeof gsap !== 'undefined') {
-            gsap.fromTo(btn,
-                { scale: 1 },
-                { scale: 1.14, duration: 0.18, yoyo: true, repeat: 1, ease: 'power2.out' }
-            );
-        }
-    }
-
-    function abrirPopup() {
-        renderizar();
-        overlay.classList.remove('escondido');
-        popup.classList.remove('escondido');
-        popup.classList.add('aparecendo');
-    }
-
-    function fecharPopup() {
-        overlay.classList.add('escondido');
-        popup.classList.remove('aparecendo');
-        popup.classList.add('escondido');
-    }
-
-    btn.addEventListener('click', abrirPopup);
-    fecharBtn.addEventListener('click', fecharPopup);
-    overlay.addEventListener('click', fecharPopup);
-    document.addEventListener('keydown', e => {
-        if (e.key === 'Escape' && !popup.classList.contains('escondido')) fecharPopup();
-    });
-
-    renderizar();
-    return { descobrir };
-}
-
-
-// =============================================
 // MODO SONECA (AFK)
 // =============================================
-function initModoSoneca(speechBubble, estadoEmocional, segredos, favicon) {
+function initModoSoneca(speechBubble, estadoEmocional, favicon) {
     const TEMPO_AFK_MS = 25000;
     const zzzContainer = document.getElementById('zzz-container');
     const face = document.querySelector('.face');
@@ -1177,7 +1067,6 @@ function initModoSoneca(speechBubble, estadoEmocional, segredos, favicon) {
         }
 
         speechBubble.mostrarFrase('EU TAVA ACORDADO! Só descansando as pálpebras.', 4000);
-        segredos.descobrir('soneca');
     }
 
     function registrarAtividade() {
@@ -1199,7 +1088,7 @@ function initModoSoneca(speechBubble, estadoEmocional, segredos, favicon) {
 // =============================================
 // CHACOALHAR O CELULAR (devicemotion)
 // =============================================
-function initChacoalhar(speechBubble, estadoEmocional, segredos, favicon) {
+function initChacoalhar(speechBubble, estadoEmocional, favicon) {
     if (typeof window.DeviceMotionEvent === 'undefined') return;
 
     const garfieldInner = document.querySelector('.garfield-inner');
@@ -1218,7 +1107,6 @@ function initChacoalhar(speechBubble, estadoEmocional, segredos, favicon) {
                 garfieldInner.classList.add('tremendo', 'careta');
                 favicon.setEstado('bravo');
                 speechBubble.mostrarFrase('PARA DE BALANÇAR, EU ACABEI DE COMER!', 3800);
-                segredos.descobrir('chacoalhar');
 
                 setTimeout(() => {
                     garfieldInner.classList.remove('tremendo');
@@ -1244,7 +1132,7 @@ function initChacoalhar(speechBubble, estadoEmocional, segredos, favicon) {
 // =============================================
 // TROCA DE ABA (visibilitychange)
 // =============================================
-function initTrocaAba(speechBubble, segredos, favicon) {
+function initTrocaAba(speechBubble, favicon) {
     const tituloOriginal = document.title || 'regiss.me';
     const titulosSaida = [
         'ei, volta com a lasanha 🍝',
@@ -1262,7 +1150,6 @@ function initTrocaAba(speechBubble, segredos, favicon) {
             document.title = tituloOriginal;
             favicon.setEstado('normal');
             speechBubble.mostrarFrase('Achei que tinha ido buscar comida. Decepcionado.', 4000);
-            segredos.descobrir('aba');
         }
     });
 }
@@ -1307,7 +1194,7 @@ function initMemoriaVisitas(speechBubble) {
 // =============================================
 // BATERIA BAIXA (navigator.getBattery)
 // =============================================
-function initBateriaBaixa(speechBubble, segredos) {
+function initBateriaBaixa(speechBubble) {
     if (typeof navigator.getBattery !== 'function') return;
 
     let alertou = false;
@@ -1317,7 +1204,6 @@ function initBateriaBaixa(speechBubble, segredos) {
         if (battery.level < 0.2 && !battery.charging) {
             alertou = true;
             speechBubble.mostrarFrase('Sua bateria tá acabando. Igual minha vontade de levantar.', 4500);
-            segredos.descobrir('bateria');
         }
     }
 
@@ -1422,12 +1308,11 @@ const estadoEmocional = { ocupado: false, dormindoAFK: false };
 initPiscar(estadoEmocional);
 
 const favicon = initFaviconVivo();
-const segredos = initSegredos();
 const speechBubble = initSpeechBubble();
-initMouseSpeed(estadoEmocional, segredos, favicon);
-initWhatsapp(segredos);
+initMouseSpeed(estadoEmocional, favicon);
+initWhatsapp();
 const spotify = initSpotify();
-const ticTacToe = initTicTacToe(speechBubble, segredos);
+const ticTacToe = initTicTacToe(speechBubble);
 const modoRelax = initModoRelax(speechBubble);
 
 initFloatingMenu({
@@ -1437,10 +1322,10 @@ initFloatingMenu({
 });
 
 initProjetosPopup();
-initGarfieldInteracoes(speechBubble, estadoEmocional, segredos, favicon);
-initCarinhoTesta(speechBubble, estadoEmocional, segredos, favicon);
-initModoSoneca(speechBubble, estadoEmocional, segredos, favicon);
-initChacoalhar(speechBubble, estadoEmocional, segredos, favicon);
-initTrocaAba(speechBubble, segredos, favicon);
+initGarfieldInteracoes(speechBubble, estadoEmocional, favicon);
+initCarinhoTesta(speechBubble, estadoEmocional, favicon);
+initModoSoneca(speechBubble, estadoEmocional, favicon);
+initChacoalhar(speechBubble, estadoEmocional, favicon);
+initTrocaAba(speechBubble, favicon);
 initMemoriaVisitas(speechBubble);
-initBateriaBaixa(speechBubble, segredos);
+initBateriaBaixa(speechBubble);
