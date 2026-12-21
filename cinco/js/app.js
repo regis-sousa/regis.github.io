@@ -30,6 +30,7 @@
   const appState = {
     activeTab: 'solver',
     selectedGameId: localStorage.getItem('cinco_selected_game') || 'termo',
+    boardLayout: localStorage.getItem('cinco_board_layout') || 'side-by-side',
     sessionsByGame: loadSavedSessions(),
     candidateFilter: '',
     lastResult: null,
@@ -61,7 +62,9 @@
     gamesDirectoryGrid: document.getElementById('games-directory-grid'),
 
     // Board & Keyboard
+    multiBoardBar: document.getElementById('multi-board-bar'),
     boardSwitcher: document.getElementById('board-switcher'),
+    boardLayoutButtons: Array.from(document.querySelectorAll('.layout-toggle-btn')),
     wordBoard: document.getElementById('word-board'),
     boardStatusText: document.getElementById('board-status-text'),
     btnToggleKeyboard: document.getElementById('btn-toggle-keyboard'),
@@ -74,6 +77,7 @@
     remainingCount: document.getElementById('remaining-count'),
     eliminatedPct: document.getElementById('eliminated-pct'),
     progressFill: document.getElementById('progress-fill'),
+    bestBoardLabel: document.getElementById('best-board-label'),
     bestWordDisplay: document.getElementById('best-word-display'),
     bestScorePill: document.getElementById('best-score-pill'),
     bestHelperText: document.getElementById('best-helper-text'),
@@ -477,21 +481,33 @@
   /* ========================================================================
      Multi-Board Switcher & Board Rendering
      ======================================================================== */
+  function setBoardLayout(layout) {
+    appState.boardLayout = layout === 'separate' ? 'separate' : 'side-by-side';
+    localStorage.setItem('cinco_board_layout', appState.boardLayout);
+    dom.boardLayoutButtons.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.layout === appState.boardLayout);
+    });
+    renderBoard();
+  }
+
   function renderBoardSwitcher() {
     const game = getSelectedGame();
     const numBoards = game.boards || 1;
-    if (!dom.boardSwitcher) return;
+    if (!dom.multiBoardBar || !dom.boardSwitcher) return;
 
     if (numBoards <= 1) {
-      dom.boardSwitcher.style.display = 'none';
+      dom.multiBoardBar.style.display = 'none';
       dom.boardSwitcher.innerHTML = '';
       return;
     }
 
     const session = getSession();
-    dom.boardSwitcher.style.display = 'flex';
-    dom.boardSwitcher.innerHTML = '';
+    dom.multiBoardBar.style.display = 'flex';
+    dom.boardLayoutButtons.forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.layout === appState.boardLayout);
+    });
 
+    dom.boardSwitcher.innerHTML = '';
     for (let b = 0; b < numBoards; b++) {
       const isSolved = session.boardSolvedAt[b] !== -1;
       const res = appState.boardResults[b];
@@ -513,13 +529,12 @@
     }
   }
 
-  function renderBoard(animateRowIdx = -1) {
+  function buildBoardRows(boardIdx, compact, animateRowIdx) {
     const session = getSession();
-    const b = session.activeBoard;
-    const statesList = session.boardStates[b];
-    const solvedAt = session.boardSolvedAt[b];
-
-    dom.wordBoard.innerHTML = '';
+    const statesList = session.boardStates[boardIdx];
+    const solvedAt = session.boardSolvedAt[boardIdx];
+    const isActiveBoard = boardIdx === session.activeBoard;
+    const frag = document.createDocumentFragment();
 
     session.words.forEach((letters, rIdx) => {
       const states = statesList[rIdx];
@@ -529,15 +544,18 @@
 
       const rowEl = document.createElement('div');
       rowEl.className = 'word-row'
-        + (rIdx === session.activeRow && !isFrozen ? ' is-active-row' : '')
+        + (isActiveBoard && rIdx === session.activeRow && !isFrozen ? ' is-active-row' : '')
         + (hasContent ? ' has-content' : '')
         + (isFrozen ? ' is-frozen' : '');
       rowEl.dataset.row = String(rIdx);
+      rowEl.dataset.board = String(boardIdx);
 
-      const idxEl = document.createElement('span');
-      idxEl.className = 'row-index';
-      idxEl.textContent = String(rIdx + 1);
-      rowEl.appendChild(idxEl);
+      if (!compact) {
+        const idxEl = document.createElement('span');
+        idxEl.className = 'row-index';
+        idxEl.textContent = String(rIdx + 1);
+        rowEl.appendChild(idxEl);
+      }
 
       const tilesWrap = document.createElement('div');
       tilesWrap.className = 'row-tiles';
@@ -550,7 +568,8 @@
         tile.disabled = isFrozen;
         tile.className = 'tile'
           + (letter ? ' is-filled' : '')
-          + (!isFrozen && rIdx === session.activeRow && cIdx === session.activeCol ? ' is-cursor' : '');
+          + (isActiveBoard && !isFrozen && rIdx === session.activeRow && cIdx === session.activeCol ? ' is-cursor' : '');
+        tile.dataset.board = String(boardIdx);
         tile.dataset.row = String(rIdx);
         tile.dataset.col = String(cIdx);
         if (state && state !== 'empty') {
@@ -558,31 +577,78 @@
         }
         tile.textContent = letter;
         tile.setAttribute('aria-label', letter
-          ? `Linha ${rIdx + 1}, letra ${letter.toUpperCase()}, status ${state}`
-          : `Linha ${rIdx + 1}, posição ${cIdx + 1} vazia`);
+          ? `Palavra ${boardIdx + 1}, linha ${rIdx + 1}, letra ${letter.toUpperCase()}, status ${state}`
+          : `Palavra ${boardIdx + 1}, linha ${rIdx + 1}, posição ${cIdx + 1} vazia`);
 
         if (animateRowIdx === rIdx && letter) {
           tile.style.animationDelay = `${cIdx * 38}ms`;
           tile.classList.add('anim-pop');
         }
 
-        tile.addEventListener('click', () => handleTileClick(rIdx, cIdx, tile));
+        tile.addEventListener('click', () => handleTileClick(boardIdx, rIdx, cIdx, tile));
         tilesWrap.appendChild(tile);
       }
 
       rowEl.appendChild(tilesWrap);
 
-      const clearBtn = document.createElement('button');
-      clearBtn.type = 'button';
-      clearBtn.className = 'row-clear-btn';
-      clearBtn.title = `Limpar linha ${rIdx + 1}`;
-      clearBtn.setAttribute('aria-label', `Limpar linha ${rIdx + 1}`);
-      clearBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
-      clearBtn.addEventListener('click', () => clearRow(rIdx));
-      rowEl.appendChild(clearBtn);
+      if (!compact) {
+        const clearBtn = document.createElement('button');
+        clearBtn.type = 'button';
+        clearBtn.className = 'row-clear-btn';
+        clearBtn.title = `Limpar linha ${rIdx + 1}`;
+        clearBtn.setAttribute('aria-label', `Limpar linha ${rIdx + 1}`);
+        clearBtn.innerHTML = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>`;
+        clearBtn.addEventListener('click', () => clearRow(rIdx));
+        rowEl.appendChild(clearBtn);
+      }
 
-      dom.wordBoard.appendChild(rowEl);
+      frag.appendChild(rowEl);
     });
+
+    return frag;
+  }
+
+  function renderBoard(animateRowIdx = -1) {
+    const game = getSelectedGame();
+    const session = getSession();
+    const numBoards = game.boards || 1;
+    const isSideBySide = numBoards > 1 && appState.boardLayout === 'side-by-side';
+
+    dom.wordBoard.innerHTML = '';
+    dom.wordBoard.classList.toggle('is-side-by-side', isSideBySide);
+
+    if (isSideBySide) {
+      for (let b = 0; b < numBoards; b++) {
+        const isSolved = session.boardSolvedAt[b] !== -1;
+        const res = appState.boardResults[b];
+        const countText = isSolved
+          ? '✓ Resolvida'
+          : (res ? `${res.remainingCount.toLocaleString('pt-BR')} opç.` : '...');
+
+        const cartela = document.createElement('div');
+        cartela.className = 'mini-cartela'
+          + (b === session.activeBoard ? ' is-active-cartela' : '')
+          + (isSolved ? ' is-solved-cartela' : '');
+
+        const head = document.createElement('div');
+        head.className = 'mini-cartela-head';
+        head.innerHTML = `
+          <span class="mini-cartela-title">Palavra ${b + 1}</span>
+          <span class="board-tab-badge">${countText}</span>
+        `;
+        head.addEventListener('click', () => switchActiveBoard(b));
+        cartela.appendChild(head);
+
+        const rowsWrap = document.createElement('div');
+        rowsWrap.className = 'mini-cartela-rows';
+        rowsWrap.appendChild(buildBoardRows(b, true, animateRowIdx));
+        cartela.appendChild(rowsWrap);
+
+        dom.wordBoard.appendChild(cartela);
+      }
+    } else {
+      dom.wordBoard.appendChild(buildBoardRows(session.activeBoard, false, animateRowIdx));
+    }
 
     renderBoardSwitcher();
     updateBoardStatus();
@@ -680,12 +746,15 @@
   /* ========================================================================
      Tile Click, Input & 1-Click Suggestion Insert (Shared Across Boards)
      ======================================================================== */
-  function handleTileClick(rIdx, cIdx, tileEl) {
+  function handleTileClick(boardIdx, rIdx, cIdx, tileEl) {
     dismissNativeKeyboard();
 
     const session = getSession();
-    const b = session.activeBoard;
+    const b = typeof boardIdx === 'number' ? boardIdx : session.activeBoard;
     if (session.boardSolvedAt[b] !== -1 && rIdx > session.boardSolvedAt[b]) return;
+
+    const switchedBoard = session.activeBoard !== b;
+    session.activeBoard = b;
 
     const letters = session.words[rIdx];
     const letter = letters[cIdx];
@@ -695,6 +764,7 @@
       const firstEmpty = letters.findIndex((l) => l === '');
       session.activeCol = firstEmpty === -1 ? cIdx : firstEmpty;
       persistSessions();
+      recalculate();
       renderBoard();
       if (isMobileViewport()) {
         setMobileKeyboardOpen(true);
@@ -710,7 +780,7 @@
 
     if (tileEl) {
       tileEl.dataset.state = states[cIdx];
-      tileEl.setAttribute('aria-label', `Linha ${rIdx + 1}, letra ${letter.toUpperCase()}, status ${states[cIdx]}`);
+      tileEl.setAttribute('aria-label', `Palavra ${b + 1}, linha ${rIdx + 1}, letra ${letter.toUpperCase()}, status ${states[cIdx]}`);
       tileEl.classList.remove('anim-flip');
       void tileEl.offsetWidth;
       tileEl.classList.add('anim-flip');
@@ -720,10 +790,11 @@
     updateSolvedBoards();
     persistSessions();
     recalculate();
-    if (session.activeBoard !== prevBoard || session.boardSolvedAt[b] !== -1) {
+    if (switchedBoard || session.activeBoard !== prevBoard || session.boardSolvedAt[b] !== -1) {
       renderBoard();
     } else {
       renderBoardSwitcher();
+      updateMiniCartelaBadges();
     }
     updateKeyboardStates();
   }
@@ -803,6 +874,28 @@
     return greens;
   }
 
+  function getInitialStatesForBoard(session, boardIdx, letters, targetRow) {
+    const greens = getKnownGreensForBoard(session, boardIdx, targetRow);
+    const knownLetters = new Set(greens.filter(Boolean));
+    const statesList = session.boardStates[boardIdx];
+
+    for (let r = 0; r < session.words.length; r++) {
+      if (r === targetRow || !isWordComplete(session.words[r])) continue;
+      for (let i = 0; i < 5; i++) {
+        if (statesList[r][i] === 'present' || statesList[r][i] === 'correct') {
+          knownLetters.add(Solver.normalizeWord(session.words[r][i]));
+        }
+      }
+    }
+
+    return letters.map((l, i) => {
+      const norm = Solver.normalizeWord(l);
+      if (greens[i] && greens[i] === norm) return 'correct';
+      if (knownLetters.has(norm)) return 'present';
+      return 'wrong';
+    });
+  }
+
   function insertSuggestionWord(displayWord) {
     dismissNativeKeyboard();
     const letters = displayWord.toUpperCase().split('');
@@ -826,10 +919,7 @@
     session.words[targetRow] = letters;
     for (let b = 0; b < numBoards; b++) {
       if (session.boardSolvedAt[b] !== -1 && targetRow > session.boardSolvedAt[b]) continue;
-      const knownGreens = getKnownGreensForBoard(session, b, targetRow);
-      session.boardStates[b][targetRow] = letters.map((l, i) =>
-        knownGreens[i] && knownGreens[i] === Solver.normalizeWord(l) ? 'correct' : 'wrong'
-      );
+      session.boardStates[b][targetRow] = getInitialStatesForBoard(session, b, letters, targetRow);
     }
 
     session.activeRow = targetRow;
@@ -847,7 +937,7 @@
     updateKeyboardStates();
 
     const extra = numBoards > 1 ? ` nos ${numBoards} tabuleiros` : '';
-    showToast(`${displayWord.toUpperCase()} inserida na linha ${targetRow + 1}${extra}. Toque nas letras para marcar as cores.`);
+    showToast(`${displayWord.toUpperCase()} inserida na linha ${targetRow + 1}${extra}. Ajuste as cores se necessário.`);
   }
 
   function handleLetterInput(ch) {
@@ -879,15 +969,9 @@
     session.activeCol = Math.min(4, col + 1);
 
     if (isWordComplete(letters)) {
-      // Herda verdes já conhecidos em cada tabuleiro ao completar a palavra
       for (let b = 0; b < numBoards; b++) {
         if (session.boardSolvedAt[b] !== -1 && rowIdx > session.boardSolvedAt[b]) continue;
-        const greens = getKnownGreensForBoard(session, b, rowIdx);
-        for (let i = 0; i < 5; i++) {
-          if (greens[i] && greens[i] === Solver.normalizeWord(letters[i])) {
-            session.boardStates[b][rowIdx][i] = 'correct';
-          }
-        }
+        session.boardStates[b][rowIdx] = getInitialStatesForBoard(session, b, letters, rowIdx);
       }
       trackRowWord(rowIdx);
       updateSolvedBoards();
@@ -900,7 +984,7 @@
     persistSessions();
     renderBoard();
 
-    const tile = dom.wordBoard.querySelector(`.tile[data-row="${rowIdx}"][data-col="${col}"]`);
+    const tile = dom.wordBoard.querySelector(`.tile[data-board="${session.activeBoard}"][data-row="${rowIdx}"][data-col="${col}"]`);
     if (tile) tile.classList.add('anim-pop');
 
     if (isWordComplete(letters)) {
@@ -1029,6 +1113,18 @@
     return { guessesCount: guesses.length, result: Solver.solve(guesses) };
   }
 
+  function updateMiniCartelaBadges() {
+    const session = getSession();
+    const badges = dom.wordBoard.querySelectorAll('.mini-cartela .board-tab-badge');
+    badges.forEach((badge, b) => {
+      const isSolved = session.boardSolvedAt[b] !== -1;
+      const res = appState.boardResults[b];
+      badge.textContent = isSolved
+        ? '✓ Resolvida'
+        : (res ? `${res.remainingCount.toLocaleString('pt-BR')} opç.` : '...');
+    });
+  }
+
   function recalculate() {
     const game = getSelectedGame();
     const session = getSession();
@@ -1056,6 +1152,15 @@
       : `${boardPrefix}${result.eliminatedPct.toFixed(1)}% filtrado`;
     dom.progressFill.style.width = `${activeGuessesCount === 0 ? 4 : Math.max(6, result.eliminatedPct)}%`;
 
+    if (dom.bestBoardLabel) {
+      const greens = getKnownGreensForBoard(session, session.activeBoard, -1);
+      const hasGreen = greens.some(Boolean);
+      const mask = hasGreen ? ` (${greens.map((g) => (g ? g.toUpperCase() : '_')).join(' ')})` : '';
+      dom.bestBoardLabel.textContent = numBoards > 1
+        ? `Melhor sugestão · Palavra ${session.activeBoard + 1}${mask}`
+        : `Melhor sugestão agora${mask}`;
+    }
+
     if (result.best) {
       dom.bestWordDisplay.innerHTML = result.best.display
         .toUpperCase()
@@ -1078,6 +1183,7 @@
 
     renderCandidateList();
     renderBoardSwitcher();
+    updateMiniCartelaBadges();
   }
 
   function renderCandidateList() {
@@ -1229,6 +1335,10 @@
       if (!e.target.closest('.game-picker-wrap')) {
         closeGameDropdown();
       }
+    });
+
+    dom.boardLayoutButtons.forEach((btn) => {
+      btn.addEventListener('click', () => setBoardLayout(btn.dataset.layout));
     });
 
     if (dom.btnToggleKeyboard) {

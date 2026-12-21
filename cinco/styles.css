@@ -2265,3 +2265,161 @@ a {
   opacity: 0.35;
   pointer-events: none;
 }
+
+/* ==========================================================================
+   Multi-Board Toolbar & Side-by-Side Cartelas (Dueto, Quarteto, Octordle)
+   ========================================================================== */
+.multi-board-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.multi-board-bar .board-switcher {
+  flex: 1 1 200px;
+  margin-bottom: 0;
+}
+
+.layout-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.layout-toggle-btn {
+  padding: 6px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--fg-secondary);
+  white-space: nowrap;
+  transition: background-color var(--dur-fast), color var(--dur-fast), box-shadow var(--dur-fast);
+}
+
+.layout-toggle-btn:hover {
+  color: var(--fg);
+}
+
+.layout-toggle-btn.is-active {
+  background: var(--bg-elevated);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs), inset 0 0 0 1px var(--border-strong);
+}
+
+/* Side-by-Side Grid of Cartelas */
+.word-board.is-side-by-side {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: start;
+  width: 100%;
+}
+
+.mini-cartela {
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  border: 1.5px solid var(--border);
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color var(--dur-fast), box-shadow var(--dur-fast), background-color var(--dur-fast);
+}
+
+.mini-cartela.is-active-cartela {
+  background: var(--bg-elevated);
+  border-color: var(--fg);
+  box-shadow: var(--shadow-sm);
+}
+
+.mini-cartela.is-solved-cartela {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+.mini-cartela-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 2px 4px;
+  cursor: pointer;
+}
+
+.mini-cartela-title {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-secondary);
+}
+
+.mini-cartela.is-active-cartela .mini-cartela-title {
+  color: var(--fg);
+}
+
+.mini-cartela-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.word-board.is-side-by-side .word-row {
+  gap: 0;
+  justify-content: center;
+}
+
+.word-board.is-side-by-side .row-tiles {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  max-width: none;
+}
+
+.word-board.is-side-by-side .tile {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  max-height: 44px;
+  font-size: 16px;
+  border-radius: 8px;
+}
+
+@media (max-width: 600px) {
+  .multi-board-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .layout-toggle {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .word-board.is-side-by-side {
+    gap: 7px;
+  }
+
+  .mini-cartela {
+    padding: 8px 5px;
+  }
+
+  .word-board.is-side-by-side .row-tiles {
+    gap: 3px;
+  }
+
+  .word-board.is-side-by-side .tile {
+    font-size: 13.5px;
+    border-radius: 6px;
+    max-height: 34px;
+  }
+}

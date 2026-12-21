@@ -142,8 +142,14 @@
             </div>
           </div>
 
-          <!-- Seletor de tabuleiros (exibido automaticamente no Dueto, Quarteto, etc.) -->
-          <div class="board-switcher" id="board-switcher" style="display:none" role="tablist" aria-label="Selecionar palavra do jogo"></div>
+          <!-- Barra multi-tabuleiro (exibida automaticamente no Dueto, Quarteto, etc.) -->
+          <div class="multi-board-bar" id="multi-board-bar" style="display:none">
+            <div class="board-switcher" id="board-switcher" role="tablist" aria-label="Selecionar palavra do jogo"></div>
+            <div class="layout-toggle" id="board-layout-toggle" role="group" aria-label="Modo de visualização das cartelas">
+              <button type="button" class="layout-toggle-btn is-active" data-layout="side-by-side" title="Mostrar cartelas lado a lado">Lado a lado</button>
+              <button type="button" class="layout-toggle-btn" data-layout="separate" title="Mostrar uma cartela por vez">Separado</button>
+            </div>
+          </div>
 
           <div class="word-board" id="word-board" aria-label="Grade de tentativas"></div>
 
@@ -174,7 +180,7 @@
           <!-- Best Suggestion Card (1-click insert) -->
           <div class="surface-card spotlight-card best-card">
             <div class="best-overline">
-              <span>Melhor sugestão agora</span>
+              <span id="best-board-label">Melhor sugestão agora</span>
               <span class="best-score-pill" id="best-score-pill">99% efic.</span>
             </div>
             <div class="best-word-row">
