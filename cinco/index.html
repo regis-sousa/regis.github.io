@@ -4,7 +4,23 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Cinco</title>
-  <meta name="description" content="Cinco: solucionador minimalista com mais de 15.000 palavras em português para Vogal (iOS), Termo, Dueto, Quarteto, Letreco e outros jogos de 5 letras." />
+  <meta name="description" content="Cinco: solucionador minimalista e gratuito com mais de 15.000 palavras em português para ajudar no Termo, Dueto, Quarteto, Vogal (iOS), Letreco e outros jogos de 5 letras." />
+  <meta name="keywords" content="termo solver, ajuda termo, solucionador termo, vogal ios ajuda, solver vogal, dueto solver, quarteto solver, letreco ajuda, palavras de 5 letras portugues, wordle portugues" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://regiss.me/cinco/" />
+
+  <!-- Open Graph & Social Preview -->
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="pt_BR" />
+  <meta property="og:site_name" content="Cinco" />
+  <meta property="og:title" content="Cinco | Solucionador para Termo, Vogal (iOS), Dueto, Quarteto e Letreco" />
+  <meta property="og:description" content="Descubra a palavra certa com 1 clique. Base com mais de 15.000 palavras em português, modo lado a lado para Dueto e Quarteto e suporte ao Vogal no iOS." />
+  <meta property="og:url" content="https://regiss.me/cinco/" />
+
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Cinco | Solucionador para jogos de 5 letras em português" />
+  <meta name="twitter:description" content="Ajuda inteligente para Termo, Vogal (iOS), Dueto, Quarteto e Letreco com mais de 15.000 palavras em português." />
+
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -14,6 +30,60 @@
   <link rel="stylesheet" href="./styles.css" />
   <meta name="google-adsense-account" content="ca-pub-5645097094157612" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5645097094157612" crossorigin="anonymous"></script>
+
+  <!-- Schema.org Structured Data (WebApplication + FAQPage) -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebApplication",
+        "name": "Cinco",
+        "alternateName": ["Cinco Solver", "Termo Solver", "Solucionador de Vogal iOS"],
+        "url": "https://regiss.me/cinco/",
+        "inLanguage": "pt-BR",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Web, iOS, Android",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "BRL"
+        },
+        "description": "Solucionador gratuito e minimalista para jogos de palavras de 5 letras em português, incluindo Termo, Dueto, Quarteto, Vogal (iOS), Letreco, Termo.pt e Wordle Português."
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Quais jogos de 5 letras funcionam no Cinco?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "O Cinco funciona com Termo, Dueto, Quarteto, Vogal (app teclado para iOS), Letreco, Termo.pt, Wordle Português, Wordle Ilimitado, Palavreando, Charada, Palavra do Dia, Octordle e qualquer outro jogo de 5 letras em português."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Como usar o Cinco no celular sem abrir o teclado toda hora?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Basta tocar em qualquer palavra sugerida para inseri-la na grade e depois tocar diretamente nas letras para alternar entre cinza, amarelo e verde. O teclado nativo do celular não abre ao trocar as cores."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "O Cinco funciona com Dueto e Quarteto?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Sim. Ao selecionar Dueto ou Quarteto, você pode visualizar as cartelas lado a lado ou separadas. Cada palavra inserida entra em todos os tabuleiros abertos e cada cartela mantém suas próprias cores e sugestões."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
 </head>
 <body>
   <!-- Sticky Minimalist Header -->
@@ -427,6 +497,36 @@
       </div>
     </section>
   </main>
+
+  <!-- Minimalist Collapsible FAQ (SEO + Ajuda rápida) -->
+  <section class="seo-faq-section" aria-label="Perguntas frequentes">
+    <details class="seo-faq-details">
+      <summary class="seo-faq-summary">
+        <span>Como funciona o Cinco e perguntas frequentes</span>
+        <svg class="faq-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="m6 9 6 6 6-6"/>
+        </svg>
+      </summary>
+      <div class="seo-faq-body">
+        <div class="faq-item">
+          <h3>Quais jogos de 5 letras funcionam aqui?</h3>
+          <p>O Cinco foi feito para ajudar em qualquer jogo de palavras de 5 letras em português, incluindo Termo, Dueto, Quarteto, Vogal (teclado para iOS), Letreco, Termo.pt, Wordle Português, Palavreando, Charada, Palavra do Dia e Octordle.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Como escolher a melhor palavra?</h3>
+          <p>O algoritmo combina frequência real das palavras na língua portuguesa com cálculo de entropia sobre uma base de mais de 15.000 palavras sem acento, priorizando palpites que eliminam o maior número de possibilidades a cada jogada.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Como usar no Dueto e no Quarteto?</h3>
+          <p>Selecione Dueto ou Quarteto nos atalhos acima. As palavras inseridas entram automaticamente em todas as cartelas abertas, e você pode alternar entre os modos Lado a lado e Separado para marcar as cores de cada palavra.</p>
+        </div>
+        <div class="faq-item">
+          <h3>Faltou alguma palavra no dicionário?</h3>
+          <p>Toque em "+ Sugerir" no card de Outras sugestões para adicionar qualquer palavra válida de 5 letras diretamente ao dicionário do Cinco.</p>
+        </div>
+      </div>
+    </details>
+  </section>
 
   <footer class="site-footer">
     <span id="footer-dict-label">Cinco · Base PT-BR com 15.125 palavras</span>
