@@ -53,6 +53,7 @@
     // Board & Keyboard
     wordBoard: document.getElementById('word-board'),
     boardStatusText: document.getElementById('board-status-text'),
+    btnToggleKeyboard: document.getElementById('btn-toggle-keyboard'),
     btnResetBoard: document.getElementById('btn-reset-board'),
     btnNextRow: document.getElementById('btn-next-row'),
     virtualKeyboard: document.getElementById('virtual-keyboard'),
@@ -417,20 +418,44 @@
     }
   }
 
+  function isMobileViewport() {
+    return window.innerWidth <= 860;
+  }
+
+  function dismissNativeKeyboard() {
+    const active = document.activeElement;
+    if (active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+      active.blur();
+    }
+  }
+
+  function setMobileKeyboardOpen(open) {
+    if (!dom.virtualKeyboard || !dom.btnToggleKeyboard) return;
+    dom.virtualKeyboard.classList.toggle('is-open', open);
+    dom.btnToggleKeyboard.classList.toggle('is-active', open);
+    dom.btnToggleKeyboard.setAttribute('aria-expanded', String(open));
+  }
+
   function handleTileClick(rIdx, cIdx, tileEl) {
+    // Garante que o teclado nativo do celular nunca abra ou permaneça aberto ao tocar na grade
+    dismissNativeKeyboard();
+
     const row = appState.rows[rIdx];
     const letter = row.letters[cIdx];
 
     if (!letter) {
-      // Seleciona essa linha/posição para digitar manualmente
+      // Seleciona essa linha/posição para digitar manualmente usando o teclado embutido (sem teclado nativo)
       appState.activeRow = rIdx;
       const firstEmpty = row.letters.findIndex((l) => l === '');
       appState.activeCol = firstEmpty === -1 ? cIdx : firstEmpty;
       renderBoard();
+      if (isMobileViewport()) {
+        setMobileKeyboardOpen(true);
+      }
       return;
     }
 
-    // Cicla estado: wrong -> present -> correct -> wrong
+    // Cicla estado: wrong -> present -> correct -> wrong (sem abrir teclado)
     const cur = row.states[cIdx];
     const nextIdx = (STATE_CYCLE.indexOf(cur) + 1) % STATE_CYCLE.length;
     row.states[cIdx] = STATE_CYCLE[nextIdx];
@@ -449,6 +474,7 @@
   }
 
   function clearRow(rIdx) {
+    dismissNativeKeyboard();
     appState.rows[rIdx] = {
       letters: ['', '', '', '', ''],
       states: ['empty', 'empty', 'empty', 'empty', 'empty']
@@ -461,6 +487,7 @@
   }
 
   function resetBoard() {
+    dismissNativeKeyboard();
     const game = getSelectedGame();
     appState.rows = createEmptyRows(game.rows);
     appState.activeRow = 0;
@@ -474,6 +501,7 @@
   }
 
   function advanceToNextRow() {
+    dismissNativeKeyboard();
     const current = appState.rows[appState.activeRow];
     if (!isRowComplete(current)) {
       const rowEl = dom.wordBoard.querySelector(`.word-row[data-row="${appState.activeRow}"]`);
@@ -501,6 +529,7 @@
    * Insere uma palavra sugerida diretamente na grade com 1 clique!
    */
   function insertSuggestionWord(displayWord) {
+    dismissNativeKeyboard();
     const letters = displayWord.toUpperCase().split('');
     if (letters.length !== 5) return;
 
@@ -537,10 +566,15 @@
     appState.activeRow = targetRow;
     appState.activeCol = 4;
 
+    // No celular, fecha o teclado embutido após inserir sugestão para facilitar tocar nas cores
+    if (isMobileViewport()) {
+      setMobileKeyboardOpen(false);
+    }
+
     renderBoard(targetRow);
     updateKeyboardStates();
     recalculate();
-    showToast(`${displayWord.toUpperCase()} inserida na linha ${targetRow + 1} — clique nas letras para marcar as cores`);
+    showToast(`${displayWord.toUpperCase()} inserida na linha ${targetRow + 1} — toque nas letras para mudar as cores`);
   }
 
   function handleLetterInput(ch) {
@@ -575,6 +609,10 @@
     if (isRowComplete(activeRowObj)) {
       updateKeyboardStates();
       recalculate();
+      // No celular, recolhe o teclado virtual ao completar as 5 letras para clicar nas cores sem atrapalhar
+      if (isMobileViewport()) {
+        setMobileKeyboardOpen(false);
+      }
     }
   }
 
@@ -822,6 +860,13 @@
     });
 
     // Board Actions
+    if (dom.btnToggleKeyboard) {
+      dom.btnToggleKeyboard.addEventListener('click', () => {
+        dismissNativeKeyboard();
+        const isOpen = dom.virtualKeyboard.classList.contains('is-open');
+        setMobileKeyboardOpen(!isOpen);
+      });
+    }
     dom.btnResetBoard.addEventListener('click', resetBoard);
     dom.btnNextRow.addEventListener('click', advanceToNextRow);
 

@@ -150,6 +150,8 @@ button {
   cursor: pointer;
   border: none;
   background: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 a {
@@ -1570,12 +1572,66 @@ a {
   color: var(--fg);
 }
 
+/* Desktop hides mobile keyboard toggle (virtual keyboard stays visible) */
+.btn-mobile-kb {
+  display: none;
+}
+
+.btn-mobile-kb.is-active {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}
+
 /* ==========================================================================
-   Responsive
+   Responsive — Mobile-First Ergonomics (Zero Native Keyboard Popups)
    ========================================================================== */
 @media (max-width: 860px) {
   .solver-grid {
     grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  /* Reorder mobile cards so Best Suggestion sits immediately under the board */
+  .suggestions-col {
+    display: contents;
+  }
+
+  .board-card {
+    order: 1;
+  }
+
+  .best-card {
+    order: 2;
+  }
+
+  .candidates-card {
+    order: 3;
+  }
+
+  .metrics-card {
+    order: 4;
+  }
+
+  .game-tip-box {
+    order: 5;
+  }
+
+  .btn-mobile-kb {
+    display: inline-flex;
+  }
+
+  /* Built-in virtual keyboard collapsed by default on mobile so suggestions stay visible */
+  .keyboard {
+    display: none;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  .keyboard.is-open {
+    display: flex;
+    animation: viewEnter 220ms var(--ease-spring) forwards;
   }
 
   .header-inner {
@@ -1594,31 +1650,133 @@ a {
 
 @media (max-width: 600px) {
   .main-shell {
-    padding: 18px 14px 64px;
+    padding: 14px 12px calc(72px + env(safe-area-inset-bottom));
+  }
+
+  .solver-intro {
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 14px;
+  }
+
+  .intro-copy h1 {
+    font-size: 1.32rem;
+  }
+
+  .intro-copy p {
+    font-size: 13px;
+    margin-top: 4px;
+  }
+
+  /* Horizontal swipeable quick chips on mobile */
+  .quick-games-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+    margin-bottom: 14px;
+  }
+
+  .quick-games-row::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quick-chip,
+  .quick-games-label {
+    flex-shrink: 0;
+  }
+
+  .board-card {
+    padding: 14px 12px;
+  }
+
+  .board-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  .board-actions {
+    justify-content: space-between;
+  }
+
+  .board-actions .btn-ghost {
+    flex: 1;
+    justify-content: center;
+    padding: 7px 10px;
+  }
+
+  .word-board {
+    gap: 7px;
+    margin: 2px 0 14px;
   }
 
   .row-tiles {
-    grid-template-columns: repeat(5, 48px);
+    grid-template-columns: repeat(5, minmax(46px, 54px));
     gap: 6px;
   }
 
   .tile {
-    width: 48px;
-    height: 48px;
-    font-size: 20px;
-    border-radius: 10px;
+    width: 100%;
+    height: 50px;
+    font-size: 21px;
+    border-radius: 11px;
+  }
+
+  .color-legend {
+    gap: 10px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+    margin-bottom: 2px;
+  }
+
+  /* Full-width responsive built-in keyboard on phones */
+  .kb-row {
+    gap: 4px;
   }
 
   .kb-key {
-    min-width: 28px;
-    height: 40px;
-    padding: 0 5px;
-    font-size: 12px;
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 2px;
+    font-size: 13.5px;
+    border-radius: 8px;
   }
 
   .kb-key.is-wide {
-    min-width: 46px;
-    font-size: 11px;
+    flex: 1.55;
+    min-width: 0;
+    font-size: 11.5px;
+  }
+
+  .best-card,
+  .candidates-card,
+  .metrics-card {
+    padding: 16px 14px;
+  }
+
+  .best-letter-chip {
+    width: 36px;
+    height: 40px;
+    font-size: 17px;
+  }
+
+  .best-word-row .btn-primary {
+    flex: 1;
+  }
+
+  /* Prevent iOS Safari auto-zoom on text inputs */
+  .candidate-search,
+  .game-search-input {
+    font-size: 16px;
+  }
+
+  .candidates-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 240px;
   }
 
   .support-grid {
@@ -1637,6 +1795,19 @@ a {
     left: 0;
     right: auto;
     width: 100%;
+  }
+
+  .toast-stack {
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    max-width: none;
+  }
+
+  .toast-item {
+    justify-content: center;
+    text-align: center;
+    font-size: 12.5px;
   }
 }
 
