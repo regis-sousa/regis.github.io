@@ -190,19 +190,30 @@ a {
 }
 
 .brand-mark {
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--accent-fg);
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
   display: grid;
   place-items: center;
-  font-family: var(--font-mono);
-  font-weight: 700;
-  font-size: 14px;
-  letter-spacing: -0.02em;
+  flex-shrink: 0;
   transition: transform var(--dur-fast) var(--ease-bounce);
 }
+
+.brand-mark svg {
+  display: block;
+  width: 32px;
+  height: 32px;
+}
+
+.logo-bg { fill: #111113; }
+.logo-tile-main { fill: #ffffff; }
+.logo-tile-muted { fill: rgba(255, 255, 255, 0.36); }
+.logo-bar { fill: rgba(255, 255, 255, 0.22); }
+
+[data-theme="dark"] .logo-bg { fill: #1c1c21; stroke: rgba(255, 255, 255, 0.14); stroke-width: 1; }
+[data-theme="dark"] .logo-tile-main { fill: #fafafa; }
+[data-theme="dark"] .logo-tile-muted { fill: rgba(255, 255, 255, 0.28); }
+[data-theme="dark"] .logo-bar { fill: rgba(255, 255, 255, 0.2); }
 
 .brand:hover .brand-mark {
   transform: scale(1.06) rotate(-3deg);
