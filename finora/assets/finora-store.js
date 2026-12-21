@@ -126,12 +126,13 @@
     };
   }
 
-  // Generate interconnected predicted ledger items from incomes, fixed bills & cards
-  function getPredictedItems(state) {
+  // Generate interconnected predicted ledger items from incomes, fixed bills & cards for a given YYYY-MM
+  function getPredictedItems(state, targetYm = null) {
     const items = [];
     const received = state.receivedSchedules || {};
     const now = new Date();
-    const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const ym = targetYm || currentYm;
 
     // 1. Predicted incomes (Advance + Main Payday)
     (state.incomes || []).forEach((inc) => {
@@ -179,11 +180,14 @@
 
     // 2. Predicted unpaid fixed bills
     (state.recurringBills || []).forEach((b) => {
-      if (!b.paid) {
+      const billMonthKey = `bill_paid_${b.id}_${ym}`;
+      const isPaidForMonth = ym === currentYm ? Boolean(b.paid || received[billMonthKey]) : Boolean(received[billMonthKey]);
+      if (!isPaidForMonth) {
         items.push({
-          id: `bill_pred_${b.id}`,
+          id: `bill_pred_${b.id}_${ym}`,
           kind: 'fixed_bill',
           billId: b.id,
+          billMonthKey,
           type: 'expense',
           description: b.name,
           category: `${b.category} · Conta Fixa`,

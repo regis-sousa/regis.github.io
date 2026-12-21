@@ -31,6 +31,10 @@
   let calYear = nowDate.getFullYear();
   let calMonth = nowDate.getMonth(); // 0-11
   let calSelectedIncomeId = 'all';
+  let calClickMode = 'dayoff'; // 'dayoff' | 'absence'
+
+  let txYear = nowDate.getFullYear();
+  let txMonth = nowDate.getMonth(); // 0-11
 
   const WEEKDAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -41,12 +45,12 @@
 
   const VIEW_TITLES = {
     overview: 'Visão Geral',
-    transactions: 'Lançamentos & Contas Fixas',
-    income: 'Rendas, Escala & Holerite',
+    transactions: 'Lançamentos',
+    income: 'Fontes de Renda',
     schedule: 'Escala & Folgas',
-    accounts: 'Contas & Subcontas',
-    cards: 'Cartões de Crédito',
-    debts: 'Dívidas & Consignado CLT',
+    accounts: 'Contas & Reservas',
+    cards: 'Cartões',
+    debts: 'Dívidas',
     settings: 'Configurações',
   };
 
@@ -364,6 +368,13 @@
   function render() {
     userNameEl.textContent = state.user.preferredName || 'Usuário';
 
+    const predCountEl = document.getElementById('nav-pred-count');
+    if (predCountEl) {
+      const pendingCount = Store.getPredictedItems(state).length;
+      predCountEl.textContent = String(pendingCount);
+      predCountEl.style.display = pendingCount > 0 ? 'inline-flex' : 'none';
+    }
+
     if (currentView === 'overview') renderOverview();
     else if (currentView === 'transactions') renderTransactions();
     else if (currentView === 'income') renderIncome();
@@ -487,26 +498,27 @@
     requestAnimationFrame(() => updateLeaderboard(false));
   }
 
-  // 2. TRANSACTIONS & RECURRING BILLS (Interconnected with Predicted items!)
+  // 2. TRANSACTIONS & RECURRING BILLS (Interconnected with Predicted items & Month Selector!)
   function renderTransactions() {
-    const m = getMetrics();
-    const predictedFiltered = m.predictedItems.filter((p) => {
+    const txYM = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
+    const monthPredicted = Store.getPredictedItems(state, txYM);
+    const predictedFiltered = monthPredicted.filter((p) => {
       if (txFilter === 'all' || txFilter === 'predicted') return true;
       return p.type === txFilter;
     });
     const confirmedFiltered = state.transactions.filter((t) => {
       if (txFilter === 'predicted') return false;
+      const inMonth = !t.date || t.date.startsWith(txYM);
+      if (!inMonth) return false;
       return txFilter === 'all' || t.type === txFilter;
     });
 
     contentEl.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-        <div class="arc-tabs" role="tablist">
-          <button class="arc-tab ${txFilter === 'all' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('all')">Todos</button>
-          <button class="arc-tab ${txFilter === 'predicted' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('predicted')">Previstos (${m.predictedItems.length})</button>
-          <button class="arc-tab ${txFilter === 'income' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('income')">Entradas</button>
-          <button class="arc-tab ${txFilter === 'expense' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('expense')">Saídas</button>
-          <button class="arc-tab ${txFilter === 'transfer' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('transfer')">Transferências</button>
+      <div class="cal-toolbar">
+        <div class="cal-month-nav">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(-1)" aria-label="Mês anterior">‹</button>
+          <div class="cal-month-label">${MONTH_NAMES[txMonth]} ${txYear}</div>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(1)" aria-label="Próximo mês">›</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('transfer')">Transferência</button>
@@ -515,11 +527,21 @@
         </div>
       </div>
 
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div class="arc-tabs" role="tablist">
+          <button class="arc-tab ${txFilter === 'all' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('all')">Todos</button>
+          <button class="arc-tab ${txFilter === 'predicted' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('predicted')">Previstos (${monthPredicted.length})</button>
+          <button class="arc-tab ${txFilter === 'income' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('income')">Entradas</button>
+          <button class="arc-tab ${txFilter === 'expense' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('expense')">Saídas</button>
+          <button class="arc-tab ${txFilter === 'transfer' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('transfer')">Transferências</button>
+        </div>
+      </div>
+
       <div class="grid-2-1">
         <section class="arc-card">
           <div class="card-head">
             <div>
-              <h3 class="card-title">Extrato &amp; Previsões interligadas</h3>
+              <h3 class="card-title">Extrato &amp; Previsões — ${MONTH_NAMES[txMonth]} ${txYear}</h3>
               <p class="card-sub">Itens claros são previstos automaticamente de salários, fixas e cartões</p>
             </div>
           </div>
@@ -539,7 +561,7 @@
                   </div>
                   <div class="data-row-right">
                     <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
-                    <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}')">
+                    <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}', '${txYM}')">
                       ${isInc ? 'Marcar recebido' : 'Marcar pago'}
                     </button>
                   </div>
@@ -791,6 +813,7 @@
     // Summary counters for selected income or all
     let workDaysCount = 0;
     let offDaysCount = 0;
+    let partialOffDaysCount = 0;
     let absenceCount = 0;
     const targetIncomes = selectedInc ? [selectedInc] : state.incomes;
 
@@ -804,17 +827,24 @@
         else workDaysCount++;
       } else {
         const anyWork = targetIncomes.some((inc) => !Store.isIncomeDayOff(inc, calYear, calMonth, d));
-        if (anyWork) workDaysCount++;
-        else offDaysCount++;
+        const anyOff = targetIncomes.some((inc) => Store.isIncomeDayOff(inc, calYear, calMonth, d));
+        if (anyWork) {
+          workDaysCount++;
+          if (anyOff) partialOffDaysCount++;
+        } else {
+          offDaysCount++;
+        }
         absenceCount += state.absences.filter((a) => a.date === iso).length;
       }
     }
 
     const hintText = selectedInc
-      ? selectedInc.dayOffMode === 'aleatoria'
+      ? calClickMode === 'absence'
+        ? `Modo Marcar Falta (DSR) ativo para ${esc(selectedInc.company || selectedInc.name)}: clique em qualquer dia para marcar ou remover uma falta não justificada (recalcula o holerite na hora).`
+        : selectedInc.dayOffMode === 'aleatoria'
         ? `Escala com folgas alternadas (${esc(selectedInc.company || selectedInc.name)}): clique nos dias de FOLGA deste mês. Os dias não marcados ficam automaticamente como escalado.`
         : `Escala com folgas fixas (${(selectedInc.daysOff || []).join(', ') || 'Sábado, Domingo'}): já preenchida automaticamente. Clique em qualquer dia se quiser ajustar uma exceção.`
-      : 'Visão unificada de todos os seus trabalhos. Cada dia mostra a tag de trabalho ou folga de cada fonte de renda. Selecione um trabalho específico acima para clicar e marcar folgas.';
+      : 'Visão unificada de todos os seus trabalhos. Cada dia mostra a tag de trabalho ou folga de cada fonte de renda. Selecione um trabalho específico acima para clicar e marcar folgas ou faltas.';
 
     // Build calendar cells
     let cellsHtml = '';
@@ -835,7 +865,7 @@
         cellDayOff = isOff && !hasAbs;
 
         if (hasAbs) {
-          tagsHtml += `<span class="cal-tag cal-tag-absence">Falta</span>`;
+          tagsHtml += `<span class="cal-tag cal-tag-absence">Falta (DSR)</span>`;
         } else if (isOff) {
           tagsHtml += `<span class="cal-tag cal-tag-off">Folga</span>`;
         } else {
@@ -882,9 +912,16 @@
           <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftCalMonth(1)" aria-label="Próximo mês">›</button>
         </div>
 
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          ${selectedInc ? `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('schedule', '${selectedInc.id}')">Configurar escala</button>` : ''}
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('absence', '${selectedInc ? selectedInc.id : ''}')">Registrar Falta (DSR)</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          ${selectedInc ? `
+            <div class="arc-tabs" role="tablist" aria-label="Modo de marcação">
+              <button type="button" class="arc-tab ${calClickMode === 'dayoff' ? 'is-active' : ''}" onclick="window.FinoraApp.setCalClickMode('dayoff')">Marcar Folga</button>
+              <button type="button" class="arc-tab ${calClickMode === 'absence' ? 'is-active' : ''}" onclick="window.FinoraApp.setCalClickMode('absence')">Marcar Falta (DSR)</button>
+            </div>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('schedule', '${selectedInc.id}')">Configurar escala</button>
+          ` : `
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('absence')">Registrar Falta (DSR)</button>
+          `}
         </div>
       </div>
 
@@ -901,12 +938,13 @@
 
       <section class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
         <div class="kpi-card">
-          <div class="kpi-label"><span>Dias escalados</span><span class="arc-badge">${MONTH_NAMES[calMonth]}</span></div>
+          <div class="kpi-label"><span>${selectedInc ? 'Dias escalados' : 'Dias com expediente'}</span><span class="arc-badge">${MONTH_NAMES[calMonth]}</span></div>
           <div class="kpi-value tabular">${workDaysCount} dias</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label"><span>Folgas no mês</span><span class="arc-badge arc-badge-success">Folga</span></div>
+          <div class="kpi-label"><span>${selectedInc ? 'Folgas no mês' : 'Folga total'}</span><span class="arc-badge arc-badge-success">Folga</span></div>
           <div class="kpi-value tabular" style="color:var(--success)">${offDaysCount} dias</div>
+          ${!selectedInc && partialOffDaysCount > 0 ? `<div class="kpi-sub">+ ${partialOffDaysCount} dia(s) com folga em 1 trabalho</div>` : ''}
         </div>
         <div class="kpi-card">
           <div class="kpi-label"><span>Faltas registradas</span><span class="arc-badge ${absenceCount > 0 ? 'arc-badge-danger' : ''}">DSR</span></div>
@@ -1602,7 +1640,7 @@
             <label class="arc-label">Empresa</label>
             <input class="arc-input" id="m-inc-comp" value="${esc(existing?.company || '')}" placeholder="Ex: Empresa Ltda" required />
           </div>
-          <div class="arc-field">
+          <div class="arc-field m-clt-only" id="m-inc-adv-wrap" style="${existing && existing.type !== 'CLT' ? 'display:none' : ''}">
             <label class="arc-label">Recebe adiantamento?</label>
             <input type="hidden" id="m-inc-adv" value="${!existing || existing.hasAdvance ? 'yes' : 'no'}" />
             <div class="arc-tabs" id="m-inc-adv-toggle" style="width:100%;display:grid;grid-template-columns:1fr 1fr">
@@ -1610,7 +1648,7 @@
               <button type="button" class="arc-tab ${existing && !existing.hasAdvance ? 'is-active' : ''}" data-val="no">Não</button>
             </div>
           </div>
-          <div class="arc-field" id="m-inc-adv-details" style="${existing && !existing.hasAdvance ? 'display:none' : ''}">
+          <div class="arc-field m-clt-only" id="m-inc-adv-details" style="${(existing && existing.type !== 'CLT') || (existing && !existing.hasAdvance) ? 'display:none' : ''}">
             <label class="arc-label">% Adiantamento / Dia</label>
             <div style="display:flex;gap:8px">
               <input class="arc-input" id="m-inc-adv-pct" type="number" value="${existing ? existing.advancePercent : 40}" placeholder="%" />
@@ -1628,7 +1666,7 @@
               ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
             </select>
           </div>
-          <div class="arc-field">
+          <div class="arc-field m-clt-only" id="m-inc-vt-wrap" style="${existing && existing.type !== 'CLT' ? 'display:none' : ''}">
             <label class="arc-label">Desconta Vale Transporte?</label>
             <input type="hidden" id="m-inc-vt" value="${existing?.hasVT ? 'yes' : 'no'}" />
             <div class="arc-tabs" id="m-inc-vt-toggle" style="width:100%;display:grid;grid-template-columns:1fr 1fr">
@@ -1636,7 +1674,7 @@
               <button type="button" class="arc-tab ${!existing?.hasVT ? 'is-active' : ''}" data-val="no">Não</button>
             </div>
           </div>
-          <div class="arc-field" id="m-inc-vt-details" style="${!existing?.hasVT ? 'display:none' : ''}">
+          <div class="arc-field m-clt-only" id="m-inc-vt-details" style="${(existing && existing.type !== 'CLT') || !existing?.hasVT ? 'display:none' : ''}">
             <label class="arc-label">Teto VT (R$)</label>
             <input class="arc-input mono arc-money" id="m-inc-vtcap" type="text" inputmode="numeric" value="${existing ? existing.vtCap || 220 : 220}" placeholder="R$ 0,00" />
           </div>
@@ -1680,21 +1718,31 @@
         </form>
       `, true);
 
-      function bindYesNoToggle(toggleId, inputId, detailsId) {
+      function syncCltFields() {
+        const isClt = document.getElementById('m-inc-type').value === 'CLT';
+        const advYes = document.getElementById('m-inc-adv').value === 'yes';
+        const vtYes = document.getElementById('m-inc-vt').value === 'yes';
+        document.getElementById('m-inc-adv-wrap').style.display = isClt ? '' : 'none';
+        document.getElementById('m-inc-adv-details').style.display = isClt && advYes ? '' : 'none';
+        document.getElementById('m-inc-vt-wrap').style.display = isClt ? '' : 'none';
+        document.getElementById('m-inc-vt-details').style.display = isClt && vtYes ? '' : 'none';
+      }
+
+      function bindYesNoToggle(toggleId, inputId) {
         const wrap = document.getElementById(toggleId);
         const hidden = document.getElementById(inputId);
-        const details = document.getElementById(detailsId);
         wrap.querySelectorAll('.arc-tab').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const val = btn.dataset.val;
-            hidden.value = val;
+            hidden.value = btn.dataset.val;
             wrap.querySelectorAll('.arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
-            details.style.display = val === 'yes' ? '' : 'none';
+            syncCltFields();
           });
         });
       }
-      bindYesNoToggle('m-inc-adv-toggle', 'm-inc-adv', 'm-inc-adv-details');
-      bindYesNoToggle('m-inc-vt-toggle', 'm-inc-vt', 'm-inc-vt-details');
+      bindYesNoToggle('m-inc-adv-toggle', 'm-inc-adv');
+      bindYesNoToggle('m-inc-vt-toggle', 'm-inc-vt');
+      document.getElementById('m-inc-type').addEventListener('change', syncCltFields);
+      syncCltFields();
 
       document.getElementById('m-inc-dayoff').addEventListener('change', (e) => {
         document.getElementById('m-inc-fixed-wrap').style.display = e.target.value === 'fixa' ? '' : 'none';
@@ -2421,12 +2469,13 @@
   }
 
   // Confirm a Predicted Entry (Adiantamento, Salário, Conta Fixa, Fatura) -> Real Transaction + Account Balance!
-  function confirmPredicted(predId) {
-    const item = Store.getPredictedItems(state).find((p) => p.id === predId);
+  function confirmPredicted(predId, targetYm = null) {
+    const item = Store.getPredictedItems(state, targetYm).find((p) => p.id === predId);
     if (!item) return;
 
     const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
     const isInc = item.type === 'income';
+    const defaultDate = targetYm ? item.date : todayISO();
 
     // Show quick confirmation modal allowing user to confirm/adjust amount and account
     showModal(`
@@ -2444,7 +2493,7 @@
         </div>
         <div class="arc-field">
           <label class="arc-label">Data</label>
-          <input class="arc-input" id="m-pc-date" type="date" value="${todayISO()}" required />
+          <input class="arc-input" id="m-pc-date" type="date" value="${defaultDate}" required />
         </div>
         <div class="arc-field form-span-2">
           <label class="arc-label">${isInc ? 'Conta onde entrou o dinheiro' : 'Conta usada no pagamento'}</label>
@@ -2470,11 +2519,16 @@
         if (acc) acc.balance = Store.round2(acc.balance + (isInc ? val : -val));
       }
 
+      state.receivedSchedules = state.receivedSchedules || {};
       if (item.kind === 'fixed_bill') {
-        const bill = state.recurringBills.find((b) => b.id === item.billId);
-        if (bill) bill.paid = true;
+        const now = new Date();
+        const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        if (!targetYm || targetYm === curYm) {
+          const bill = state.recurringBills.find((b) => b.id === item.billId);
+          if (bill) bill.paid = true;
+        }
+        if (item.billMonthKey) state.receivedSchedules[item.billMonthKey] = true;
       } else {
-        state.receivedSchedules = state.receivedSchedules || {};
         state.receivedSchedules[item.id] = true;
       }
 
@@ -2499,9 +2553,24 @@
     navigate,
     openModal,
     confirmPredicted,
+    shiftTxMonth(delta) {
+      txMonth += delta;
+      if (txMonth < 0) {
+        txMonth = 11;
+        txYear -= 1;
+      } else if (txMonth > 11) {
+        txMonth = 0;
+        txYear += 1;
+      }
+      renderTransactions();
+    },
     openScheduleFor(incomeId) {
       calSelectedIncomeId = incomeId || 'all';
       navigate('schedule');
+    },
+    setCalClickMode(mode) {
+      calClickMode = mode;
+      renderSchedule();
     },
     shiftCalMonth(delta) {
       calMonth += delta;
@@ -2522,6 +2591,27 @@
       const inc = state.incomes.find((i) => i.id === incomeId);
       if (!inc) return;
       const ym = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+      const iso = `${ym}-${String(day).padStart(2, '0')}`;
+
+      if (calClickMode === 'absence') {
+        const existingIdx = state.absences.findIndex((a) => a.incomeId === incomeId && a.date === iso);
+        if (existingIdx >= 0) {
+          state.absences.splice(existingIdx, 1);
+          saveAndRender();
+          UI.toast('Falta removida — previsão salarial recalculada.');
+        } else {
+          state.absences.push({
+            id: Store.uid('abs'),
+            incomeId,
+            date: iso,
+            type: 'unjustified',
+            note: 'Marcada direto no calendário',
+          });
+          saveAndRender();
+          UI.toast('Falta (Dia + DSR) marcada — holerite recalculado.', 'warning');
+        }
+        return;
+      }
 
       if (inc.dayOffMode === 'aleatoria') {
         inc.customDaysOffByMonth = inc.customDaysOffByMonth || {};
@@ -2543,7 +2633,8 @@
       renderTransactions();
     },
     payBill(id) {
-      confirmPredicted(`bill_pred_${id}`);
+      const txYM = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
+      confirmPredicted(`bill_pred_${id}_${txYM}`, txYM);
     },
     deleteTx(id) {
       const tx = state.transactions.find((t) => t.id === id);
