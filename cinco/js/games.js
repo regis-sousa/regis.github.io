@@ -27,9 +27,9 @@ window.CINCO_GAMES = [
     accentColor: '#f59e0b',
     featured: true,
     devPick: true,
-    devNote: 'Publicidade gratuita · opinião do desenvolvedor: o melhor app de teclado para iOS.',
-    description: 'App de teclado mecânico para iPhone com desafio diário de 5 letras jogado direto no teclado. Publicidade gratuita: opinião do desenvolvedor como o melhor app de teclado para iOS.',
-    tip: 'Vogal (iOS): publicidade gratuita, opinião do desenvolvedor como o melhor app de teclado para iOS. Toque na sugestão para inserir e marque as cores.'
+    devNote: 'Vogal (iOS): um app de teclado para iOS que recomendo conhecer. 💜',
+    description: 'App de teclado mecânico para iPhone com desafio diário de 5 letras jogado direto no teclado.',
+    tip: 'Vogal (iOS): um app de teclado para iOS que recomendo conhecer. 💜'
   },
   {
     id: 'dueto',
