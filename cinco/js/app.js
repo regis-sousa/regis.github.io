@@ -1320,6 +1320,109 @@
         }).join('');
       }
     }
+
+    updateBrazilMap(snapshot.stats.byState || {});
+  }
+
+  let brMapBuilt = false;
+  let brMapCurrentData = {};
+  let brMapSelectedUF = '';
+
+  function showStateTooltip(uf) {
+    const states = window.CINCO_BR_STATES || {};
+    const info = states[uf];
+    if (!info || !dom.brMapTooltip) return;
+    const count = Number(brMapCurrentData[uf]) || 0;
+    const label = count === 1 ? 'acesso' : 'acessos';
+    dom.brMapTooltip.innerHTML = `${info.name} (${uf}) · <strong>${count.toLocaleString('pt-BR')}</strong> ${label}`;
+  }
+
+  function initBrazilMap() {
+    if (brMapBuilt || !dom.brMapSvg || !window.CINCO_BR_STATES) return;
+    brMapBuilt = true;
+    const ns = 'http://www.w3.org/2000/svg';
+    const states = window.CINCO_BR_STATES;
+
+    Object.entries(states).forEach(([uf, info]) => {
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', info.d);
+      path.setAttribute('class', 'br-state-path');
+      path.dataset.uf = uf;
+      path.setAttribute('aria-label', `${info.name} (${uf})`);
+
+      path.addEventListener('pointerenter', () => {
+        showStateTooltip(uf);
+      });
+
+      path.addEventListener('click', () => {
+        brMapSelectedUF = uf;
+        dom.brMapSvg.querySelectorAll('.br-state-path').forEach((p) => {
+          p.classList.toggle('is-active-state', p.dataset.uf === uf);
+        });
+        showStateTooltip(uf);
+      });
+
+      dom.brMapSvg.appendChild(path);
+    });
+  }
+
+  function updateBrazilMap(byState) {
+    initBrazilMap();
+    brMapCurrentData = byState || {};
+    if (!dom.brMapSvg || !window.CINCO_BR_STATES) return;
+
+    const states = window.CINCO_BR_STATES;
+    const values = Object.values(brMapCurrentData).map((v) => Number(v) || 0).filter((v) => v > 0);
+    const maxVal = values.length > 0 ? Math.max(...values) : 0;
+
+    dom.brMapSvg.querySelectorAll('.br-state-path').forEach((path) => {
+      const uf = path.dataset.uf;
+      const count = Number(brMapCurrentData[uf]) || 0;
+      if (count <= 0 || maxVal <= 0) {
+        path.removeAttribute('data-level');
+      } else {
+        const ratio = count / maxVal;
+        let level = 1;
+        if (ratio >= 0.75) level = 4;
+        else if (ratio >= 0.45) level = 3;
+        else if (ratio >= 0.2) level = 2;
+        path.dataset.level = String(level);
+      }
+    });
+
+    const entries = Object.entries(brMapCurrentData)
+      .filter(([uf, count]) => states[uf] && Number(count) > 0)
+      .map(([uf, count]) => [uf, Number(count)])
+      .sort((a, b) => b[1] - a[1]);
+
+    if (brMapSelectedUF) {
+      showStateTooltip(brMapSelectedUF);
+    } else if (entries.length > 0 && dom.brMapTooltip) {
+      showStateTooltip(entries[0][0]);
+    }
+
+    if (dom.brRankingList) {
+      if (entries.length === 0) {
+        dom.brRankingList.innerHTML = `<div class="empty-state" style="padding:12px 4px;text-align:left">Os acessos por estado aparecem aqui conforme novas visitas chegam.</div>`;
+      } else {
+        const top = entries.slice(0, 6);
+        const topMax = top[0][1] || 1;
+        dom.brRankingList.innerHTML = top.map(([uf, count]) => {
+          const pct = Math.max(10, Math.round((count / topMax) * 100));
+          return `
+            <div class="game-bar-item">
+              <div class="game-bar-top">
+                <span class="game-bar-name">${states[uf].name} <span style="color:var(--fg-muted);font-family:var(--font-mono);font-size:11px">${uf}</span></span>
+                <span class="game-bar-count">${count.toLocaleString('pt-BR')}</span>
+              </div>
+              <div class="game-bar-track">
+                <div class="game-bar-fill" style="width:${pct}%; background:var(--fg)"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
   }
 
   /* ========================================================================
