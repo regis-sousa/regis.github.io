@@ -31,6 +31,7 @@
     activeTab: 'solver',
     selectedGameId: localStorage.getItem('cinco_selected_game') || 'termo',
     boardLayout: localStorage.getItem('cinco_board_layout') || 'side-by-side',
+    suggestionSeed: Math.floor(Math.random() * 1000000000),
     sessionsByGame: loadSavedSessions(),
     candidateFilter: '',
     lastResult: null,
@@ -81,6 +82,7 @@
     bestWordDisplay: document.getElementById('best-word-display'),
     bestScorePill: document.getElementById('best-score-pill'),
     bestHelperText: document.getElementById('best-helper-text'),
+    btnShuffleBest: document.getElementById('btn-shuffle-best'),
     btnUseBest: document.getElementById('btn-use-best'),
     candidateSearch: document.getElementById('candidate-search'),
     candidatesGrid: document.getElementById('candidates-grid'),
@@ -830,6 +832,7 @@
     dismissNativeKeyboard();
     const game = getSelectedGame();
     appState.sessionsByGame[game.id] = createFreshSession(game);
+    appState.suggestionSeed = Math.floor(Math.random() * 1000000000);
     appState.candidateFilter = '';
     if (dom.candidateSearch) dom.candidateSearch.value = '';
 
@@ -1116,7 +1119,7 @@
       });
     });
 
-    return { guessesCount: guesses.length, result: Solver.solve(guesses) };
+    return { guessesCount: guesses.length, result: Solver.solve(guesses, appState.suggestionSeed + boardIdx * 1013) };
   }
 
   function updateMiniCartelaBadges() {
@@ -1470,6 +1473,13 @@
     }
     dom.btnResetBoard.addEventListener('click', resetBoard);
     dom.btnNextRow.addEventListener('click', advanceToNextRow);
+
+    if (dom.btnShuffleBest) {
+      dom.btnShuffleBest.addEventListener('click', () => {
+        appState.suggestionSeed = Math.floor(Math.random() * 1000000000);
+        recalculate();
+      });
+    }
 
     dom.btnUseBest.addEventListener('click', () => {
       if (appState.lastResult && appState.lastResult.best) {

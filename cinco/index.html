@@ -255,12 +255,19 @@
             </div>
             <div class="best-word-row">
               <div class="best-word-display" id="best-word-display"></div>
-              <button type="button" class="btn-primary" id="btn-use-best">
-                Usar palavra
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M5 12h14M13 5l7 7-7 7"/>
-                </svg>
-              </button>
+              <div class="best-word-actions">
+                <button type="button" class="icon-btn" id="btn-shuffle-best" title="Sortear outra sugestão" aria-label="Sortear outra sugestão">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M2 18h1.4c1.3 0 2.5-.6 3.3-1.7l6.1-8.6c.7-1.1 2-1.7 3.3-1.7H22"/><path d="m18 2 4 4-4 4"/><path d="M2 6h1.9c1.5 0 2.9.9 3.6 2.2"/><path d="M22 18h-5.9c-1.3 0-2.6-.7-3.3-1.8l-.5-.8"/><path d="m18 14 4 4-4 4"/>
+                  </svg>
+                </button>
+                <button type="button" class="btn-primary" id="btn-use-best">
+                  Usar palavra
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M5 12h14M13 5l7 7-7 7"/>
+                  </svg>
+                </button>
+              </div>
             </div>
             <p class="best-helper-text" id="best-helper-text">
               Toque no botão ou em qualquer palavra abaixo para colocar direto na grade.

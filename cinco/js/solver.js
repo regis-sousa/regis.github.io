@@ -145,7 +145,30 @@
     });
   }
 
-  function solve(guesses) {
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a |= 0;
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function shuffleSlice(arr, count, seed) {
+    const limit = Math.min(arr.length, count);
+    if (limit <= 1) return;
+    const rng = mulberry32(seed);
+    for (let i = limit - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+  }
+
+  function solve(guesses, seed = 1) {
     const validGuesses = guesses
       .map((g) => ({
         word: normalizeWord(g.word),
@@ -179,6 +202,23 @@
     scored.sort((a, b) => b.rawScore - a.rawScore);
 
     const maxScore = scored[0].rawScore || 1;
+
+    // Randomiza a ordem dentro do grupo de palavras fortes para não repetir sempre a mesma sugestão
+    if (validGuesses.length === 0) {
+      // Na primeira jogada, embaralha o top 250 de ótimas palavras iniciais
+      shuffleSlice(scored, 250, seed);
+    } else if (scored.length > 4) {
+      // Em jogadas seguintes, embaralha suavemente as palavras próximas ao topo (mesmo nível estratégico)
+      const threshold = maxScore * 0.92;
+      let topTierCount = 0;
+      while (topTierCount < scored.length && topTierCount < 24 && scored[topTierCount].rawScore >= threshold) {
+        topTierCount++;
+      }
+      if (topTierCount > 1) {
+        shuffleSlice(scored, topTierCount, seed + validGuesses.length * 7919);
+      }
+    }
+
     const suggestions = scored.map((item) => {
       const confidence = Math.max(12, Math.min(99, Math.round((item.rawScore / maxScore) * 99)));
       return {

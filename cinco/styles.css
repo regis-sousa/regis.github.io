@@ -2698,3 +2698,19 @@ a {
     gap: 8px;
   }
 }
+
+.best-word-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 600px) {
+  .best-word-actions {
+    width: 100%;
+  }
+
+  .best-word-actions .btn-primary {
+    flex: 1;
+  }
+}
