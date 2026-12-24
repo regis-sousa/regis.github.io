@@ -142,6 +142,13 @@ html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+html::-webkit-scrollbar,
+body::-webkit-scrollbar {
+  display: none;
 }
 
 body {
@@ -768,6 +775,8 @@ a {
   max-width: 540px;
   max-height: calc(100vh - 40px);
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
   background: var(--surface-raised);
   border: 1px solid var(--border);
   border-radius: var(--radius-surface);
@@ -775,6 +784,10 @@ a {
   padding: 24px;
   transform: translateY(10px) scale(0.98);
   transition: transform var(--duration-spring) var(--ease-spring);
+}
+
+.arc-dialog::-webkit-scrollbar {
+  display: none;
 }
 
 .arc-dialog-backdrop.is-open .arc-dialog {

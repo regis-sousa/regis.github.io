@@ -39,6 +39,12 @@ body {
   gap: 14px;
   flex: 1;
   overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.sidebar-nav::-webkit-scrollbar {
+  display: none;
 }
 
 .nav-group {
@@ -606,7 +612,72 @@ body {
   max-height: 312px;
   border-radius: 12px;
   padding: 4px 8px;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.lb-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Bank Logo Badge & Visual Bank Picker */
+.bank-logo-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  flex-shrink: 0;
+  user-select: none;
+  box-shadow: inset 0 0 0 1px oklch(0% 0 0 / 0.08);
+}
+
+.bank-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.bank-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--duration-fast) var(--ease-standard), background var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.bank-chip span:last-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bank-chip:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-muted);
+}
+
+.bank-chip.is-selected {
+  border-color: var(--foreground);
+  background: var(--surface-muted);
+  box-shadow: 0 0 0 2px var(--accent-subtle);
+}
+
+@media (max-width: 520px) {
+  .bank-picker-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .lb-list {

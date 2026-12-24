@@ -539,8 +539,47 @@
     return parsed.includes(dow);
   }
 
+  // Pre-saved Brazilian Banks Catalog with minimalist geometric brand marks
+  const BANK_PRESETS = [
+    { id: 'nubank', name: 'Nubank', bg: '#820AD1', fg: '#FFFFFF', mark: 'nu' },
+    { id: 'inter', name: 'Banco Inter', bg: '#FF7A00', fg: '#FFFFFF', mark: 'inter' },
+    { id: 'mercadopago', name: 'Mercado Pago', bg: '#009EE3', fg: '#FFFFFF', mark: 'MP' },
+    { id: 'itau', name: 'Itaú', bg: '#EC7000', fg: '#FFFFFF', mark: 'Itaú' },
+    { id: 'bradesco', name: 'Bradesco', bg: '#CC092F', fg: '#FFFFFF', mark: 'Br' },
+    { id: 'santander', name: 'Santander', bg: '#EC0000', fg: '#FFFFFF', mark: 'S' },
+    { id: 'bb', name: 'Banco do Brasil', bg: '#F9DD16', fg: '#003DA5', mark: 'BB' },
+    { id: 'caixa', name: 'Caixa', bg: '#005CA9', fg: '#FFFFFF', mark: 'CX' },
+    { id: 'c6', name: 'C6 Bank', bg: '#18181B', fg: '#FFFFFF', mark: 'C6' },
+    { id: 'picpay', name: 'PicPay', bg: '#21C25E', fg: '#FFFFFF', mark: 'P' },
+    { id: 'btg', name: 'BTG Pactual', bg: '#0A2240', fg: '#FFFFFF', mark: 'BTG' },
+    { id: 'xp', name: 'XP', bg: '#18181B', fg: '#F5C400', mark: 'XP' },
+    { id: 'sicoob', name: 'Sicoob', bg: '#003641', fg: '#7AB800', mark: 'SC' },
+    { id: 'sicredi', name: 'Sicredi', bg: '#3FA110', fg: '#FFFFFF', mark: 'Si' },
+    { id: 'outro', name: 'Outro / Carteira', bg: '#52525B', fg: '#FFFFFF', mark: 'R$' },
+  ];
+
+  function getBankMeta(bankIdOrName) {
+    const q = String(bankIdOrName || '').trim().toLowerCase();
+    if (!q) return BANK_PRESETS[BANK_PRESETS.length - 1];
+    return (
+      BANK_PRESETS.find((b) => b.id === q || b.name.toLowerCase() === q) ||
+      BANK_PRESETS.find((b) => q.includes(b.id) || b.name.toLowerCase().includes(q)) ||
+      { id: 'custom', name: bankIdOrName, bg: '#27272A', fg: '#FFFFFF', mark: String(bankIdOrName).slice(0, 2).toUpperCase() }
+    );
+  }
+
+  function renderBankLogo(bankIdOrName, size = 32) {
+    const b = getBankMeta(bankIdOrName);
+    const radius = Math.round(size * 0.3);
+    const fontSize = b.mark.length >= 4 ? Math.round(size * 0.27) : b.mark.length === 3 ? Math.round(size * 0.31) : Math.round(size * 0.38);
+    return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${b.bg};color:${b.fg};font-size:${fontSize}px" aria-hidden="true">${b.mark}</span>`;
+  }
+
   window.FinoraStore = {
     OWNER_EMAIL,
+    BANK_PRESETS,
+    getBankMeta,
+    renderBankLogo,
     isOwner,
     getUsers,
     registerUser,

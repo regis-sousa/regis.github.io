@@ -85,6 +85,30 @@
     return a ? a.name : 'Conta removida';
   }
 
+  function isSameBankLabel(name, bank) {
+    const a = String(name || '').trim().toLowerCase();
+    const b = String(bank || '').trim().toLowerCase();
+    if (!b) return true;
+    return a === b || a.includes(b) || b.includes(a);
+  }
+
+  function formatAccountOption(acc) {
+    if (!acc) return '';
+    return isSameBankLabel(acc.name, acc.bank) ? acc.name : `${acc.name} (${acc.bank})`;
+  }
+
+  function formatAccountSub(acc) {
+    if (!acc) return '';
+    return isSameBankLabel(acc.name, acc.bank) ? acc.type : `${acc.bank} · ${acc.type}`;
+  }
+
+  function formatCardChip(card) {
+    if (!card) return '';
+    return isSameBankLabel(card.name, card.bank)
+      ? `•••• ${card.last4}`
+      : `${card.bank} · •••• ${card.last4}`;
+  }
+
   function getMetrics() {
     const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
     const subAccounts = state.accounts.filter((a) => a.isSubaccount);
@@ -1004,9 +1028,12 @@
             return `
               <article class="arc-card">
                 <div class="card-head" style="margin-bottom:8px">
-                  <div>
-                    <h3 class="card-title">${esc(acc.name)}</h3>
-                    <p class="card-sub">${esc(acc.bank)} · ${esc(acc.type)}</p>
+                  <div style="display:flex;align-items:center;gap:12px;min-width:0">
+                    ${Store.renderBankLogo(acc.bankId || acc.bank, 34)}
+                    <div style="min-width:0">
+                      <h3 class="card-title">${esc(acc.name)}</h3>
+                      <p class="card-sub">${esc(formatAccountSub(acc))}</p>
+                    </div>
                   </div>
                   <div style="display:flex;align-items:center;gap:10px">
                     <div style="text-align:right">
@@ -1071,9 +1098,12 @@
             return `
               <article class="arc-card">
                 <div class="cc-header">
-                  <div>
-                    <h3 class="card-title">${esc(card.name)}</h3>
-                    <div class="cc-chip">${esc(card.bank)} · •••• ${esc(card.last4)}</div>
+                  <div style="display:flex;align-items:center;gap:12px;min-width:0">
+                    ${Store.renderBankLogo(card.bankId || card.bank, 34)}
+                    <div style="min-width:0">
+                      <h3 class="card-title">${esc(card.name)}</h3>
+                      <div class="cc-chip">${esc(formatCardChip(card))}</div>
+                    </div>
                   </div>
                   <div class="arc-dropdown">
                     <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
@@ -1285,7 +1315,7 @@
               <div class="arc-field">
                 <label class="arc-label" for="set-sub-parent">Banco original</label>
                 <select class="arc-select" id="set-sub-parent" required>
-                  ${mainAccounts.map((a) => `<option value="${a.id}">${esc(a.name)} (${esc(a.bank)})</option>`).join('')}
+                  ${mainAccounts.map((a) => `<option value="${a.id}">${esc(formatAccountOption(a))}</option>`).join('')}
                 </select>
               </div>
               <div class="form-grid">
@@ -2053,30 +2083,52 @@
     else if (type === 'account' || type === 'editAccount') {
       const existing = type === 'editAccount' ? state.accounts.find((a) => a.id === targetId) : null;
       const isSub = existing?.isSubaccount;
+      const initialBankMeta = existing ? Store.getBankMeta(existing.bankId || existing.bank) : Store.BANK_PRESETS[0];
+      const isCustomBank = initialBankMeta.id === 'outro' || initialBankMeta.id === 'custom';
+
       showModal(`
         <div class="arc-dialog-head">
-          <div><h3 class="arc-dialog-title">${existing ? (isSub ? 'Editar subconta' : 'Editar conta') : 'Nova conta principal'}</h3></div>
+          <div><h3 class="arc-dialog-title">${existing ? (isSub ? 'Editar subconta' : 'Editar conta') : 'Nova conta bancária'}</h3></div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
         </div>
         <form id="m-acc-form" class="form-grid">
+          ${!isSub ? `
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Escolha o banco</label>
+              <input type="hidden" id="m-acc-bank-id" value="${esc(initialBankMeta.id)}" />
+              <div class="bank-picker-grid" id="m-acc-bank-picker">
+                ${Store.BANK_PRESETS.map((b) => `
+                  <button type="button" class="bank-chip ${initialBankMeta.id === b.id ? 'is-selected' : ''}" data-bank-id="${b.id}" data-bank-name="${esc(b.name)}">
+                    ${Store.renderBankLogo(b.id, 24)}
+                    <span>${esc(b.name)}</span>
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            <div class="arc-field form-span-2" id="m-acc-custom-bank-wrap" style="${isCustomBank ? '' : 'display:none'}">
+              <label class="arc-label">Nome do banco / instituição</label>
+              <input class="arc-input" id="m-acc-bank-custom" value="${esc(existing?.bank || '')}" placeholder="Ex: Banco Original, Carteira..." />
+            </div>
+          ` : ''}
           <div class="arc-field">
-            <label class="arc-label">Nome</label>
-            <input class="arc-input" id="m-acc-name" value="${esc(existing?.name || '')}" placeholder="Ex: Nubank, Inter..." required />
-          </div>
-          <div class="arc-field">
-            <label class="arc-label">Banco</label>
-            <input class="arc-input" id="m-acc-bank" value="${esc(existing?.bank || '')}" placeholder="Ex: Nubank" required />
+            <label class="arc-label">${isSub ? 'Nome da subconta' : 'Apelido da conta (opcional)'}</label>
+            <input class="arc-input" id="m-acc-name" value="${esc(existing?.name || '')}" placeholder="${isSub ? 'Ex: Caixinha Reserva' : 'Ex: Conta Salário (ou deixe vazio)'}" ${isSub ? 'required' : ''} />
           </div>
           <div class="arc-field">
             <label class="arc-label">Tipo</label>
-            <input class="arc-input" id="m-acc-type" value="${esc(existing?.type || 'Conta Corrente')}" required />
+            <select class="arc-select" id="m-acc-type">
+              ${(isSub
+                ? ['Caixinha (Nubank)', 'Porquinho (Inter)', 'Cofrinho (Mercado Pago)', 'Conta de Investimento', 'Reserva Separada']
+                : ['Conta Corrente', 'Conta Digital', 'Conta Poupança', 'Conta Salário', 'Carteira']
+              ).map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+            </select>
           </div>
-          <div class="arc-field">
+          <div class="arc-field ${isSub ? '' : 'form-span-2'}">
             <label class="arc-label">Saldo atual (R$)</label>
             <input class="arc-input mono arc-money" id="m-acc-bal" type="text" inputmode="numeric" value="${existing ? existing.balance : 0}" placeholder="R$ 0,00" />
           </div>
           ${isSub ? `
-            <div class="arc-field form-span-2">
+            <div class="arc-field">
               <label class="arc-label">Meta (R$)</label>
               <input class="arc-input mono arc-money" id="m-acc-goal" type="text" inputmode="numeric" value="${existing.goal || 0}" placeholder="R$ 0,00" />
             </div>
@@ -2087,7 +2139,22 @@
             <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${existing ? 'Salvar' : 'Criar conta'}</button>
           </div>
         </form>
-      `);
+      `, !isSub);
+
+      if (!isSub) {
+        const picker = document.getElementById('m-acc-bank-picker');
+        const bankIdInput = document.getElementById('m-acc-bank-id');
+        const customWrap = document.getElementById('m-acc-custom-bank-wrap');
+        picker.querySelectorAll('.bank-chip').forEach((chip) => {
+          chip.addEventListener('click', () => {
+            const bid = chip.dataset.bankId;
+            bankIdInput.value = bid;
+            picker.querySelectorAll('.bank-chip').forEach((c) => c.classList.toggle('is-selected', c === chip));
+            customWrap.style.display = bid === 'outro' ? '' : 'none';
+          });
+        });
+      }
+
       if (existing) {
         document.getElementById('m-acc-del').addEventListener('click', () => {
           state.accounts = state.accounts.filter((a) => a.id !== existing.id && a.parentId !== existing.id);
@@ -2096,12 +2163,28 @@
           UI.toast('Conta removida.');
         });
       }
+
       document.getElementById('m-acc-form').addEventListener('submit', (e) => {
         e.preventDefault();
+        const nickname = document.getElementById('m-acc-name').value.trim();
+        let bankId = existing?.bankId || 'outro';
+        let bankName = existing?.bank || '';
+
+        if (!isSub) {
+          bankId = document.getElementById('m-acc-bank-id').value;
+          const preset = Store.BANK_PRESETS.find((b) => b.id === bankId);
+          if (bankId === 'outro' || !preset) {
+            bankName = document.getElementById('m-acc-bank-custom').value.trim() || nickname || 'Carteira';
+          } else {
+            bankName = preset.name;
+          }
+        }
+
         const data = {
-          name: document.getElementById('m-acc-name').value.trim(),
-          bank: document.getElementById('m-acc-bank').value.trim(),
-          type: document.getElementById('m-acc-type').value.trim(),
+          name: nickname || bankName,
+          bank: bankName,
+          bankId,
+          type: document.getElementById('m-acc-type').value,
           balance: UI.parseMoney(document.getElementById('m-acc-bal').value) || 0,
         };
         if (existing) {
@@ -2134,7 +2217,7 @@
           <div class="arc-field form-span-2">
             <label class="arc-label">Banco original</label>
             <select class="arc-select" id="m-sub-parent">
-              ${mainAccounts.map((a) => `<option value="${a.id}" ${a.id === targetId ? 'selected' : ''}>${esc(a.name)} (${esc(a.bank)})</option>`).join('')}
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${a.id === targetId ? 'selected' : ''}>${esc(formatAccountOption(a))}</option>`).join('')}
             </select>
           </div>
           <div class="arc-field">
@@ -2172,6 +2255,7 @@
           id: Store.uid('sub'),
           name: document.getElementById('m-sub-name').value.trim(),
           bank: parent ? parent.bank : 'Banco',
+          bankId: parent ? parent.bankId : 'outro',
           type: document.getElementById('m-sub-type').value,
           balance: UI.parseMoney(document.getElementById('m-sub-bal').value) || 0,
           goal: UI.parseMoney(document.getElementById('m-sub-goal').value) || 0,
@@ -2187,19 +2271,34 @@
     // CREATE OR EDIT CREDIT CARD
     else if (type === 'card' || type === 'editCard') {
       const existing = type === 'editCard' ? state.cards.find((c) => c.id === targetId) : null;
+      const initialCardBank = existing ? Store.getBankMeta(existing.bankId || existing.bank) : Store.BANK_PRESETS[0];
+      const isCustomCardBank = initialCardBank.id === 'outro' || initialCardBank.id === 'custom';
+
       showModal(`
         <div class="arc-dialog-head">
           <div><h3 class="arc-dialog-title">${existing ? 'Editar cartão de crédito' : 'Novo cartão de crédito'}</h3></div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
         </div>
         <form id="m-card-form" class="form-grid">
-          <div class="arc-field">
-            <label class="arc-label">Nome do cartão</label>
-            <input class="arc-input" id="m-c-name" value="${esc(existing?.name || '')}" placeholder="Ex: Nubank" required />
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Banco / Emissor</label>
+            <input type="hidden" id="m-c-bank-id" value="${esc(initialCardBank.id)}" />
+            <div class="bank-picker-grid" id="m-c-bank-picker">
+              ${Store.BANK_PRESETS.map((b) => `
+                <button type="button" class="bank-chip ${initialCardBank.id === b.id ? 'is-selected' : ''}" data-bank-id="${b.id}" data-bank-name="${esc(b.name)}">
+                  ${Store.renderBankLogo(b.id, 24)}
+                  <span>${esc(b.name)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="arc-field form-span-2" id="m-c-custom-bank-wrap" style="${isCustomCardBank ? '' : 'display:none'}">
+            <label class="arc-label">Nome do banco / emissor</label>
+            <input class="arc-input" id="m-c-bank-custom" value="${esc(existing?.bank || '')}" placeholder="Ex: Will Bank, Neon..." />
           </div>
           <div class="arc-field">
-            <label class="arc-label">Banco / Emissor</label>
-            <input class="arc-input" id="m-c-bank" value="${esc(existing?.bank || '')}" placeholder="Ex: Nubank" required />
+            <label class="arc-label">Nome / Apelido do cartão (opcional)</label>
+            <input class="arc-input" id="m-c-name" value="${esc(existing?.name || '')}" placeholder="Ex: Ultravioleta (ou deixe vazio)" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Últimos 4 dígitos</label>
@@ -2210,24 +2309,44 @@
             <input class="arc-input mono arc-money" id="m-c-limit" type="text" inputmode="numeric" value="${existing ? existing.limit : ''}" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
-            <label class="arc-label">Dia de fechamento</label>
-            <input class="arc-input" id="m-c-close" type="number" min="1" max="31" value="${existing ? existing.closingDay : 15}" required />
-          </div>
-          <div class="arc-field">
-            <label class="arc-label">Dia de vencimento</label>
-            <input class="arc-input" id="m-c-due" type="number" min="1" max="31" value="${existing ? existing.dueDay : 22}" required />
+            <label class="arc-label">Fechamento / Vencimento (dias)</label>
+            <div style="display:flex;gap:8px">
+              <input class="arc-input" id="m-c-close" type="number" min="1" max="31" value="${existing ? existing.closingDay : 15}" required placeholder="Fech." />
+              <input class="arc-input" id="m-c-due" type="number" min="1" max="31" value="${existing ? existing.dueDay : 22}" required placeholder="Venc." />
+            </div>
           </div>
           <div class="arc-dialog-foot form-span-2">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
             <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${existing ? 'Salvar' : 'Adicionar cartão'}</button>
           </div>
         </form>
-      `);
+      `, true);
+
+      const cPicker = document.getElementById('m-c-bank-picker');
+      const cBankIdInput = document.getElementById('m-c-bank-id');
+      const cCustomWrap = document.getElementById('m-c-custom-bank-wrap');
+      cPicker.querySelectorAll('.bank-chip').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          const bid = chip.dataset.bankId;
+          cBankIdInput.value = bid;
+          cPicker.querySelectorAll('.bank-chip').forEach((c) => c.classList.toggle('is-selected', c === chip));
+          cCustomWrap.style.display = bid === 'outro' ? '' : 'none';
+        });
+      });
+
       document.getElementById('m-card-form').addEventListener('submit', (e) => {
         e.preventDefault();
+        const bankId = cBankIdInput.value;
+        const preset = Store.BANK_PRESETS.find((b) => b.id === bankId);
+        const bankName =
+          bankId === 'outro' || !preset
+            ? document.getElementById('m-c-bank-custom').value.trim() || 'Cartão'
+            : preset.name;
+        const cardNick = document.getElementById('m-c-name').value.trim();
         const data = {
-          name: document.getElementById('m-c-name').value.trim(),
-          bank: document.getElementById('m-c-bank').value.trim(),
+          name: cardNick || bankName,
+          bank: bankName,
+          bankId,
           last4: document.getElementById('m-c-last4').value.trim(),
           limit: UI.parseMoney(document.getElementById('m-c-limit').value),
           closingDay: Number(document.getElementById('m-c-close').value),
