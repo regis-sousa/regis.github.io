@@ -1254,22 +1254,34 @@
                     <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('subaccount', '${acc.id}')">+ Criar subconta</button>
                   </div>
                   <div class="subaccount-items ${isCollapsed && subs.length > 0 ? 'is-collapsed' : ''}">
-                    ${subs.map((sub) => `
+                    ${subs.map((sub) => {
+                      const bal = Number(sub.balance) || 0;
+                      const invested = sub.investedAmount !== undefined && sub.investedAmount !== null ? Number(sub.investedAmount) : bal;
+                      const yieldAmt = Store.round2(bal - invested);
+                      return `
                       <div class="subaccount-pill">
                         <div>
                           <div style="font-size:13px;font-weight:500">${esc(sub.name)}</div>
-                          <div style="font-size:11.5px;color:var(--text-muted)">${esc(sub.type)} · Não conta p/ pagamentos</div>
-                          ${sub.countsAsCardLimit && sub.linkedCardId ? `<div style="margin-top:4px"><span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">+ Limite no cartão · ${esc(cardName(sub.linkedCardId))}</span></div>` : ''}
-                        </div>
-                        <div style="display:flex;align-items:center;gap:8px">
-                          <div style="text-align:right">
-                            <div class="tabular" style="font-weight:600;font-size:13.5px">${fmt(sub.balance)}</div>
-                            ${sub.goal ? `<div style="font-size:11px;color:var(--text-muted)">Meta ${fmt(sub.goal)}</div>` : ''}
+                          <div style="font-size:11.5px;color:var(--text-muted)">
+                            ${esc(sub.type)} · Não conta p/ pagamentos
+                            ${yieldAmt > 0 ? ` · Guardado ${fmt(invested)}` : ''}
                           </div>
-                          <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editAccount', '${sub.id}')">Editar</button>
+                          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+                            ${yieldAmt > 0 ? `<span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">+ ${fmt(yieldAmt)} juros</span>` : ''}
+                            ${sub.countsAsCardLimit && sub.linkedCardId ? `<span class="arc-badge arc-badge-info" style="height:19px;font-size:10.5px">+ Limite no cartão · ${esc(cardName(sub.linkedCardId))}</span>` : ''}
+                          </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+                          <div style="text-align:right;margin-right:4px">
+                            <div class="tabular" style="font-weight:600;font-size:13.5px" title="Disponível para retirar">${fmt(bal)}</div>
+                            ${sub.goal ? `<div style="font-size:11px;color:var(--text-muted)">Meta ${fmt(sub.goal)}</div>` : `<div style="font-size:10.5px;color:var(--text-muted)">Disponível</div>`}
+                          </div>
+                          ${bal > 0 ? `<button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('redeemSub', '${sub.id}')">Resgatar</button>` : ''}
+                          <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('editAccount', '${sub.id}')">Editar</button>
                         </div>
                       </div>
-                    `).join('') || '<div style="font-size:12.5px;color:var(--text-muted)">Nenhuma caixinha ou subconta neste banco.</div>'}
+                      `;
+                    }).join('') || '<div style="font-size:12.5px;color:var(--text-muted)">Nenhuma caixinha ou subconta neste banco.</div>'}
                   </div>
                 </div>
               </article>
@@ -1852,13 +1864,15 @@
         const countsAsCardLimit = setLimitHidden.value === 'yes';
         const cardSel = document.getElementById('set-sub-card');
         const linkedCardId = countsAsCardLimit && cardSel ? cardSel.value : null;
+        const initBal = UI.parseMoney(document.getElementById('set-sub-bal').value) || 0;
         state.accounts.push({
           id: Store.uid('sub'),
           name: document.getElementById('set-sub-name').value.trim(),
           bank: parent ? parent.bank : 'Banco',
           bankId: parent ? parent.bankId : 'outro',
           type: setTypeSel.value,
-          balance: UI.parseMoney(document.getElementById('set-sub-bal').value) || 0,
+          balance: initBal,
+          investedAmount: initBal,
           goal: UI.parseMoney(document.getElementById('set-sub-goal').value) || 0,
           isSubaccount: true,
           parentId,
@@ -2037,8 +2051,22 @@
         const amount = UI.parseMoney(document.getElementById('m-tr-amount').value);
         const fromAcc = state.accounts.find((a) => a.id === fromId);
         const toAcc = state.accounts.find((a) => a.id === toId);
-        if (fromAcc) fromAcc.balance = Store.round2(fromAcc.balance - amount);
-        if (toAcc) toAcc.balance = Store.round2(toAcc.balance + amount);
+        if (fromAcc) {
+          const oldBal = Number(fromAcc.balance) || 0;
+          fromAcc.balance = Store.round2(oldBal - amount);
+          if (fromAcc.isSubaccount) {
+            const oldInv = fromAcc.investedAmount !== undefined && fromAcc.investedAmount !== null ? Number(fromAcc.investedAmount) : oldBal;
+            fromAcc.investedAmount = fromAcc.balance <= 0 ? 0 : Store.round2(Math.max(0, oldInv * (fromAcc.balance / (oldBal || 1))));
+          }
+        }
+        if (toAcc) {
+          const oldBal = Number(toAcc.balance) || 0;
+          toAcc.balance = Store.round2(oldBal + amount);
+          if (toAcc.isSubaccount) {
+            const oldInv = toAcc.investedAmount !== undefined && toAcc.investedAmount !== null ? Number(toAcc.investedAmount) : oldBal;
+            toAcc.investedAmount = Store.round2(oldInv + amount);
+          }
+        }
         state.transactions.unshift({
           id: Store.uid('tx'),
           type: 'transfer',
@@ -2606,13 +2634,18 @@
               ).map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
             </select>
           </div>
-          <div class="arc-field ${isSub ? '' : 'form-span-2'}">
-            <label class="arc-label">Saldo atual (R$)</label>
-            <input class="arc-input mono arc-money" id="m-acc-bal" type="text" inputmode="numeric" value="${existing ? existing.balance : 0}" placeholder="R$ 0,00" />
-          </div>
           ${isSub ? `
             <div class="arc-field">
-              <label class="arc-label">Meta (R$)</label>
+              <label class="arc-label">Valor guardado / aplicado (R$)</label>
+              <input class="arc-input mono arc-money" id="m-acc-invested" type="text" inputmode="numeric" value="${existing.investedAmount !== undefined && existing.investedAmount !== null ? existing.investedAmount : existing.balance}" placeholder="R$ 0,00" />
+            </div>
+            <div class="arc-field">
+              <label class="arc-label">Disponível para retirar hoje (R$)</label>
+              <input class="arc-input mono arc-money" id="m-acc-bal" type="text" inputmode="numeric" value="${existing.balance}" placeholder="R$ 0,00" />
+            </div>
+            <div class="cal-hint form-span-2" id="m-acc-yield-preview"></div>
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Meta opcional (R$)</label>
               <input class="arc-input mono arc-money" id="m-acc-goal" type="text" inputmode="numeric" value="${existing.goal || 0}" placeholder="R$ 0,00" />
             </div>
             <div class="arc-field form-span-2">
@@ -2631,7 +2664,12 @@
                 </select>
               ` : `<p style="font-size:12.5px;color:var(--text-muted)">Cadastre primeiro um cartão na aba Cartões para vincular o limite.</p>`}
             </div>
-          ` : ''}
+          ` : `
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Saldo atual (R$)</label>
+              <input class="arc-input mono arc-money" id="m-acc-bal" type="text" inputmode="numeric" value="${existing ? existing.balance : 0}" placeholder="R$ 0,00" />
+            </div>
+          `}
           <div class="arc-dialog-foot form-span-2">
             ${existing ? `<button type="button" class="arc-btn arc-btn-danger arc-btn-sm" id="m-acc-del" style="margin-right:auto">Excluir</button>` : ''}
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
@@ -2641,6 +2679,25 @@
       `, !isSub);
 
       if (isSub) {
+        const invEl = document.getElementById('m-acc-invested');
+        const balEl = document.getElementById('m-acc-bal');
+        const yieldPreview = document.getElementById('m-acc-yield-preview');
+        const syncYieldPreview = () => {
+          const inv = UI.parseMoney(invEl.value) || 0;
+          const bal = UI.parseMoney(balEl.value) || 0;
+          const diff = Store.round2(bal - inv);
+          if (diff > 0) {
+            yieldPreview.innerHTML = `Juros / Rendimento líquido acumulado: <strong class="amount-pos tabular">+ ${fmt(diff)}</strong>`;
+          } else if (diff < 0) {
+            yieldPreview.innerHTML = `Diferença em relação ao valor guardado: <strong class="amount-neg tabular">${fmt(diff)}</strong>`;
+          } else {
+            yieldPreview.textContent = 'Disponível para retirar igual ao valor guardado (sem juros registrados ainda).';
+          }
+        };
+        invEl.addEventListener('input', syncYieldPreview);
+        balEl.addEventListener('input', syncYieldPreview);
+        syncYieldPreview();
+
         const limHidden = document.getElementById('m-acc-counts-limit');
         const cardWrap = document.getElementById('m-acc-card-wrap');
         document.querySelectorAll('#m-acc-limit-toggle .arc-tab').forEach((btn) => {
@@ -2702,6 +2759,7 @@
         if (existing) {
           Object.assign(existing, data);
           if (isSub) {
+            existing.investedAmount = UI.parseMoney(document.getElementById('m-acc-invested').value) || 0;
             existing.goal = UI.parseMoney(document.getElementById('m-acc-goal').value) || 0;
             const countsLimit = document.getElementById('m-acc-counts-limit').value === 'yes';
             const cardSel = document.getElementById('m-acc-card');
@@ -2714,6 +2772,96 @@
         closeModal();
         saveAndRender();
         UI.toast(existing ? 'Conta atualizada.' : 'Conta criada.', 'success');
+      });
+    }
+
+    // REDEEM SUBACCOUNT -> TRANSFER BACK TO ORIGINAL ACCOUNT
+    else if (type === 'redeemSub') {
+      const sub = state.accounts.find((a) => a.id === targetId && a.isSubaccount);
+      if (!sub) return;
+      const parentAcc = state.accounts.find((a) => a.id === sub.parentId) || mainAccounts[0];
+      const availableBal = Number(sub.balance) || 0;
+      const invested = sub.investedAmount !== undefined && sub.investedAmount !== null ? Number(sub.investedAmount) : availableBal;
+      const yieldAmt = Store.round2(availableBal - invested);
+
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">Resgatar saldo: ${esc(sub.name)}</h3>
+            <p class="arc-dialog-desc">Transfere o valor diretamente para a conta principal e registra em Lançamentos.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-redeem-form" class="form-grid">
+          <div class="cal-hint form-span-2" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <span>Disponível para retirar: <strong class="tabular">${fmt(availableBal)}</strong>${yieldAmt > 0 ? ` (<span class="amount-pos">+ ${fmt(yieldAmt)} juros</span>)` : ''}</span>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="m-redeem-all">Resgatar tudo</button>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Valor do resgate (R$)</label>
+            <input class="arc-input mono arc-money" id="m-redeem-val" type="text" inputmode="numeric" value="${availableBal}" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Data</label>
+            <input class="arc-input" id="m-redeem-date" type="date" value="${todayISO()}" required />
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Transferir para a conta</label>
+            <select class="arc-select" id="m-redeem-dest">
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${parentAcc && a.id === parentAcc.id ? 'selected' : ''}>${esc(formatAccountOption(a))}${parentAcc && a.id === parentAcc.id ? ' (Conta original)' : ''}</option>`).join('')}
+            </select>
+          </div>
+          ${sub.countsAsCardLimit && sub.linkedCardId ? `
+            <div class="cal-hint form-span-2">
+              Esta subconta está vinculada ao limite do cartão <strong>${esc(cardName(sub.linkedCardId))}</strong>. O limite será recalculado automaticamente após o resgate.
+            </div>
+          ` : ''}
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Confirmar resgate</button>
+          </div>
+        </form>
+      `);
+
+      document.getElementById('m-redeem-all').addEventListener('click', () => {
+        document.getElementById('m-redeem-val').value = UI.formatMoneyInput(availableBal);
+      });
+
+      document.getElementById('m-redeem-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const amount = UI.parseMoney(document.getElementById('m-redeem-val').value);
+        if (amount <= 0) {
+          UI.toast('Informe um valor maior que zero.', 'warning');
+          return;
+        }
+        if (amount > availableBal + 0.001) {
+          UI.toast(`O valor excede o disponível para retirar (${fmt(availableBal)}).`, 'warning');
+          return;
+        }
+        const destId = document.getElementById('m-redeem-dest').value;
+        const destAcc = state.accounts.find((a) => a.id === destId);
+        if (!destAcc) return;
+
+        const oldBal = availableBal;
+        const newBal = Store.round2(Math.max(0, oldBal - amount));
+        sub.balance = newBal;
+        sub.investedAmount = newBal <= 0 ? 0 : Store.round2(Math.max(0, invested * (newBal / (oldBal || 1))));
+        destAcc.balance = Store.round2((Number(destAcc.balance) || 0) + amount);
+
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: 'transfer',
+          description: `Resgate: ${sub.name}`,
+          category: 'Resgate de Subconta',
+          amount,
+          date: document.getElementById('m-redeem-date').value || todayISO(),
+          accountId: sub.id,
+          toAccountId: destAcc.id,
+        });
+
+        closeModal();
+        saveAndRender();
+        UI.toast(`Resgate de ${fmt(amount)} transferido para ${destAcc.name}.`, 'success');
       });
     }
 
@@ -2816,13 +2964,15 @@
         const countsLimit = subLimHidden.value === 'yes';
         const cardSel = document.getElementById('m-sub-card');
         const linkedCardId = countsLimit && cardSel ? cardSel.value : null;
+        const initBal = UI.parseMoney(document.getElementById('m-sub-bal').value) || 0;
         state.accounts.push({
           id: Store.uid('sub'),
           name: document.getElementById('m-sub-name').value.trim(),
           bank: parent ? parent.bank : 'Banco',
           bankId: parent ? parent.bankId : 'outro',
           type: subTypeSel.value,
-          balance: UI.parseMoney(document.getElementById('m-sub-bal').value) || 0,
+          balance: initBal,
+          investedAmount: initBal,
           goal: UI.parseMoney(document.getElementById('m-sub-goal').value) || 0,
           isSubaccount: true,
           parentId: pid,
