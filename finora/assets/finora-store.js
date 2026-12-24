@@ -478,71 +478,81 @@
     const received = state.receivedSchedules || {};
     const now = new Date();
     const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const todayDay = now.getDate();
     const ym = targetYm || currentYm;
+    const startMonth = (state.user && state.user.startMonth) ? String(state.user.startMonth).trim() : '';
+    const beforeStart = Boolean(startMonth && ym < startMonth);
+    const isPastMonth = ym < currentYm;
 
-    (state.incomes || []).forEach((inc) => {
-      const calc = calculateIncomePayroll(inc, state.debts || [], state.absences || []);
+    if (!beforeStart && !isPastMonth) {
+      (state.incomes || []).forEach((inc) => {
+        const calc = calculateIncomePayroll(inc, state.debts || [], state.absences || []);
 
-      if (inc.type === 'CLT' && inc.hasAdvance && calc.advanceAmount > 0) {
-        const key = `inc_adv_${inc.id}_${ym}`;
-        if (!received[key]) {
+        if (inc.type === 'CLT' && inc.hasAdvance && calc.advanceAmount > 0) {
+          const advDay = Number(calc.advanceDay) || 15;
+          const advAlreadyPassed = ym === currentYm && advDay < todayDay;
+          const key = `inc_adv_${inc.id}_${ym}`;
+          if (!advAlreadyPassed && !received[key]) {
+            items.push({
+              id: key,
+              kind: 'income_advance',
+              incomeId: inc.id,
+              type: 'income',
+              description: `Adiantamento (${inc.advancePercent || 40}%) · ${inc.company || inc.name}`,
+              category: 'Salário · Adiantamento',
+              amount: calc.advanceAmount,
+              day: advDay,
+              date: `${ym}-${String(advDay).padStart(2, '0')}`,
+              accountId: inc.accountId || null,
+              predicted: true,
+            });
+          }
+        }
+
+        const finalAmount = inc.type === 'CLT' && inc.hasAdvance ? calc.endOfMonthNet : calc.netMonthly;
+        if (finalAmount > 0) {
+          const payDay = Number(calc.payDay) || 30;
+          const payAlreadyPassed = ym === currentYm && payDay < todayDay;
+          const key = `inc_pay_${inc.id}_${ym}`;
+          if (!payAlreadyPassed && !received[key]) {
+            items.push({
+              id: key,
+              kind: 'income_salary',
+              incomeId: inc.id,
+              type: 'income',
+              description: `${inc.type === 'CLT' ? 'Salário Líquido' : inc.name} · ${inc.company || inc.type}`,
+              category: inc.type === 'CLT' ? 'Salário · Líquido' : inc.type,
+              amount: finalAmount,
+              day: payDay,
+              date: `${ym}-${String(payDay).padStart(2, '0')}`,
+              accountId: inc.accountId || null,
+              predicted: true,
+            });
+          }
+        }
+      });
+
+      (state.recurringBills || []).forEach((b) => {
+        const billMonthKey = `bill_paid_${b.id}_${ym}`;
+        const isPaidForMonth = ym === currentYm ? Boolean(b.paid || received[billMonthKey]) : Boolean(received[billMonthKey]);
+        if (!isPaidForMonth) {
           items.push({
-            id: key,
-            kind: 'income_advance',
-            incomeId: inc.id,
-            type: 'income',
-            description: `Adiantamento (${inc.advancePercent || 40}%) · ${inc.company || inc.name}`,
-            category: 'Salário · Adiantamento',
-            amount: calc.advanceAmount,
-            day: calc.advanceDay,
-            date: `${ym}-${String(calc.advanceDay).padStart(2, '0')}`,
-            accountId: inc.accountId || null,
+            id: `bill_pred_${b.id}_${ym}`,
+            kind: 'fixed_bill',
+            billId: b.id,
+            billMonthKey,
+            type: 'expense',
+            description: b.name,
+            category: `${b.category} · Conta Fixa`,
+            amount: Number(b.amount) || 0,
+            day: Number(b.dueDay) || 10,
+            date: `${ym}-${String(Number(b.dueDay) || 10).padStart(2, '0')}`,
+            accountId: b.accountId || null,
             predicted: true,
           });
         }
-      }
-
-      const finalAmount = inc.type === 'CLT' && inc.hasAdvance ? calc.endOfMonthNet : calc.netMonthly;
-      if (finalAmount > 0) {
-        const key = `inc_pay_${inc.id}_${ym}`;
-        if (!received[key]) {
-          items.push({
-            id: key,
-            kind: 'income_salary',
-            incomeId: inc.id,
-            type: 'income',
-            description: `${inc.type === 'CLT' ? 'Salário Líquido' : inc.name} · ${inc.company || inc.type}`,
-            category: inc.type === 'CLT' ? 'Salário · Líquido' : inc.type,
-            amount: finalAmount,
-            day: calc.payDay,
-            date: `${ym}-${String(calc.payDay).padStart(2, '0')}`,
-            accountId: inc.accountId || null,
-            predicted: true,
-          });
-        }
-      }
-    });
-
-    (state.recurringBills || []).forEach((b) => {
-      const billMonthKey = `bill_paid_${b.id}_${ym}`;
-      const isPaidForMonth = ym === currentYm ? Boolean(b.paid || received[billMonthKey]) : Boolean(received[billMonthKey]);
-      if (!isPaidForMonth) {
-        items.push({
-          id: `bill_pred_${b.id}_${ym}`,
-          kind: 'fixed_bill',
-          billId: b.id,
-          billMonthKey,
-          type: 'expense',
-          description: b.name,
-          category: `${b.category} · Conta Fixa`,
-          amount: Number(b.amount) || 0,
-          day: Number(b.dueDay) || 10,
-          date: `${ym}-${String(Number(b.dueDay) || 10).padStart(2, '0')}`,
-          accountId: b.accountId || null,
-          predicted: true,
-        });
-      }
-    });
+      });
+    }
 
     (state.cards || []).forEach((c) => {
       const inv = getCardInvoiceForMonth(c, ym);
@@ -680,10 +690,27 @@
     return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${b.bg};color:${b.fg};font-size:${fontSize}px" aria-hidden="true">${b.mark}</span>`;
   }
 
+  const BANK_SUBACCOUNT_MODELS = {
+    nubank: ['Caixinha', 'Caixinha Nu Limite Garantido', 'Conta de Investimento', 'Reserva Separada'],
+    inter: ['Porquinho', 'CDB Mais Limite', 'Conta de Investimento', 'Reserva Separada'],
+    mercadopago: ['Cofrinho', 'Conta de Investimento', 'Reserva Separada'],
+    c6: ['CDB Cartão de Crédito', 'Conta de Investimento', 'Reserva Separada'],
+    picpay: ['Cofrinho', 'Conta de Investimento', 'Reserva Separada'],
+  };
+
+  function getSubaccountModelsForBank(bankIdOrName) {
+    const meta = getBankMeta(bankIdOrName);
+    if (meta && BANK_SUBACCOUNT_MODELS[meta.id]) {
+      return BANK_SUBACCOUNT_MODELS[meta.id];
+    }
+    return ['Reserva Separada', 'CDB Limite Garantido', 'Conta de Investimento'];
+  }
+
   window.FinoraStore = {
     OWNER_EMAIL,
     BANK_PRESETS,
     getBankMeta,
+    getSubaccountModelsForBank,
     renderBankLogo,
     isOwner,
     getUsers,

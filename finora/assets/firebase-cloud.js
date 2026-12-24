@@ -7,7 +7,12 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebas
 import {
   getAuth,
   GoogleAuthProvider,
+  EmailAuthProvider,
   signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  linkWithCredential,
+  updatePassword,
   signOut,
   onAuthStateChanged,
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
@@ -102,6 +107,28 @@ async function signInWithGoogle() {
   return result.user;
 }
 
+async function signInWithEmail(email, password) {
+  const res = await signInWithEmailAndPassword(auth, normalizeEmail(email), String(password || ''));
+  return res.user;
+}
+
+async function registerWithEmail(email, password) {
+  const res = await createUserWithEmailAndPassword(auth, normalizeEmail(email), String(password || ''));
+  return res.user;
+}
+
+async function setAccountPassword(newPassword) {
+  const user = auth.currentUser;
+  if (!user || !user.email) throw new Error('Usuário não autenticado.');
+  const hasPasswordProvider = (user.providerData || []).some((p) => p.providerId === 'password');
+  if (hasPasswordProvider) {
+    await updatePassword(user, newPassword);
+  } else {
+    const cred = EmailAuthProvider.credential(user.email, newPassword);
+    await linkWithCredential(user, cred);
+  }
+}
+
 async function signOutUser() {
   await signOut(auth);
 }
@@ -134,6 +161,7 @@ function docToAppState(data) {
       phone: data.phone || '',
       plan: data.plan,
       role: data.role,
+      startMonth: data.startMonth || '',
       createdAt: data.createdAt,
     },
     accounts: Array.isArray(data.accounts) ? data.accounts : [],
@@ -159,6 +187,7 @@ function appStateToDoc(state, uid) {
     phone: String(u.phone || '').trim().slice(0, 30),
     plan: String(u.plan || (isOwnerEmail(u.email) ? 'Founder' : 'Essencial')).slice(0, 40),
     role: u.role === 'owner' && isOwnerEmail(u.email) ? 'owner' : 'member',
+    startMonth: String(u.startMonth || '').trim().slice(0, 10),
     accounts: Array.isArray(state.accounts) ? sanitizeForFirestore(state.accounts.slice(0, 100)) : [],
     incomes: Array.isArray(state.incomes) ? sanitizeForFirestore(state.incomes.slice(0, 50)) : [],
     holerites: Array.isArray(state.holerites) ? sanitizeForFirestore(state.holerites.slice(0, 100)) : [],
@@ -377,6 +406,9 @@ window.FinoraCloud = {
   isEmbeddedPreview,
   normalizeLocalhostForAuth,
   signInWithGoogle,
+  signInWithEmail,
+  registerWithEmail,
+  setAccountPassword,
   signOutUser,
   onAuthStateChanged: (cb) => onAuthStateChanged(auth, cb),
   waitForAuthUser,

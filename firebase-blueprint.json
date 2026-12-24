@@ -11,6 +11,7 @@
         "phone": { "type": "string", "maxLength": 30 },
         "plan": { "type": "string", "maxLength": 40 },
         "role": { "type": "string", "maxLength": 20 },
+        "startMonth": { "type": "string", "maxLength": 10 },
         "accounts": { "type": "array", "maxItems": 100 },
         "incomes": { "type": "array", "maxItems": 50 },
         "holerites": { "type": "array", "maxItems": 100 },

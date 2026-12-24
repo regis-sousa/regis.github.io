@@ -67,7 +67,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'email', 'preferredName', 'phone', 'plan', 'role',
+          'uid', 'email', 'preferredName', 'phone', 'plan', 'role', 'startMonth',
           'accounts', 'incomes', 'holerites', 'absences', 'recurringBills',
           'transactions', 'confirmedPredictions', 'receivedSchedules', 'cards', 'debts',
           'createdAt', 'updatedAt'
@@ -76,6 +76,7 @@ service cloud.firestore {
         && isValidEmail(data.email)
         && data.preferredName is string && data.preferredName.size() > 0 && data.preferredName.size() <= 100
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('startMonth' in data) || (data.startMonth is string && data.startMonth.size() <= 10))
         && data.plan is string && data.plan.size() > 0 && data.plan.size() <= 40
         && data.role is string && (data.role == 'member' || data.role == 'owner')
         && data.accounts is list && data.accounts.size() <= 100
@@ -111,8 +112,6 @@ service cloud.firestore {
       allow list: if false;
       allow create: if isOwner(userId)
         && request.resource.data.uid == userId
-        && request.auth.token.get('email_verified', false) == true
-        && request.resource.data.email == request.auth.token.get('email', '')
         && isValidUserWorkspace(request.resource.data)
         && (isAdmin() || (request.resource.data.role == 'member' && request.resource.data.plan == 'Essencial'));
       allow update: if isOwner(userId)

@@ -1532,9 +1532,11 @@
     `;
   }
 
-  // 7. SETTINGS (Preferred Name, Email, Phone + Subaccounts)
+  // 7. SETTINGS (Preferred Name, Email, Phone, Password, Start Month, Subaccounts & Notifications)
   function renderSettings() {
     const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
+    const firstMain = mainAccounts[0];
+    const initialSubModels = firstMain ? Store.getSubaccountModelsForBank(firstMain.bankId || firstMain.bank) : [];
 
     contentEl.innerHTML = `
       <div class="grid-2">
@@ -1552,7 +1554,7 @@
             </div>
             <div class="arc-field">
               <label class="arc-label" for="set-email">E-mail</label>
-              <input class="arc-input" id="set-email" type="email" value="${esc(state.user.email)}" required />
+              <input class="arc-input" id="set-email" type="email" value="${esc(state.user.email)}" readonly style="opacity:0.75" />
             </div>
             <div class="arc-field">
               <label class="arc-label" for="set-phone">Telefone (WhatsApp)</label>
@@ -1568,7 +1570,7 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">Criar Subconta (Caixinha / Porquinho / Cofrinho)</h3>
-              <p class="card-sub">Vincule uma subconta a um banco existente sem somar ao saldo de pagamentos</p>
+              <p class="card-sub">Os modelos disponíveis se ajustam automaticamente conforme o banco selecionado</p>
             </div>
           </div>
           ${mainAccounts.length === 0 ? `
@@ -1585,17 +1587,12 @@
               <div class="form-grid">
                 <div class="arc-field">
                   <label class="arc-label" for="set-sub-name">Nome da subconta</label>
-                  <input class="arc-input" id="set-sub-name" placeholder="Ex: Caixinha Emergência" required />
+                  <input class="arc-input" id="set-sub-name" placeholder="Ex: Reserva, Mais Limite..." required />
                 </div>
                 <div class="arc-field">
-                  <label class="arc-label" for="set-sub-type">Tipo</label>
+                  <label class="arc-label" for="set-sub-type">Tipo (${esc(firstMain.bank)})</label>
                   <select class="arc-select" id="set-sub-type">
-                    <option>Caixinha (Nubank)</option>
-                    <option>Porquinho (Inter)</option>
-                    <option>CDB Mais Limite / Limite Garantido</option>
-                    <option>Cofrinho (Mercado Pago)</option>
-                    <option>Conta de Investimento</option>
-                    <option>Reserva Separada</option>
+                    ${initialSubModels.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
                   </select>
                 </div>
               </div>
@@ -1633,6 +1630,47 @@
         </section>
       </div>
 
+      <div class="grid-2">
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Ponto de partida das previsões</h3>
+              <p class="card-sub">Defina a partir de qual mês o Finora deve gerar previsões automáticas de renda e contas fixas</p>
+            </div>
+          </div>
+          <form id="settings-start-form" style="display:flex;flex-direction:column;gap:12px">
+            <div class="arc-field">
+              <label class="arc-label" for="set-start-month">Começar previsões automáticas em</label>
+              <input class="arc-input" id="set-start-month" type="month" value="${esc(state.user.startMonth || '')}" />
+              <span class="arc-helper">Meses anteriores ficam livres apenas para lançamentos avulsos e faturas.</span>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px">
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar ponto de partida</button>
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-start-jan-2027">Usar Janeiro 2027</button>
+              ${state.user.startMonth ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-start-clear">Remover limite</button>` : ''}
+            </div>
+          </form>
+        </section>
+
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Acesso com E-mail e Senha</h3>
+              <p class="card-sub">Defina ou altere uma senha para entrar sem precisar autorizar pelo Google no celular</p>
+            </div>
+          </div>
+          <form id="settings-pass-form" style="display:flex;flex-direction:column;gap:12px">
+            <div class="arc-field">
+              <label class="arc-label" for="set-new-pass">Nova senha (mínimo 6 caracteres)</label>
+              <input class="arc-input" id="set-new-pass" type="password" minlength="6" placeholder="Digite sua senha de acesso" required />
+            </div>
+            <div>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-save-pass">Salvar senha</button>
+            </div>
+          </form>
+        </section>
+      </div>
+
       <section class="arc-card">
         <div class="card-head">
           <div>
@@ -1666,6 +1704,62 @@
         </div>
       </section>
     `;
+
+    const startForm = document.getElementById('settings-start-form');
+    const startInput = document.getElementById('set-start-month');
+    startForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.user.startMonth = startInput.value.trim();
+      saveAndRender();
+      UI.toast(
+        state.user.startMonth
+          ? `Previsões automáticas configuradas a partir de ${formatYMName(state.user.startMonth)}.`
+          : 'Ponto de partida removido.',
+        'success'
+      );
+    });
+    document.getElementById('btn-start-jan-2027').addEventListener('click', () => {
+      state.user.startMonth = '2027-01';
+      saveAndRender();
+      UI.toast('Ponto de partida definido para Janeiro 2027.', 'success');
+    });
+    const clearStartBtn = document.getElementById('btn-start-clear');
+    if (clearStartBtn) {
+      clearStartBtn.addEventListener('click', () => {
+        state.user.startMonth = '';
+        saveAndRender();
+        UI.toast('Ponto de partida removido.');
+      });
+    }
+
+    document.getElementById('settings-pass-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pwInput = document.getElementById('set-new-pass');
+      const saveBtn = document.getElementById('btn-save-pass');
+      const pw = pwInput.value;
+      if (!pw || pw.length < 6) {
+        UI.toast('A senha precisa ter pelo menos 6 caracteres.', 'warning');
+        return;
+      }
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Salvando...';
+      try {
+        await Cloud.setAccountPassword(pw);
+        pwInput.value = '';
+        UI.toast('Senha salva! Agora você pode entrar com e-mail e senha.', 'success');
+      } catch (err) {
+        const code = err && err.code ? err.code : '';
+        if (code === 'auth/requires-recent-login') {
+          UI.toast('Por segurança, saia e entre novamente uma vez antes de alterar a senha.', 'warning');
+        } else {
+          UI.toast('Não foi possível salvar a senha. Tente novamente.', 'warning');
+        }
+        console.error(err);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Salvar senha';
+      }
+    });
 
     const toastStatusEl = document.getElementById('toast-pref-status');
     document.querySelectorAll('#toast-pref-tabs [data-toast-pref]').forEach((btn) => {
@@ -1723,20 +1817,37 @@
 
     const subForm = document.getElementById('settings-sub-form');
     if (subForm) {
+      const setParentSel = document.getElementById('set-sub-parent');
+      const setTypeSel = document.getElementById('set-sub-type');
       const setLimitHidden = document.getElementById('set-sub-counts-limit');
       const setCardWrap = document.getElementById('set-sub-card-wrap');
+
+      const setLimitYesNo = (val) => {
+        setLimitHidden.value = val;
+        document.querySelectorAll('#set-sub-limit-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.val === val));
+        if (setCardWrap) setCardWrap.style.display = val === 'yes' ? '' : 'none';
+      };
+
+      const syncSettingsSubModels = () => {
+        const parent = state.accounts.find((a) => a.id === setParentSel.value);
+        const models = Store.getSubaccountModelsForBank(parent ? parent.bankId || parent.bank : 'outro');
+        setTypeSel.innerHTML = models.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+        const lbl = subForm.querySelector('label[for="set-sub-type"]');
+        if (lbl && parent) lbl.textContent = `Tipo (${parent.bank})`;
+      };
+
+      setParentSel.addEventListener('change', syncSettingsSubModels);
+      setTypeSel.addEventListener('change', () => {
+        if (/limite|cartão/i.test(setTypeSel.value)) setLimitYesNo('yes');
+      });
+
       document.querySelectorAll('#set-sub-limit-toggle .arc-tab').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const val = btn.dataset.val;
-          setLimitHidden.value = val;
-          document.querySelectorAll('#set-sub-limit-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
-          if (setCardWrap) setCardWrap.style.display = val === 'yes' ? '' : 'none';
-        });
+        btn.addEventListener('click', () => setLimitYesNo(btn.dataset.val));
       });
 
       subForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        const parentId = document.getElementById('set-sub-parent').value;
+        const parentId = setParentSel.value;
         const parent = state.accounts.find((a) => a.id === parentId);
         const countsAsCardLimit = setLimitHidden.value === 'yes';
         const cardSel = document.getElementById('set-sub-card');
@@ -1746,7 +1857,7 @@
           name: document.getElementById('set-sub-name').value.trim(),
           bank: parent ? parent.bank : 'Banco',
           bankId: parent ? parent.bankId : 'outro',
-          type: document.getElementById('set-sub-type').value,
+          type: setTypeSel.value,
           balance: UI.parseMoney(document.getElementById('set-sub-bal').value) || 0,
           goal: UI.parseMoney(document.getElementById('set-sub-goal').value) || 0,
           isSubaccount: true,
@@ -2490,9 +2601,9 @@
             <label class="arc-label">Tipo</label>
             <select class="arc-select" id="m-acc-type">
               ${(isSub
-                ? ['Caixinha (Nubank)', 'Porquinho (Inter)', 'CDB Mais Limite / Limite Garantido', 'Cofrinho (Mercado Pago)', 'Conta de Investimento', 'Reserva Separada']
+                ? Array.from(new Set([...Store.getSubaccountModelsForBank(existing.bankId || existing.bank), existing.type].filter(Boolean)))
                 : ['Conta Corrente', 'Conta Digital', 'Conta Poupança', 'Conta Salário', 'Carteira']
-              ).map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+              ).map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
             </select>
           </div>
           <div class="arc-field ${isSub ? '' : 'form-span-2'}">
@@ -2612,10 +2723,12 @@
         UI.toast('Crie primeiro uma conta principal para vincular uma subconta.', 'warning');
         return;
       }
+      const initialParent = mainAccounts.find((a) => a.id === targetId) || mainAccounts[0];
+      const initialModels = Store.getSubaccountModelsForBank(initialParent.bankId || initialParent.bank);
       showModal(`
         <div class="arc-dialog-head">
           <div>
-            <h3 class="arc-dialog-title">Nova Subconta (Caixinha / Porquinho / Cofrinho)</h3>
+            <h3 class="arc-dialog-title">Nova Subconta</h3>
             <p class="arc-dialog-desc">Fica vinculada ao banco escolhido, isolada do saldo para pagamentos, e pode somar como limite no cartão.</p>
           </div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
@@ -2624,22 +2737,17 @@
           <div class="arc-field form-span-2">
             <label class="arc-label">Banco original</label>
             <select class="arc-select" id="m-sub-parent">
-              ${mainAccounts.map((a) => `<option value="${a.id}" ${a.id === targetId ? 'selected' : ''}>${esc(formatAccountOption(a))}</option>`).join('')}
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${a.id === initialParent.id ? 'selected' : ''}>${esc(formatAccountOption(a))}</option>`).join('')}
             </select>
           </div>
           <div class="arc-field">
             <label class="arc-label">Nome</label>
-            <input class="arc-input" id="m-sub-name" placeholder="Ex: Porquinho Mais Limite" required />
+            <input class="arc-input" id="m-sub-name" placeholder="Ex: Reserva, Mais Limite..." required />
           </div>
           <div class="arc-field">
-            <label class="arc-label">Modelo</label>
+            <label class="arc-label" id="m-sub-type-label">Modelo (${esc(initialParent.bank)})</label>
             <select class="arc-select" id="m-sub-type">
-              <option>Caixinha (Nubank)</option>
-              <option>Porquinho (Inter)</option>
-              <option>CDB Mais Limite / Limite Garantido</option>
-              <option>Cofrinho (Mercado Pago)</option>
-              <option>Conta de Investimento</option>
-              <option>Reserva Separada</option>
+              ${initialModels.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
             </select>
           </div>
           <div class="arc-field">
@@ -2673,20 +2781,37 @@
         </form>
       `);
 
+      const subParentSel = document.getElementById('m-sub-parent');
+      const subTypeSel = document.getElementById('m-sub-type');
+      const subTypeLbl = document.getElementById('m-sub-type-label');
       const subLimHidden = document.getElementById('m-sub-counts-limit');
       const subCardWrap = document.getElementById('m-sub-card-wrap');
+
+      const setModalLimitYesNo = (val) => {
+        subLimHidden.value = val;
+        document.querySelectorAll('#m-sub-limit-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.val === val));
+        if (subCardWrap) subCardWrap.style.display = val === 'yes' ? '' : 'none';
+      };
+
+      const syncModalSubModels = () => {
+        const parent = state.accounts.find((a) => a.id === subParentSel.value);
+        const models = Store.getSubaccountModelsForBank(parent ? parent.bankId || parent.bank : 'outro');
+        subTypeSel.innerHTML = models.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+        if (subTypeLbl && parent) subTypeLbl.textContent = `Modelo (${parent.bank})`;
+      };
+
+      subParentSel.addEventListener('change', syncModalSubModels);
+      subTypeSel.addEventListener('change', () => {
+        if (/limite|cartão/i.test(subTypeSel.value)) setModalLimitYesNo('yes');
+      });
+
       document.querySelectorAll('#m-sub-limit-toggle .arc-tab').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const val = btn.dataset.val;
-          subLimHidden.value = val;
-          document.querySelectorAll('#m-sub-limit-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
-          if (subCardWrap) subCardWrap.style.display = val === 'yes' ? '' : 'none';
-        });
+        btn.addEventListener('click', () => setModalLimitYesNo(btn.dataset.val));
       });
 
       document.getElementById('m-sub-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const pid = document.getElementById('m-sub-parent').value;
+        const pid = subParentSel.value;
         const parent = state.accounts.find((a) => a.id === pid);
         const countsLimit = subLimHidden.value === 'yes';
         const cardSel = document.getElementById('m-sub-card');
@@ -2696,7 +2821,7 @@
           name: document.getElementById('m-sub-name').value.trim(),
           bank: parent ? parent.bank : 'Banco',
           bankId: parent ? parent.bankId : 'outro',
-          type: document.getElementById('m-sub-type').value,
+          type: subTypeSel.value,
           balance: UI.parseMoney(document.getElementById('m-sub-bal').value) || 0,
           goal: UI.parseMoney(document.getElementById('m-sub-goal').value) || 0,
           isSubaccount: true,
@@ -2850,6 +2975,7 @@
               <option value="single">À vista</option>
               <option value="installments">Parcelada</option>
               <option value="recurring">Compra recorrente (assinatura)</option>
+              <option value="full_invoice">Valor cheio da fatura (avulso)</option>
             </select>
           </div>
           <div class="arc-field" id="m-cp-inst-wrap" style="display:none">
@@ -2872,6 +2998,7 @@
 
       const cpDateEl = document.getElementById('m-cp-date');
       const cpModeEl = document.getElementById('m-cp-mode');
+      const cpDescEl = document.getElementById('m-cp-desc');
       const cpInstWrap = document.getElementById('m-cp-inst-wrap');
       const cpPreview = document.getElementById('m-cp-billing-preview');
 
@@ -2879,11 +3006,16 @@
         const ym = Store.getPurchaseBillingYM(cpDateEl.value, card.closingDay, card.dueDay);
         const mode = cpModeEl.value;
         cpInstWrap.style.display = mode === 'installments' ? '' : 'none';
+        if (mode === 'full_invoice' && !cpDescEl.value.trim()) {
+          cpDescEl.value = `Valor cheio da fatura (${formatYMName(ym)})`;
+        }
         if (mode === 'recurring') {
           cpPreview.innerHTML = `Com fechamento dia ${card.closingDay}, esta assinatura começa na fatura de <strong>${formatYMName(ym)}</strong> e se repete todo mês.`;
         } else if (mode === 'installments') {
           const n = Math.max(2, Number(document.getElementById('m-cp-inst').value) || 2);
           cpPreview.innerHTML = `Com fechamento dia ${card.closingDay}, a 1ª de ${n} parcelas entra na fatura de <strong>${formatYMName(ym)}</strong>.`;
+        } else if (mode === 'full_invoice') {
+          cpPreview.innerHTML = `Lançamento avulso do valor cheio na fatura de <strong>${formatYMName(ym)}</strong>.`;
         } else {
           cpPreview.innerHTML = `Com fechamento dia ${card.closingDay}, esta compra entra na fatura de <strong>${formatYMName(ym)}</strong>.`;
         }
@@ -2902,13 +3034,13 @@
         card.purchases = card.purchases || [];
         card.purchases.unshift({
           id: Store.uid('cp'),
-          description: document.getElementById('m-cp-desc').value.trim(),
+          description: cpDescEl.value.trim() || `Fatura ${formatYMName(billingMonth)}`,
           amount: UI.parseMoney(document.getElementById('m-cp-val').value),
           date: purchaseDate,
           billingMonth,
           recurring: mode === 'recurring',
           totalInstallments,
-          installments: mode === 'recurring' ? 'Recorrente' : mode === 'installments' ? `1/${totalInstallments}` : 'À vista',
+          installments: mode === 'recurring' ? 'Recorrente' : mode === 'installments' ? `1/${totalInstallments}` : mode === 'full_invoice' ? 'Fatura cheia' : 'À vista',
           category: document.getElementById('m-cp-cat').value.trim() || 'Compras',
         });
         const [by, bm] = billingMonth.split('-').map(Number);

@@ -50,25 +50,29 @@
       box-shadow: var(--shadow-raised);
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 18px;
     }
 
     .auth-title {
       font-size: 1.45rem;
       letter-spacing: -0.025em;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .auth-sub {
       font-size: var(--text-sm);
       color: var(--text-secondary);
-      line-height: 1.5;
+      line-height: 1.45;
     }
 
     .auth-form {
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 13px;
+    }
+
+    .is-hidden {
+      display: none !important;
     }
 
     .auth-error {
@@ -90,12 +94,24 @@
       height: 44px;
       gap: 10px;
       font-size: 14px;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      color: var(--foreground);
+    }
+
+    .google-btn:hover {
+      background: var(--surface-muted);
     }
 
     .google-btn svg {
       width: 18px;
       height: 18px;
       flex-shrink: 0;
+    }
+
+    .google-wordmark {
+      font-weight: 600;
+      letter-spacing: -0.02em;
     }
 
     .auth-divider {
@@ -112,13 +128,6 @@
       flex: 1;
       height: 1px;
       background: var(--border);
-    }
-
-    .cloud-note {
-      font-size: 12px;
-      color: var(--text-muted);
-      line-height: 1.5;
-      text-align: center;
     }
 
     .standalone-fallback {
@@ -165,8 +174,13 @@
   <main class="auth-center">
     <section class="auth-card">
       <div>
-        <h1 class="auth-title" id="auth-title">Acessar o Finora</h1>
-        <p class="auth-sub" id="auth-sub">Entre com sua conta Google para criar ou acessar seu painel financeiro sincronizado na nuvem.</p>
+        <h1 class="auth-title" id="auth-title">Entrar no Finora</h1>
+        <p class="auth-sub" id="auth-sub">Acesse com seu e-mail e senha ou continue com sua conta Google.</p>
+      </div>
+
+      <div class="arc-tabs" role="tablist" style="width:100%;display:grid;grid-template-columns:1fr 1fr">
+        <button class="arc-tab is-active" id="tab-login" type="button" role="tab" aria-selected="true">Entrar</button>
+        <button class="arc-tab" id="tab-signup" type="button" role="tab" aria-selected="false">Criar conta</button>
       </div>
 
       <div class="auth-error" id="auth-error" role="alert"></div>
@@ -176,31 +190,51 @@
         <a id="standalone-link" class="arc-btn arc-btn-secondary arc-btn-sm" href="#" target="_blank" rel="noopener noreferrer">Abrir no navegador para entrar</a>
       </div>
 
-      <div class="auth-form">
+      <!-- LOGIN FORM -->
+      <form class="auth-form" id="form-login">
         <div class="arc-field">
-          <label class="arc-label" for="signup-preferred">Como prefere ser chamado (opcional)</label>
-          <input class="arc-input" id="signup-preferred" type="text" maxlength="100" placeholder="Ex: Regis" autocomplete="given-name" />
+          <label class="arc-label" for="login-email">E-mail</label>
+          <input class="arc-input" id="login-email" type="email" autocomplete="email" placeholder="voce@email.com" required />
         </div>
-
         <div class="arc-field">
-          <label class="arc-label" for="signup-phone">Telefone / WhatsApp (opcional)</label>
-          <input class="arc-input mono" id="signup-phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="18" placeholder="(85) 9 9999-9999" />
-          <span class="arc-helper">Se preencher agora, já deixamos salvo no seu perfil para a futura assistente Nora.</span>
+          <label class="arc-label" for="login-pass">Senha</label>
+          <input class="arc-input" id="login-pass" type="password" autocomplete="current-password" placeholder="Sua senha" required />
         </div>
+        <button type="submit" class="arc-btn arc-btn-primary" id="btn-login-submit" style="width:100%;height:42px">Entrar com e-mail</button>
+      </form>
 
-        <button type="button" class="arc-btn arc-btn-primary google-btn" id="btn-google-signin">
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path fill="#EA4335" d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.8-5.4 3.8-3.3 0-6-2.7-6-6s2.7-6 6-6c1.9 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.3 14.6 2.4 12 2.4 6.7 2.4 2.4 6.7 2.4 12S6.7 21.6 12 21.6c6.9 0 9.2-4.8 9.2-7.3 0-.5-.1-.9-.1-1.3H12z"/>
-          </svg>
-          <span id="google-btn-label">Continuar com Google</span>
-        </button>
-      </div>
+      <!-- SIGNUP FORM -->
+      <form class="auth-form is-hidden" id="form-signup">
+        <div class="arc-field">
+          <label class="arc-label" for="signup-email">E-mail</label>
+          <input class="arc-input" id="signup-email" type="email" autocomplete="email" placeholder="voce@email.com" required />
+        </div>
+        <div class="arc-field">
+          <label class="arc-label" for="signup-phone">Telefone (WhatsApp)</label>
+          <input class="arc-input mono" id="signup-phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="18" placeholder="(85) 9 9999-9999" required />
+        </div>
+        <div class="arc-field">
+          <label class="arc-label" for="signup-preferred">Como prefere ser chamado</label>
+          <input class="arc-input" id="signup-preferred" type="text" maxlength="100" placeholder="Ex: Regis" autocomplete="given-name" required />
+        </div>
+        <div class="arc-field">
+          <label class="arc-label" for="signup-pass">Senha</label>
+          <input class="arc-input" id="signup-pass" type="password" autocomplete="new-password" minlength="6" placeholder="Mínimo 6 caracteres" required />
+        </div>
+        <button type="submit" class="arc-btn arc-btn-primary" id="btn-signup-submit" style="width:100%;height:42px">Criar minha conta</button>
+      </form>
 
-      <div class="auth-divider">Dados protegidos na nuvem</div>
+      <div class="auth-divider">ou continue com</div>
 
-      <p class="cloud-note">
-        Seus registros financeiros ficam salvos com segurança no Google Cloud Firestore, isolados na sua conta e sincronizados em tempo real entre celular e computador.
-      </p>
+      <button type="button" class="arc-btn arc-btn-secondary google-btn" id="btn-google-signin">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.45a5.52 5.52 0 0 1-2.39 3.62v3h3.87c2.26-2.08 3.56-5.15 3.56-8.65z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.91l-3.87-3c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.72-4.95H1.28v3.1A12 12 0 0 0 12 24z"/>
+          <path fill="#FBBC05" d="M5.28 14.29A7.22 7.22 0 0 1 4.9 12c0-.8.14-1.57.38-2.29V6.61H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.39l4-3.1z"/>
+          <path fill="#EA4335" d="M12 4.76c1.76 0 3.34.61 4.59 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.61l4 3.1c.95-2.84 3.6-4.95 6.72-4.95z"/>
+        </svg>
+        <span id="google-btn-label">Entrar com <span class="google-wordmark"><span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC05">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span></span></span>
+      </button>
     </section>
   </main>
 
@@ -209,19 +243,25 @@
   <script type="module" src="../assets/firebase-cloud.js"></script>
   <script>
     const Store = window.FinoraStore;
+    const tabLogin = document.getElementById('tab-login');
+    const tabSignup = document.getElementById('tab-signup');
+    const formLogin = document.getElementById('form-login');
+    const formSignup = document.getElementById('form-signup');
+    const authTitle = document.getElementById('auth-title');
+    const authSub = document.getElementById('auth-sub');
     const errorEl = document.getElementById('auth-error');
     const fallbackEl = document.getElementById('standalone-fallback');
     const standaloneLink = document.getElementById('standalone-link');
     const googleBtn = document.getElementById('btn-google-signin');
     const googleBtnLabel = document.getElementById('google-btn-label');
-    const preferredInput = document.getElementById('signup-preferred');
+    const loginSubmitBtn = document.getElementById('btn-login-submit');
+    const signupSubmitBtn = document.getElementById('btn-signup-submit');
     const phoneInput = document.getElementById('signup-phone');
 
-    document.getElementById('btn-theme').addEventListener('click', () => window.ArcUI.toggleTheme());
+    const GOOGLE_LABEL_HTML =
+      'Entrar com <span class="google-wordmark"><span style="color:#4285F4">G</span><span style="color:#EA4335">o</span><span style="color:#FBBC05">o</span><span style="color:#4285F4">g</span><span style="color:#34A853">l</span><span style="color:#EA4335">e</span></span>';
 
-    if (new URLSearchParams(window.location.search).get('tab') === 'signup') {
-      document.getElementById('auth-title').textContent = 'Criar conta no Finora';
-    }
+    document.getElementById('btn-theme').addEventListener('click', () => window.ArcUI.toggleTheme());
 
     function showError(msg) {
       if (!msg) {
@@ -240,6 +280,28 @@
       fallbackEl.classList.add('is-visible');
     }
 
+    function switchTab(mode) {
+      const isSignup = mode === 'signup';
+      showError('');
+      tabLogin.classList.toggle('is-active', !isSignup);
+      tabSignup.classList.toggle('is-active', isSignup);
+      tabLogin.setAttribute('aria-selected', String(!isSignup));
+      tabSignup.setAttribute('aria-selected', String(isSignup));
+      formLogin.classList.toggle('is-hidden', isSignup);
+      formSignup.classList.toggle('is-hidden', !isSignup);
+      authTitle.textContent = isSignup ? 'Criar conta no Finora' : 'Entrar no Finora';
+      authSub.textContent = isSignup
+        ? 'Cadastre seu e-mail e senha (ou use sua conta Google) para salvar tudo na nuvem.'
+        : 'Acesse com seu e-mail e senha ou continue com sua conta Google.';
+    }
+
+    tabLogin.addEventListener('click', () => switchTab('login'));
+    tabSignup.addEventListener('click', () => switchTab('signup'));
+
+    if (new URLSearchParams(window.location.search).get('tab') === 'signup') {
+      switchTab('signup');
+    }
+
     let isFormattingPhone = false;
     const applyPhoneMask = (e) => {
       if (isFormattingPhone || (e && e.isComposing)) return;
@@ -252,6 +314,25 @@
     };
     phoneInput.addEventListener('input', applyPhoneMask);
     phoneInput.addEventListener('blur', applyPhoneMask);
+
+    function translateAuthError(code) {
+      if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+        return 'E-mail ou senha incorretos. Se você entrou antes com Google, entre com Google uma vez e defina sua senha em Configurações.';
+      }
+      if (code === 'auth/email-already-in-use') {
+        return 'Este e-mail já possui conta. Use a aba Entrar ou o botão do Google.';
+      }
+      if (code === 'auth/weak-password') {
+        return 'A senha precisa ter pelo menos 6 caracteres.';
+      }
+      if (code === 'auth/invalid-email') {
+        return 'Informe um e-mail válido.';
+      }
+      if (code === 'auth/too-many-requests') {
+        return 'Muitas tentativas seguidas. Aguarde alguns instantes e tente novamente.';
+      }
+      return 'Não foi possível concluir o acesso. Tente novamente.';
+    }
 
     function waitForCloud() {
       if (window.FinoraCloud) return Promise.resolve(window.FinoraCloud);
@@ -273,6 +354,44 @@
         return;
       }
 
+      formLogin.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showError('');
+        loginSubmitBtn.disabled = true;
+        loginSubmitBtn.textContent = 'Entrando...';
+        try {
+          const email = document.getElementById('login-email').value.trim();
+          const password = document.getElementById('login-pass').value;
+          const fbUser = await Cloud.signInWithEmail(email, password);
+          await Cloud.loadOrCreateWorkspace(fbUser);
+          window.location.href = '../app/';
+        } catch (err) {
+          showError(translateAuthError(err && err.code));
+          loginSubmitBtn.disabled = false;
+          loginSubmitBtn.textContent = 'Entrar com e-mail';
+        }
+      });
+
+      formSignup.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showError('');
+        signupSubmitBtn.disabled = true;
+        signupSubmitBtn.textContent = 'Criando conta...';
+        try {
+          const email = document.getElementById('signup-email').value.trim();
+          const phone = Store.formatPhone(phoneInput.value.trim());
+          const preferredName = document.getElementById('signup-preferred').value.trim();
+          const password = document.getElementById('signup-pass').value;
+          const fbUser = await Cloud.registerWithEmail(email, password);
+          await Cloud.loadOrCreateWorkspace(fbUser, { preferredName, phone });
+          window.location.href = '../app/';
+        } catch (err) {
+          showError(translateAuthError(err && err.code));
+          signupSubmitBtn.disabled = false;
+          signupSubmitBtn.textContent = 'Criar minha conta';
+        }
+      });
+
       googleBtn.addEventListener('click', async () => {
         showError('');
         googleBtn.disabled = true;
@@ -280,12 +399,7 @@
         try {
           const fbUser = await Cloud.signInWithGoogle();
           if (!fbUser) return;
-          const overrides = {};
-          const pref = preferredInput.value.trim();
-          const ph = Store.formatPhone(phoneInput.value.trim());
-          if (pref) overrides.preferredName = pref;
-          if (ph) overrides.phone = ph;
-          await Cloud.loadOrCreateWorkspace(fbUser, overrides);
+          await Cloud.loadOrCreateWorkspace(fbUser);
           window.location.href = '../app/';
         } catch (err) {
           const code = err && err.code ? err.code : '';
@@ -306,7 +420,7 @@
             console.error(err);
           }
           googleBtn.disabled = false;
-          googleBtnLabel.textContent = 'Continuar com Google';
+          googleBtnLabel.innerHTML = GOOGLE_LABEL_HTML;
         }
       });
     }
