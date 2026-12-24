@@ -154,13 +154,45 @@
     }
   });
 
-  // Toast helper
+  // Toast preferences & helper ('bottom-right' | 'top-right' | 'hidden')
+  const TOAST_PREF_KEY = 'finora_toast_pref';
+
+  function getToastPref() {
+    try {
+      const saved = localStorage.getItem(TOAST_PREF_KEY);
+      if (saved === 'top-right' || saved === 'bottom-right' || saved === 'hidden') return saved;
+    } catch (e) {}
+    return 'bottom-right';
+  }
+
+  function setToastPref(pref) {
+    const val = pref === 'top-right' || pref === 'hidden' ? pref : 'bottom-right';
+    try {
+      localStorage.setItem(TOAST_PREF_KEY, val);
+    } catch (e) {}
+    const stack = document.querySelector('.arc-toast-stack');
+    if (stack) {
+      if (val === 'hidden') {
+        stack.remove();
+      } else {
+        stack.className = `arc-toast-stack ${val === 'top-right' ? 'pos-top-right' : 'pos-bottom-right'}`;
+      }
+    }
+    return val;
+  }
+
   function toast(message, type = 'default') {
+    const pref = getToastPref();
+    if (pref === 'hidden') return;
+
     let stack = document.querySelector('.arc-toast-stack');
+    const posClass = pref === 'top-right' ? 'pos-top-right' : 'pos-bottom-right';
     if (!stack) {
       stack = document.createElement('div');
-      stack.className = 'arc-toast-stack';
+      stack.className = `arc-toast-stack ${posClass}`;
       document.body.appendChild(stack);
+    } else {
+      stack.className = `arc-toast-stack ${posClass}`;
     }
     const el = document.createElement('div');
     el.className = 'arc-toast';
@@ -495,6 +527,8 @@
     initDropdowns,
     closeAllDropdowns,
     toast,
+    getToastPref,
+    setToastPref,
     formatMoneyInput,
     parseMoney,
     initMoneyInputs,

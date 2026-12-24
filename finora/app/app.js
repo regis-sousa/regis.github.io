@@ -1510,6 +1510,26 @@
       <section class="arc-card">
         <div class="card-head">
           <div>
+            <h3 class="card-title">Notificações</h3>
+            <p class="card-sub">Escolha onde os avisos do Finora aparecem ou oculte todos eles</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" id="btn-test-toast">Testar aviso</button>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
+          <div class="arc-tabs" id="toast-pref-tabs" role="radiogroup" aria-label="Posição das notificações">
+            <button class="arc-tab ${UI.getToastPref() === 'bottom-right' ? 'is-active' : ''}" data-toast-pref="bottom-right" type="button">Canto inferior direito</button>
+            <button class="arc-tab ${UI.getToastPref() === 'top-right' ? 'is-active' : ''}" data-toast-pref="top-right" type="button">Canto superior direito</button>
+            <button class="arc-tab ${UI.getToastPref() === 'hidden' ? 'is-active' : ''}" data-toast-pref="hidden" type="button">Ocultar notificações</button>
+          </div>
+          <span id="toast-pref-status" style="font-size:12.5px;color:var(--text-muted)">
+            ${UI.getToastPref() === 'hidden' ? 'Notificações ocultas.' : UI.getToastPref() === 'top-right' ? 'Exibindo no canto superior direito.' : 'Exibindo no canto inferior direito.'}
+          </span>
+        </div>
+      </section>
+
+      <section class="arc-card">
+        <div class="card-head">
+          <div>
             <h3 class="card-title">Aparência &amp; Dados</h3>
             <p class="card-sub">Alternar tema ou zerar os dados da sua conta</p>
           </div>
@@ -1520,6 +1540,38 @@
         </div>
       </section>
     `;
+
+    const toastStatusEl = document.getElementById('toast-pref-status');
+    document.querySelectorAll('#toast-pref-tabs [data-toast-pref]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const pref = UI.setToastPref(btn.dataset.toastPref);
+        document.querySelectorAll('#toast-pref-tabs [data-toast-pref]').forEach((b) => {
+          b.classList.toggle('is-active', b.dataset.toastPref === pref);
+        });
+        if (toastStatusEl) {
+          toastStatusEl.textContent =
+            pref === 'hidden'
+              ? 'Notificações ocultas.'
+              : pref === 'top-right'
+              ? 'Exibindo no canto superior direito.'
+              : 'Exibindo no canto inferior direito.';
+        }
+        if (pref !== 'hidden') {
+          UI.toast('Posição das notificações atualizada.', 'success');
+        }
+      });
+    });
+
+    const testToastBtn = document.getElementById('btn-test-toast');
+    if (testToastBtn) {
+      testToastBtn.addEventListener('click', () => {
+        if (UI.getToastPref() === 'hidden') {
+          if (toastStatusEl) toastStatusEl.textContent = 'Notificações estão ocultas. Escolha uma posição para visualizar.';
+          return;
+        }
+        UI.toast('Exemplo de notificação do Finora.', 'success');
+      });
+    }
 
     const phoneEl = document.getElementById('set-phone');
     let isFormattingSettingsPhone = false;
@@ -1538,7 +1590,6 @@
     document.getElementById('settings-profile-form').addEventListener('submit', (e) => {
       e.preventDefault();
       state.user.preferredName = document.getElementById('set-pref-name').value.trim();
-      state.user.email = document.getElementById('set-email').value.trim();
       state.user.phone = phoneEl.value.trim();
       saveAndRender();
       UI.toast('Perfil atualizado.', 'success');

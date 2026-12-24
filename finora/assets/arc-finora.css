@@ -832,13 +832,25 @@ a {
 /* Toast Stack */
 .arc-toast-stack {
   position: fixed;
-  top: 72px;
+  bottom: 20px;
   right: 20px;
   z-index: 200;
   display: flex;
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
+}
+
+.arc-toast-stack.pos-top-right {
+  top: 72px;
+  bottom: auto;
+  right: 20px;
+}
+
+.arc-toast-stack.pos-bottom-right {
+  top: auto;
+  bottom: 20px;
+  right: 20px;
 }
 
 .arc-toast {
