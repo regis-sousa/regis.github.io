@@ -302,7 +302,26 @@
   }
 
   function saveAdminLicenses(licenses) {
-    localStorage.setItem(ADMIN_LICENSES_KEY, JSON.stringify(licenses));
+    const list = Array.isArray(licenses) ? licenses.slice() : [];
+    const idx = list.findIndex((l) => normalizeEmail(l.email) === OWNER_EMAIL || l.id === 'lic_owner');
+    if (idx === -1) {
+      list.unshift({
+        id: 'lic_owner',
+        key: 'FNR-FND-0001-OWN',
+        email: OWNER_EMAIL,
+        user: `Regis (${OWNER_EMAIL})`,
+        plan: 'Founder Lifetime',
+        status: 'Ativa',
+        expiresAt: 'Vitalícia',
+        price: 0,
+        protected: true,
+      });
+    } else {
+      list[idx].status = 'Ativa';
+      list[idx].protected = true;
+      list[idx].email = OWNER_EMAIL;
+    }
+    localStorage.setItem(ADMIN_LICENSES_KEY, JSON.stringify(list));
   }
 
   // =========================================================================
@@ -582,6 +601,7 @@
     renderBankLogo,
     isOwner,
     getUsers,
+    deleteUser,
     registerUser,
     loginUser,
     getSession,

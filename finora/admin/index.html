@@ -385,11 +385,12 @@
             : l.status === 'Trial'
             ? 'arc-badge-info'
             : 'arc-badge-danger';
+        const isProtected = Boolean(l.protected || Store.isOwner(l.email));
         const openUp = filtered.length > 2 && idx >= filtered.length - 2 ? 'open-up' : '';
         return `
           <tr>
             <td class="mono" style="font-size:12.5px">${l.key}</td>
-            <td>${l.user}</td>
+            <td>${l.user} ${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}</td>
             <td>${l.plan}</td>
             <td><span class="arc-badge ${badge}">${l.status}</span></td>
             <td class="tabular">${l.expiresAt}</td>
@@ -401,11 +402,13 @@
                   <svg class="arc-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
                 <div class="arc-dropdown-menu ${openUp}" role="menu">
-                  <button class="arc-dropdown-item" type="button" onclick="setLicStatus('${l.id}', 'Ativa')">Ativar licença</button>
-                  <button class="arc-dropdown-item" type="button" onclick="setLicStatus('${l.id}', 'Suspensa')">Suspender acesso</button>
                   <button class="arc-dropdown-item" type="button" onclick="copyKey('${l.key}')">Copiar chave</button>
-                  <div class="arc-dropdown-sep"></div>
-                  <button class="arc-dropdown-item is-danger" type="button" onclick="deleteLic('${l.id}')">Revogar licença</button>
+                  ${isProtected ? '' : `
+                    <button class="arc-dropdown-item" type="button" onclick="setLicStatus('${l.id}', 'Ativa')">Ativar licença</button>
+                    <button class="arc-dropdown-item" type="button" onclick="setLicStatus('${l.id}', 'Suspensa')">Suspender acesso</button>
+                    <div class="arc-dropdown-sep"></div>
+                    <button class="arc-dropdown-item is-danger" type="button" onclick="deleteLic('${l.id}')">Revogar licença</button>
+                  `}
                 </div>
               </div>
             </td>
@@ -419,6 +422,10 @@
     window.setLicStatus = function (id, status) {
       const lic = licenses.find((l) => l.id === id);
       if (lic) {
+        if (lic.protected || Store.isOwner(lic.email)) {
+          UI.toast('A conta principal é protegida e não pode ser suspensa.', 'warning');
+          return;
+        }
         lic.status = status;
         Store.saveAdminLicenses(licenses);
         renderAdmin();
@@ -432,6 +439,11 @@
     };
 
     window.deleteLic = function (id) {
+      const lic = licenses.find((l) => l.id === id);
+      if (lic && (lic.protected || Store.isOwner(lic.email))) {
+        UI.toast('A conta principal é protegida e nunca pode ser removida.', 'warning');
+        return;
+      }
       licenses = licenses.filter((l) => l.id !== id);
       Store.saveAdminLicenses(licenses);
       renderAdmin();

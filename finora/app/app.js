@@ -174,6 +174,22 @@
 
   document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
 
+  // Minimalist confidential Admin shortcut visible ONLY for the owner email
+  if (Store.isOwner(session.email)) {
+    const topbarRight = document.querySelector('.topbar-right');
+    const userMenu = document.getElementById('user-menu-dd');
+    if (topbarRight && userMenu && !document.getElementById('btn-owner-admin')) {
+      const adminLink = document.createElement('a');
+      adminLink.id = 'btn-owner-admin';
+      adminLink.href = '../admin/';
+      adminLink.className = 'arc-btn arc-btn-ghost arc-btn-sm';
+      adminLink.title = 'Portal Admin';
+      adminLink.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Admin</span>';
+      topbarRight.insertBefore(adminLink, userMenu);
+    }
+  }
+
   document.getElementById('btn-logout').addEventListener('click', () => {
     Store.clearSession();
     window.location.href = '../login/';
