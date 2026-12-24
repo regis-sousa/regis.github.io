@@ -1006,6 +1006,244 @@ body {
   accent-color: var(--foreground);
 }
 
+/* ==========================================================================
+   Threads @divan_raj Inspired Interactive Effects
+   - Pastel Featured Margin Card + Buoyant Bank Bubbles
+   - Proportional Packed-Circle Physics Bubbles
+   - Lista <-> Cards FLIP Morph & Density Toggle
+   ========================================================================== */
+.hero-margin-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  padding: 22px 24px;
+  background: linear-gradient(135deg, #dce9ff 0%, #e7e4fb 55%, #eef2ff 100%);
+  border: 1px solid rgba(24, 24, 27, 0.08);
+  color: #141418;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: var(--shadow-resting);
+}
+
+[data-theme="dark"] .hero-margin-card {
+  background: linear-gradient(135deg, #1d273b 0%, #242136 55%, #1d2230 100%);
+  border-color: rgba(255, 255, 255, 0.1);
+  color: #f4f4f7;
+}
+
+.hero-margin-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hero-margin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  background: #141418;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+[data-theme="dark"] .hero-margin-pill {
+  background: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.hero-margin-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+}
+
+.hero-margin-dot.is-danger {
+  background: #ef4444;
+}
+
+.hero-margin-val {
+  font-family: var(--font-display);
+  font-size: clamp(1.8rem, 3vw, 2.35rem);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+}
+
+.hero-margin-sub {
+  font-size: 12.5px;
+  opacity: 0.72;
+}
+
+.buoyant-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.buoyant-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 5px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(20, 20, 24, 0.08);
+  color: #141418;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: default;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+}
+
+[data-theme="dark"] .buoyant-chip {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f4f4f7;
+}
+
+.buoyant-chip:hover {
+  transform: translateY(-3px) scale(1.07);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+  z-index: 4;
+}
+
+.buoyant-chip:hover + .buoyant-chip {
+  transform: translateX(4px);
+}
+
+/* Packed-Circle Physics Bubbles */
+.bubble-stage {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 16px;
+  touch-action: pan-y;
+}
+
+.physics-bubble {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 8px;
+  user-select: none;
+  cursor: pointer;
+  box-shadow: 0 4px 14px oklch(0% 0 0 / 0.08), inset 0 0 0 1px oklch(0% 0 0 / 0.06);
+  will-change: transform;
+}
+
+.pb-val {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.pb-lbl {
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.78;
+  max-width: 90%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.bubble-empty {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+  padding: 20px;
+}
+
+/* Lista <-> Cards FLIP Morph & Density */
+.morph-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.density-btn svg {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.density-btn.is-spacious svg {
+  transform: scaleY(1.18);
+}
+
+.morph-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.morph-list.is-spacious .data-row {
+  padding-top: 18px;
+  padding-bottom: 18px;
+}
+
+.morph-list.is-cards {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.morph-list.is-cards .data-row {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 14px 15px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  min-height: 108px;
+}
+
+.morph-list.is-cards .data-row.is-predicted {
+  border-style: dashed;
+  margin: 0;
+}
+
+.morph-list.is-cards .data-row-right {
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.morph-list.is-cards .data-row-right .tabular {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .morph-list.is-cards {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 720px) {
   .cal-grid {
     gap: 4px;

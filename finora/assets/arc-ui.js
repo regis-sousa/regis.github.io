@@ -256,6 +256,238 @@
     });
   }
 
+  // =========================================================================
+  // Spring-Physics Interactive Packed Bubbles (inspired by @divan_raj)
+  // =========================================================================
+  function mountBubbleCluster(container, items, opts = {}) {
+    if (!container) return;
+    if (container._bubbleRaf) cancelAnimationFrame(container._bubbleRaf);
+    container.innerHTML = '';
+
+    const valid = (items || []).filter((it) => it && (it.value > 0 || it.alwaysShow));
+    if (valid.length === 0) {
+      container.innerHTML = `<div class="bubble-empty">${opts.emptyText || 'Adicione registros para visualizar as bolhas interativas.'}</div>`;
+      return;
+    }
+
+    const rect = container.getBoundingClientRect();
+    const W = Math.max(240, rect.width || container.clientWidth || 340);
+    const H = opts.height || 210;
+    container.style.height = `${H}px`;
+
+    const maxVal = Math.max(...valid.map((v) => Number(v.value) || 1), 1);
+    const minR = opts.minR || 32;
+    const maxR = opts.maxR || Math.min(62, Math.floor(H * 0.34));
+
+    const palette = [
+      { bg: '#e7dccb', fg: '#18181b' }, // warm sand
+      { bg: '#c7dbf8', fg: '#152540' }, // soft sky blue
+      { bg: '#e4d2ec', fg: '#2b1b35' }, // soft lavender
+      { bg: '#cde8db', fg: '#133022' }, // soft mint
+      { bg: '#27272a', fg: '#fafafa' }, // deep charcoal
+    ];
+
+    const cx = W / 2;
+    const cy = H / 2;
+    const nodes = valid.map((it, i) => {
+      const ratio = Math.sqrt((Number(it.value) || 1) / maxVal);
+      const r = Math.round(minR + (maxR - minR) * ratio);
+      const angle = (i / valid.length) * Math.PI * 2 - Math.PI / 4;
+      const spread = valid.length === 1 ? 0 : Math.min(W, H) * 0.22;
+      const tone = it.bg ? { bg: it.bg, fg: it.fg || '#ffffff' } : palette[i % palette.length];
+
+      const el = document.createElement('div');
+      el.className = 'physics-bubble';
+      el.style.width = `${r * 2}px`;
+      el.style.height = `${r * 2}px`;
+      el.style.background = tone.bg;
+      el.style.color = tone.fg;
+      el.innerHTML = `
+        <span class="pb-val tabular">${it.displayValue ?? it.value}</span>
+        <span class="pb-lbl">${it.label}</span>
+      `;
+      container.appendChild(el);
+
+      return {
+        el,
+        r,
+        x: cx + Math.cos(angle) * spread,
+        y: cy + Math.sin(angle) * spread,
+        vx: 0,
+        vy: 0,
+        scale: 1,
+      };
+    });
+
+    // Initial relaxation iterations so bubbles start neatly packed
+    for (let step = 0; step < 40; step++) {
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        a.x += (cx - a.x) * 0.06;
+        a.y += (cy - a.y) * 0.06;
+        for (let j = i + 1; j < nodes.length; j++) {
+          const b = nodes[j];
+          const dx = b.x - a.x || 0.1;
+          const dy = b.y - a.y || 0.1;
+          const dist = Math.hypot(dx, dy) || 0.1;
+          const minDist = a.r + b.r + 6;
+          if (dist < minDist) {
+            const push = (minDist - dist) * 0.5;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            a.x -= nx * push;
+            a.y -= ny * push;
+            b.x += nx * push;
+            b.y += ny * push;
+          }
+        }
+        a.x = Math.max(a.r + 6, Math.min(W - a.r - 6, a.x));
+        a.y = Math.max(a.r + 6, Math.min(H - a.r - 6, a.y));
+      }
+    }
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let pointer = { active: false, x: -999, y: -999 };
+    let hoveredIdx = -1;
+
+    container.onpointermove = (e) => {
+      const r = container.getBoundingClientRect();
+      pointer = { active: true, x: e.clientX - r.left, y: e.clientY - r.top };
+      hoveredIdx = -1;
+      nodes.forEach((n, idx) => {
+        if (Math.hypot(pointer.x - n.x, pointer.y - n.y) <= n.r + 4) {
+          hoveredIdx = idx;
+        }
+      });
+    };
+
+    container.onpointerleave = () => {
+      pointer.active = false;
+      hoveredIdx = -1;
+    };
+
+    function renderNodes() {
+      nodes.forEach((n, idx) => {
+        const isHov = idx === hoveredIdx;
+        n.el.style.zIndex = isHov ? '10' : '1';
+        n.el.style.transform = `translate3d(${(n.x - n.r).toFixed(2)}px, ${(n.y - n.r).toFixed(2)}px, 0) scale(${n.scale.toFixed(3)})`;
+      });
+    }
+
+    if (reducedMotion) {
+      renderNodes();
+      return;
+    }
+
+    function tick() {
+      if (!document.body.contains(container)) return;
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        const isHov = i === hoveredIdx;
+        const targetScale = isHov ? 1.09 : 1;
+        a.scale += (targetScale - a.scale) * 0.16;
+
+        // Gentle pull to center
+        a.vx += (cx - a.x) * 0.012;
+        a.vy += (cy - a.y) * 0.012;
+
+        // Cursor proximity nudge for non-hovered neighbors
+        if (pointer.active && !isHov) {
+          const dx = a.x - pointer.x;
+          const dy = a.y - pointer.y;
+          const d = Math.hypot(dx, dy) || 1;
+          const influence = a.r + 74;
+          if (d < influence) {
+            const force = ((influence - d) / influence) * 1.45;
+            a.vx += (dx / d) * force;
+            a.vy += (dy / d) * force;
+          }
+        }
+      }
+
+      // Pairwise collision avoidance
+      for (let i = 0; i < nodes.length; i++) {
+        for (let j = i + 1; j < nodes.length; j++) {
+          const a = nodes[i];
+          const b = nodes[j];
+          const dx = b.x - a.x || 0.1;
+          const dy = b.y - a.y || 0.1;
+          const dist = Math.hypot(dx, dy) || 0.1;
+          const minDist = a.r * a.scale + b.r * b.scale + 6;
+          if (dist < minDist) {
+            const overlap = (minDist - dist) * 0.18;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            a.vx -= nx * overlap;
+            a.vy -= ny * overlap;
+            b.vx += nx * overlap;
+            b.vy += ny * overlap;
+          }
+        }
+      }
+
+      // Integrate & clamp within container bounds
+      for (let i = 0; i < nodes.length; i++) {
+        const a = nodes[i];
+        a.vx *= 0.82;
+        a.vy *= 0.82;
+        a.x += a.vx;
+        a.y += a.vy;
+        const pad = a.r * a.scale + 6;
+        if (a.x < pad) { a.x = pad; a.vx *= -0.4; }
+        if (a.x > W - pad) { a.x = W - pad; a.vx *= -0.4; }
+        if (a.y < pad) { a.y = pad; a.vy *= -0.4; }
+        if (a.y > H - pad) { a.y = H - pad; a.vy *= -0.4; }
+      }
+
+      renderNodes();
+      container._bubbleRaf = requestAnimationFrame(tick);
+    }
+
+    renderNodes();
+    container._bubbleRaf = requestAnimationFrame(tick);
+  }
+
+  // FLIP Layout Morph Helper (for smooth Table <-> Cards transitions)
+  function flipLayout(container, selector, mutateFn) {
+    if (!container) {
+      mutateFn();
+      return;
+    }
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const firstRects = new Map();
+    if (!reduced) {
+      container.querySelectorAll(selector).forEach((el) => {
+        if (el.dataset.flipId) {
+          firstRects.set(el.dataset.flipId, el.getBoundingClientRect());
+        }
+      });
+    }
+
+    mutateFn();
+
+    if (reduced || firstRects.size === 0) return;
+
+    container.querySelectorAll(selector).forEach((el) => {
+      const id = el.dataset.flipId;
+      const first = firstRects.get(id);
+      if (!first) return;
+      const last = el.getBoundingClientRect();
+      const dx = first.left - last.left;
+      const dy = first.top - last.top;
+      const sx = first.width / (last.width || 1);
+      const sy = first.height / (last.height || 1);
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(sx - 1) < 0.02 && Math.abs(sy - 1) < 0.02) return;
+
+      el.style.transition = 'none';
+      el.style.transformOrigin = 'top left';
+      el.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(${sx}, ${sy})`;
+      el.getBoundingClientRect();
+      el.style.transition = 'transform 0.38s cubic-bezier(0.22, 1, 0.36, 1)';
+      el.style.transform = 'translate3d(0, 0, 0) scale(1, 1)';
+    });
+  }
+
   window.ArcUI = {
     initTheme,
     applyTheme,
@@ -266,6 +498,8 @@
     formatMoneyInput,
     parseMoney,
     initMoneyInputs,
+    mountBubbleCluster,
+    flipLayout,
   };
 
   initTheme();

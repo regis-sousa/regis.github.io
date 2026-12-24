@@ -154,9 +154,161 @@
       display: none !important;
     }
 
+    /* Physics Bubbles & Tabela <-> Cards FLIP Morph */
+    .bubble-stage {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      border-radius: 16px;
+      touch-action: pan-y;
+    }
+
+    .physics-bubble {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 50%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 8px;
+      user-select: none;
+      cursor: pointer;
+      box-shadow: 0 4px 14px oklch(0% 0 0 / 0.08), inset 0 0 0 1px oklch(0% 0 0 / 0.06);
+      will-change: transform;
+    }
+
+    .pb-val {
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+    }
+
+    .pb-lbl {
+      font-size: 10.5px;
+      font-weight: 500;
+      opacity: 0.8;
+      max-width: 90%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .bubble-empty {
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      padding: 20px;
+    }
+
+    .morph-toolbar {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .admin-lic-head {
+      display: grid;
+      grid-template-columns: 1.3fr 1.6fr 1fr 0.85fr 0.85fr 0.8fr 110px;
+      gap: 10px;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .admin-lic-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .admin-lic-row {
+      display: grid;
+      grid-template-columns: 1.3fr 1.6fr 1fr 0.85fr 0.85fr 0.8fr 110px;
+      gap: 10px;
+      align-items: center;
+      padding: 13px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: var(--text-sm);
+    }
+
+    .admin-lic-row:last-child {
+      border-bottom: none;
+    }
+
+    .admin-lic-list.is-spacious .admin-lic-row {
+      padding-top: 20px;
+      padding-bottom: 20px;
+    }
+
+    .admin-lic-list.is-cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      padding-top: 4px;
+    }
+
+    .admin-lic-list.is-cards .admin-lic-row {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 16px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+    }
+
+    .admin-lic-list.is-cards .lic-cell-actions {
+      width: 100%;
+      display: flex;
+      justify-content: flex-end;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .lic-cell-label {
+      display: none;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-right: 6px;
+    }
+
+    .admin-lic-list.is-cards .lic-cell-label {
+      display: inline;
+    }
+
     @media (max-width: 900px) {
       .admin-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .admin-lic-head {
+        display: none;
+      }
+      .admin-lic-row {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .lic-cell-label {
+        display: inline;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .admin-lic-list.is-cards {
+        grid-template-columns: 1fr;
       }
     }
 
@@ -240,36 +392,53 @@
 
       <section class="admin-kpi-grid" id="admin-kpis"></section>
 
+      <section class="arc-card" style="padding:18px 20px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:8px">
+          <div>
+            <h2 style="font-size:1.05rem">Distribuição por plano</h2>
+            <p style="font-size:12.5px;color:var(--text-secondary)">Bolhas proporcionais interativas das licenças emitidas</p>
+          </div>
+          <span class="arc-badge" id="admin-plan-count">0 plano(s)</span>
+        </div>
+        <div class="bubble-stage" id="admin-plan-bubbles"></div>
+      </section>
+
       <section class="arc-card">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
           <div>
             <h2 style="font-size:1.05rem">Licenças cadastradas</h2>
             <p style="font-size:12.5px;color:var(--text-secondary)">Ative, suspenda ou revogue acessos em tempo real</p>
           </div>
-          <div class="arc-tabs" id="admin-filter-tabs">
-            <button class="arc-tab is-active" data-filter="all" type="button">Todas</button>
-            <button class="arc-tab" data-filter="Ativa" type="button">Ativas</button>
-            <button class="arc-tab" data-filter="Trial" type="button">Trial</button>
-            <button class="arc-tab" data-filter="Suspensa" type="button">Suspensas</button>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div class="arc-tabs" id="admin-filter-tabs">
+              <button class="arc-tab is-active" data-filter="all" type="button">Todas</button>
+              <button class="arc-tab" data-filter="Ativa" type="button">Ativas</button>
+              <button class="arc-tab" data-filter="Trial" type="button">Trial</button>
+              <button class="arc-tab" data-filter="Suspensa" type="button">Suspensas</button>
+            </div>
+            <div class="morph-toolbar">
+              <button class="arc-btn arc-btn-secondary arc-btn-sm" id="admin-density-btn" type="button" title="Alternar espaçamento">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                <span>Compacto</span>
+              </button>
+              <div class="arc-tabs" id="admin-view-tabs" role="tablist" aria-label="Modo de visualização">
+                <button class="arc-tab is-active" data-admin-mode="table" type="button">Tabela</button>
+                <button class="arc-tab" data-admin-mode="cards" type="button">Cards</button>
+              </div>
+            </div>
           </div>
         </div>
 
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Chave</th>
-                <th>Usuário</th>
-                <th>Plano</th>
-                <th>Status</th>
-                <th>Validade</th>
-                <th>Valor/mês</th>
-                <th style="text-align:right">Ações</th>
-              </tr>
-            </thead>
-            <tbody id="licenses-tbody"></tbody>
-          </table>
+        <div class="admin-lic-head" id="admin-lic-head">
+          <span>Chave</span>
+          <span>Usuário</span>
+          <span>Plano</span>
+          <span>Status</span>
+          <span>Validade</span>
+          <span>Valor/mês</span>
+          <span style="text-align:right">Ações</span>
         </div>
+        <div class="admin-lic-list" id="licenses-list"></div>
       </section>
     </main>
   </div>
@@ -327,6 +496,8 @@
 
     let licenses = [];
     let filterStatus = 'all';
+    let adminViewMode = 'table'; // 'table' | 'cards'
+    let adminSpacious = false;
 
     function checkAccess() {
       const session = Store.getSession();
@@ -377,8 +548,35 @@
         <div class="kpi-card"><div class="kpi-label">MRR estimado</div><div class="kpi-val tabular">${Store.formatBRL(mrr)}</div></div>
       `;
 
+      // Group licenses by plan for physics bubbles
+      const planCounts = new Map();
+      licenses.forEach((l) => {
+        const p = l.plan || 'Outro';
+        planCounts.set(p, (planCounts.get(p) || 0) + 1);
+      });
+      const planItems = Array.from(planCounts.entries()).map(([plan, count]) => ({
+        label: plan,
+        value: count,
+        displayValue: `${count}x`,
+      }));
+      const planCountBadge = document.getElementById('admin-plan-count');
+      if (planCountBadge) planCountBadge.textContent = `${planItems.length} plano(s)`;
+      requestAnimationFrame(() => {
+        UI.mountBubbleCluster(document.getElementById('admin-plan-bubbles'), planItems, {
+          height: 190,
+          emptyText: 'Emita licenças para visualizar a distribuição por plano.',
+        });
+      });
+
+      const headEl = document.getElementById('admin-lic-head');
+      if (headEl) headEl.classList.toggle('is-hidden', adminViewMode === 'cards');
+
+      const listEl = document.getElementById('licenses-list');
+      listEl.classList.toggle('is-cards', adminViewMode === 'cards');
+      listEl.classList.toggle('is-spacious', adminSpacious);
+
       const filtered = licenses.filter((l) => filterStatus === 'all' || l.status === filterStatus);
-      document.getElementById('licenses-tbody').innerHTML = filtered.map((l, idx) => {
+      listEl.innerHTML = filtered.map((l, idx) => {
         const badge =
           l.status === 'Ativa'
             ? 'arc-badge-success'
@@ -388,14 +586,14 @@
         const isProtected = Boolean(l.protected || Store.isOwner(l.email));
         const openUp = filtered.length > 2 && idx >= filtered.length - 2 ? 'open-up' : '';
         return `
-          <tr>
-            <td class="mono" style="font-size:12.5px">${l.key}</td>
-            <td>${l.user} ${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}</td>
-            <td>${l.plan}</td>
-            <td><span class="arc-badge ${badge}">${l.status}</span></td>
-            <td class="tabular">${l.expiresAt}</td>
-            <td class="tabular">${l.price ? Store.formatBRL(l.price) : 'Isento'}</td>
-            <td style="text-align:right">
+          <div class="admin-lic-row" data-flip-id="${l.id}">
+            <div class="mono" style="font-size:12.5px"><span class="lic-cell-label">Chave:</span>${l.key}</div>
+            <div><span class="lic-cell-label">Usuário:</span>${l.user} ${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}</div>
+            <div><span class="lic-cell-label">Plano:</span>${l.plan}</div>
+            <div><span class="lic-cell-label">Status:</span><span class="arc-badge ${badge}">${l.status}</span></div>
+            <div class="tabular"><span class="lic-cell-label">Validade:</span>${l.expiresAt}</div>
+            <div class="tabular"><span class="lic-cell-label">Valor:</span>${l.price ? Store.formatBRL(l.price) : 'Isento'}</div>
+            <div class="lic-cell-actions" style="text-align:right">
               <div class="arc-dropdown">
                 <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
                   <span>Gerenciar</span>
@@ -411,13 +609,40 @@
                   `}
                 </div>
               </div>
-            </td>
-          </tr>
+            </div>
+          </div>
         `;
       }).join('');
 
       UI.initDropdowns();
     }
+
+    document.querySelectorAll('#admin-view-tabs [data-admin-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.dataset.adminMode;
+        if (adminViewMode === mode) return;
+        const listEl = document.getElementById('licenses-list');
+        const headEl = document.getElementById('admin-lic-head');
+        UI.flipLayout(listEl, '.admin-lic-row[data-flip-id]', () => {
+          adminViewMode = mode;
+          listEl.classList.toggle('is-cards', mode === 'cards');
+          if (headEl) headEl.classList.toggle('is-hidden', mode === 'cards');
+        });
+        document.querySelectorAll('#admin-view-tabs [data-admin-mode]').forEach((b) => {
+          b.classList.toggle('is-active', b.dataset.adminMode === mode);
+        });
+      });
+    });
+
+    document.getElementById('admin-density-btn').addEventListener('click', () => {
+      const listEl = document.getElementById('licenses-list');
+      UI.flipLayout(listEl, '.admin-lic-row[data-flip-id]', () => {
+        adminSpacious = !adminSpacious;
+        listEl.classList.toggle('is-spacious', adminSpacious);
+      });
+      const lbl = document.querySelector('#admin-density-btn span');
+      if (lbl) lbl.textContent = adminSpacious ? 'Confortável' : 'Compacto';
+    });
 
     window.setLicStatus = function (id, status) {
       const lic = licenses.find((l) => l.id === id);

@@ -103,6 +103,17 @@
     return normalizeEmail(email) === OWNER_EMAIL;
   }
 
+  function deleteUser(email) {
+    const normEmail = normalizeEmail(email);
+    if (!normEmail) return { ok: false, error: 'E-mail inválido.' };
+    if (isOwner(normEmail)) {
+      return { ok: false, error: 'A conta principal é protegida e nunca pode ser excluída.' };
+    }
+    const users = getUsers().filter((u) => normalizeEmail(u.email) !== normEmail);
+    saveUsers(users);
+    return { ok: true };
+  }
+
   function registerUser({ email, phone, preferredName, password }) {
     const normEmail = normalizeEmail(email);
     if (!normEmail || !password || password.length < 6) {

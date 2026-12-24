@@ -23,6 +23,8 @@
 
   let currentView = 'overview';
   let txFilter = 'all';
+  let txViewMode = 'list'; // 'list' | 'cards'
+  let txSpacious = false;
   let lbMode = 'all'; // 'all' | 'realized' | 'predicted'
   let prevLbScores = {};
 
@@ -427,9 +429,86 @@
     UI.initMoneyInputs(contentEl);
   }
 
+  function fmtCompactBRL(val) {
+    const n = Math.abs(Number(val) || 0);
+    if (n >= 1000000) return `R$ ${(n / 1000000).toFixed(1).replace('.', ',')}M`;
+    if (n >= 1000) return `R$ ${(n / 1000).toFixed(1).replace('.', ',')}k`;
+    return `R$ ${Math.round(n)}`;
+  }
+
   // 1. OVERVIEW
   function renderOverview() {
     const m = getMetrics();
+    const totalCommitments = Store.round2(m.totalFixedBills + m.totalCardsInvoice);
+
+    const buoyantChipsHtml =
+      state.accounts.length > 0
+        ? state.accounts
+            .slice(0, 6)
+            .map(
+              (a) => `
+          <span class="buoyant-chip" title="${esc(a.name)}: ${fmt(a.balance)}">
+            ${Store.renderBankLogo(a.bankId || a.bank, 20)}
+            <span>${esc(a.name)}</span>
+            <span class="tabular" style="opacity:0.72">${fmtCompactBRL(a.balance)}</span>
+          </span>
+        `
+            )
+            .join('')
+        : `
+          <button type="button" class="buoyant-chip" style="cursor:pointer" onclick="window.FinoraApp.openModal('account')">
+            <span style="display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:rgba(20,20,24,0.12);font-weight:600">+</span>
+            <span>Adicionar conta bancária</span>
+          </button>
+        `;
+
+    const bubbleItems = [];
+    if (m.expectedNetIncome > 0) {
+      bubbleItems.push({
+        label: 'Renda prevista',
+        value: m.expectedNetIncome,
+        displayValue: fmtCompactBRL(m.expectedNetIncome),
+      });
+    }
+    const fundedAccounts = state.accounts.filter((a) => (Number(a.balance) || 0) > 0);
+    if (fundedAccounts.length > 0 && fundedAccounts.length <= 3) {
+      fundedAccounts.forEach((a) => {
+        bubbleItems.push({
+          label: a.name,
+          value: Number(a.balance),
+          displayValue: fmtCompactBRL(a.balance),
+        });
+      });
+    } else {
+      if (m.availableBalance > 0) {
+        bubbleItems.push({
+          label: 'Saldo livre',
+          value: m.availableBalance,
+          displayValue: fmtCompactBRL(m.availableBalance),
+        });
+      }
+      if (m.subBalance > 0) {
+        bubbleItems.push({
+          label: 'Subcontas',
+          value: m.subBalance,
+          displayValue: fmtCompactBRL(m.subBalance),
+        });
+      }
+    }
+    if (m.totalFixedBills > 0) {
+      bubbleItems.push({
+        label: 'Contas fixas',
+        value: m.totalFixedBills,
+        displayValue: fmtCompactBRL(m.totalFixedBills),
+      });
+    }
+    if (m.totalCardsInvoice > 0) {
+      bubbleItems.push({
+        label: 'Cartões',
+        value: m.totalCardsInvoice,
+        displayValue: fmtCompactBRL(m.totalCardsInvoice),
+      });
+    }
 
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
@@ -442,6 +521,36 @@
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
         </div>
       </div>
+
+      <section class="grid-2">
+        <!-- Featured Pastel Hero Margin Card + Buoyant Bank Bubbles -->
+        <div class="hero-margin-card">
+          <div class="hero-margin-top">
+            <span style="font-size:12.5px;font-weight:500;opacity:0.78">Margem livre estimada</span>
+            <span class="hero-margin-pill">
+              <span class="hero-margin-dot ${m.freeMargin < 0 ? 'is-danger' : ''}"></span>
+              <span>${m.freeMargin >= 0 ? 'Margem saudável' : 'Atenção no mês'}</span>
+            </span>
+          </div>
+          <div>
+            <div class="hero-margin-val tabular">${fmt(m.freeMargin)}</div>
+            <div class="hero-margin-sub" style="margin-top:4px">Base em tempo real para futuras consultas da assistente Nora</div>
+          </div>
+          <div class="buoyant-row">${buoyantChipsHtml}</div>
+        </div>
+
+        <!-- Proportional Packed-Circle Physics Bubbles -->
+        <section class="arc-card" style="padding:18px 20px;display:flex;flex-direction:column;gap:8px">
+          <div class="card-head" style="margin-bottom:0">
+            <div>
+              <h3 class="card-title">Distribuição financeira</h3>
+              <p class="card-sub">Passe o cursor sobre as bolhas proporcionais</p>
+            </div>
+            <span class="arc-badge">${bubbleItems.length} bloco(s)</span>
+          </div>
+          <div class="bubble-stage" id="overview-bubbles"></div>
+        </section>
+      </section>
 
       <section class="kpi-grid">
         <div class="kpi-card">
@@ -460,9 +569,9 @@
           <div class="kpi-sub">${state.incomes.length} fonte(s) de renda ativa(s)</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label"><span>Margem livre estimada</span><span class="arc-badge ${m.freeMargin >= 0 ? 'arc-badge-success' : 'arc-badge-danger'}">${m.freeMargin >= 0 ? 'Positiva' : 'Atenção'}</span></div>
-          <div class="kpi-value tabular" style="color:${m.freeMargin >= 0 ? 'var(--success)' : 'var(--danger)'}">${fmt(m.freeMargin)}</div>
-          <div class="kpi-sub">Base para futuras consultas da Nora</div>
+          <div class="kpi-label"><span>Compromissos do mês</span><span class="arc-badge">Fixas + Cartões</span></div>
+          <div class="kpi-value tabular">${fmt(totalCommitments)}</div>
+          <div class="kpi-sub">${state.recurringBills.length} fixa(s) · ${state.cards.length} cartão(ões)</div>
         </div>
       </section>
 
@@ -534,7 +643,13 @@
         updateLeaderboard(true);
       });
     });
-    requestAnimationFrame(() => updateLeaderboard(false));
+    requestAnimationFrame(() => {
+      updateLeaderboard(false);
+      UI.mountBubbleCluster(document.getElementById('overview-bubbles'), bubbleItems, {
+        height: 205,
+        emptyText: 'Cadastre um banco ou fonte de renda para interagir com as bolhas proporcionais.',
+      });
+    });
   }
 
   // 2. TRANSACTIONS & RECURRING BILLS (Interconnected with Predicted items & Month Selector!)
@@ -574,6 +689,17 @@
           <button class="arc-tab ${txFilter === 'expense' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('expense')">Saídas</button>
           <button class="arc-tab ${txFilter === 'transfer' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('transfer')">Transferências</button>
         </div>
+
+        <div class="morph-toolbar">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm density-btn ${txSpacious ? 'is-spacious' : ''}" id="tx-density-btn" type="button" onclick="window.FinoraApp.toggleTxDensity()" title="Alternar espaçamento">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            <span>${txSpacious ? 'Confortável' : 'Compacto'}</span>
+          </button>
+          <div class="arc-tabs" id="tx-view-tabs" role="tablist" aria-label="Modo de visualização">
+            <button class="arc-tab ${txViewMode === 'list' ? 'is-active' : ''}" data-tx-mode="list" type="button" onclick="window.FinoraApp.setTxViewMode('list')">Lista</button>
+            <button class="arc-tab ${txViewMode === 'cards' ? 'is-active' : ''}" data-tx-mode="cards" type="button" onclick="window.FinoraApp.setTxViewMode('cards')">Cards</button>
+          </div>
+        </div>
       </div>
 
       <div class="grid-2-1">
@@ -585,11 +711,11 @@
             </div>
           </div>
 
-          <div class="data-list">
+          <div id="tx-morph-list" class="data-list morph-list ${txViewMode === 'cards' ? 'is-cards' : ''} ${txSpacious ? 'is-spacious' : ''}">
             ${predictedFiltered.map((p) => {
               const isInc = p.type === 'income';
               return `
-                <div class="data-row is-predicted">
+                <div class="data-row is-predicted" data-flip-id="pred_${esc(p.id)}">
                   <div class="data-row-main">
                     <span class="data-row-title">${esc(p.description)}</span>
                     <span class="data-row-meta">
@@ -613,7 +739,7 @@
               const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '⇄';
               const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
               return `
-                <div class="data-row">
+                <div class="data-row" data-flip-id="tx_${esc(t.id)}">
                   <div class="data-row-main">
                     <span class="data-row-title">${esc(t.description)}</span>
                     <span class="data-row-meta"><span>${esc(t.date)}</span> · <span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
@@ -2767,6 +2893,30 @@
     setTxFilter(f) {
       txFilter = f;
       renderTransactions();
+    },
+    setTxViewMode(mode) {
+      if (txViewMode === mode) return;
+      const listEl = document.getElementById('tx-morph-list');
+      UI.flipLayout(listEl, '.data-row[data-flip-id]', () => {
+        txViewMode = mode;
+        if (listEl) listEl.classList.toggle('is-cards', mode === 'cards');
+      });
+      document.querySelectorAll('#tx-view-tabs [data-tx-mode]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.txMode === mode);
+      });
+    },
+    toggleTxDensity() {
+      const listEl = document.getElementById('tx-morph-list');
+      UI.flipLayout(listEl, '.data-row[data-flip-id]', () => {
+        txSpacious = !txSpacious;
+        if (listEl) listEl.classList.toggle('is-spacious', txSpacious);
+      });
+      const btn = document.getElementById('tx-density-btn');
+      if (btn) {
+        btn.classList.toggle('is-spacious', txSpacious);
+        const lbl = btn.querySelector('span');
+        if (lbl) lbl.textContent = txSpacious ? 'Confortável' : 'Compacto';
+      }
     },
     payBill(id) {
       const txYM = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
