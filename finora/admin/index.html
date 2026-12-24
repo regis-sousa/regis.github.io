@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin — Finora Licenças &amp; Assinaturas</title>
-  <meta name="description" content="Painel administrativo de licenças e assinaturas do Finora." />
+  <title>Acesso Restrito — Finora</title>
+  <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/svg+xml" href="../assets/logo.svg" />
   <link rel="stylesheet" href="../assets/arc-finora.css" />
   <style>
@@ -39,6 +39,40 @@
       display: flex;
       flex-direction: column;
       gap: 20px;
+    }
+
+    .gate-wrap {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .gate-card {
+      width: 100%;
+      max-width: 410px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-surface);
+      padding: 30px 26px;
+      box-shadow: var(--shadow-raised);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .gate-error {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--danger-subtle);
+      color: var(--danger);
+      font-size: 12.5px;
+      display: none;
+    }
+
+    .gate-error.is-visible {
+      display: block;
     }
 
     .admin-kpi-grid {
@@ -116,18 +150,13 @@
       border-bottom: none;
     }
 
-    .plans-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px;
+    .is-hidden {
+      display: none !important;
     }
 
     @media (max-width: 900px) {
       .admin-kpi-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-      .plans-grid {
-        grid-template-columns: 1fr;
       }
     }
 
@@ -139,100 +168,111 @@
   </style>
 </head>
 <body>
-  <header class="admin-header">
-    <div class="admin-header-inner">
-      <div style="display:flex;align-items:center;gap:12px">
-        <a href="../" class="finora-brand">
+  <!-- CONFIDENTIAL ACCESS GATE -->
+  <div class="gate-wrap is-hidden" id="admin-gate">
+    <section class="gate-card">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <span class="finora-brand">
           <span class="finora-mark">
             <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M5.8 19.2V10.6C5.8 7.1 8.4 4.8 12.2 4.8H18.4C18.4 7.4 16.5 9 13.7 9H11C10.1 9 9.7 9.4 9.7 10.3V16.6C9.7 18.1 8.5 19.2 7 19.2H5.8Z" fill="currentColor"/>
-            <path d="M11.4 11.4H17C17 13.8 15.3 15.2 12.8 15.2H11.4V11.4Z" fill="currentColor" fill-opacity="0.86"/>
-          </svg>
+              <path d="M5.8 19.2V10.6C5.8 7.1 8.4 4.8 12.2 4.8H18.4C18.4 7.4 16.5 9 13.7 9H11C10.1 9 9.7 9.4 9.7 10.3V16.6C9.7 18.1 8.5 19.2 7 19.2H5.8Z" fill="currentColor"/>
+              <path d="M11.4 11.4H17C17 13.8 15.3 15.2 12.8 15.2H11.4V11.4Z" fill="currentColor" fill-opacity="0.86"/>
+            </svg>
           </span>
           <span>Finora</span>
-        </a>
-        <span class="arc-badge">Admin · Licenças</span>
+        </span>
+        <span class="arc-badge">Confidencial</span>
       </div>
-
-      <div style="display:flex;align-items:center;gap:8px">
-        <a href="../app/" class="arc-btn arc-btn-secondary arc-btn-sm">Voltar ao Portal</a>
-        <button class="arc-btn arc-btn-ghost arc-btn-sm arc-btn-icon" id="btn-theme" type="button" aria-label="Alternar tema">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
-        </button>
-      </div>
-    </div>
-  </header>
-
-  <main class="admin-shell">
-    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
       <div>
-        <h1 style="font-size:1.55rem">Gestão de Licenças &amp; Assinaturas</h1>
-        <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Estrutura pronta em <span class="mono">regiss.me/finora/admin</span> para gerenciar planos, chaves e acesso futuro à assistente Nora.</p>
+        <h1 style="font-size:1.3rem;margin-bottom:4px">Acesso restrito</h1>
+        <p style="font-size:13px;color:var(--text-secondary)">Área exclusiva do administrador principal.</p>
       </div>
-      <button class="arc-btn arc-btn-primary arc-btn-sm" id="btn-new-license" type="button">+ Emitir nova licença</button>
-    </div>
+      <div class="gate-error" id="gate-error"></div>
+      <form id="gate-form" style="display:flex;flex-direction:column;gap:12px">
+        <div class="arc-field">
+          <label class="arc-label" for="gate-email">E-mail autorizado</label>
+          <input class="arc-input" id="gate-email" type="email" autocomplete="email" required />
+        </div>
+        <div class="arc-field">
+          <label class="arc-label" for="gate-pass">Senha</label>
+          <input class="arc-input" id="gate-pass" type="password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" class="arc-btn arc-btn-primary" style="width:100%">Autenticar</button>
+      </form>
+      <a href="../" class="arc-btn arc-btn-ghost arc-btn-sm" style="width:100%">Voltar ao Finora</a>
+    </section>
+  </div>
 
-    <section class="admin-kpi-grid" id="admin-kpis"></section>
+  <!-- CONFIDENTIAL ADMIN PANEL (Only visible to regiss.contato@gmail.com) -->
+  <div id="admin-app" class="is-hidden">
+    <header class="admin-header">
+      <div class="admin-header-inner">
+        <div style="display:flex;align-items:center;gap:12px">
+          <a href="../app/" class="finora-brand">
+            <span class="finora-mark">
+              <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M5.8 19.2V10.6C5.8 7.1 8.4 4.8 12.2 4.8H18.4C18.4 7.4 16.5 9 13.7 9H11C10.1 9 9.7 9.4 9.7 10.3V16.6C9.7 18.1 8.5 19.2 7 19.2H5.8Z" fill="currentColor"/>
+                <path d="M11.4 11.4H17C17 13.8 15.3 15.2 12.8 15.2H11.4V11.4Z" fill="currentColor" fill-opacity="0.86"/>
+              </svg>
+            </span>
+            <span>Finora</span>
+          </a>
+          <span class="arc-badge">Admin · Confidencial</span>
+        </div>
 
-    <section class="arc-card">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <a href="../app/" class="arc-btn arc-btn-secondary arc-btn-sm">Voltar ao Portal</a>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm arc-btn-icon" id="btn-theme" type="button" aria-label="Alternar tema">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="admin-shell">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
         <div>
-          <h2 style="font-size:1.05rem">Licenças cadastradas</h2>
-          <p style="font-size:12.5px;color:var(--text-secondary)">Ative, suspenda ou revogue acessos em tempo real</p>
+          <h1 style="font-size:1.55rem">Gestão de Licenças &amp; Assinaturas</h1>
+          <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Acesso exclusivo de <span class="mono" id="owner-email-label"></span></p>
         </div>
-        <div class="arc-tabs" id="admin-filter-tabs">
-          <button class="arc-tab is-active" data-filter="all" type="button">Todas</button>
-          <button class="arc-tab" data-filter="Ativa" type="button">Ativas</button>
-          <button class="arc-tab" data-filter="Trial" type="button">Trial</button>
-          <button class="arc-tab" data-filter="Suspensa" type="button">Suspensas</button>
-        </div>
+        <button class="arc-btn arc-btn-primary arc-btn-sm" id="btn-new-license" type="button">+ Emitir nova licença</button>
       </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Chave</th>
-              <th>Usuário</th>
-              <th>Plano</th>
-              <th>Status</th>
-              <th>Validade</th>
-              <th>Valor/mês</th>
-              <th style="text-align:right">Ações</th>
-            </tr>
-          </thead>
-          <tbody id="licenses-tbody"></tbody>
-        </table>
-      </div>
-    </section>
+      <section class="admin-kpi-grid" id="admin-kpis"></section>
 
-    <section>
-      <h2 style="font-size:1.1rem;margin-bottom:12px">Catálogo futuro de assinaturas</h2>
-      <div class="plans-grid">
-        <article class="arc-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <h3 style="font-size:1rem">Essencial</h3>
-            <span class="arc-badge">R$ 14,90/mês</span>
+      <section class="arc-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+          <div>
+            <h2 style="font-size:1.05rem">Licenças cadastradas</h2>
+            <p style="font-size:12.5px;color:var(--text-secondary)">Ative, suspenda ou revogue acessos em tempo real</p>
           </div>
-          <p style="font-size:13px;color:var(--text-secondary)">Controle completo de contas, subcontas, cartões, dívidas e cálculo automático de holerite.</p>
-        </article>
-        <article class="arc-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <h3 style="font-size:1rem">Pro + Nora</h3>
-            <span class="arc-badge arc-badge-info">R$ 29,90/mês</span>
+          <div class="arc-tabs" id="admin-filter-tabs">
+            <button class="arc-tab is-active" data-filter="all" type="button">Todas</button>
+            <button class="arc-tab" data-filter="Ativa" type="button">Ativas</button>
+            <button class="arc-tab" data-filter="Trial" type="button">Trial</button>
+            <button class="arc-tab" data-filter="Suspensa" type="button">Suspensas</button>
           </div>
-          <p style="font-size:13px;color:var(--text-secondary)">Tudo do Essencial + assistente Nora integrada no portal e WhatsApp para consultas de margem.</p>
-        </article>
-        <article class="arc-card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <h3 style="font-size:1rem">Founder Lifetime</h3>
-            <span class="arc-badge arc-badge-success">Vitalícia</span>
-          </div>
-          <p style="font-size:13px;color:var(--text-secondary)">Licença especial sem renovação para fundadores e convidados do beta fechado.</p>
-        </article>
-      </div>
-    </section>
-  </main>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Chave</th>
+                <th>Usuário</th>
+                <th>Plano</th>
+                <th>Status</th>
+                <th>Validade</th>
+                <th>Valor/mês</th>
+                <th style="text-align:right">Ações</th>
+              </tr>
+            </thead>
+            <tbody id="licenses-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <!-- MODAL -->
   <div class="arc-dialog-backdrop" id="admin-modal-backdrop" role="dialog" aria-modal="true">
@@ -247,7 +287,7 @@
       <form id="form-new-license" class="form-grid">
         <div class="arc-field form-span-2">
           <label class="arc-label">Nome e e-mail do usuário</label>
-          <input class="arc-input" id="lic-user" placeholder="Ex: João Silva (joao@email.com)" required />
+          <input class="arc-input" id="lic-user" placeholder="Ex: Nome (email@dominio.com)" required />
         </div>
         <div class="arc-field">
           <label class="arc-label">Plano</label>
@@ -281,25 +321,63 @@
   <script>
     const Store = window.FinoraStore;
     const UI = window.ArcUI;
-    let state = Store.loadState();
+    const gateEl = document.getElementById('admin-gate');
+    const appEl = document.getElementById('admin-app');
+    const gateError = document.getElementById('gate-error');
+
+    let licenses = [];
     let filterStatus = 'all';
+
+    function checkAccess() {
+      const session = Store.getSession();
+      if (session && session.loggedIn && Store.isOwner(session.email)) {
+        gateEl.classList.add('is-hidden');
+        appEl.classList.remove('is-hidden');
+        document.getElementById('owner-email-label').textContent = session.email;
+        licenses = Store.loadAdminLicenses();
+        renderAdmin();
+      } else {
+        appEl.classList.add('is-hidden');
+        gateEl.classList.remove('is-hidden');
+      }
+    }
+
+    document.getElementById('gate-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      gateError.classList.remove('is-visible');
+      const email = document.getElementById('gate-email').value.trim();
+      const password = document.getElementById('gate-pass').value;
+
+      if (!Store.isOwner(email)) {
+        gateError.textContent = 'Acesso negado. Apenas o administrador autorizado pode acessar este painel.';
+        gateError.classList.add('is-visible');
+        return;
+      }
+
+      const res = Store.loginUser({ email, password });
+      if (!res.ok) {
+        gateError.textContent = res.error;
+        gateError.classList.add('is-visible');
+        return;
+      }
+      checkAccess();
+    });
 
     document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
 
     function renderAdmin() {
-      const lics = state.adminLicenses || [];
-      const active = lics.filter((l) => l.status === 'Ativa').length;
-      const trials = lics.filter((l) => l.status === 'Trial').length;
-      const mrr = lics.filter((l) => l.status === 'Ativa').reduce((s, l) => s + (Number(l.price) || 0), 0);
+      const active = licenses.filter((l) => l.status === 'Ativa').length;
+      const trials = licenses.filter((l) => l.status === 'Trial').length;
+      const mrr = licenses.filter((l) => l.status === 'Ativa').reduce((s, l) => s + (Number(l.price) || 0), 0);
 
       document.getElementById('admin-kpis').innerHTML = `
-        <div class="kpi-card"><div class="kpi-label">Total de licenças</div><div class="kpi-val tabular">${lics.length}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Total de licenças</div><div class="kpi-val tabular">${licenses.length}</div></div>
         <div class="kpi-card"><div class="kpi-label">Licenças ativas</div><div class="kpi-val tabular" style="color:var(--success)">${active}</div></div>
         <div class="kpi-card"><div class="kpi-label">Em período Trial</div><div class="kpi-val tabular">${trials}</div></div>
         <div class="kpi-card"><div class="kpi-label">MRR estimado</div><div class="kpi-val tabular">${Store.formatBRL(mrr)}</div></div>
       `;
 
-      const filtered = lics.filter((l) => filterStatus === 'all' || l.status === filterStatus);
+      const filtered = licenses.filter((l) => filterStatus === 'all' || l.status === filterStatus);
       document.getElementById('licenses-tbody').innerHTML = filtered.map((l, idx) => {
         const badge =
           l.status === 'Ativa'
@@ -339,10 +417,10 @@
     }
 
     window.setLicStatus = function (id, status) {
-      const lic = state.adminLicenses.find((l) => l.id === id);
+      const lic = licenses.find((l) => l.id === id);
       if (lic) {
         lic.status = status;
-        Store.saveState(state);
+        Store.saveAdminLicenses(licenses);
         renderAdmin();
         UI.toast(`Licença atualizada para "${status}".`, 'success');
       }
@@ -354,8 +432,8 @@
     };
 
     window.deleteLic = function (id) {
-      state.adminLicenses = state.adminLicenses.filter((l) => l.id !== id);
-      Store.saveState(state);
+      licenses = licenses.filter((l) => l.id !== id);
+      Store.saveAdminLicenses(licenses);
       renderAdmin();
       UI.toast('Licença revogada.');
     };
@@ -378,23 +456,24 @@
       e.preventDefault();
       const [plan, price] = document.getElementById('lic-plan').value.split('|');
       const code = Math.floor(1000 + Math.random() * 9000);
-      state.adminLicenses.unshift({
+      licenses.unshift({
         id: Store.uid('lic'),
         key: `FNR-${plan.slice(0, 3).toUpperCase()}-${code}-LIVE`,
+        email: '',
         user: document.getElementById('lic-user').value.trim(),
         plan,
         status: document.getElementById('lic-status').value,
         expiresAt: document.getElementById('lic-exp').value.trim(),
         price: Number(price),
       });
-      Store.saveState(state);
+      Store.saveAdminLicenses(licenses);
       closeM();
       e.target.reset();
       renderAdmin();
       UI.toast('Nova licença emitida com sucesso.', 'success');
     });
 
-    renderAdmin();
+    checkAccess();
   </script>
 </body>
 </html>

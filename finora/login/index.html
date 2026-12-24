@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Acesso — Finora</title>
-  <meta name="description" content="Acesse sua conta Finora ou crie uma conta com e-mail, telefone e como prefere ser chamado." />
+  <meta name="description" content="Entre na sua conta Finora ou crie sua conta pessoal." />
   <link rel="icon" type="image/svg+xml" href="../assets/logo.svg" />
   <link rel="stylesheet" href="../assets/arc-finora.css" />
   <style>
@@ -35,7 +35,7 @@
 
     .auth-card {
       width: 100%;
-      max-width: 440px;
+      max-width: 430px;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius-surface);
@@ -73,37 +73,18 @@
       gap: 14px;
     }
 
-    .demo-box {
-      margin-top: 20px;
-      padding: 14px 16px;
-      border-radius: var(--radius-control);
-      background: var(--surface-muted);
-      border: 1px solid var(--border-subtle);
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
+    .auth-error {
+      padding: 10px 13px;
+      border-radius: 12px;
+      background: var(--danger-subtle);
+      color: var(--danger);
+      font-size: 12.5px;
+      line-height: 1.45;
+      display: none;
     }
 
-    .demo-box-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      font-size: var(--text-xs);
-      color: var(--text-secondary);
-    }
-
-    .demo-creds {
-      font-size: 12px;
-      color: var(--text-secondary);
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px 14px;
-    }
-
-    .demo-creds strong {
-      color: var(--foreground);
-      font-weight: 500;
+    .auth-error.is-visible {
+      display: block;
     }
 
     .is-hidden {
@@ -116,9 +97,9 @@
     <a href="../" class="finora-brand">
       <span class="finora-mark">
         <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M5.8 19.2V10.6C5.8 7.1 8.4 4.8 12.2 4.8H18.4C18.4 7.4 16.5 9 13.7 9H11C10.1 9 9.7 9.4 9.7 10.3V16.6C9.7 18.1 8.5 19.2 7 19.2H5.8Z" fill="currentColor"/>
-            <path d="M11.4 11.4H17C17 13.8 15.3 15.2 12.8 15.2H11.4V11.4Z" fill="currentColor" fill-opacity="0.86"/>
-          </svg>
+          <path d="M5.8 19.2V10.6C5.8 7.1 8.4 4.8 12.2 4.8H18.4C18.4 7.4 16.5 9 13.7 9H11C10.1 9 9.7 9.4 9.7 10.3V16.6C9.7 18.1 8.5 19.2 7 19.2H5.8Z" fill="currentColor"/>
+          <path d="M11.4 11.4H17C17 13.8 15.3 15.2 12.8 15.2H11.4V11.4Z" fill="currentColor" fill-opacity="0.86"/>
+        </svg>
       </span>
       <span>Finora</span>
     </a>
@@ -138,7 +119,7 @@
     <section class="auth-card">
       <div class="auth-head">
         <h1 id="auth-title">Entrar no Finora</h1>
-        <p id="auth-sub">Acesse seu controle financeiro ou comece do zero com a conta teste.</p>
+        <p id="auth-sub">Acesse seu controle financeiro pessoal.</p>
       </div>
 
       <div class="auth-tabs-wrap">
@@ -148,40 +129,28 @@
         </div>
       </div>
 
+      <div class="auth-error" id="auth-error" role="alert"></div>
+
       <!-- LOGIN FORM -->
       <form id="form-login" class="auth-form">
         <div class="arc-field">
-          <label class="arc-label" for="login-id">E-mail</label>
-          <input class="arc-input" id="login-id" type="email" placeholder="teste@finora.app" value="teste@finora.app" required />
+          <label class="arc-label" for="login-email">E-mail</label>
+          <input class="arc-input" id="login-email" type="email" autocomplete="email" placeholder="seu@email.com" required />
         </div>
         <div class="arc-field">
           <label class="arc-label" for="login-pass">Senha</label>
-          <input class="arc-input" id="login-pass" type="password" placeholder="••••••••" value="finora123" required />
+          <input class="arc-input" id="login-pass" type="password" autocomplete="current-password" placeholder="Sua senha" required />
         </div>
         <button type="submit" class="arc-btn arc-btn-primary" style="width:100%;margin-top:4px">
           Entrar no portal
         </button>
-
-        <div class="demo-box">
-          <div class="demo-box-top">
-            <span>Conta teste (inicia zerada)</span>
-            <span class="arc-badge arc-badge-success">Pronta para testar</span>
-          </div>
-          <div class="demo-creds">
-            <span>E-mail: <strong>teste@finora.app</strong></span>
-            <span>Senha: <strong>finora123</strong></span>
-          </div>
-          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-demo-fast" style="width:100%">
-            Entrar direto na conta teste
-          </button>
-        </div>
       </form>
 
-      <!-- SIGNUP FORM (Apenas E-mail, Telefone, Como prefere ser chamado e Senha) -->
+      <!-- SIGNUP FORM -->
       <form id="form-signup" class="auth-form is-hidden">
         <div class="arc-field">
           <label class="arc-label" for="signup-email">E-mail</label>
-          <input class="arc-input" id="signup-email" type="email" placeholder="voce@email.com" required />
+          <input class="arc-input" id="signup-email" type="email" autocomplete="email" placeholder="seu@email.com" required />
         </div>
 
         <div class="arc-field">
@@ -196,11 +165,11 @@
 
         <div class="arc-field">
           <label class="arc-label" for="signup-pass">Senha</label>
-          <input class="arc-input" id="signup-pass" type="password" placeholder="Mínimo 6 caracteres" minlength="6" required />
+          <input class="arc-input" id="signup-pass" type="password" autocomplete="new-password" placeholder="Mínimo 6 caracteres" minlength="6" required />
         </div>
 
         <button type="submit" class="arc-btn arc-btn-primary" style="width:100%;margin-top:4px">
-          Criar minha conta Finora
+          Criar minha conta
         </button>
       </form>
     </section>
@@ -209,17 +178,30 @@
   <script src="../assets/arc-ui.js"></script>
   <script src="../assets/finora-store.js"></script>
   <script>
+    const Store = window.FinoraStore;
     const tabLogin = document.getElementById('tab-login');
     const tabSignup = document.getElementById('tab-signup');
     const formLogin = document.getElementById('form-login');
     const formSignup = document.getElementById('form-signup');
     const authTitle = document.getElementById('auth-title');
     const authSub = document.getElementById('auth-sub');
+    const errorEl = document.getElementById('auth-error');
 
     document.getElementById('btn-theme').addEventListener('click', () => window.ArcUI.toggleTheme());
 
+    function showError(msg) {
+      if (!msg) {
+        errorEl.textContent = '';
+        errorEl.classList.remove('is-visible');
+        return;
+      }
+      errorEl.textContent = msg;
+      errorEl.classList.add('is-visible');
+    }
+
     function switchTab(mode) {
       const isSignup = mode === 'signup';
+      showError('');
       tabLogin.classList.toggle('is-active', !isSignup);
       tabSignup.classList.toggle('is-active', isSignup);
       tabLogin.setAttribute('aria-selected', String(!isSignup));
@@ -229,7 +211,7 @@
       authTitle.textContent = isSignup ? 'Criar conta no Finora' : 'Entrar no Finora';
       authSub.textContent = isSignup
         ? 'Cadastre seu e-mail, telefone, como prefere ser chamado e sua senha.'
-        : 'Acesse seu controle financeiro ou comece do zero com a conta teste.';
+        : 'Acesse seu controle financeiro pessoal.';
     }
 
     tabLogin.addEventListener('click', () => switchTab('login'));
@@ -241,46 +223,37 @@
 
     const phoneInput = document.getElementById('signup-phone');
     phoneInput.addEventListener('input', () => {
-      phoneInput.value = window.FinoraStore.formatPhone(phoneInput.value);
-    });
-
-    function openPortal(email, preferredName, isDemo = false) {
-      window.FinoraStore.setSession({
-        loggedIn: true,
-        email,
-        preferredName,
-        isDemo,
-      });
-      window.location.href = '../app/';
-    }
-
-    document.getElementById('btn-demo-fast').addEventListener('click', () => {
-      const state = window.FinoraStore.loadState();
-      openPortal(state.user.email, state.user.preferredName, true);
+      phoneInput.value = Store.formatPhone(phoneInput.value);
     });
 
     formLogin.addEventListener('submit', (e) => {
       e.preventDefault();
-      const state = window.FinoraStore.loadState();
-      const id = document.getElementById('login-id').value.trim();
-      openPortal(id || state.user.email, state.user.preferredName, id === 'teste@finora.app');
+      showError('');
+      const res = Store.loginUser({
+        email: document.getElementById('login-email').value,
+        password: document.getElementById('login-pass').value,
+      });
+      if (!res.ok) {
+        showError(res.error);
+        return;
+      }
+      window.location.href = '../app/';
     });
 
     formSignup.addEventListener('submit', (e) => {
       e.preventDefault();
-      const email = document.getElementById('signup-email').value.trim();
-      const phone = phoneInput.value.trim();
-      const preferredName = document.getElementById('signup-preferred').value.trim();
-
-      const state = window.FinoraStore.resetState();
-      state.user = {
-        preferredName: preferredName || 'Usuário',
-        email,
-        phone,
-        plan: 'Essencial',
-      };
-      window.FinoraStore.saveState(state);
-      openPortal(email, state.user.preferredName, false);
+      showError('');
+      const res = Store.registerUser({
+        email: document.getElementById('signup-email').value,
+        phone: phoneInput.value,
+        preferredName: document.getElementById('signup-preferred').value,
+        password: document.getElementById('signup-pass').value,
+      });
+      if (!res.ok) {
+        showError(res.error);
+        return;
+      }
+      window.location.href = '../app/';
     });
   </script>
 </body>

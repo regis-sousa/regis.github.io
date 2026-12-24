@@ -10,16 +10,15 @@
   const UI = window.ArcUI;
   const fmt = Store.formatBRL;
 
-  let state = Store.loadState();
   let session = Store.getSession();
   if (!session || !session.loggedIn) {
-    session = {
-      loggedIn: true,
-      email: state.user.email,
-      preferredName: state.user.preferredName,
-      isDemo: true,
-    };
-    Store.setSession(session);
+    window.location.replace('../login/');
+    return;
+  }
+  let state = Store.loadState();
+  if (!state) {
+    window.location.replace('../login/');
+    return;
   }
 
   let currentView = 'overview';
@@ -1327,13 +1326,12 @@
         <div class="card-head">
           <div>
             <h3 class="card-title">Aparência &amp; Dados</h3>
-            <p class="card-sub">Alternar tema ou zerar todos os dados da conta</p>
+            <p class="card-sub">Alternar tema ou zerar os dados da sua conta</p>
           </div>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.ArcUI.toggleTheme()">Alternar Claro / Escuro</button>
-          <a href="../admin/" class="arc-btn arc-btn-secondary arc-btn-sm">Abrir Painel Admin (/admin)</a>
-          <button class="arc-btn arc-btn-danger arc-btn-sm" id="btn-reset-demo">Zerar todos os dados</button>
+          <button class="arc-btn arc-btn-danger arc-btn-sm" id="btn-reset-demo">Zerar meus dados</button>
         </div>
       </section>
     `;

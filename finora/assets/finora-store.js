@@ -1,10 +1,18 @@
 /* ==========================================================================
-   Finora Core Store, Payroll Engine (INSS/IRRF/DSR/CLT Loans) & Zeroed Seed
+   Finora Core Store — Multi-User Isolated Workspaces & Payroll Engine
+   Owner / Admin: regiss.contato@gmail.com
    ========================================================================== */
 
 (function () {
-  const STORAGE_KEY = 'finora_state_v2';
-  const SESSION_KEY = 'finora_session_v2';
+  const OWNER_EMAIL = 'regiss.contato@gmail.com';
+  const USERS_KEY = 'finora_users_v3';
+  const SESSION_KEY = 'finora_session_v3';
+  const ADMIN_LICENSES_KEY = 'finora_admin_licenses_v3';
+  const DATA_PREFIX = 'finora_data_v3_';
+
+  function normalizeEmail(email) {
+    return String(email || '').trim().toLowerCase();
+  }
 
   function onlyDigits(str) {
     return String(str || '').replace(/\D/g, '');
@@ -16,6 +24,17 @@
     if (d.length <= 6) return `(${d.slice(0, 2)}) ${d.slice(2)}`;
     if (d.length <= 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`;
     return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`;
+  }
+
+  // Lightweight deterministic hash for local password verification
+  function hashPassword(pw) {
+    const str = String(pw || '');
+    let h = 2166136261;
+    for (let i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return `fnr_${(h >>> 0).toString(16)}`;
   }
 
   // Brazilian 2025/2026 Progressive INSS Table
@@ -39,7 +58,7 @@
     return round2(total);
   }
 
-  // Brazilian Progressive IRRF (considering simplified discount vs INSS)
+  // Brazilian Progressive IRRF
   function calcIRRF(gross, inss) {
     const val = Math.max(0, Number(gross) || 0);
     const base = Math.max(0, val - Math.max(inss, 564.8));
@@ -65,7 +84,230 @@
     return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
   }
 
-  // Calculate detailed payroll for a single income source
+  // =========================================================================
+  // AUTH & USER REGISTRY (Per-User Isolated Storage)
+  // =========================================================================
+  function getUsers() {
+    try {
+      const raw = localStorage.getItem(USERS_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return [];
+  }
+
+  function saveUsers(users) {
+    localStorage.setItem(USERS_KEY, JSON.stringify(users));
+  }
+
+  function isOwner(email) {
+    return normalizeEmail(email) === OWNER_EMAIL;
+  }
+
+  function registerUser({ email, phone, preferredName, password }) {
+    const normEmail = normalizeEmail(email);
+    if (!normEmail || !password || password.length < 6) {
+      return { ok: false, error: 'Informe um e-mail válido e senha com pelo menos 6 caracteres.' };
+    }
+    const users = getUsers();
+    if (users.some((u) => normalizeEmail(u.email) === normEmail)) {
+      return { ok: false, error: 'Já existe uma conta cadastrada com este e-mail. Use a aba Entrar.' };
+    }
+
+    const userRecord = {
+      id: uid('usr'),
+      email: normEmail,
+      phone: formatPhone(phone),
+      preferredName: String(preferredName || '').trim() || normEmail.split('@')[0],
+      passwordHash: hashPassword(password),
+      role: isOwner(normEmail) ? 'owner' : 'member',
+      plan: isOwner(normEmail) ? 'Founder' : 'Essencial',
+      createdAt: new Date().toISOString().slice(0, 10),
+    };
+
+    users.push(userRecord);
+    saveUsers(users);
+
+    // Initialize clean zeroed workspace for this user
+    const initialData = createEmptyWorkspace(userRecord);
+    saveStateForEmail(normEmail, initialData);
+
+    // Also register license in confidential admin registry
+    const licenses = loadAdminLicenses();
+    if (!licenses.some((l) => l.email === normEmail)) {
+      licenses.unshift({
+        id: uid('lic'),
+        key: `FNR-${isOwner(normEmail) ? 'FND' : 'USR'}-${Math.floor(1000 + Math.random() * 9000)}`,
+        email: normEmail,
+        user: `${userRecord.preferredName} (${normEmail})`,
+        plan: isOwner(normEmail) ? 'Founder Lifetime' : 'Essencial',
+        status: 'Ativa',
+        expiresAt: isOwner(normEmail) ? 'Vitalícia' : '2027-12-31',
+        price: isOwner(normEmail) ? 0 : 14.9,
+      });
+      saveAdminLicenses(licenses);
+    }
+
+    setSession({
+      loggedIn: true,
+      email: normEmail,
+      preferredName: userRecord.preferredName,
+      role: userRecord.role,
+    });
+
+    return { ok: true, user: userRecord };
+  }
+
+  function loginUser({ email, password }) {
+    const normEmail = normalizeEmail(email);
+    const users = getUsers();
+    const found = users.find((u) => normalizeEmail(u.email) === normEmail);
+    if (!found) {
+      return {
+        ok: false,
+        error: 'Conta não encontrada. Clique em "Criar conta" para fazer seu primeiro cadastro.',
+      };
+    }
+    if (found.passwordHash !== hashPassword(password)) {
+      return { ok: false, error: 'Senha incorreta. Tente novamente.' };
+    }
+
+    setSession({
+      loggedIn: true,
+      email: found.email,
+      preferredName: found.preferredName,
+      role: found.role || (isOwner(found.email) ? 'owner' : 'member'),
+    });
+
+    return { ok: true, user: found };
+  }
+
+  function getSession() {
+    try {
+      const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
+      if (s && s.loggedIn && s.email) return s;
+    } catch (e) {}
+    return null;
+  }
+
+  function setSession(session) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  }
+
+  function clearSession() {
+    localStorage.removeItem(SESSION_KEY);
+  }
+
+  function createEmptyWorkspace(userRecord) {
+    return {
+      user: {
+        preferredName: userRecord?.preferredName || 'Usuário',
+        email: userRecord?.email || '',
+        phone: userRecord?.phone || '',
+        plan: userRecord?.plan || 'Essencial',
+      },
+      accounts: [],
+      incomes: [],
+      absences: [],
+      holerites: [],
+      recurringBills: [],
+      transactions: [],
+      cards: [],
+      debts: [],
+      receivedSchedules: {},
+    };
+  }
+
+  function dataKey(email) {
+    return `${DATA_PREFIX}${normalizeEmail(email)}`;
+  }
+
+  function saveStateForEmail(email, state) {
+    if (!email) return;
+    localStorage.setItem(dataKey(email), JSON.stringify(state));
+  }
+
+  function loadState() {
+    const session = getSession();
+    if (!session || !session.email) return null;
+    try {
+      const raw = localStorage.getItem(dataKey(session.email));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!parsed.receivedSchedules) parsed.receivedSchedules = {};
+        return parsed;
+      }
+    } catch (e) {}
+    const users = getUsers();
+    const u = users.find((x) => normalizeEmail(x.email) === normalizeEmail(session.email)) || {
+      email: session.email,
+      preferredName: session.preferredName,
+      phone: '',
+      plan: isOwner(session.email) ? 'Founder' : 'Essencial',
+    };
+    const empty = createEmptyWorkspace(u);
+    saveStateForEmail(session.email, empty);
+    return empty;
+  }
+
+  function saveState(state) {
+    const session = getSession();
+    if (!session || !session.email) return;
+    saveStateForEmail(session.email, state);
+
+    // Keep user profile synced in registry & session
+    if (state.user) {
+      const users = getUsers();
+      const idx = users.findIndex((u) => normalizeEmail(u.email) === normalizeEmail(session.email));
+      if (idx >= 0) {
+        users[idx].preferredName = state.user.preferredName;
+        users[idx].phone = state.user.phone || '';
+        saveUsers(users);
+      }
+      setSession({
+        ...session,
+        preferredName: state.user.preferredName,
+      });
+    }
+  }
+
+  function resetState() {
+    const session = getSession();
+    if (!session || !session.email) return null;
+    const current = loadState();
+    const fresh = createEmptyWorkspace(current?.user || session);
+    saveStateForEmail(session.email, fresh);
+    return fresh;
+  }
+
+  // Confidential Admin Licenses Store
+  function loadAdminLicenses() {
+    try {
+      const raw = localStorage.getItem(ADMIN_LICENSES_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    const seed = [
+      {
+        id: 'lic_owner',
+        key: 'FNR-FND-0001-OWN',
+        email: OWNER_EMAIL,
+        user: `Regis (${OWNER_EMAIL})`,
+        plan: 'Founder Lifetime',
+        status: 'Ativa',
+        expiresAt: 'Vitalícia',
+        price: 0,
+      },
+    ];
+    saveAdminLicenses(seed);
+    return seed;
+  }
+
+  function saveAdminLicenses(licenses) {
+    localStorage.setItem(ADMIN_LICENSES_KEY, JSON.stringify(licenses));
+  }
+
+  // =========================================================================
+  // PAYROLL, PREDICTED LEDGER & SCHEDULE HELPERS
+  // =========================================================================
   function calculateIncomePayroll(income, cltLoans = [], absences = []) {
     const gross = Number(income.grossAmount) || 0;
     const isCLT = income.type === 'CLT';
@@ -126,7 +368,6 @@
     };
   }
 
-  // Generate interconnected predicted ledger items from incomes, fixed bills & cards for a given YYYY-MM
   function getPredictedItems(state, targetYm = null) {
     const items = [];
     const received = state.receivedSchedules || {};
@@ -134,7 +375,6 @@
     const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const ym = targetYm || currentYm;
 
-    // 1. Predicted incomes (Advance + Main Payday)
     (state.incomes || []).forEach((inc) => {
       const calc = calculateIncomePayroll(inc, state.debts || [], state.absences || []);
 
@@ -178,7 +418,6 @@
       }
     });
 
-    // 2. Predicted unpaid fixed bills
     (state.recurringBills || []).forEach((b) => {
       const billMonthKey = `bill_paid_${b.id}_${ym}`;
       const isPaidForMonth = ym === currentYm ? Boolean(b.paid || received[billMonthKey]) : Boolean(received[billMonthKey]);
@@ -200,7 +439,6 @@
       }
     });
 
-    // 3. Predicted credit card invoices (when card has purchases and not paid this month)
     (state.cards || []).forEach((c) => {
       const invoice = round2((c.purchases || []).reduce((s, p) => s + (Number(p.amount) || 0), 0));
       const key = `card_inv_${c.id}_${ym}`;
@@ -224,7 +462,6 @@
     return items.sort((a, b) => a.day - b.day);
   }
 
-  // Parse raw holerite text into editable structured fields
   function parseHoleriteText(rawText) {
     const text = String(rawText || '');
     const extractNum = (patterns) => {
@@ -270,72 +507,6 @@
     };
   }
 
-  // Zeroed Clean Test Account State
-  function createDefaultState() {
-    return {
-      user: {
-        preferredName: 'Conta Teste',
-        email: 'teste@finora.app',
-        phone: '(11) 99999-0000',
-        plan: 'Beta',
-      },
-      accounts: [],
-      incomes: [],
-      absences: [],
-      holerites: [],
-      recurringBills: [],
-      transactions: [],
-      cards: [],
-      debts: [],
-      receivedSchedules: {},
-      adminLicenses: [
-        { id: 'lic_1', key: 'FNR-PRO-8841-BETA', user: 'Conta Teste (teste@finora.app)', plan: 'Pro + Nora', status: 'Ativa', expiresAt: '2027-12-31', price: 29.9 },
-        { id: 'lic_2', key: 'FNR-FND-2093-LIFE', user: 'Regis Sousa (regis@regiss.me)', plan: 'Founder Lifetime', status: 'Ativa', expiresAt: 'Vitalícia', price: 0 },
-      ],
-    };
-  }
-
-  function loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (!parsed.receivedSchedules) parsed.receivedSchedules = {};
-        return parsed;
-      }
-    } catch (e) {}
-    const def = createDefaultState();
-    saveState(def);
-    return def;
-  }
-
-  function saveState(state) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }
-
-  function resetState() {
-    const def = createDefaultState();
-    saveState(def);
-    return def;
-  }
-
-  function getSession() {
-    try {
-      return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-    } catch (e) {
-      return null;
-    }
-  }
-
-  function setSession(session) {
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  }
-
-  function clearSession() {
-    localStorage.removeItem(SESSION_KEY);
-  }
-
-  // Determine if a specific date (year, month 0-11, day 1-31) is a day off for an income source
   const WEEKDAY_MAP = {
     domingo: 0, dom: 0,
     segunda: 1, seg: 1, 'segunda-feira': 1,
@@ -355,7 +526,6 @@
       return list.includes(day);
     }
 
-    // Fixed days off mode (check fixedWeekdayIndices or daysOff names, with optional per-day override)
     const overrides = (income.fixedOverridesByMonth || {})[ym] || {};
     if (typeof overrides[day] === 'boolean') return overrides[day];
 
@@ -370,12 +540,19 @@
   }
 
   window.FinoraStore = {
-    loadState,
-    saveState,
-    resetState,
+    OWNER_EMAIL,
+    isOwner,
+    getUsers,
+    registerUser,
+    loginUser,
     getSession,
     setSession,
     clearSession,
+    loadState,
+    saveState,
+    resetState,
+    loadAdminLicenses,
+    saveAdminLicenses,
     onlyDigits,
     formatPhone,
     calcINSS,
