@@ -111,6 +111,20 @@
       : `${card.bank} · •••• ${card.last4}`;
   }
 
+  function cardName(id) {
+    if (!id) return '';
+    const c = state.cards.find((x) => x.id === id);
+    return c ? c.name : 'Cartão removido';
+  }
+
+  function getCardGuaranteedLimit(cardId) {
+    const linkedSubs = state.accounts.filter(
+      (a) => a.isSubaccount && a.countsAsCardLimit && a.linkedCardId === cardId && (Number(a.balance) || 0) > 0
+    );
+    const guaranteedTotal = Store.round2(linkedSubs.reduce((s, a) => s + (Number(a.balance) || 0), 0));
+    return { guaranteedTotal, linkedSubs };
+  }
+
   function getMetrics() {
     const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
     const subAccounts = state.accounts.filter((a) => a.isSubaccount);
@@ -1208,6 +1222,7 @@
                       <div>
                         <div style="font-size:13px;font-weight:500">${esc(sub.name)}</div>
                         <div style="font-size:11.5px;color:var(--text-muted)">${esc(sub.type)} · Não conta p/ pagamentos</div>
+                        ${sub.countsAsCardLimit && sub.linkedCardId ? `<div style="margin-top:4px"><span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">+ Limite no cartão · ${esc(cardName(sub.linkedCardId))}</span></div>` : ''}
                       </div>
                       <div style="display:flex;align-items:center;gap:8px">
                         <div style="text-align:right">
@@ -1233,7 +1248,7 @@
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
         <div>
           <h2 style="font-size:1.25rem;font-weight:500">Cartões de Crédito</h2>
-          <p style="font-size:13px;color:var(--text-secondary)">Limite, fechamento, vencimento, compras parceladas e recorrências interligadas à margem livre.</p>
+          <p style="font-size:13px;color:var(--text-secondary)">Limite (incluindo caixinhas/porquinhos com Limite Garantido), fechamento, vencimento e recorrências.</p>
         </div>
         <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('card')">+ Novo Cartão</button>
       </div>
@@ -1248,8 +1263,11 @@
         <div class="grid-2">
           ${state.cards.map((card) => {
             const used = Store.round2((card.purchases || []).reduce((s, p) => s + (Number(p.amount) || 0), 0));
-            const avail = Store.round2(Math.max(0, card.limit - used));
-            const pct = Math.min(100, Math.round((used / (card.limit || 1)) * 100));
+            const baseLimit = Number(card.limit) || 0;
+            const { guaranteedTotal, linkedSubs } = getCardGuaranteedLimit(card.id);
+            const effectiveLimit = Store.round2(baseLimit + guaranteedTotal);
+            const avail = Store.round2(Math.max(0, effectiveLimit - used));
+            const pct = Math.min(100, Math.round((used / (effectiveLimit || 1)) * 100));
             return `
               <article class="arc-card">
                 <div class="cc-header">
@@ -1274,7 +1292,7 @@
                   </div>
                 </div>
 
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px">
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px">
                   <div>
                     <div style="font-size:11.5px;color:var(--text-muted)">Fatura atual</div>
                     <div class="tabular" style="font-weight:600;font-size:1rem">${fmt(used)}</div>
@@ -1288,6 +1306,13 @@
                     <div style="font-weight:500;font-size:13px">Dia ${card.closingDay} / Dia ${card.dueDay}</div>
                   </div>
                 </div>
+
+                ${guaranteedTotal > 0 ? `
+                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:8px 10px;border-radius:10px;background:var(--surface-muted);border:1px solid var(--border-subtle);font-size:12px;margin-bottom:12px">
+                    <span style="color:var(--text-secondary)">Limite total <strong class="tabular" style="color:var(--foreground)">${fmt(effectiveLimit)}</strong></span>
+                    <span class="arc-badge arc-badge-success" style="height:20px;font-size:11px">Base ${fmt(baseLimit)} + ${fmt(guaranteedTotal)} (${esc(linkedSubs.map((s) => s.name).join(', '))})</span>
+                  </div>
+                ` : ''}
 
                 <div class="arc-progress" style="margin-bottom:16px">
                   <div class="arc-progress-bar ${pct > 80 ? 'is-danger' : ''}" style="width:${pct}%"></div>
@@ -1483,6 +1508,7 @@
                   <select class="arc-select" id="set-sub-type">
                     <option>Caixinha (Nubank)</option>
                     <option>Porquinho (Inter)</option>
+                    <option>CDB Mais Limite / Limite Garantido</option>
                     <option>Cofrinho (Mercado Pago)</option>
                     <option>Conta de Investimento</option>
                     <option>Reserva Separada</option>
@@ -1498,6 +1524,22 @@
                   <label class="arc-label" for="set-sub-goal">Meta opcional (R$)</label>
                   <input class="arc-input mono arc-money" id="set-sub-goal" type="text" inputmode="numeric" placeholder="R$ 0,00" />
                 </div>
+              </div>
+              <div class="arc-field">
+                <label class="arc-label">Entra como limite de crédito em um cartão?</label>
+                <div class="arc-tabs" id="set-sub-limit-toggle" style="width:fit-content">
+                  <button type="button" class="arc-tab is-active" data-val="no">Não</button>
+                  <button type="button" class="arc-tab" data-val="yes">Sim</button>
+                </div>
+                <input type="hidden" id="set-sub-counts-limit" value="no" />
+              </div>
+              <div class="arc-field" id="set-sub-card-wrap" style="display:none">
+                <label class="arc-label" for="set-sub-card">Cartão que recebe este limite</label>
+                ${state.cards.length > 0 ? `
+                  <select class="arc-select" id="set-sub-card">
+                    ${state.cards.map((c) => `<option value="${c.id}">${esc(c.name)} (${esc(c.bank)})</option>`).join('')}
+                  </select>
+                ` : `<p style="font-size:12.5px;color:var(--text-muted)">Cadastre primeiro um cartão na aba Cartões para vincular o limite.</p>`}
               </div>
               <div>
                 <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Criar subconta isolada</button>
@@ -1597,22 +1639,44 @@
 
     const subForm = document.getElementById('settings-sub-form');
     if (subForm) {
+      const setLimitHidden = document.getElementById('set-sub-counts-limit');
+      const setCardWrap = document.getElementById('set-sub-card-wrap');
+      document.querySelectorAll('#set-sub-limit-toggle .arc-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.val;
+          setLimitHidden.value = val;
+          document.querySelectorAll('#set-sub-limit-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
+          if (setCardWrap) setCardWrap.style.display = val === 'yes' ? '' : 'none';
+        });
+      });
+
       subForm.addEventListener('submit', (e) => {
         e.preventDefault();
         const parentId = document.getElementById('set-sub-parent').value;
         const parent = state.accounts.find((a) => a.id === parentId);
+        const countsAsCardLimit = setLimitHidden.value === 'yes';
+        const cardSel = document.getElementById('set-sub-card');
+        const linkedCardId = countsAsCardLimit && cardSel ? cardSel.value : null;
         state.accounts.push({
           id: Store.uid('sub'),
           name: document.getElementById('set-sub-name').value.trim(),
           bank: parent ? parent.bank : 'Banco',
+          bankId: parent ? parent.bankId : 'outro',
           type: document.getElementById('set-sub-type').value,
           balance: UI.parseMoney(document.getElementById('set-sub-bal').value) || 0,
           goal: UI.parseMoney(document.getElementById('set-sub-goal').value) || 0,
           isSubaccount: true,
           parentId,
+          countsAsCardLimit: Boolean(countsAsCardLimit && linkedCardId),
+          linkedCardId,
         });
         saveAndRender();
-        UI.toast('Subconta criada (isolada do saldo de pagamentos).', 'success');
+        UI.toast(
+          countsAsCardLimit && linkedCardId
+            ? 'Subconta criada e somada ao limite do cartão.'
+            : 'Subconta criada (isolada do saldo de pagamentos).',
+          'success'
+        );
       });
     }
 
@@ -2340,7 +2404,7 @@
             <label class="arc-label">Tipo</label>
             <select class="arc-select" id="m-acc-type">
               ${(isSub
-                ? ['Caixinha (Nubank)', 'Porquinho (Inter)', 'Cofrinho (Mercado Pago)', 'Conta de Investimento', 'Reserva Separada']
+                ? ['Caixinha (Nubank)', 'Porquinho (Inter)', 'CDB Mais Limite / Limite Garantido', 'Cofrinho (Mercado Pago)', 'Conta de Investimento', 'Reserva Separada']
                 : ['Conta Corrente', 'Conta Digital', 'Conta Poupança', 'Conta Salário', 'Carteira']
               ).map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${t}</option>`).join('')}
             </select>
@@ -2354,6 +2418,22 @@
               <label class="arc-label">Meta (R$)</label>
               <input class="arc-input mono arc-money" id="m-acc-goal" type="text" inputmode="numeric" value="${existing.goal || 0}" placeholder="R$ 0,00" />
             </div>
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Entra como limite de crédito em um cartão?</label>
+              <div class="arc-tabs" id="m-acc-limit-toggle" style="width:fit-content">
+                <button type="button" class="arc-tab ${!existing.countsAsCardLimit ? 'is-active' : ''}" data-val="no">Não</button>
+                <button type="button" class="arc-tab ${existing.countsAsCardLimit ? 'is-active' : ''}" data-val="yes">Sim</button>
+              </div>
+              <input type="hidden" id="m-acc-counts-limit" value="${existing.countsAsCardLimit ? 'yes' : 'no'}" />
+            </div>
+            <div class="arc-field form-span-2" id="m-acc-card-wrap" style="${existing.countsAsCardLimit ? '' : 'display:none'}">
+              <label class="arc-label" for="m-acc-card">Cartão que recebe este limite</label>
+              ${state.cards.length > 0 ? `
+                <select class="arc-select" id="m-acc-card">
+                  ${state.cards.map((c) => `<option value="${c.id}" ${existing.linkedCardId === c.id ? 'selected' : ''}>${esc(c.name)} (${esc(c.bank)})</option>`).join('')}
+                </select>
+              ` : `<p style="font-size:12.5px;color:var(--text-muted)">Cadastre primeiro um cartão na aba Cartões para vincular o limite.</p>`}
+            </div>
           ` : ''}
           <div class="arc-dialog-foot form-span-2">
             ${existing ? `<button type="button" class="arc-btn arc-btn-danger arc-btn-sm" id="m-acc-del" style="margin-right:auto">Excluir</button>` : ''}
@@ -2362,6 +2442,19 @@
           </div>
         </form>
       `, !isSub);
+
+      if (isSub) {
+        const limHidden = document.getElementById('m-acc-counts-limit');
+        const cardWrap = document.getElementById('m-acc-card-wrap');
+        document.querySelectorAll('#m-acc-limit-toggle .arc-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const val = btn.dataset.val;
+            limHidden.value = val;
+            document.querySelectorAll('#m-acc-limit-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
+            if (cardWrap) cardWrap.style.display = val === 'yes' ? '' : 'none';
+          });
+        });
+      }
 
       if (!isSub) {
         const picker = document.getElementById('m-acc-bank-picker');
@@ -2411,7 +2504,13 @@
         };
         if (existing) {
           Object.assign(existing, data);
-          if (isSub) existing.goal = UI.parseMoney(document.getElementById('m-acc-goal').value) || 0;
+          if (isSub) {
+            existing.goal = UI.parseMoney(document.getElementById('m-acc-goal').value) || 0;
+            const countsLimit = document.getElementById('m-acc-counts-limit').value === 'yes';
+            const cardSel = document.getElementById('m-acc-card');
+            existing.linkedCardId = countsLimit && cardSel ? cardSel.value : null;
+            existing.countsAsCardLimit = Boolean(countsLimit && existing.linkedCardId);
+          }
         } else {
           state.accounts.push({ id: Store.uid('acc'), ...data, isSubaccount: false, parentId: null });
         }
@@ -2431,7 +2530,7 @@
         <div class="arc-dialog-head">
           <div>
             <h3 class="arc-dialog-title">Nova Subconta (Caixinha / Porquinho / Cofrinho)</h3>
-            <p class="arc-dialog-desc">Fica vinculada ao banco escolhido, mas não entra no saldo para pagamentos.</p>
+            <p class="arc-dialog-desc">Fica vinculada ao banco escolhido, isolada do saldo para pagamentos, e pode somar como limite no cartão.</p>
           </div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
         </div>
@@ -2444,15 +2543,17 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Nome</label>
-            <input class="arc-input" id="m-sub-name" placeholder="Ex: Caixinha Reserva" required />
+            <input class="arc-input" id="m-sub-name" placeholder="Ex: Porquinho Mais Limite" required />
           </div>
           <div class="arc-field">
             <label class="arc-label">Modelo</label>
             <select class="arc-select" id="m-sub-type">
               <option>Caixinha (Nubank)</option>
               <option>Porquinho (Inter)</option>
+              <option>CDB Mais Limite / Limite Garantido</option>
               <option>Cofrinho (Mercado Pago)</option>
               <option>Conta de Investimento</option>
+              <option>Reserva Separada</option>
             </select>
           </div>
           <div class="arc-field">
@@ -2463,16 +2564,47 @@
             <label class="arc-label">Meta opcional (R$)</label>
             <input class="arc-input mono arc-money" id="m-sub-goal" type="text" inputmode="numeric" placeholder="R$ 0,00" />
           </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Entra como limite de crédito em um cartão?</label>
+            <div class="arc-tabs" id="m-sub-limit-toggle" style="width:fit-content">
+              <button type="button" class="arc-tab is-active" data-val="no">Não</button>
+              <button type="button" class="arc-tab" data-val="yes">Sim</button>
+            </div>
+            <input type="hidden" id="m-sub-counts-limit" value="no" />
+          </div>
+          <div class="arc-field form-span-2" id="m-sub-card-wrap" style="display:none">
+            <label class="arc-label" for="m-sub-card">Cartão que recebe este limite</label>
+            ${state.cards.length > 0 ? `
+              <select class="arc-select" id="m-sub-card">
+                ${state.cards.map((c) => `<option value="${c.id}">${esc(c.name)} (${esc(c.bank)})</option>`).join('')}
+              </select>
+            ` : `<p style="font-size:12.5px;color:var(--text-muted)">Cadastre primeiro um cartão na aba Cartões para vincular o limite.</p>`}
+          </div>
           <div class="arc-dialog-foot form-span-2">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
             <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Criar subconta</button>
           </div>
         </form>
       `);
+
+      const subLimHidden = document.getElementById('m-sub-counts-limit');
+      const subCardWrap = document.getElementById('m-sub-card-wrap');
+      document.querySelectorAll('#m-sub-limit-toggle .arc-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.val;
+          subLimHidden.value = val;
+          document.querySelectorAll('#m-sub-limit-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
+          if (subCardWrap) subCardWrap.style.display = val === 'yes' ? '' : 'none';
+        });
+      });
+
       document.getElementById('m-sub-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const pid = document.getElementById('m-sub-parent').value;
         const parent = state.accounts.find((a) => a.id === pid);
+        const countsLimit = subLimHidden.value === 'yes';
+        const cardSel = document.getElementById('m-sub-card');
+        const linkedCardId = countsLimit && cardSel ? cardSel.value : null;
         state.accounts.push({
           id: Store.uid('sub'),
           name: document.getElementById('m-sub-name').value.trim(),
@@ -2483,10 +2615,17 @@
           goal: UI.parseMoney(document.getElementById('m-sub-goal').value) || 0,
           isSubaccount: true,
           parentId: pid,
+          countsAsCardLimit: Boolean(countsLimit && linkedCardId),
+          linkedCardId,
         });
         closeModal();
         saveAndRender();
-        UI.toast('Subconta criada.', 'success');
+        UI.toast(
+          countsLimit && linkedCardId
+            ? 'Subconta criada e somada ao limite do cartão.'
+            : 'Subconta criada.',
+          'success'
+        );
       });
     }
 
