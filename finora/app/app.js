@@ -1434,7 +1434,7 @@
             </div>
             <div class="arc-field">
               <label class="arc-label" for="set-phone">Telefone (WhatsApp)</label>
-              <input class="arc-input mono" id="set-phone" type="tel" maxlength="15" value="${esc(state.user.phone || '')}" placeholder="(11) 99999-9999" />
+              <input class="arc-input mono" id="set-phone" type="tel" inputmode="numeric" maxlength="18" value="${esc(state.user.phone || '')}" placeholder="(85) 9 9999-9999" />
             </div>
             <div>
               <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar perfil</button>
@@ -1509,12 +1509,18 @@
     `;
 
     const phoneEl = document.getElementById('set-phone');
-    phoneEl.addEventListener('blur', () => {
+    let isFormattingSettingsPhone = false;
+    const applySettingsPhoneMask = (e) => {
+      if (isFormattingSettingsPhone || (e && e.isComposing)) return;
       const formatted = Store.formatPhone(phoneEl.value);
       if (phoneEl.value !== formatted) {
+        isFormattingSettingsPhone = true;
         phoneEl.value = formatted;
+        isFormattingSettingsPhone = false;
       }
-    });
+    };
+    phoneEl.addEventListener('input', applySettingsPhoneMask);
+    phoneEl.addEventListener('blur', applySettingsPhoneMask);
 
     document.getElementById('settings-profile-form').addEventListener('submit', (e) => {
       e.preventDefault();
