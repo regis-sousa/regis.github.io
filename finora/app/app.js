@@ -1383,8 +1383,11 @@
     `;
 
     const phoneEl = document.getElementById('set-phone');
-    phoneEl.addEventListener('input', () => {
-      phoneEl.value = Store.formatPhone(phoneEl.value);
+    phoneEl.addEventListener('blur', () => {
+      const formatted = Store.formatPhone(phoneEl.value);
+      if (phoneEl.value !== formatted) {
+        phoneEl.value = formatted;
+      }
     });
 
     document.getElementById('settings-profile-form').addEventListener('submit', (e) => {

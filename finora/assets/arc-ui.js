@@ -227,9 +227,15 @@
         input.value = initNum > 0 ? formatMoneyInput(initNum) : input.value === '0' ? formatMoneyInput(0) : '';
       }
 
-      input.addEventListener('input', () => {
+      let isFormatting = false;
+      input.addEventListener('input', (e) => {
+        if (isFormatting || e.isComposing) return;
         const masked = maskMoneyFromDigits(input.value);
-        input.value = masked;
+        if (masked !== input.value) {
+          isFormatting = true;
+          input.value = masked;
+          isFormatting = false;
+        }
         input.dispatchEvent(new Event('moneychange', { bubbles: true }));
       });
 

@@ -155,7 +155,7 @@
 
         <div class="arc-field">
           <label class="arc-label" for="signup-phone">Telefone (WhatsApp)</label>
-          <input class="arc-input mono" id="signup-phone" type="tel" inputmode="tel" maxlength="15" placeholder="(11) 99999-9999" required />
+          <input class="arc-input mono" id="signup-phone" type="tel" inputmode="numeric" autocomplete="tel" maxlength="20" placeholder="(11) 99999-9999" required />
         </div>
 
         <div class="arc-field">
@@ -222,8 +222,11 @@
     }
 
     const phoneInput = document.getElementById('signup-phone');
-    phoneInput.addEventListener('input', () => {
-      phoneInput.value = Store.formatPhone(phoneInput.value);
+    phoneInput.addEventListener('blur', () => {
+      const formatted = Store.formatPhone(phoneInput.value);
+      if (phoneInput.value !== formatted) {
+        phoneInput.value = formatted;
+      }
     });
 
     formLogin.addEventListener('submit', (e) => {
