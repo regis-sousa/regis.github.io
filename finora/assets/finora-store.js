@@ -710,6 +710,7 @@
     { id: 'xp', name: 'XP', bg: '#18181B', fg: '#F5C400', mark: 'XP' },
     { id: 'sicoob', name: 'Sicoob', bg: '#003641', fg: '#7AB800', mark: 'SC' },
     { id: 'sicredi', name: 'Sicredi', bg: '#3FA110', fg: '#FFFFFF', mark: 'Si' },
+    { id: 'infinitepay', name: 'InfinitePay', bg: '#111111', fg: '#00E676', mark: 'IP' },
     { id: 'outro', name: 'Outro / Carteira', bg: '#52525B', fg: '#FFFFFF', mark: 'R$' },
   ];
 

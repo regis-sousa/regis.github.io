@@ -541,6 +541,24 @@
       });
     }
 
+    const todayStr = todayISO();
+    const todayDow = WEEKDAY_NAMES[nowDate.getDay()];
+    const todayFormatted = `${todayDow}, ${nowDate.getDate()} de ${MONTH_NAMES[nowDate.getMonth()]} de ${nowDate.getFullYear()}`;
+    const todayPredicted = m.predictedItems.filter((p) => p.date === todayStr);
+    const todayScheduleTags = state.incomes.map((inc) => {
+      const hasAbs = state.absences.some((a) => a.incomeId === inc.id && a.date === todayStr);
+      const isOff = Store.isIncomeDayOff(inc, nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
+      const label = inc.company || inc.name;
+      if (hasAbs) {
+        return `<span class="arc-badge arc-badge-danger">Falta · ${esc(label)}</span>`;
+      }
+      if (isOff) {
+        return `<span class="arc-badge arc-badge-success">Folga · ${esc(label)}</span>`;
+      }
+      const hours = inc.shiftStart && inc.shiftEnd ? ` (${inc.shiftStart} às ${inc.shiftEnd})` : '';
+      return `<span class="arc-badge">Trabalho · ${esc(label)}${esc(hours)}</span>`;
+    });
+
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
         <div>
@@ -552,6 +570,44 @@
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
         </div>
       </div>
+
+      <!-- Today Summary Card (Date + Schedule + Today's Predicted Items) -->
+      <section class="arc-card" style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="arc-badge arc-badge-info">Hoje</span>
+            <strong style="font-size:14px;font-weight:500">${esc(todayFormatted)}</strong>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            ${todayScheduleTags.length > 0 ? todayScheduleTags.join('') : '<span style="font-size:12px;color:var(--text-muted)">Sem escala cadastrada</span>'}
+          </div>
+        </div>
+        ${todayPredicted.length > 0 ? `
+          <div class="data-list" style="border-top:1px solid var(--border-subtle);padding-top:8px">
+            ${todayPredicted.map((p) => {
+              const isInc = p.type === 'income';
+              return `
+                <div class="data-row is-predicted" style="padding:8px 10px">
+                  <div class="data-row-main">
+                    <span class="data-row-title">${esc(p.description)}</span>
+                    <span class="data-row-meta">Previsto para hoje · ${esc(p.category)}</span>
+                  </div>
+                  <div class="data-row-right">
+                    <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
+                    <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}')">
+                      ${isInc ? 'Recebido' : 'Pago'}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div style="font-size:12.5px;color:var(--text-muted);border-top:1px solid var(--border-subtle);padding-top:8px">
+            Nenhum pagamento ou recebimento previsto para hoje.
+          </div>
+        `}
+      </section>
 
       <section class="grid-2">
         <!-- Featured Pastel Hero Margin Card + Buoyant Bank Bubbles -->
@@ -829,9 +885,14 @@
 
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-        <div>
-          <h2 style="font-size:1.25rem;font-weight:500">Fontes de renda &amp; Folha automática</h2>
-          <p style="font-size:13px;color:var(--text-secondary)">Tudo que você cadastra aqui gera automaticamente os lançamentos previstos (adiantamento e líquido) na aba Lançamentos.</p>
+        <div style="display:flex;align-items:center;gap:8px">
+          <h2 style="font-size:1.25rem;font-weight:500;margin:0">Fontes de renda &amp; Folha automática</h2>
+          <span class="help-tip-wrap">
+            <button type="button" class="help-tip-btn" id="btn-income-help" aria-label="Sobre as fontes de renda" aria-expanded="false">?</button>
+            <div class="help-tip-pop" id="income-help-pop" role="tooltip">
+              Tudo que você cadastra aqui gera automaticamente os lançamentos previstos (adiantamento e líquido) na aba Lançamentos.
+            </div>
+          </span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('absence')" ${state.incomes.length === 0 ? 'disabled' : ''}>Registrar Falta (DSR)</button>
@@ -980,6 +1041,26 @@
         </div>
       </section>
     `;
+
+    const helpBtn = document.getElementById('btn-income-help');
+    const helpPop = document.getElementById('income-help-pop');
+    if (helpBtn && helpPop) {
+      helpBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const open = helpPop.classList.toggle('is-open');
+        helpBtn.setAttribute('aria-expanded', String(open));
+      });
+      document.addEventListener(
+        'click',
+        (e) => {
+          if (!helpBtn.contains(e.target) && !helpPop.contains(e.target)) {
+            helpPop.classList.remove('is-open');
+            helpBtn.setAttribute('aria-expanded', 'false');
+          }
+        },
+        { once: false }
+      );
+    }
   }
 
   // 3B. MONTHLY WORK SCHEDULE CALENDAR (Escala & Folgas)
@@ -2113,9 +2194,22 @@
             <input class="arc-input" id="m-bill-cat" value="${esc(existing?.category || 'Utilidades')}" required />
           </div>
           <div class="arc-field">
-            <label class="arc-label">Conta para pagamento</label>
+            <label class="arc-label">Conta de origem (Conta X)</label>
             <select class="arc-select" id="m-bill-acc">
               ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('') || '<option value="">Definir ao pagar</option>'}
+            </select>
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Forma de pagamento</label>
+            <select class="arc-select" id="m-bill-method">
+              <option value="direct" ${!existing || existing.paymentMethod !== 'transfer_cash' ? 'selected' : ''}>Débito direto da conta</option>
+              <option value="transfer_cash" ${existing?.paymentMethod === 'transfer_cash' ? 'selected' : ''}>Transferir (Conta X → Conta Y) + Saque em espécie</option>
+            </select>
+          </div>
+          <div class="arc-field form-span-2" id="m-bill-cash-wrap" style="${existing?.paymentMethod === 'transfer_cash' ? '' : 'display:none'}">
+            <label class="arc-label">Conta intermediária do saque em espécie (Conta Y)</label>
+            <select class="arc-select" id="m-bill-cash-acc">
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.cashAccountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('') || '<option value="">Definir ao pagar</option>'}
             </select>
           </div>
           <div class="arc-field form-span-2">
@@ -2133,6 +2227,9 @@
           </div>
         </form>
       `);
+      document.getElementById('m-bill-method').addEventListener('change', (e) => {
+        document.getElementById('m-bill-cash-wrap').style.display = e.target.value === 'transfer_cash' ? '' : 'none';
+      });
       document.querySelectorAll('#m-bill-bdays-toggle .arc-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.getElementById('m-bill-bdays').value = btn.dataset.val;
@@ -2149,12 +2246,15 @@
       }
       document.getElementById('m-bill-form').addEventListener('submit', (e) => {
         e.preventDefault();
+        const paymentMethod = document.getElementById('m-bill-method').value;
         const data = {
           name: document.getElementById('m-bill-name').value.trim(),
           category: document.getElementById('m-bill-cat').value.trim(),
           amount: UI.parseMoney(document.getElementById('m-bill-val').value),
           dueDay: Number(document.getElementById('m-bill-day').value),
           accountId: document.getElementById('m-bill-acc').value || null,
+          paymentMethod,
+          cashAccountId: paymentMethod === 'transfer_cash' ? document.getElementById('m-bill-cash-acc').value || null : null,
           businessDaysOnly: document.getElementById('m-bill-bdays').value !== 'no',
         };
         if (existing) {
@@ -3408,8 +3508,11 @@
     const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
     const isInc = item.type === 'income';
     const defaultDate = targetYm ? item.date : todayISO();
+    const linkedBill = item.kind === 'fixed_bill' ? state.recurringBills.find((b) => b.id === item.billId) : null;
+    const defaultMethod = !isInc && linkedBill && linkedBill.paymentMethod === 'transfer_cash' ? 'transfer_cash' : 'direct';
+    const defaultCashAccId = linkedBill ? linkedBill.cashAccountId : mainAccounts[1] ? mainAccounts[1].id : '';
 
-    // Show quick confirmation modal allowing user to confirm/adjust amount and account
+    // Show quick confirmation modal allowing user to confirm/adjust amount, method, and account(s)
     showModal(`
       <div class="arc-dialog-head">
         <div>
@@ -3427,12 +3530,30 @@
           <label class="arc-label">Data</label>
           <input class="arc-input" id="m-pc-date" type="date" value="${defaultDate}" required />
         </div>
+        ${!isInc ? `
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Forma de pagamento</label>
+            <select class="arc-select" id="m-pc-method">
+              <option value="direct" ${defaultMethod === 'direct' ? 'selected' : ''}>Débito direto da conta</option>
+              <option value="transfer_cash" ${defaultMethod === 'transfer_cash' ? 'selected' : ''}>Transferir (Conta X → Conta Y) + Saque em espécie</option>
+            </select>
+          </div>
+        ` : ''}
         <div class="arc-field form-span-2">
-          <label class="arc-label">${isInc ? 'Conta onde entrou o dinheiro' : 'Conta usada no pagamento'}</label>
+          <label class="arc-label" id="m-pc-acc-label">${isInc ? 'Conta onde entrou o dinheiro' : defaultMethod === 'transfer_cash' ? 'Conta de origem da transferência (Conta X)' : 'Conta usada no pagamento'}</label>
           <select class="arc-select" id="m-pc-acc">
             ${mainAccounts.map((a) => `<option value="${a.id}" ${item.accountId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(a.balance)})</option>`).join('') || '<option value="">Sem conta cadastrada (lançar mesmo assim)</option>'}
           </select>
         </div>
+        ${!isInc ? `
+          <div class="arc-field form-span-2" id="m-pc-cash-wrap" style="${defaultMethod === 'transfer_cash' ? '' : 'display:none'}">
+            <label class="arc-label">Conta intermediária do saque em espécie (Conta Y)</label>
+            <select class="arc-select" id="m-pc-cash-acc">
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${defaultCashAccId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(a.balance)})</option>`).join('') || '<option value="">Sem conta cadastrada</option>'}
+            </select>
+            <span class="arc-helper">O valor sai da Conta X, passa pela Conta Y e é registrado como saque em espécie para quitar esta conta.</span>
+          </div>
+        ` : ''}
         <div class="arc-dialog-foot form-span-2">
           <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
           <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${isInc ? 'Marcar como recebido' : 'Marcar como pago'}</button>
@@ -3440,15 +3561,71 @@
       </form>
     `);
 
+    const methodSel = document.getElementById('m-pc-method');
+    if (methodSel) {
+      methodSel.addEventListener('change', () => {
+        const isTC = methodSel.value === 'transfer_cash';
+        document.getElementById('m-pc-cash-wrap').style.display = isTC ? '' : 'none';
+        document.getElementById('m-pc-acc-label').textContent = isTC
+          ? 'Conta de origem da transferência (Conta X)'
+          : 'Conta usada no pagamento';
+      });
+    }
+
     document.getElementById('m-pred-confirm').addEventListener('submit', (e) => {
       e.preventDefault();
       const val = UI.parseMoney(document.getElementById('m-pc-val').value);
       const dt = document.getElementById('m-pc-date').value;
       const accId = document.getElementById('m-pc-acc').value || null;
+      const method = methodSel ? methodSel.value : 'direct';
 
-      if (accId) {
-        const acc = state.accounts.find((a) => a.id === accId);
-        if (acc) acc.balance = Store.round2(acc.balance + (isInc ? val : -val));
+      if (!isInc && method === 'transfer_cash') {
+        const cashAccId = document.getElementById('m-pc-cash-acc').value || null;
+        if (!accId || !cashAccId) {
+          UI.toast('Selecione a Conta X e a Conta Y para a transferência + saque em espécie.', 'warning');
+          return;
+        }
+        if (accId === cashAccId) {
+          UI.toast('Escolha contas diferentes para Conta X e Conta Y.', 'warning');
+          return;
+        }
+        const fromAcc = state.accounts.find((a) => a.id === accId);
+        const cashAcc = state.accounts.find((a) => a.id === cashAccId);
+        if (fromAcc) fromAcc.balance = Store.round2(fromAcc.balance - val);
+        // Conta Y recebe a transferência e faz o saque em espécie do mesmo valor (saldo líquido em Y fica neutro)
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: 'expense',
+          description: `${item.description} (Saque em espécie · ${cashAcc ? cashAcc.name : 'Conta Y'})`,
+          category: 'Saque em espécie · Conta Fixa',
+          amount: val,
+          date: dt,
+          accountId: cashAccId,
+        });
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: 'transfer',
+          description: `Transf. p/ saque · ${item.description}`,
+          category: 'Transferência p/ Saque',
+          amount: val,
+          date: dt,
+          accountId: accId,
+          toAccountId: cashAccId,
+        });
+      } else {
+        if (accId) {
+          const acc = state.accounts.find((a) => a.id === accId);
+          if (acc) acc.balance = Store.round2(acc.balance + (isInc ? val : -val));
+        }
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: item.type,
+          description: item.description,
+          category: item.category,
+          amount: val,
+          date: dt,
+          accountId: accId,
+        });
       }
 
       state.receivedSchedules = state.receivedSchedules || {};
@@ -3464,19 +3641,16 @@
         state.receivedSchedules[item.id] = true;
       }
 
-      state.transactions.unshift({
-        id: Store.uid('tx'),
-        type: item.type,
-        description: item.description,
-        category: item.category,
-        amount: val,
-        date: dt,
-        accountId: accId,
-      });
-
       closeModal();
       saveAndRender();
-      UI.toast(isInc ? 'Recebimento confirmado e somado ao saldo.' : 'Pagamento confirmado e descontado do saldo.', 'success');
+      UI.toast(
+        isInc
+          ? 'Recebimento confirmado e somado ao saldo.'
+          : method === 'transfer_cash'
+          ? 'Transferência + saque em espécie registrados e conta quitada.'
+          : 'Pagamento confirmado e descontado do saldo.',
+        'success'
+      );
     });
   }
 
