@@ -304,20 +304,29 @@
 
     const rect = container.getBoundingClientRect();
     const W = Math.max(240, rect.width || container.clientWidth || 340);
-    const H = opts.height || 210;
+    const H = opts.height || 230;
     container.style.height = `${H}px`;
 
     const maxVal = Math.max(...valid.map((v) => Number(v.value) || 1), 1);
-    const minR = opts.minR || 32;
-    const maxR = opts.maxR || Math.min(62, Math.floor(H * 0.34));
+    const minR = opts.minR || 46;
+    const maxR = opts.maxR || Math.min(68, Math.floor(H * 0.34));
 
-    const palette = [
-      { bg: '#e7dccb', fg: '#18181b' }, // warm sand
-      { bg: '#c7dbf8', fg: '#152540' }, // soft sky blue
-      { bg: '#e4d2ec', fg: '#2b1b35' }, // soft lavender
-      { bg: '#cde8db', fg: '#133022' }, // soft mint
-      { bg: '#27272a', fg: '#fafafa' }, // deep charcoal
-    ];
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const palette = isDark
+      ? [
+          { bg: '#27272a', fg: '#f4f4f5' }, // charcoal
+          { bg: '#1e293b', fg: '#e2e8f0' }, // deep slate
+          { bg: '#3f3f46', fg: '#fafafa' }, // zinc
+          { bg: '#1c2b24', fg: '#d1fae5' }, // dark emerald tint
+          { bg: '#18181b', fg: '#e4e4e7' }, // obsidian
+        ]
+      : [
+          { bg: '#18181b', fg: '#fafafa' }, // finora ink
+          { bg: '#e4e4e7', fg: '#18181b' }, // soft zinc
+          { bg: '#d4d4d8', fg: '#18181b' }, // mineral gray
+          { bg: '#3f3f46', fg: '#fafafa' }, // graphite
+          { bg: '#f4f4f5', fg: '#18181b' }, // pearl surface
+        ];
 
     const cx = W / 2;
     const cy = H / 2;
@@ -325,11 +334,12 @@
       const ratio = Math.sqrt((Number(it.value) || 1) / maxVal);
       const r = Math.round(minR + (maxR - minR) * ratio);
       const angle = (i / valid.length) * Math.PI * 2 - Math.PI / 4;
-      const spread = valid.length === 1 ? 0 : Math.min(W, H) * 0.22;
+      const spread = valid.length === 1 ? 0 : Math.min(W, H) * 0.24;
       const tone = it.bg ? { bg: it.bg, fg: it.fg || '#ffffff' } : palette[i % palette.length];
 
       const el = document.createElement('div');
       el.className = 'physics-bubble';
+      el.title = `${it.label}: ${it.displayValue ?? it.value}`;
       el.style.width = `${r * 2}px`;
       el.style.height = `${r * 2}px`;
       el.style.background = tone.bg;

@@ -677,7 +677,7 @@
     requestAnimationFrame(() => {
       updateLeaderboard(false);
       UI.mountBubbleCluster(document.getElementById('overview-bubbles'), bubbleItems, {
-        height: 205,
+        height: 230,
         emptyText: 'Cadastre um banco ou fonte de renda para interagir com as bolhas proporcionais.',
       });
     });
@@ -805,7 +805,7 @@
               <div class="data-row">
                 <div class="data-row-main">
                   <span class="data-row-title">${esc(b.name)}</span>
-                  <span class="data-row-meta">Dia ${b.dueDay} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
+                  <span class="data-row-meta">Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
                 </div>
                 <div class="data-row-right">
                   <span class="tabular">${fmt(b.amount)}</span>
@@ -2114,6 +2114,14 @@
               ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('') || '<option value="">Definir ao pagar</option>'}
             </select>
           </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Considerar apenas dias úteis? (antecipa para o dia útil anterior se cair no fim de semana)</label>
+            <input type="hidden" id="m-bill-bdays" value="${existing && existing.businessDaysOnly === false ? 'no' : 'yes'}" />
+            <div class="arc-tabs" id="m-bill-bdays-toggle" style="width:fit-content">
+              <button type="button" class="arc-tab ${!existing || existing.businessDaysOnly !== false ? 'is-active' : ''}" data-val="yes">Sim</button>
+              <button type="button" class="arc-tab ${existing && existing.businessDaysOnly === false ? 'is-active' : ''}" data-val="no">Não</button>
+            </div>
+          </div>
           <div class="arc-dialog-foot form-span-2">
             ${existing ? `<button type="button" class="arc-btn arc-btn-danger arc-btn-sm" id="m-bill-del" style="margin-right:auto">Excluir</button>` : ''}
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
@@ -2121,6 +2129,12 @@
           </div>
         </form>
       `);
+      document.querySelectorAll('#m-bill-bdays-toggle .arc-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('m-bill-bdays').value = btn.dataset.val;
+          document.querySelectorAll('#m-bill-bdays-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
+        });
+      });
       if (existing) {
         document.getElementById('m-bill-del').addEventListener('click', () => {
           state.recurringBills = state.recurringBills.filter((b) => b.id !== existing.id);
@@ -2137,6 +2151,7 @@
           amount: UI.parseMoney(document.getElementById('m-bill-val').value),
           dueDay: Number(document.getElementById('m-bill-day').value),
           accountId: document.getElementById('m-bill-acc').value || null,
+          businessDaysOnly: document.getElementById('m-bill-bdays').value !== 'no',
         };
         if (existing) {
           Object.assign(existing, data);
@@ -2204,6 +2219,14 @@
               <option value="">Escolher ao marcar recebido</option>
               ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
             </select>
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Antecipar recebimento para dia útil anterior se cair no fim de semana?</label>
+            <input type="hidden" id="m-inc-bdays" value="${existing && existing.businessDaysOnly === false ? 'no' : 'yes'}" />
+            <div class="arc-tabs" id="m-inc-bdays-toggle" style="width:fit-content">
+              <button type="button" class="arc-tab ${!existing || existing.businessDaysOnly !== false ? 'is-active' : ''}" data-val="yes">Sim</button>
+              <button type="button" class="arc-tab ${existing && existing.businessDaysOnly === false ? 'is-active' : ''}" data-val="no">Não</button>
+            </div>
           </div>
           <div class="arc-field m-clt-only" id="m-inc-vt-wrap" style="${existing && existing.type !== 'CLT' ? 'display:none' : ''}">
             <label class="arc-label">Desconta Vale Transporte?</label>
@@ -2280,6 +2303,7 @@
       }
       bindYesNoToggle('m-inc-adv-toggle', 'm-inc-adv');
       bindYesNoToggle('m-inc-vt-toggle', 'm-inc-vt');
+      bindYesNoToggle('m-inc-bdays-toggle', 'm-inc-bdays');
       document.getElementById('m-inc-type').addEventListener('change', syncCltFields);
       syncCltFields();
 
@@ -2302,6 +2326,7 @@
           advanceDay: hasAdv ? Number(document.getElementById('m-inc-adv-day').value) || 15 : 15,
           payDay: Number(document.getElementById('m-inc-payday').value) || 30,
           accountId: document.getElementById('m-inc-acc').value || null,
+          businessDaysOnly: document.getElementById('m-inc-bdays').value !== 'no',
           hasVT,
           vtCap: hasVT ? UI.parseMoney(document.getElementById('m-inc-vtcap').value) || 0 : 0,
           scheduleType: document.getElementById('m-inc-sched').value,
