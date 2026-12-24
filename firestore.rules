@@ -1,0 +1,138 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection users (ID: Firebase Auth UID) -> fields:
+//   uid: string (required, immutable, == userId)
+//   email: string (required, <= 320 chars)
+//   preferredName: string (required, <= 100 chars)
+//   phone: string (optional, <= 30 chars)
+//   plan: string (required, <= 40 chars, immutable by non-admins)
+//   role: string (required, 'member' | 'owner', immutable by non-admins)
+//   accounts: list (required, <= 100)
+//   incomes: list (required, <= 50)
+//   absences: list (required, <= 500)
+//   recurringBills: list (required, <= 200)
+//   transactions: list (required, <= 2000)
+//   confirmedPredictions: map (required, <= 2000 keys)
+//   cards: list (required, <= 50)
+//   debts: list (required, <= 100)
+//   createdAt: string (required, immutable, <= 40 chars)
+//   updatedAt: string (required, <= 40 chars)
+// - Collection admin_licenses (ID: license doc ID) -> fields:
+//   key: string (required, <= 60 chars)
+//   email: string (optional, <= 320 chars)
+//   user: string (required, <= 200 chars)
+//   plan: string (required, <= 60 chars)
+//   status: string (required, 'Ativa' | 'Trial' | 'Suspensa')
+//   expiresAt: string (required, <= 40 chars)
+//   price: number (required, 0..100000)
+//   protected: bool (optional)
+//   createdAt: string (required, immutable, <= 40 chars)
+//
+// Access Matrix:
+// - users/{userId}: get: owner or admin; list: denied; create: owner (uid == userId, unprivileged role/plan unless admin); update: owner (immutable uid/role/plan/createdAt unless admin); delete: owner (protected owner admin cannot be deleted).
+// - admin_licenses/{licenseId}: get/list/create/update/delete: verified owner admin only (regiss.contato@gmail.com).
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.get('email', '') == 'regiss.contato@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 320
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidUserWorkspace(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'preferredName', 'plan', 'role',
+          'accounts', 'incomes', 'absences', 'recurringBills',
+          'transactions', 'confirmedPredictions', 'cards', 'debts',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'preferredName', 'phone', 'plan', 'role',
+          'accounts', 'incomes', 'absences', 'recurringBills',
+          'transactions', 'confirmedPredictions', 'cards', 'debts',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid.size() > 0 && data.uid.size() <= 128
+        && isValidEmail(data.email)
+        && data.preferredName is string && data.preferredName.size() > 0 && data.preferredName.size() <= 100
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.plan is string && data.plan.size() > 0 && data.plan.size() <= 40
+        && data.role is string && (data.role == 'member' || data.role == 'owner')
+        && data.accounts is list && data.accounts.size() <= 100
+        && data.incomes is list && data.incomes.size() <= 50
+        && data.absences is list && data.absences.size() <= 500
+        && data.recurringBills is list && data.recurringBills.size() <= 200
+        && data.transactions is list && data.transactions.size() <= 2000
+        && data.confirmedPredictions is map && data.confirmedPredictions.keys().size() <= 2000
+        && data.cards is list && data.cards.size() <= 50
+        && data.debts is list && data.debts.size() <= 100
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40
+        && data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 40;
+    }
+
+    function isValidAdminLicense(data) {
+      return data.keys().hasAll(['key', 'user', 'plan', 'status', 'expiresAt', 'price', 'createdAt'])
+        && data.keys().hasOnly(['key', 'email', 'user', 'plan', 'status', 'expiresAt', 'price', 'protected', 'createdAt'])
+        && data.key is string && data.key.size() > 0 && data.key.size() <= 60
+        && (!('email' in data) || (data.email is string && data.email.size() <= 320))
+        && data.user is string && data.user.size() > 0 && data.user.size() <= 200
+        && data.plan is string && data.plan.size() > 0 && data.plan.size() <= 60
+        && data.status is string && (data.status == 'Ativa' || data.status == 'Trial' || data.status == 'Suspensa')
+        && data.expiresAt is string && data.expiresAt.size() > 0 && data.expiresAt.size() <= 40
+        && data.price is number && data.price >= 0 && data.price <= 100000
+        && (!('protected' in data) || data.protected is bool)
+        && data.createdAt is string && data.createdAt.size() > 0 && data.createdAt.size() <= 40;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.auth.token.get('email_verified', false) == true
+        && request.resource.data.email == request.auth.token.get('email', '')
+        && isValidUserWorkspace(request.resource.data)
+        && (isAdmin() || (request.resource.data.role == 'member' && request.resource.data.plan == 'Essencial'));
+      allow update: if isOwner(userId)
+        && isValidUserWorkspace(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'email', 'createdAt'])
+        && (isAdmin() || areImmutableFieldsUnchanged(['role', 'plan']));
+      allow delete: if isOwner(userId) && !isAdmin();
+    }
+
+    match /admin_licenses/{licenseId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidAdminLicense(request.resource.data);
+      allow update: if isAdmin()
+        && isValidAdminLicense(request.resource.data)
+        && areImmutableFieldsUnchanged(['createdAt'])
+        && !(resource.data.get('protected', false) == true && request.resource.data.get('protected', false) != true)
+        && !(resource.data.get('protected', false) == true && request.resource.data.status == 'Suspensa');
+      allow delete: if isAdmin() && resource.data.get('protected', false) != true;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

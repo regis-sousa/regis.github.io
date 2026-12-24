@@ -1,0 +1,355 @@
+/* ==========================================================================
+   Finora Cloud Layer: Firebase Auth (Google Sign-In) + Firestore Enterprise
+   Database: finora-db (Project: responsible-decoder-2c43l)
+   ========================================================================== */
+
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged,
+} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  deleteDoc,
+  collection,
+  getDocs,
+  onSnapshot,
+} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: 'AIzaSyCK2wXZwg--dqhJVHSrRufkUM2nKUfDCRc',
+  authDomain: 'responsible-decoder-2c43l.firebaseapp.com',
+  projectId: 'responsible-decoder-2c43l',
+  storageBucket: 'responsible-decoder-2c43l.firebasestorage.app',
+  messagingSenderId: '868436472824',
+  appId: '1:868436472824:web:2b5759da251ae1564bdc0d',
+  firestoreDatabaseId: 'finora-db',
+};
+
+const OWNER_EMAIL = 'regiss.contato@gmail.com';
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+const auth = getAuth(app);
+
+const OperationType = {
+  CREATE: 'create',
+  UPDATE: 'update',
+  DELETE: 'delete',
+  LIST: 'list',
+  GET: 'get',
+  WRITE: 'write',
+};
+
+function handleFirestoreError(error, operationType, path) {
+  const u = auth.currentUser;
+  const errInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    operationType,
+    path,
+    authInfo: {
+      userId: u ? u.uid : null,
+      email: u ? u.email : null,
+      emailVerified: u ? u.emailVerified : null,
+      isAnonymous: u ? u.isAnonymous : null,
+      tenantId: u ? u.tenantId : null,
+      providerInfo: u && u.providerData
+        ? u.providerData.map((p) => ({ providerId: p.providerId, email: p.email }))
+        : [],
+    },
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
+function isOwnerEmail(email) {
+  return normalizeEmail(email) === OWNER_EMAIL;
+}
+
+function normalizeLocalhostForAuth() {
+  const standaloneUrl = new URL(window.location.href);
+  if (standaloneUrl.hostname === '127.0.0.1') {
+    standaloneUrl.hostname = 'localhost';
+    window.location.replace(standaloneUrl.toString());
+    return true;
+  }
+  return false;
+}
+
+function isEmbeddedPreview() {
+  try {
+    return window.self !== window.top;
+  } catch (e) {
+    return true;
+  }
+}
+
+async function signInWithGoogle() {
+  if (normalizeLocalhostForAuth()) return null;
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  const result = await signInWithPopup(auth, provider);
+  return result.user;
+}
+
+async function signOutUser() {
+  await signOut(auth);
+}
+
+function docToAppState(data) {
+  return {
+    user: {
+      uid: data.uid,
+      email: data.email,
+      preferredName: data.preferredName,
+      phone: data.phone || '',
+      plan: data.plan,
+      role: data.role,
+      createdAt: data.createdAt,
+    },
+    accounts: Array.isArray(data.accounts) ? data.accounts : [],
+    incomes: Array.isArray(data.incomes) ? data.incomes : [],
+    absences: Array.isArray(data.absences) ? data.absences : [],
+    recurringBills: Array.isArray(data.recurringBills) ? data.recurringBills : [],
+    transactions: Array.isArray(data.transactions) ? data.transactions : [],
+    confirmedPredictions: data.confirmedPredictions && typeof data.confirmedPredictions === 'object' ? data.confirmedPredictions : {},
+    cards: Array.isArray(data.cards) ? data.cards : [],
+    debts: Array.isArray(data.debts) ? data.debts : [],
+  };
+}
+
+function appStateToDoc(state, uid) {
+  const u = state.user || {};
+  const nowIso = new Date().toISOString();
+  const payload = {
+    uid: String(u.uid || uid),
+    email: normalizeEmail(u.email),
+    preferredName: String(u.preferredName || 'Usuário').trim().slice(0, 100) || 'Usuário',
+    phone: String(u.phone || '').trim().slice(0, 30),
+    plan: String(u.plan || (isOwnerEmail(u.email) ? 'Founder' : 'Essencial')).slice(0, 40),
+    role: u.role === 'owner' && isOwnerEmail(u.email) ? 'owner' : 'member',
+    accounts: Array.isArray(state.accounts) ? state.accounts.slice(0, 100) : [],
+    incomes: Array.isArray(state.incomes) ? state.incomes.slice(0, 50) : [],
+    absences: Array.isArray(state.absences) ? state.absences.slice(0, 500) : [],
+    recurringBills: Array.isArray(state.recurringBills) ? state.recurringBills.slice(0, 200) : [],
+    transactions: Array.isArray(state.transactions) ? state.transactions.slice(0, 2000) : [],
+    confirmedPredictions: state.confirmedPredictions && typeof state.confirmedPredictions === 'object' ? state.confirmedPredictions : {},
+    cards: Array.isArray(state.cards) ? state.cards.slice(0, 50) : [],
+    debts: Array.isArray(state.debts) ? state.debts.slice(0, 100) : [],
+    createdAt: String(u.createdAt || nowIso).slice(0, 40),
+    updatedAt: nowIso,
+  };
+  return payload;
+}
+
+async function loadOrCreateWorkspace(fbUser, overrides = {}) {
+  const path = `users/${fbUser.uid}`;
+  const ref = doc(db, 'users', fbUser.uid);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+
+  if (snap.exists()) {
+    const existing = snap.data();
+    const needsProfilePatch =
+      (overrides.preferredName && overrides.preferredName.trim() && overrides.preferredName.trim() !== existing.preferredName) ||
+      (overrides.phone && overrides.phone.trim() && overrides.phone.trim() !== (existing.phone || ''));
+
+    if (needsProfilePatch) {
+      const updated = {
+        ...existing,
+        preferredName: (overrides.preferredName || existing.preferredName || 'Usuário').trim().slice(0, 100),
+        phone: (overrides.phone !== undefined ? overrides.phone : existing.phone || '').trim().slice(0, 30),
+        updatedAt: new Date().toISOString(),
+      };
+      try {
+        await setDoc(ref, updated);
+        return docToAppState(updated);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      }
+    }
+    return docToAppState(existing);
+  }
+
+  const email = normalizeEmail(fbUser.email);
+  const owner = isOwnerEmail(email);
+  const defaultName =
+    (overrides.preferredName && overrides.preferredName.trim()) ||
+    (fbUser.displayName ? fbUser.displayName.split(' ')[0] : '') ||
+    email.split('@')[0] ||
+    'Usuário';
+  const nowIso = new Date().toISOString();
+
+  const initialDoc = {
+    uid: fbUser.uid,
+    email,
+    preferredName: defaultName.slice(0, 100),
+    phone: String(overrides.phone || '').trim().slice(0, 30),
+    plan: owner ? 'Founder' : 'Essencial',
+    role: owner ? 'owner' : 'member',
+    accounts: [],
+    incomes: [],
+    absences: [],
+    recurringBills: [],
+    transactions: [],
+    confirmedPredictions: {},
+    cards: [],
+    debts: [],
+    createdAt: nowIso,
+    updatedAt: nowIso,
+  };
+
+  try {
+    await setDoc(ref, initialDoc);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, path);
+  }
+  return docToAppState(initialDoc);
+}
+
+async function saveWorkspace(state) {
+  const user = auth.currentUser;
+  if (!user) return;
+  const path = `users/${user.uid}`;
+  const ref = doc(db, 'users', user.uid);
+  const payload = appStateToDoc(state, user.uid);
+  try {
+    await setDoc(ref, payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+}
+
+function subscribeWorkspace(uid, onData) {
+  const path = `users/${uid}`;
+  const ref = doc(db, 'users', uid);
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (snap.exists()) {
+        onData(docToAppState(snap.data()));
+      }
+    },
+    (err) => handleFirestoreError(err, OperationType.GET, path)
+  );
+}
+
+// =========================================================================
+// CONFIDENTIAL OWNER ADMIN LICENSES (admin_licenses collection)
+// =========================================================================
+async function loadAdminLicenses() {
+  const path = 'admin_licenses';
+  const colRef = collection(db, 'admin_licenses');
+  let snap;
+  try {
+    snap = await getDocs(colRef);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+
+  const list = [];
+  snap.forEach((d) => {
+    list.push({ id: d.id, ...d.data() });
+  });
+
+  // Ensure owner protected Founder Lifetime license exists
+  if (!list.some((l) => l.protected || isOwnerEmail(l.email))) {
+    const ownerLic = {
+      key: 'FNR-OWNER-LIFE-0001',
+      email: OWNER_EMAIL,
+      user: `Administrador Principal (${OWNER_EMAIL})`,
+      plan: 'Founder Lifetime',
+      status: 'Ativa',
+      expiresAt: 'Vitalícia',
+      price: 0,
+      protected: true,
+      createdAt: new Date().toISOString(),
+    };
+    const ownerRef = doc(db, 'admin_licenses', 'lic_owner');
+    try {
+      await setDoc(ownerRef, ownerLic);
+      list.unshift({ id: 'lic_owner', ...ownerLic });
+    } catch (err) {
+      handleFirestoreError(err, OperationType.CREATE, 'admin_licenses/lic_owner');
+    }
+  }
+
+  return list.sort((a, b) => (b.protected ? 1 : 0) - (a.protected ? 1 : 0));
+}
+
+async function saveAdminLicense(id, lic) {
+  const path = `admin_licenses/${id}`;
+  const ref = doc(db, 'admin_licenses', id);
+  const payload = {
+    key: String(lic.key || '').slice(0, 60),
+    email: String(lic.email || '').slice(0, 320),
+    user: String(lic.user || '').slice(0, 200),
+    plan: String(lic.plan || 'Essencial').slice(0, 60),
+    status: lic.status === 'Trial' || lic.status === 'Suspensa' ? lic.status : 'Ativa',
+    expiresAt: String(lic.expiresAt || '2027-12-31').slice(0, 40),
+    price: Number(lic.price) || 0,
+    protected: Boolean(lic.protected),
+    createdAt: String(lic.createdAt || new Date().toISOString()).slice(0, 40),
+  };
+  try {
+    await setDoc(ref, payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, path);
+  }
+  return { id, ...payload };
+}
+
+async function deleteAdminLicense(id) {
+  const path = `admin_licenses/${id}`;
+  const ref = doc(db, 'admin_licenses', id);
+  try {
+    await deleteDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, path);
+  }
+}
+
+function waitForAuthUser() {
+  return new Promise((resolve) => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      unsub();
+      resolve(user);
+    });
+  });
+}
+
+window.FinoraCloud = {
+  auth,
+  db,
+  OWNER_EMAIL,
+  OperationType,
+  isOwnerEmail,
+  isEmbeddedPreview,
+  normalizeLocalhostForAuth,
+  signInWithGoogle,
+  signOutUser,
+  onAuthStateChanged: (cb) => onAuthStateChanged(auth, cb),
+  waitForAuthUser,
+  loadOrCreateWorkspace,
+  saveWorkspace,
+  subscribeWorkspace,
+  loadAdminLicenses,
+  saveAdminLicense,
+  deleteAdminLicense,
+};
+
+window.dispatchEvent(new CustomEvent('finora-cloud-ready'));

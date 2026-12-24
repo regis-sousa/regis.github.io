@@ -10,16 +10,11 @@
   const UI = window.ArcUI;
   const fmt = Store.formatBRL;
 
-  let session = Store.getSession();
-  if (!session || !session.loggedIn) {
-    window.location.replace('../login/');
-    return;
-  }
-  let state = Store.loadState();
-  if (!state) {
-    window.location.replace('../login/');
-    return;
-  }
+  let Cloud = null;
+  let currentFbUser = null;
+  let unsubWorkspace = null;
+  let isBooted = false;
+  let state = null;
 
   let currentView = 'overview';
   let txFilter = 'all';
@@ -77,8 +72,13 @@
   }
 
   function saveAndRender() {
-    Store.saveState(state);
     render();
+    if (Cloud && currentFbUser && state) {
+      Cloud.saveWorkspace(state).catch((err) => {
+        console.error(err);
+        UI.toast('Não foi possível sincronizar com a nuvem. Verifique sua conexão.', 'warning');
+      });
+    }
   }
 
   function accountName(id) {
@@ -176,24 +176,36 @@
 
   document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
 
-  // Minimalist confidential Admin shortcut visible ONLY for the owner email
-  if (Store.isOwner(session.email)) {
-    const topbarRight = document.querySelector('.topbar-right');
-    const userMenu = document.getElementById('user-menu-dd');
-    if (topbarRight && userMenu && !document.getElementById('btn-owner-admin')) {
-      const adminLink = document.createElement('a');
-      adminLink.id = 'btn-owner-admin';
-      adminLink.href = '../admin/';
-      adminLink.className = 'arc-btn arc-btn-ghost arc-btn-sm';
-      adminLink.title = 'Portal Admin';
-      adminLink.innerHTML =
-        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Admin</span>';
-      topbarRight.insertBefore(adminLink, userMenu);
+  function syncOwnerAdminButton(email) {
+    const existing = document.getElementById('btn-owner-admin');
+    if (Cloud && Cloud.isOwnerEmail(email)) {
+      const topbarRight = document.querySelector('.topbar-right');
+      const userMenu = document.getElementById('user-menu-dd');
+      if (topbarRight && userMenu && !existing) {
+        const adminLink = document.createElement('a');
+        adminLink.id = 'btn-owner-admin';
+        adminLink.href = '../admin/';
+        adminLink.className = 'arc-btn arc-btn-ghost arc-btn-sm';
+        adminLink.title = 'Portal Admin';
+        adminLink.innerHTML =
+          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Admin</span>';
+        topbarRight.insertBefore(adminLink, userMenu);
+      }
+    } else if (existing) {
+      existing.remove();
     }
   }
 
-  document.getElementById('btn-logout').addEventListener('click', () => {
-    Store.clearSession();
+  document.getElementById('btn-logout').addEventListener('click', async () => {
+    if (unsubWorkspace) {
+      unsubWorkspace();
+      unsubWorkspace = null;
+    }
+    if (Cloud) {
+      try {
+        await Cloud.signOutUser();
+      } catch (e) {}
+    }
     window.location.href = '../login/';
   });
 
@@ -407,6 +419,7 @@
   // RENDER VIEWS
   // =========================================================================
   function render() {
+    if (!state) return;
     userNameEl.textContent = state.user.preferredName || 'Usuário';
 
     const predCountEl = document.getElementById('nav-pred-count');
@@ -1553,9 +1566,16 @@
     }
 
     document.getElementById('btn-reset-demo').addEventListener('click', () => {
-      state = Store.resetState();
-      render();
-      UI.toast('Conta zerada com sucesso.', 'success');
+      state.accounts = [];
+      state.incomes = [];
+      state.absences = [];
+      state.recurringBills = [];
+      state.transactions = [];
+      state.confirmedPredictions = {};
+      state.cards = [];
+      state.debts = [];
+      saveAndRender();
+      UI.toast('Conta zerada com sucesso na nuvem.', 'success');
     });
   }
 
@@ -2966,5 +2986,52 @@
     },
   };
 
-  render();
+  contentEl.innerHTML = `
+    <div style="padding:56px 20px;text-align:center;color:var(--text-secondary);font-size:14px">
+      Carregando seus dados na nuvem...
+    </div>
+  `;
+
+  function waitForCloud() {
+    if (window.FinoraCloud) return Promise.resolve(window.FinoraCloud);
+    return new Promise((resolve) => {
+      window.addEventListener('finora-cloud-ready', () => resolve(window.FinoraCloud), { once: true });
+    });
+  }
+
+  waitForCloud().then((cloudApi) => {
+    Cloud = cloudApi;
+    Cloud.onAuthStateChanged(async (fbUser) => {
+      if (unsubWorkspace) {
+        unsubWorkspace();
+        unsubWorkspace = null;
+      }
+      currentFbUser = fbUser;
+      if (!fbUser) {
+        window.location.replace('../login/');
+        return;
+      }
+      try {
+        state = await Cloud.loadOrCreateWorkspace(fbUser);
+        syncOwnerAdminButton(fbUser.email);
+        isBooted = true;
+        render();
+        unsubWorkspace = Cloud.subscribeWorkspace(fbUser.uid, (nextState) => {
+          state = nextState;
+          if (!modalBackdrop.classList.contains('is-open')) {
+            render();
+          }
+        });
+      } catch (err) {
+        console.error(err);
+        contentEl.innerHTML = `
+          <div class="empty-state" style="margin-top:32px">
+            <h3>Não foi possível carregar sua conta na nuvem</h3>
+            <p>Verifique sua conexão com a internet ou entre novamente.</p>
+            <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.location.reload()">Tentar novamente</button>
+          </div>
+        `;
+      }
+    });
+  });
 })();

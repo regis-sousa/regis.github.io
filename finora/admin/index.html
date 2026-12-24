@@ -340,18 +340,10 @@
         <p style="font-size:13px;color:var(--text-secondary)">Área exclusiva do administrador principal.</p>
       </div>
       <div class="gate-error" id="gate-error"></div>
-      <form id="gate-form" style="display:flex;flex-direction:column;gap:12px">
-        <div class="arc-field">
-          <label class="arc-label" for="gate-email">E-mail autorizado</label>
-          <input class="arc-input" id="gate-email" type="email" autocomplete="email" required />
-        </div>
-        <div class="arc-field">
-          <label class="arc-label" for="gate-pass">Senha</label>
-          <input class="arc-input" id="gate-pass" type="password" autocomplete="current-password" required />
-        </div>
-        <button type="submit" class="arc-btn arc-btn-primary" style="width:100%">Autenticar</button>
-      </form>
-      <a href="../" class="arc-btn arc-btn-ghost arc-btn-sm" style="width:100%">Voltar ao Finora</a>
+      <div style="display:flex;flex-direction:column;gap:10px">
+        <button type="button" class="arc-btn arc-btn-primary" id="btn-admin-google" style="width:100%">Entrar com Google</button>
+        <a href="../" class="arc-btn arc-btn-ghost arc-btn-sm" style="width:100%">Voltar ao Finora</a>
+      </div>
     </section>
   </div>
 
@@ -487,6 +479,7 @@
 
   <script src="../assets/arc-ui.js"></script>
   <script src="../assets/finora-store.js"></script>
+  <script type="module" src="../assets/firebase-cloud.js"></script>
   <script>
     const Store = window.FinoraStore;
     const UI = window.ArcUI;
@@ -494,44 +487,51 @@
     const appEl = document.getElementById('admin-app');
     const gateError = document.getElementById('gate-error');
 
+    let Cloud = null;
     let licenses = [];
     let filterStatus = 'all';
     let adminViewMode = 'table'; // 'table' | 'cards'
     let adminSpacious = false;
 
-    function checkAccess() {
-      const session = Store.getSession();
-      if (session && session.loggedIn && Store.isOwner(session.email)) {
+    function waitForCloud() {
+      if (window.FinoraCloud) return Promise.resolve(window.FinoraCloud);
+      return new Promise((resolve) => {
+        window.addEventListener('finora-cloud-ready', () => resolve(window.FinoraCloud), { once: true });
+      });
+    }
+
+    async function handleAdminAuth(fbUser) {
+      gateError.classList.remove('is-visible');
+      if (fbUser && Cloud.isOwnerEmail(fbUser.email)) {
         gateEl.classList.add('is-hidden');
         appEl.classList.remove('is-hidden');
-        document.getElementById('owner-email-label').textContent = session.email;
-        licenses = Store.loadAdminLicenses();
-        renderAdmin();
+        document.getElementById('owner-email-label').textContent = fbUser.email;
+        try {
+          licenses = await Cloud.loadAdminLicenses();
+          renderAdmin();
+        } catch (err) {
+          console.error(err);
+          UI.toast('Erro ao carregar licenças do Firestore.', 'warning');
+        }
       } else {
         appEl.classList.add('is-hidden');
         gateEl.classList.remove('is-hidden');
+        if (fbUser && !Cloud.isOwnerEmail(fbUser.email)) {
+          gateError.textContent = 'Acesso negado. Apenas o administrador autorizado pode acessar este painel.';
+          gateError.classList.add('is-visible');
+        }
       }
     }
 
-    document.getElementById('gate-form').addEventListener('submit', (e) => {
-      e.preventDefault();
+    document.getElementById('btn-admin-google').addEventListener('click', async () => {
       gateError.classList.remove('is-visible');
-      const email = document.getElementById('gate-email').value.trim();
-      const password = document.getElementById('gate-pass').value;
-
-      if (!Store.isOwner(email)) {
-        gateError.textContent = 'Acesso negado. Apenas o administrador autorizado pode acessar este painel.';
+      try {
+        const c = Cloud || (await waitForCloud());
+        await c.signInWithGoogle();
+      } catch (err) {
+        gateError.textContent = 'Não foi possível autenticar com Google. Tente novamente.';
         gateError.classList.add('is-visible');
-        return;
       }
-
-      const res = Store.loginUser({ email, password });
-      if (!res.ok) {
-        gateError.textContent = res.error;
-        gateError.classList.add('is-visible');
-        return;
-      }
-      checkAccess();
     });
 
     document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
@@ -548,7 +548,6 @@
         <div class="kpi-card"><div class="kpi-label">MRR estimado</div><div class="kpi-val tabular">${Store.formatBRL(mrr)}</div></div>
       `;
 
-      // Group licenses by plan for physics bubbles
       const planCounts = new Map();
       licenses.forEach((l) => {
         const p = l.plan || 'Outro';
@@ -644,7 +643,7 @@
       if (lbl) lbl.textContent = adminSpacious ? 'Confortável' : 'Compacto';
     });
 
-    window.setLicStatus = function (id, status) {
+    window.setLicStatus = async function (id, status) {
       const lic = licenses.find((l) => l.id === id);
       if (lic) {
         if (lic.protected || Store.isOwner(lic.email)) {
@@ -652,7 +651,7 @@
           return;
         }
         lic.status = status;
-        Store.saveAdminLicenses(licenses);
+        await Cloud.saveAdminLicense(lic.id, lic);
         renderAdmin();
         UI.toast(`Licença atualizada para "${status}".`, 'success');
       }
@@ -663,14 +662,14 @@
       UI.toast(`Chave ${key} copiada.`, 'success');
     };
 
-    window.deleteLic = function (id) {
+    window.deleteLic = async function (id) {
       const lic = licenses.find((l) => l.id === id);
       if (lic && (lic.protected || Store.isOwner(lic.email))) {
         UI.toast('A conta principal é protegida e nunca pode ser removida.', 'warning');
         return;
       }
+      await Cloud.deleteAdminLicense(id);
       licenses = licenses.filter((l) => l.id !== id);
-      Store.saveAdminLicenses(licenses);
       renderAdmin();
       UI.toast('Licença revogada.');
     };
@@ -689,12 +688,13 @@
     document.getElementById('close-admin-modal').addEventListener('click', closeM);
     document.getElementById('cancel-admin-modal').addEventListener('click', closeM);
 
-    document.getElementById('form-new-license').addEventListener('submit', (e) => {
+    document.getElementById('form-new-license').addEventListener('submit', async (e) => {
       e.preventDefault();
       const [plan, price] = document.getElementById('lic-plan').value.split('|');
       const code = Math.floor(1000 + Math.random() * 9000);
-      licenses.unshift({
-        id: Store.uid('lic'),
+      const id = Store.uid('lic');
+      const newLic = {
+        id,
         key: `FNR-${plan.slice(0, 3).toUpperCase()}-${code}-LIVE`,
         email: '',
         user: document.getElementById('lic-user').value.trim(),
@@ -702,15 +702,21 @@
         status: document.getElementById('lic-status').value,
         expiresAt: document.getElementById('lic-exp').value.trim(),
         price: Number(price),
-      });
-      Store.saveAdminLicenses(licenses);
+        protected: false,
+        createdAt: new Date().toISOString(),
+      };
+      await Cloud.saveAdminLicense(id, newLic);
+      licenses.unshift(newLic);
       closeM();
       e.target.reset();
       renderAdmin();
-      UI.toast('Nova licença emitida com sucesso.', 'success');
+      UI.toast('Nova licença salva no Firestore.', 'success');
     });
 
-    checkAccess();
+    waitForCloud().then((c) => {
+      Cloud = c;
+      Cloud.onAuthStateChanged((fbUser) => handleAdminAuth(fbUser));
+    });
   </script>
 </body>
 </html>

@@ -1,0 +1,71 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "User Financial Workspace",
+      "description": "Private per-user Finora profile and financial workspace state.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 320 },
+        "preferredName": { "type": "string", "maxLength": 100 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "plan": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "maxLength": 20 },
+        "accounts": { "type": "array", "maxItems": 100 },
+        "incomes": { "type": "array", "maxItems": 50 },
+        "absences": { "type": "array", "maxItems": 500 },
+        "recurringBills": { "type": "array", "maxItems": 200 },
+        "transactions": { "type": "array", "maxItems": 2000 },
+        "confirmedPredictions": { "type": "object" },
+        "cards": { "type": "array", "maxItems": 50 },
+        "debts": { "type": "array", "maxItems": 100 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": [
+        "uid",
+        "email",
+        "preferredName",
+        "plan",
+        "role",
+        "accounts",
+        "incomes",
+        "absences",
+        "recurringBills",
+        "transactions",
+        "confirmedPredictions",
+        "cards",
+        "debts",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminLicense": {
+      "title": "Admin License Record",
+      "description": "Confidential Finora subscription license managed exclusively by the owner admin.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 60 },
+        "email": { "type": "string", "maxLength": 320 },
+        "user": { "type": "string", "maxLength": 200 },
+        "plan": { "type": "string", "maxLength": 60 },
+        "status": { "type": "string", "maxLength": 20 },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "price": { "type": "number" },
+        "protected": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["key", "user", "plan", "status", "expiresAt", "price", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserWorkspace",
+      "description": "Private financial workspace owned strictly by the authenticated user."
+    },
+    "/admin_licenses/{licenseId}": {
+      "schema": "AdminLicense",
+      "description": "Confidential license records accessible only by the verified owner admin."
+    }
+  }
+}
