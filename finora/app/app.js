@@ -1158,8 +1158,25 @@
   }
 
   // 4. ACCOUNTS & SUBACCOUNTS
+  const SUB_COLLAPSE_KEY = 'finora_subaccounts_collapsed';
+  function getCollapsedSubMap() {
+    try {
+      const raw = localStorage.getItem(SUB_COLLAPSE_KEY);
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return {};
+  }
+  function saveCollapsedSubMap(map) {
+    try {
+      localStorage.setItem(SUB_COLLAPSE_KEY, JSON.stringify(map));
+    } catch (e) {}
+  }
+
   function renderAccounts() {
     const m = getMetrics();
+    const collapsedMap = getCollapsedSubMap();
+    const accountsWithSubs = m.mainAccounts.filter((acc) => m.subAccounts.some((s) => s.parentId === acc.id));
+    const allCollapsed = accountsWithSubs.length > 0 && accountsWithSubs.every((acc) => Boolean(collapsedMap[acc.id]));
 
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
@@ -1168,6 +1185,11 @@
           <p style="font-size:13px;color:var(--text-secondary)">Subcontas (Caixinha, Porquinho, Cofrinho, Investimento) ficam vinculadas ao banco original e não entram no saldo para pagamentos.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          ${accountsWithSubs.length > 0 ? `
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="window.FinoraApp.toggleAllSubaccounts()">
+              ${allCollapsed ? 'Expandir subcontas' : 'Minimizar subcontas'}
+            </button>
+          ` : ''}
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('subaccount')" ${m.mainAccounts.length === 0 ? 'disabled' : ''}>+ Nova Subconta</button>
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('account')">+ Nova Conta</button>
         </div>
@@ -1194,6 +1216,8 @@
         <div class="grid-2">
           ${m.mainAccounts.map((acc) => {
             const subs = m.subAccounts.filter((s) => s.parentId === acc.id);
+            const subsTotal = Store.round2(subs.reduce((s, x) => s + (Number(x.balance) || 0), 0));
+            const isCollapsed = Boolean(collapsedMap[acc.id]);
             return `
               <article class="arc-card">
                 <div class="card-head" style="margin-bottom:8px">
@@ -1213,26 +1237,36 @@
                 </div>
 
                 <div class="subaccount-list">
-                  <div style="display:flex;align-items:center;justify-content:space-between">
-                    <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">Subcontas vinculadas (${subs.length})</span>
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                    ${subs.length > 0 ? `
+                      <button type="button" class="subaccount-toggle-btn ${isCollapsed ? 'is-collapsed' : ''}" onclick="window.FinoraApp.toggleSubaccounts('${acc.id}')" aria-expanded="${String(!isCollapsed)}">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                        <span>Subcontas vinculadas (${subs.length})</span>
+                        ${isCollapsed ? `<span class="tabular" style="color:var(--text-muted)">· ${fmt(subsTotal)}</span>` : ''}
+                      </button>
+                    ` : `
+                      <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">Subcontas vinculadas (0)</span>
+                    `}
                     <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('subaccount', '${acc.id}')">+ Criar subconta</button>
                   </div>
-                  ${subs.map((sub) => `
-                    <div class="subaccount-pill">
-                      <div>
-                        <div style="font-size:13px;font-weight:500">${esc(sub.name)}</div>
-                        <div style="font-size:11.5px;color:var(--text-muted)">${esc(sub.type)} · Não conta p/ pagamentos</div>
-                        ${sub.countsAsCardLimit && sub.linkedCardId ? `<div style="margin-top:4px"><span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">+ Limite no cartão · ${esc(cardName(sub.linkedCardId))}</span></div>` : ''}
-                      </div>
-                      <div style="display:flex;align-items:center;gap:8px">
-                        <div style="text-align:right">
-                          <div class="tabular" style="font-weight:600;font-size:13.5px">${fmt(sub.balance)}</div>
-                          ${sub.goal ? `<div style="font-size:11px;color:var(--text-muted)">Meta ${fmt(sub.goal)}</div>` : ''}
+                  <div class="subaccount-items ${isCollapsed && subs.length > 0 ? 'is-collapsed' : ''}">
+                    ${subs.map((sub) => `
+                      <div class="subaccount-pill">
+                        <div>
+                          <div style="font-size:13px;font-weight:500">${esc(sub.name)}</div>
+                          <div style="font-size:11.5px;color:var(--text-muted)">${esc(sub.type)} · Não conta p/ pagamentos</div>
+                          ${sub.countsAsCardLimit && sub.linkedCardId ? `<div style="margin-top:4px"><span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">+ Limite no cartão · ${esc(cardName(sub.linkedCardId))}</span></div>` : ''}
                         </div>
-                        <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editAccount', '${sub.id}')">Editar</button>
+                        <div style="display:flex;align-items:center;gap:8px">
+                          <div style="text-align:right">
+                            <div class="tabular" style="font-weight:600;font-size:13.5px">${fmt(sub.balance)}</div>
+                            ${sub.goal ? `<div style="font-size:11px;color:var(--text-muted)">Meta ${fmt(sub.goal)}</div>` : ''}
+                          </div>
+                          <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editAccount', '${sub.id}')">Editar</button>
+                        </div>
                       </div>
-                    </div>
-                  `).join('') || '<div style="font-size:12.5px;color:var(--text-muted)">Nenhuma caixinha ou subconta neste banco.</div>'}
+                    `).join('') || '<div style="font-size:12.5px;color:var(--text-muted)">Nenhuma caixinha ou subconta neste banco.</div>'}
+                  </div>
                 </div>
               </article>
             `;
@@ -3162,6 +3196,23 @@
       state.absences = state.absences.filter((a) => a.id !== id);
       saveAndRender();
       UI.toast('Falta removida e previsão atualizada.');
+    },
+    toggleSubaccounts(accountId) {
+      const map = getCollapsedSubMap();
+      map[accountId] = !map[accountId];
+      saveCollapsedSubMap(map);
+      renderAccounts();
+    },
+    toggleAllSubaccounts() {
+      const m = getMetrics();
+      const map = getCollapsedSubMap();
+      const withSubs = m.mainAccounts.filter((acc) => m.subAccounts.some((s) => s.parentId === acc.id));
+      const allCollapsed = withSubs.length > 0 && withSubs.every((acc) => Boolean(map[acc.id]));
+      withSubs.forEach((acc) => {
+        map[acc.id] = !allCollapsed;
+      });
+      saveCollapsedSubMap(map);
+      renderAccounts();
     },
     deleteCard(id) {
       state.cards = state.cards.filter((c) => c.id !== id);

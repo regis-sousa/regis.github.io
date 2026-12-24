@@ -420,6 +420,47 @@ body {
   gap: 10px;
 }
 
+.subaccount-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 4px;
+  margin-left: -4px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--duration-fast) var(--ease-standard), color var(--duration-fast) var(--ease-standard);
+}
+
+.subaccount-toggle-btn:hover {
+  background: var(--surface-muted);
+  color: var(--foreground);
+}
+
+.subaccount-toggle-btn svg {
+  width: 14px;
+  height: 14px;
+  transition: transform 0.22s var(--ease-standard);
+}
+
+.subaccount-toggle-btn.is-collapsed svg {
+  transform: rotate(-90deg);
+}
+
+.subaccount-items {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.subaccount-items.is-collapsed {
+  display: none;
+}
+
 .subaccount-pill {
   display: flex;
   align-items: center;
