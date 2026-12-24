@@ -1647,18 +1647,18 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">Ponto de partida das previsões</h3>
-              <p class="card-sub">Defina a partir de qual mês o Finora deve gerar previsões automáticas de renda e contas fixas</p>
+              <p class="card-sub">Defina a partir de qual data exata o Finora deve gerar previsões automáticas de renda e contas fixas</p>
             </div>
           </div>
           <form id="settings-start-form" style="display:flex;flex-direction:column;gap:12px">
             <div class="arc-field">
               <label class="arc-label" for="set-start-month">Começar previsões automáticas em</label>
-              <input class="arc-input" id="set-start-month" type="month" value="${esc(state.user.startMonth || '')}" />
-              <span class="arc-helper">Meses anteriores ficam livres apenas para lançamentos avulsos e faturas.</span>
+              <input class="arc-input" id="set-start-month" type="date" value="${esc(state.user.startMonth && state.user.startMonth.length === 7 ? `${state.user.startMonth}-01` : state.user.startMonth || '')}" />
+              <span class="arc-helper">Datas anteriores ficam livres apenas para lançamentos avulsos e faturas.</span>
             </div>
             <div style="display:flex;flex-wrap:wrap;gap:8px">
-              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar ponto de partida</button>
-              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-start-jan-2027">Usar Janeiro 2027</button>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar data</button>
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-start-jan-2027">Usar 01/01/2027</button>
               ${state.user.startMonth ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-start-clear">Remover limite</button>` : ''}
             </div>
           </form>
@@ -1719,21 +1719,25 @@
 
     const startForm = document.getElementById('settings-start-form');
     const startInput = document.getElementById('set-start-month');
+    const fmtDateBR = (iso) => {
+      const p = String(iso || '').split('-');
+      return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+    };
     startForm.addEventListener('submit', (e) => {
       e.preventDefault();
       state.user.startMonth = startInput.value.trim();
       saveAndRender();
       UI.toast(
         state.user.startMonth
-          ? `Previsões automáticas configuradas a partir de ${formatYMName(state.user.startMonth)}.`
+          ? `Previsões automáticas configuradas a partir de ${fmtDateBR(state.user.startMonth)}.`
           : 'Ponto de partida removido.',
         'success'
       );
     });
     document.getElementById('btn-start-jan-2027').addEventListener('click', () => {
-      state.user.startMonth = '2027-01';
+      state.user.startMonth = '2027-01-01';
       saveAndRender();
-      UI.toast('Ponto de partida definido para Janeiro 2027.', 'success');
+      UI.toast('Ponto de partida definido para 01/01/2027.', 'success');
     });
     const clearStartBtn = document.getElementById('btn-start-clear');
     if (clearStartBtn) {

@@ -505,11 +505,11 @@
     const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const ym = targetYm || currentYm;
-    const startMonth = (state.user && state.user.startMonth) ? String(state.user.startMonth).trim() : '';
-    const beforeStart = Boolean(startMonth && ym < startMonth);
+    const rawStart = (state.user && state.user.startMonth) ? String(state.user.startMonth).trim() : '';
+    const startDate = rawStart.length === 7 ? `${rawStart}-01` : rawStart.length === 10 ? rawStart : '';
     const isPastMonth = ym < currentYm;
 
-    if (!beforeStart && !isPastMonth) {
+    if (!isPastMonth) {
       (state.incomes || []).forEach((inc) => {
         const calc = calculateIncomePayroll(inc, state.debts || [], state.absences || []);
         const useBusinessDays = inc.businessDaysOnly !== false;
@@ -517,8 +517,9 @@
         if (inc.type === 'CLT' && inc.hasAdvance && calc.advanceAmount > 0) {
           const advAdj = adjustToBusinessDay(ym, Number(calc.advanceDay) || 15, useBusinessDays);
           const advAlreadyPassed = ym === currentYm && advAdj.date < todayIso;
+          const advBeforeStart = Boolean(startDate && advAdj.date < startDate);
           const key = `inc_adv_${inc.id}_${ym}`;
-          if (!advAlreadyPassed && !received[key]) {
+          if (!advAlreadyPassed && !advBeforeStart && !received[key]) {
             items.push({
               id: key,
               kind: 'income_advance',
@@ -540,8 +541,9 @@
         if (finalAmount > 0) {
           const payAdj = adjustToBusinessDay(ym, Number(calc.payDay) || 30, useBusinessDays);
           const payAlreadyPassed = ym === currentYm && payAdj.date < todayIso;
+          const payBeforeStart = Boolean(startDate && payAdj.date < startDate);
           const key = `inc_pay_${inc.id}_${ym}`;
-          if (!payAlreadyPassed && !received[key]) {
+          if (!payAlreadyPassed && !payBeforeStart && !received[key]) {
             items.push({
               id: key,
               kind: 'income_salary',
@@ -570,21 +572,24 @@
         if (!isPaidForMonth) {
           const useBusinessDays = b.businessDaysOnly !== false;
           const billAdj = adjustToBusinessDay(ym, Number(b.dueDay) || 10, useBusinessDays);
-          items.push({
-            id: `bill_pred_${b.id}_${ym}`,
-            kind: 'fixed_bill',
-            billId: b.id,
-            billMonthKey,
-            type: 'expense',
-            description: b.name,
-            category: billAdj.shifted ? `${b.category} · Conta Fixa (dia útil, ant. dia ${billAdj.originalDay})` : `${b.category} · Conta Fixa`,
-            amount: Number(b.amount) || 0,
-            day: billAdj.day,
-            date: billAdj.date,
-            shiftedFromDay: billAdj.shifted ? billAdj.originalDay : null,
-            accountId: b.accountId || null,
-            predicted: true,
-          });
+          const billBeforeStart = Boolean(startDate && billAdj.date < startDate);
+          if (!billBeforeStart) {
+            items.push({
+              id: `bill_pred_${b.id}_${ym}`,
+              kind: 'fixed_bill',
+              billId: b.id,
+              billMonthKey,
+              type: 'expense',
+              description: b.name,
+              category: billAdj.shifted ? `${b.category} · Conta Fixa (dia útil, ant. dia ${billAdj.originalDay})` : `${b.category} · Conta Fixa`,
+              amount: Number(b.amount) || 0,
+              day: billAdj.day,
+              date: billAdj.date,
+              shiftedFromDay: billAdj.shifted ? billAdj.originalDay : null,
+              accountId: b.accountId || null,
+              predicted: true,
+            });
+          }
         }
       });
     }
