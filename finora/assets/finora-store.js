@@ -402,6 +402,77 @@
     };
   }
 
+  function addMonthsYM(ym, delta) {
+    const [y, m] = String(ym).split('-').map(Number);
+    const d = new Date(y, (m || 1) - 1 + delta, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function diffMonthsYM(fromYm, toYm) {
+    const [fy, fm] = String(fromYm).split('-').map(Number);
+    const [ty, tm] = String(toYm).split('-').map(Number);
+    return (ty - fy) * 12 + (tm - fm);
+  }
+
+  function getPurchaseBillingYM(purchaseDateStr, closingDay, dueDay) {
+    const parts = String(purchaseDateStr || '').split('-').map(Number);
+    const now = new Date();
+    const y = parts[0] || now.getFullYear();
+    const m = parts[1] || now.getMonth() + 1;
+    const d = parts[2] || now.getDate();
+    const close = Math.max(1, Math.min(31, Number(closingDay) || 15));
+    const due = Math.max(1, Math.min(31, Number(dueDay) || 22));
+
+    let offset = 0;
+    if (d >= close) offset += 1;
+    if (due < close) offset += 1;
+    return addMonthsYM(`${y}-${String(m).padStart(2, '0')}`, offset);
+  }
+
+  function getCardInvoiceForMonth(card, targetYm) {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const currentOpenYm = getPurchaseBillingYM(todayStr, card.closingDay, card.dueDay);
+    const ym = targetYm || currentOpenYm;
+
+    const items = [];
+    (card.purchases || []).forEach((p) => {
+      const startYm = p.billingMonth || getPurchaseBillingYM(p.date, card.closingDay, card.dueDay);
+      const diff = diffMonthsYM(startYm, ym);
+
+      if (p.recurring) {
+        if (diff >= 0) {
+          items.push({ ...p, displayInstallment: 'Recorrente' });
+        }
+        return;
+      }
+
+      let startInst = 1;
+      let totalInst = Number(p.totalInstallments) || 1;
+      if (totalInst <= 1 && typeof p.installments === 'string' && p.installments.includes('/')) {
+        const [a, b] = p.installments.split('/').map((n) => parseInt(n, 10));
+        if (a > 0 && b > 1) {
+          startInst = a;
+          totalInst = b;
+        }
+      }
+
+      if (totalInst > 1) {
+        const currentInst = startInst + diff;
+        if (diff >= 0 && currentInst <= totalInst) {
+          items.push({ ...p, displayInstallment: `${currentInst}/${totalInst}` });
+        }
+      } else if (diff === 0) {
+        items.push({ ...p, displayInstallment: p.installments || 'À vista' });
+      }
+    });
+
+    const total = round2(items.reduce((s, p) => s + (Number(p.amount) || 0), 0));
+    const cmp = diffMonthsYM(currentOpenYm, ym);
+    const status = cmp < 0 ? 'Fechada' : cmp === 0 ? 'Aberta' : 'Próxima';
+    return { ym, items, total, status, currentOpenYm };
+  }
+
   function getPredictedItems(state, targetYm = null) {
     const items = [];
     const received = state.receivedSchedules || {};
@@ -474,9 +545,9 @@
     });
 
     (state.cards || []).forEach((c) => {
-      const invoice = round2((c.purchases || []).reduce((s, p) => s + (Number(p.amount) || 0), 0));
+      const inv = getCardInvoiceForMonth(c, ym);
       const key = `card_inv_${c.id}_${ym}`;
-      if (invoice > 0 && !received[key]) {
+      if (inv.total > 0 && !received[key]) {
         items.push({
           id: key,
           kind: 'card_invoice',
@@ -484,7 +555,7 @@
           type: 'expense',
           description: `Fatura ${c.name} (•••• ${c.last4})`,
           category: 'Cartão de Crédito',
-          amount: invoice,
+          amount: inv.total,
           day: Number(c.dueDay) || 20,
           date: `${ym}-${String(Number(c.dueDay) || 20).padStart(2, '0')}`,
           accountId: null,
@@ -632,6 +703,8 @@
     calcINSS,
     calcIRRF,
     calculateIncomePayroll,
+    getPurchaseBillingYM,
+    getCardInvoiceForMonth,
     getPredictedItems,
     isIncomeDayOff,
     parseHoleriteText,
