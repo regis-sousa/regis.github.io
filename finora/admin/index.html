@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin — Finora Licenças &amp; Assinaturas</title>
+  <meta name="description" content="Painel administrativo de licenças e assinaturas do Finora." />
+  <link rel="icon" type="image/svg+xml" href="../assets/logo.svg" />
+  <link rel="stylesheet" href="../assets/arc-finora.css" />
+  <style>
+    body {
+      background: var(--surface-subtle);
+      min-height: 100vh;
+    }
+
+    .admin-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: color-mix(in oklab, var(--background) 90%, transparent);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .admin-header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .admin-shell {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 72px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .admin-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-panel);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-resting);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .kpi-label {
+      font-size: var(--text-xs);
+      color: var(--text-secondary);
+    }
+
+    .kpi-val {
+      font-family: var(--font-display);
+      font-size: 1.55rem;
+      font-weight: 500;
+      letter-spacing: -0.03em;
+    }
+
+    .table-wrap {
+      overflow: visible;
+    }
+
+    @media (max-width: 820px) {
+      .table-wrap {
+        overflow-x: auto;
+      }
+    }
+
+    .arc-dropdown-menu.open-up {
+      top: auto;
+      bottom: calc(100% + 6px);
+      transform-origin: bottom right;
+      transform: translateY(6px) scale(0.97);
+    }
+
+    .arc-dropdown.is-open .arc-dropdown-menu.open-up {
+      transform: translateY(0) scale(1);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: var(--text-sm);
+    }
+
+    th {
+      text-align: left;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 13px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    .plans-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    @media (max-width: 900px) {
+      .admin-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .plans-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 520px) {
+      .admin-kpi-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="admin-header">
+    <div class="admin-header-inner">
+      <div style="display:flex;align-items:center;gap:12px">
+        <a href="../" class="finora-brand">
+          <span class="finora-mark">
+            <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M5.8 19.2V10.6C5.8 7.1 8.4 4.8 12.2 4.8H18.4C18.4 7.4 16.5 9 13.7 9H11C10.1 9 9.7 9.4 9.7 10.3V16.6C9.7 18.1 8.5 19.2 7 19.2H5.8Z" fill="currentColor"/>
+            <path d="M11.4 11.4H17C17 13.8 15.3 15.2 12.8 15.2H11.4V11.4Z" fill="currentColor" fill-opacity="0.86"/>
+          </svg>
+          </span>
+          <span>Finora</span>
+        </a>
+        <span class="arc-badge">Admin · Licenças</span>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:8px">
+        <a href="../app/" class="arc-btn arc-btn-secondary arc-btn-sm">Voltar ao Portal</a>
+        <button class="arc-btn arc-btn-ghost arc-btn-sm arc-btn-icon" id="btn-theme" type="button" aria-label="Alternar tema">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-shell">
+    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1 style="font-size:1.55rem">Gestão de Licenças &amp; Assinaturas</h1>
+        <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Estrutura pronta em <span class="mono">regiss.me/finora/admin</span> para gerenciar planos, chaves e acesso futuro à assistente Nora.</p>
+      </div>
+      <button class="arc-btn arc-btn-primary arc-btn-sm" id="btn-new-license" type="button">+ Emitir nova licença</button>
+    </div>
+
+    <section class="admin-kpi-grid" id="admin-kpis"></section>
+
+    <section class="arc-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+        <div>
+          <h2 style="font-size:1.05rem">Licenças cadastradas</h2>
+          <p style="font-size:12.5px;color:var(--text-secondary)">Ative, suspenda ou revogue acessos em tempo real</p>
+        </div>
+        <div class="arc-tabs" id="admin-filter-tabs">
+          <button class="arc-tab is-active" data-filter="all" type="button">Todas</button>
+          <button class="arc-tab" data-filter="Ativa" type="button">Ativas</button>
+          <button class="arc-tab" data-filter="Trial" type="button">Trial</button>
+          <button class="arc-tab" data-filter="Suspensa" type="button">Suspensas</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Chave</th>
+              <th>Usuário</th>
+              <th>Plano</th>
+              <th>Status</th>
+              <th>Validade</th>
+              <th>Valor/mês</th>
+              <th style="text-align:right">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="licenses-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2 style="font-size:1.1rem;margin-bottom:12px">Catálogo futuro de assinaturas</h2>
+      <div class="plans-grid">
+        <article class="arc-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3 style="font-size:1rem">Essencial</h3>
+            <span class="arc-badge">R$ 14,90/mês</span>
+          </div>
+          <p style="font-size:13px;color:var(--text-secondary)">Controle completo de contas, subcontas, cartões, dívidas e cálculo automático de holerite.</p>
+        </article>
+        <article class="arc-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3 style="font-size:1rem">Pro + Nora</h3>
+            <span class="arc-badge arc-badge-info">R$ 29,90/mês</span>
+          </div>
+          <p style="font-size:13px;color:var(--text-secondary)">Tudo do Essencial + assistente Nora integrada no portal e WhatsApp para consultas de margem.</p>
+        </article>
+        <article class="arc-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3 style="font-size:1rem">Founder Lifetime</h3>
+            <span class="arc-badge arc-badge-success">Vitalícia</span>
+          </div>
+          <p style="font-size:13px;color:var(--text-secondary)">Licença especial sem renovação para fundadores e convidados do beta fechado.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL -->
+  <div class="arc-dialog-backdrop" id="admin-modal-backdrop" role="dialog" aria-modal="true">
+    <div class="arc-dialog">
+      <div class="arc-dialog-head">
+        <div>
+          <h3 class="arc-dialog-title">Emitir nova licença</h3>
+          <p class="arc-dialog-desc">Gera uma chave única vinculada ao plano escolhido.</p>
+        </div>
+        <button class="arc-btn arc-btn-ghost arc-btn-sm" id="close-admin-modal" type="button">✕</button>
+      </div>
+      <form id="form-new-license" class="form-grid">
+        <div class="arc-field form-span-2">
+          <label class="arc-label">Nome e e-mail do usuário</label>
+          <input class="arc-input" id="lic-user" placeholder="Ex: João Silva (joao@email.com)" required />
+        </div>
+        <div class="arc-field">
+          <label class="arc-label">Plano</label>
+          <select class="arc-select" id="lic-plan">
+            <option value="Pro + Nora|29.9">Pro + Nora (R$ 29,90)</option>
+            <option value="Essencial|14.9">Essencial (R$ 14,90)</option>
+            <option value="Founder Lifetime|0">Founder Lifetime (Vitalícia)</option>
+          </select>
+        </div>
+        <div class="arc-field">
+          <label class="arc-label">Status inicial</label>
+          <select class="arc-select" id="lic-status">
+            <option value="Ativa">Ativa</option>
+            <option value="Trial">Trial</option>
+          </select>
+        </div>
+        <div class="arc-field form-span-2">
+          <label class="arc-label">Validade</label>
+          <input class="arc-input" id="lic-exp" value="2027-12-31" required />
+        </div>
+        <div class="arc-dialog-foot form-span-2">
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="cancel-admin-modal">Cancelar</button>
+          <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Gerar licença</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script src="../assets/arc-ui.js"></script>
+  <script src="../assets/finora-store.js"></script>
+  <script>
+    const Store = window.FinoraStore;
+    const UI = window.ArcUI;
+    let state = Store.loadState();
+    let filterStatus = 'all';
+
+    document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
+
+    function renderAdmin() {
+      const lics = state.adminLicenses || [];
+      const active = lics.filter((l) => l.status === 'Ativa').length;
+      const trials = lics.filter((l) => l.status === 'Trial').length;
+      const mrr = lics.filter((l) => l.status === 'Ativa').reduce((s, l) => s + (Number(l.price) || 0), 0);
+
+      document.getElementById('admin-kpis').innerHTML = `
+        <div class="kpi-card"><div class="kpi-label">Total de licenças</div><div class="kpi-val tabular">${lics.length}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Licenças ativas</div><div class="kpi-val tabular" style="color:var(--success)">${active}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Em período Trial</div><div class="kpi-val tabular">${trials}</div></div>
+        <div class="kpi-card"><div class="kpi-label">MRR estimado</div><div class="kpi-val tabular">${Store.formatBRL(mrr)}</div></div>
+      `;
+
+      const filtered = lics.filter((l) => filterStatus === 'all' || l.status === filterStatus);
+      document.getElementById('licenses-tbody').innerHTML = filtered.map((l, idx) => {
+        const badge =
+          l.status === 'Ativa'
+            ? 'arc-badge-success'
+            : l.status === 'Trial'
+            ? 'arc-badge-info'
+            : 'arc-badge-danger';
+        const openUp = filtered.length > 2 && idx >= filtered.length - 2 ? 'open-up' : '';
+        return `
+          <tr>
+            <td class="mono" style="font-size:12.5px">${l.key}</td>
+            <td>${l.user}</td>
+            <td>${l.plan}</td>
+            <td><span class="arc-badge ${badge}">${l.status}</span></td>
+            <td class="tabular">${l.expiresAt}</td>
+            <td class="tabular">${l.price ? Store.formatBRL(l.price) : '—'}</td>
+            <td style="text-align:right">
+              <div class="arc-dropdown">
+                <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+                  <span>Gerenciar</span>
+                  <svg class="arc-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="arc-dropdown-menu ${openUp}" role="menu">
+                  <button class="arc-dropdown-item" type="button" onclick="setLicStatus('${l.id}', 'Ativa')">Ativar licença</button>
+                  <button class="arc-dropdown-item" type="button" onclick="setLicStatus('${l.id}', 'Suspensa')">Suspender acesso</button>
+                  <button class="arc-dropdown-item" type="button" onclick="copyKey('${l.key}')">Copiar chave</button>
+                  <div class="arc-dropdown-sep"></div>
+                  <button class="arc-dropdown-item is-danger" type="button" onclick="deleteLic('${l.id}')">Revogar licença</button>
+                </div>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      UI.initDropdowns();
+    }
+
+    window.setLicStatus = function (id, status) {
+      const lic = state.adminLicenses.find((l) => l.id === id);
+      if (lic) {
+        lic.status = status;
+        Store.saveState(state);
+        renderAdmin();
+        UI.toast(`Licença atualizada para "${status}".`, 'success');
+      }
+    };
+
+    window.copyKey = function (key) {
+      navigator.clipboard?.writeText(key);
+      UI.toast(`Chave ${key} copiada.`, 'success');
+    };
+
+    window.deleteLic = function (id) {
+      state.adminLicenses = state.adminLicenses.filter((l) => l.id !== id);
+      Store.saveState(state);
+      renderAdmin();
+      UI.toast('Licença revogada.');
+    };
+
+    document.querySelectorAll('#admin-filter-tabs .arc-tab').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        filterStatus = tab.dataset.filter;
+        document.querySelectorAll('#admin-filter-tabs .arc-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
+        renderAdmin();
+      });
+    });
+
+    const modal = document.getElementById('admin-modal-backdrop');
+    const closeM = () => modal.classList.remove('is-open');
+    document.getElementById('btn-new-license').addEventListener('click', () => modal.classList.add('is-open'));
+    document.getElementById('close-admin-modal').addEventListener('click', closeM);
+    document.getElementById('cancel-admin-modal').addEventListener('click', closeM);
+
+    document.getElementById('form-new-license').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const [plan, price] = document.getElementById('lic-plan').value.split('|');
+      const code = Math.floor(1000 + Math.random() * 9000);
+      state.adminLicenses.unshift({
+        id: Store.uid('lic'),
+        key: `FNR-${plan.slice(0, 3).toUpperCase()}-${code}-LIVE`,
+        user: document.getElementById('lic-user').value.trim(),
+        plan,
+        status: document.getElementById('lic-status').value,
+        expiresAt: document.getElementById('lic-exp').value.trim(),
+        price: Number(price),
+      });
+      Store.saveState(state);
+      closeM();
+      e.target.reset();
+      renderAdmin();
+      UI.toast('Nova licença emitida com sucesso.', 'success');
+    });
+
+    renderAdmin();
+  </script>
+</body>
+</html>

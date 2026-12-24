@@ -638,33 +638,26 @@ button, input, textarea, select {
     position: absolute;
     top: 38px; left: 62px;
     width: 110px; height: 196px;
-    background: var(--cor-fundo);
+    background: #fff;
     border-radius: 65% 35% 0% 55%/50% 15% 50% 50%;
     border: 3px solid #010101;
     overflow: hidden;
     z-index: 1;
 }
 
-.eye.left::after {
-    display: block; position: relative;
-    width: 150px; height: 210px; content: "";
-    top: -50px; left: 5px;
-    border: solid 3px #010101;
-    border-color: #000 transparent transparent transparent;
-    border-radius: 100px 100px 0% 0%/5%;
-    transform: rotate(185deg);
-    z-index: 1;
-}
-
 .eye.left::before {
-    content: ""; position: absolute; top: 163px;
-    left: -20px;
-    width: 180px; height: 210px;
-    border-radius: 100px 100px 0% 0%/0%;
+    content: "";
+    position: absolute;
+    top: -58px;
+    left: -38px;
+    width: 180px;
+    height: 220px;
+    background: var(--cor-fundo);
+    border-bottom: 3px solid #010101;
+    border-radius: 0 0 50% 50% / 0 0 10px 10px;
     transform: rotate(5deg);
-    background: #fff;
-    transition: top 0.4s ease;
-    z-index: 0;
+    transition: top 0.35s ease, transform 0.35s ease;
+    z-index: 2;
 }
 
 .eyeball1 {
@@ -685,36 +678,30 @@ button, input, textarea, select {
     transition: left 0.3s ease;
 }
 
-.eye.right::after {
-    display: block; position: relative;
-    width: 150px; height: 210px; content: "";
-    top: -50px; left: -25px;
-    border: solid 3px #010101;
-    border-color: #000 transparent transparent transparent;
-    border-radius: 100px 100px 0% 0%/5%;
-    transform: rotate(-185deg);
-    z-index: 1;
-}
-
-.eye.right::before {
-    content: ""; position: absolute; top: 162px;
-    width: 150px; height: 210px;
-    border-radius: 100px 100px 0% 0%/0%;
-    transform: rotate(-4deg);
-    background: #fff;
-    transition: top 0.4s ease;
-    z-index: 0;
-}
-
 .eye.right {
     position: absolute;
     left: 175px; top: 38px;
     width: 110px; height: 196px;
     border-radius: 35% 65% 55% 0%/15% 50% 50% 50%;
-    background: var(--cor-fundo);
+    background: #fff;
     border: 3px solid #010101;
     overflow: hidden;
     z-index: 1;
+}
+
+.eye.right::before {
+    content: "";
+    position: absolute;
+    top: -58px;
+    left: -38px;
+    width: 180px;
+    height: 220px;
+    background: var(--cor-fundo);
+    border-bottom: 3px solid #010101;
+    border-radius: 0 0 50% 50% / 0 0 10px 10px;
+    transform: rotate(-5deg);
+    transition: top 0.35s ease, transform 0.35s ease;
+    z-index: 2;
 }
 
 .nose {
@@ -758,16 +745,18 @@ button, input, textarea, select {
 
 .mouth { position: absolute; top: 260px; left: 143px; width: 60px; height: 20px; border-bottom: 3px solid #010101; border-radius: 0 0 50% 50%; }
 
-/* Garfield careta (irritado com Odie) */
+/* Garfield careta (irritado) */
 .garfield-inner.careta .eye.left,
 .garfield-inner.careta .eye.right {
     filter: none;
 }
 .garfield-inner.careta .eye.left::before {
-    top: 80px !important;
+    top: -52px !important;
+    transform: rotate(12deg);
 }
 .garfield-inner.careta .eye.right::before {
-    top: 80px !important;
+    top: -52px !important;
+    transform: rotate(-12deg);
 }
 
 /* Olho seguindo Odie — valores calibrados pra não cortar */
@@ -781,20 +770,20 @@ button, input, textarea, select {
 /* Piscar preguiçoso */
 .eye.left.piscando::before,
 .eye.right.piscando::before {
-    animation: piscar-palpebra 0.4s ease forwards;
+    animation: piscar-palpebra 0.4s ease;
 }
 
 @keyframes piscar-palpebra {
-    0%   { top: 163px; }
-    30%  { top: 30px; }
-    60%  { top: 30px; }
-    100% { top: 163px; }
+    0%   { top: -58px; }
+    35%  { top: -20px; }
+    65%  { top: -20px; }
+    100% { top: -58px; }
 }
 
-/* Modo dormindo (ignora mouse) */
+/* Modo dormindo (fecha completamente a pálpebra laranja) */
 .eye.left.dormindo::before,
 .eye.right.dormindo::before {
-    top: 30px !important;
+    top: -20px !important;
 }
 
 /* =============================================
@@ -1125,3 +1114,156 @@ button, input, textarea, select {
         max-width: 100%;
     }
 }
+
+/* =============================================
+   MODO SONECA (AFK) — Zzz FLUTUANDO
+   ============================================= */
+#zzz-container {
+    position: absolute;
+    top: 35px;
+    right: -30px;
+    width: 120px;
+    height: 140px;
+    pointer-events: none;
+    z-index: 30;
+}
+
+.zzz-letra {
+    position: absolute;
+    bottom: 0;
+    left: 20px;
+    font-family: var(--fonte-display);
+    font-weight: 700;
+    color: var(--cor-texto);
+    opacity: 0;
+    user-select: none;
+    animation: zzz-flutuar 2.4s ease-out forwards;
+}
+
+@keyframes zzz-flutuar {
+    0% {
+        transform: translate(0, 0) scale(0.6) rotate(-10deg);
+        opacity: 0;
+    }
+    20% {
+        opacity: 0.95;
+    }
+    80% {
+        opacity: 0.7;
+    }
+    100% {
+        transform: translate(45px, -110px) scale(1.25) rotate(14deg);
+        opacity: 0;
+    }
+}
+
+/* =============================================
+   TREMER (CHACOALHAR CELULAR)
+   ============================================= */
+.garfield-inner.tremendo .face {
+    animation: garfield-tremer 0.45s ease-in-out 2;
+}
+
+@keyframes garfield-tremer {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    20%      { transform: translate(-10px, -4px) rotate(-3deg); }
+    40%      { transform: translate(10px, 4px) rotate(3deg); }
+    60%      { transform: translate(-8px, 3px) rotate(-2deg); }
+    80%      { transform: translate(8px, -3px) rotate(2deg); }
+}
+
+/* =============================================
+   CARINHO NA TESTA (RONRONAR)
+   ============================================= */
+#zona-carinho {
+    position: absolute;
+    top: 0;
+    left: 45px;
+    width: 260px;
+    height: 120px;
+    z-index: 15;
+    cursor: grab;
+}
+
+.garfield-inner.carinho .eye.left::before {
+    top: -22px !important;
+    transform: rotate(3deg);
+}
+
+.garfield-inner.carinho .eye.right::before {
+    top: -22px !important;
+    transform: rotate(-3deg);
+}
+
+.coracao-carinho {
+    position: absolute;
+    font-size: 20px;
+    pointer-events: none;
+    user-select: none;
+    z-index: 35;
+    animation: coracao-subir 1.4s ease-out forwards;
+}
+
+@keyframes coracao-subir {
+    0% {
+        transform: translate(0, 0) scale(0.6);
+        opacity: 0;
+    }
+    20% {
+        opacity: 1;
+    }
+    100% {
+        transform: translate(var(--dx, 10px), -70px) scale(1.15);
+        opacity: 0;
+    }
+}
+
+/* =============================================
+   MODO SONECA RELAX (CHUVA + RONRONADO)
+   ============================================= */
+#menu-btn-relax.ativo {
+    background: rgba(58, 26, 0, 0.14);
+}
+
+#relax-indicador {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.22));
+    border: 1px solid rgba(255, 255, 255, 0.55);
+    border-radius: 30px;
+    padding: 8px 16px;
+    font-family: var(--fonte-corpo);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--cor-texto);
+    white-space: nowrap;
+    cursor: pointer;
+    z-index: 9999;
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow: 0 10px 30px rgba(58, 26, 0, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: opacity 0.3s ease, transform 0.3s ease, background 0.2s ease;
+    opacity: 1;
+}
+
+#relax-indicador:hover {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.62), rgba(255, 255, 255, 0.38));
+}
+
+#relax-indicador.escondido {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-8px) scale(0.95);
+}
+
+@media (max-width: 600px) {
+    #relax-indicador {
+        top: 62px;
+        right: 16px;
+        font-size: 12px;
+        padding: 6px 12px;
+    }
+}
+
+

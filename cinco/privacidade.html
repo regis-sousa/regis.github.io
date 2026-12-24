@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Privacidade | Cinco</title>
+  <meta name="description" content="Política de Privacidade do Cinco." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <style>
+    .policy-shell {
+      max-width: 720px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+    }
+    .policy-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--fg-secondary);
+      margin-bottom: 24px;
+    }
+    .policy-back:hover { color: var(--fg); }
+    .policy-shell h1 {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 3vw, 2rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 8px;
+    }
+    .policy-date {
+      font-size: 13px;
+      color: var(--fg-muted);
+      margin-bottom: 28px;
+    }
+    .policy-shell h2 {
+      font-family: var(--font-display);
+      font-size: 1.08rem;
+      font-weight: 600;
+      margin: 24px 0 8px;
+      letter-spacing: -0.015em;
+    }
+    .policy-shell p {
+      font-size: 14.5px;
+      color: var(--fg-secondary);
+      line-height: 1.65;
+      margin-bottom: 12px;
+    }
+    .policy-shell a.inline-link {
+      color: var(--fg);
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  </style>
+</head>
+<body>
+  <main class="policy-shell">
+    <a href="./" class="policy-back">← Voltar para o Cinco</a>
+    <h1>Política de Privacidade</h1>
+    <p class="policy-date">Última atualização: dezembro de 2026</p>
+
+    <p>O <strong>Cinco</strong> (hospedado em regiss.me/cinco) respeita a sua privacidade. Esta página explica de forma simples quais dados são utilizados durante o uso do site.</p>
+
+    <h2>1. Dados armazenados localmente</h2>
+    <p>Preferências como o tema escolhido (claro ou escuro), o jogo selecionado e suas estatísticas pessoais ficam salvas apenas no armazenamento local (localStorage) do seu próprio navegador.</p>
+
+    <h2>2. Estatísticas anônimas em tempo real</h2>
+    <p>Para exibir a contagem de pessoas online e estatísticas gerais de uso (acessos, palavras testadas e jogos concluídos), o site registra eventos anônimos sem coletar nome, e-mail, endereço IP ou qualquer dado pessoal identificável.</p>
+
+    <h2>3. Publicidade (Google AdSense)</h2>
+    <p>O Cinco exibe anúncios de terceiros fornecidos pelo Google AdSense exclusivamente na aba Apoiar, para ajudar a manter o projeto gratuito. O Google e seus parceiros podem utilizar cookies para exibir anúncios relevantes com base em visitas anteriores a este ou a outros sites.</p>
+    <p>Você pode desativar a personalização de anúncios a qualquer momento nas <a class="inline-link" href="https://adssettings.google.com" target="_blank" rel="noopener noreferrer">Configurações de anúncios do Google</a>.</p>
+
+    <h2>4. Contato</h2>
+    <p>Em caso de dúvidas sobre esta política, você pode entrar em contato pelo site principal em <a class="inline-link" href="https://regiss.me" target="_blank" rel="noopener noreferrer">regiss.me</a>.</p>
+  </main>
+  <script>
+    const saved = localStorage.getItem('cinco_theme');
+    if (saved) document.documentElement.setAttribute('data-theme', saved);
+  </script>
+</body>
+</html>

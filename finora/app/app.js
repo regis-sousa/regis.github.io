@@ -1,0 +1,2678 @@
+/* ==========================================================================
+   Finora Main Application Controller
+   - Zeroed clean start + Full Editability
+   - Interconnected Predicted Ledger (Adiantamento, Salário, Fixas, Faturas)
+   - UIStacks-inspired Leaderboard (Sliding Pill, Static Ranks, FLIP Glide, Rolling Scores)
+   ========================================================================== */
+
+(function () {
+  const Store = window.FinoraStore;
+  const UI = window.ArcUI;
+  const fmt = Store.formatBRL;
+
+  let state = Store.loadState();
+  let session = Store.getSession();
+  if (!session || !session.loggedIn) {
+    session = {
+      loggedIn: true,
+      email: state.user.email,
+      preferredName: state.user.preferredName,
+      isDemo: true,
+    };
+    Store.setSession(session);
+  }
+
+  let currentView = 'overview';
+  let txFilter = 'all';
+  let lbMode = 'all'; // 'all' | 'realized' | 'predicted'
+  let prevLbScores = {};
+
+  const nowDate = new Date();
+  let calYear = nowDate.getFullYear();
+  let calMonth = nowDate.getMonth(); // 0-11
+  let calSelectedIncomeId = 'all';
+  let calClickMode = 'dayoff'; // 'dayoff' | 'absence'
+
+  let txYear = nowDate.getFullYear();
+  let txMonth = nowDate.getMonth(); // 0-11
+
+  const WEEKDAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+  const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+  const MONTH_NAMES = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ];
+
+  const VIEW_TITLES = {
+    overview: 'Visão Geral',
+    transactions: 'Lançamentos',
+    income: 'Fontes de Renda',
+    schedule: 'Escala & Folgas',
+    accounts: 'Contas & Reservas',
+    cards: 'Cartões',
+    debts: 'Dívidas',
+    settings: 'Configurações',
+  };
+
+  const contentEl = document.getElementById('app-content');
+  const titleEl = document.getElementById('topbar-title');
+  const userNameEl = document.getElementById('topbar-user-name');
+  const sidebarEl = document.getElementById('app-sidebar');
+  const backdropEl = document.getElementById('sidebar-backdrop');
+  const modalBackdrop = document.getElementById('modal-backdrop');
+  const modalBox = document.getElementById('modal-box');
+
+  function esc(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function todayISO() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function saveAndRender() {
+    Store.saveState(state);
+    render();
+  }
+
+  function accountName(id) {
+    if (!id) return 'Sem conta vinculada';
+    const a = state.accounts.find((x) => x.id === id);
+    return a ? a.name : 'Conta removida';
+  }
+
+  function getMetrics() {
+    const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
+    const subAccounts = state.accounts.filter((a) => a.isSubaccount);
+    const availableBalance = Store.round2(mainAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0));
+    const subBalance = Store.round2(subAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0));
+
+    const payrolls = state.incomes.map((inc) => ({
+      income: inc,
+      calc: Store.calculateIncomePayroll(inc, state.debts, state.absences),
+    }));
+
+    const expectedNetIncome = Store.round2(payrolls.reduce((s, p) => s + p.calc.netMonthly, 0));
+    const totalFixedBills = Store.round2(state.recurringBills.reduce((s, b) => s + (Number(b.amount) || 0), 0));
+    const totalCardsInvoice = Store.round2(
+      state.cards.reduce((s, c) => s + (c.purchases || []).reduce((ps, p) => ps + (Number(p.amount) || 0), 0), 0)
+    );
+    const predictedItems = Store.getPredictedItems(state);
+    const freeMargin = Store.round2(expectedNetIncome - totalFixedBills - totalCardsInvoice);
+
+    return {
+      mainAccounts,
+      subAccounts,
+      availableBalance,
+      subBalance,
+      payrolls,
+      expectedNetIncome,
+      totalFixedBills,
+      totalCardsInvoice,
+      predictedItems,
+      freeMargin,
+    };
+  }
+
+  // Navigation
+  function navigate(view) {
+    currentView = view;
+    titleEl.textContent = VIEW_TITLES[view] || 'Finora';
+    document.querySelectorAll('#sidebar-nav .nav-item').forEach((btn) => {
+      btn.classList.toggle('is-active', btn.dataset.view === view);
+    });
+    sidebarEl.classList.remove('is-open');
+    backdropEl.classList.remove('is-open');
+    render();
+  }
+
+  document.querySelectorAll('#sidebar-nav .nav-item').forEach((btn) => {
+    btn.addEventListener('click', () => navigate(btn.dataset.view));
+  });
+
+  document.querySelectorAll('[data-nav-go]').forEach((btn) => {
+    btn.addEventListener('click', () => navigate(btn.dataset.navGo));
+  });
+
+  document.getElementById('mobile-menu-btn').addEventListener('click', () => {
+    sidebarEl.classList.add('is-open');
+    backdropEl.classList.add('is-open');
+  });
+
+  backdropEl.addEventListener('click', () => {
+    sidebarEl.classList.remove('is-open');
+    backdropEl.classList.remove('is-open');
+  });
+
+  document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
+
+  document.getElementById('btn-logout').addEventListener('click', () => {
+    Store.clearSession();
+    window.location.href = '../login/';
+  });
+
+  document.querySelectorAll('[data-open-modal]').forEach((btn) => {
+    btn.addEventListener('click', () => openModal(btn.dataset.openModal));
+  });
+
+  // Modal helpers
+  function closeModal() {
+    modalBackdrop.classList.remove('is-open');
+    modalBox.classList.remove('arc-dialog-lg');
+  }
+
+  modalBackdrop.addEventListener('click', (e) => {
+    if (e.target === modalBackdrop) closeModal();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && modalBackdrop.classList.contains('is-open')) {
+      closeModal();
+    }
+  });
+
+  function showModal(html, large = false) {
+    modalBox.classList.toggle('arc-dialog-lg', large);
+    modalBox.innerHTML = html;
+    modalBox.scrollTop = 0;
+    modalBackdrop.classList.add('is-open');
+    modalBox.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', closeModal));
+    UI.initMoneyInputs(modalBox);
+  }
+
+  // =========================================================================
+  // UISTACKS LEADERBOARD ENGINE (FLIP Glide + Static Ranks + Rolling Numbers)
+  // =========================================================================
+  function buildLeaderboardData(mode) {
+    const m = getMetrics();
+    const map = new Map();
+
+    const addItem = (id, name, meta, tag, amount, kind) => {
+      if (amount <= 0) return;
+      if (map.has(id)) {
+        map.get(id).score = Store.round2(map.get(id).score + amount);
+      } else {
+        map.set(id, { id, name, meta, tag, score: Store.round2(amount), kind });
+      }
+    };
+
+    if (mode === 'all' || mode === 'realized') {
+      state.transactions.forEach((t) => {
+        const key = `cat_${t.category}_${t.type}`;
+        addItem(
+          key,
+          t.category || 'Geral',
+          t.type === 'income' ? 'Entrada confirmada' : t.type === 'expense' ? 'Saída confirmada' : 'Transferência',
+          t.type === 'income' ? 'Entrada' : t.type === 'expense' ? 'Saída' : 'Transf.',
+          Number(t.amount) || 0,
+          t.type
+        );
+      });
+    }
+
+    if (mode === 'all' || mode === 'predicted') {
+      m.predictedItems.forEach((p) => {
+        const key = `pred_${p.kind}_${p.id}`;
+        addItem(
+          key,
+          p.description,
+          `Previsto · dia ${p.day}`,
+          'Previsto',
+          Number(p.amount) || 0,
+          p.type
+        );
+      });
+    }
+
+    if (mode === 'all') {
+      m.subAccounts.forEach((s) => {
+        addItem(`sub_${s.id}`, s.name, `${s.type} · ${s.bank}`, 'Subconta', Number(s.balance) || 0, 'sub');
+      });
+    }
+
+    return Array.from(map.values())
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 8);
+  }
+
+  function animateRollingScore(el, fromVal, toVal) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || fromVal === toVal) {
+      el.textContent = fmt(toVal);
+      return;
+    }
+    const start = performance.now();
+    const dur = 600;
+    function tick(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const val = fromVal + (toVal - fromVal) * eased;
+      el.textContent = fmt(val);
+      if (t < 1) requestAnimationFrame(tick);
+      else el.textContent = fmt(toVal);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function updateLeaderboard(animate = true) {
+    const card = document.getElementById('finora-leaderboard');
+    if (!card) return;
+
+    const listEl = card.querySelector('.lb-list');
+    const pillsWrap = card.querySelector('.lb-pills');
+    const indicator = card.querySelector('.lb-pill-indicator');
+    const activePill = pillsWrap.querySelector(`.lb-pill[data-lb="${lbMode}"]`);
+
+    pillsWrap.querySelectorAll('.lb-pill').forEach((p) => {
+      const isAct = p.dataset.lb === lbMode;
+      p.classList.toggle('is-active', isAct);
+      p.setAttribute('aria-checked', String(isAct));
+    });
+
+    if (activePill && indicator) {
+      indicator.style.width = `${activePill.offsetWidth}px`;
+      indicator.style.transform = `translateX(${activePill.offsetLeft}px)`;
+    }
+
+    // Record First positions for FLIP
+    const firstRects = new Map();
+    if (animate) {
+      listEl.querySelectorAll('.lb-row[data-row-id]').forEach((row) => {
+        firstRects.set(row.dataset.rowId, row.getBoundingClientRect().top);
+      });
+    }
+
+    const rows = buildLeaderboardData(lbMode);
+    if (rows.length === 0) {
+      listEl.innerHTML = `
+        <li style="padding:26px 12px;text-align:center;font-size:13px;color:var(--text-muted)">
+          Nenhum valor neste filtro ainda. Cadastre uma fonte de renda, conta ou lançamento para ver o ranking animado.
+        </li>
+      `;
+      return;
+    }
+
+    const staticRanksHtml = `
+      <li aria-hidden="true" class="lb-ranks-static">
+        ${rows
+          .map(
+            (_, idx) => `
+          <div class="lb-rank-slot">
+            <span class="lb-medal ${idx < 3 ? `lb-medal-${idx + 1}` : ''}">${idx + 1}</span>
+          </div>
+        `
+          )
+          .join('')}
+      </li>
+    `;
+
+    const rowsHtml = rows
+      .map((r, idx) => {
+        const initial = (r.name || 'F').trim().charAt(0).toUpperCase();
+        const deltaCls = r.kind === 'income' || r.kind === 'sub' ? 'is-up' : r.kind === 'expense' ? 'is-down' : '';
+        const deltaGlyph = r.kind === 'income' || r.kind === 'sub' ? '↑' : r.kind === 'expense' ? '↓' : '—';
+        return `
+          <li class="lb-row ${idx === 0 ? 'is-highlight' : ''}" data-row-id="${esc(r.id)}">
+            <span class="lb-rank-spacer"></span>
+            <span class="lb-avatar">${esc(initial)}</span>
+            <div class="lb-ident">
+              <div class="lb-name-line">
+                <span class="lb-name">${esc(r.name)}</span>
+                <span class="lb-tag">${esc(r.tag)}</span>
+              </div>
+              <span class="lb-meta">${esc(r.meta)}</span>
+            </div>
+            <span class="lb-score" data-score="${r.score}">${fmt(r.score)}</span>
+            <span class="lb-delta ${deltaCls}">${deltaGlyph}</span>
+          </li>
+        `;
+      })
+      .join('');
+
+    listEl.innerHTML = staticRanksHtml + rowsHtml;
+
+    // FLIP Invert + Play & Rolling Score
+    listEl.querySelectorAll('.lb-row[data-row-id]').forEach((row) => {
+      const id = row.dataset.rowId;
+      const scoreEl = row.querySelector('.lb-score');
+      const newScore = Number(scoreEl.dataset.score) || 0;
+      const oldScore = prevLbScores[id] ?? 0;
+
+      if (animate) {
+        animateRollingScore(scoreEl, oldScore, newScore);
+      }
+      prevLbScores[id] = newScore;
+
+      if (animate && firstRects.has(id)) {
+        const oldTop = firstRects.get(id);
+        const newTop = row.getBoundingClientRect().top;
+        const dy = oldTop - newTop;
+        if (Math.abs(dy) > 1) {
+          row.style.transition = 'none';
+          row.style.transform = `translateY(${dy}px)`;
+          row.getBoundingClientRect();
+          row.style.transition = 'transform 0.34s cubic-bezier(0.22, 1, 0.36, 1)';
+          row.style.transform = 'translateY(0)';
+        }
+      }
+    });
+  }
+
+  // =========================================================================
+  // RENDER VIEWS
+  // =========================================================================
+  function render() {
+    userNameEl.textContent = state.user.preferredName || 'Usuário';
+
+    const predCountEl = document.getElementById('nav-pred-count');
+    if (predCountEl) {
+      const pendingCount = Store.getPredictedItems(state).length;
+      predCountEl.textContent = String(pendingCount);
+      predCountEl.style.display = pendingCount > 0 ? 'inline-flex' : 'none';
+    }
+
+    if (currentView === 'overview') renderOverview();
+    else if (currentView === 'transactions') renderTransactions();
+    else if (currentView === 'income') renderIncome();
+    else if (currentView === 'schedule') renderSchedule();
+    else if (currentView === 'accounts') renderAccounts();
+    else if (currentView === 'cards') renderCards();
+    else if (currentView === 'debts') renderDebts();
+    else if (currentView === 'settings') renderSettings();
+
+    UI.initDropdowns(contentEl);
+    UI.initMoneyInputs(contentEl);
+  }
+
+  // 1. OVERVIEW
+  function renderOverview() {
+    const m = getMetrics();
+
+    contentEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="font-size:1.35rem;font-weight:500">Olá, ${esc(state.user.preferredName)}</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Tudo interligado em tempo real · Conta ${esc(state.user.plan)}</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Fonte de Renda</button>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
+        </div>
+      </div>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Saldo p/ pagamentos</span><span class="arc-badge">Livre</span></div>
+          <div class="kpi-value tabular">${fmt(m.availableBalance)}</div>
+          <div class="kpi-sub">${m.mainAccounts.length} conta(s) principal(is)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Guardado em subcontas</span><span class="arc-badge arc-badge-info">Isolado</span></div>
+          <div class="kpi-value tabular">${fmt(m.subBalance)}</div>
+          <div class="kpi-sub">${m.subAccounts.length} caixinha(s) / reserva(s)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Renda líquida prevista</span><span class="arc-badge">Mês</span></div>
+          <div class="kpi-value tabular">${fmt(m.expectedNetIncome)}</div>
+          <div class="kpi-sub">${state.incomes.length} fonte(s) de renda ativa(s)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Margem livre estimada</span><span class="arc-badge ${m.freeMargin >= 0 ? 'arc-badge-success' : 'arc-badge-danger'}">${m.freeMargin >= 0 ? 'Positiva' : 'Atenção'}</span></div>
+          <div class="kpi-value tabular" style="color:${m.freeMargin >= 0 ? 'var(--success)' : 'var(--danger)'}">${fmt(m.freeMargin)}</div>
+          <div class="kpi-sub">Base para futuras consultas da Nora</div>
+        </div>
+      </section>
+
+      <div class="grid-2-1">
+        <!-- UIStacks Leaderboard -->
+        <section class="lb-card" id="finora-leaderboard">
+          <div class="lb-header">
+            <div>
+              <h3 class="lb-title">Ranking Financeiro</h3>
+              <p class="lb-desc">Maiores movimentações, previsões e reservas</p>
+            </div>
+            <div class="lb-pills" role="radiogroup" aria-label="Filtro do ranking">
+              <span class="lb-pill-indicator" aria-hidden="true"></span>
+              <button class="lb-pill ${lbMode === 'all' ? 'is-active' : ''}" data-lb="all" type="button" role="radio">Tudo</button>
+              <button class="lb-pill ${lbMode === 'realized' ? 'is-active' : ''}" data-lb="realized" type="button" role="radio">Realizado</button>
+              <button class="lb-pill ${lbMode === 'predicted' ? 'is-active' : ''}" data-lb="predicted" type="button" role="radio">Previsto</button>
+            </div>
+          </div>
+          <div class="lb-viewport">
+            <div class="lb-scroll" role="region" aria-label="Lista ranqueada">
+              <ol class="lb-list"></ol>
+            </div>
+          </div>
+        </section>
+
+        <!-- Interconnected Predicted Entries -->
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Previstos do mês</h3>
+              <p class="card-sub">Adiantamentos, salários, fixas e faturas</p>
+            </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.navigate('transactions')">Lançamentos</button>
+          </div>
+          <div class="data-list">
+            ${m.predictedItems.slice(0, 6).map((p) => {
+              const isInc = p.type === 'income';
+              return `
+                <div class="data-row is-predicted">
+                  <div class="data-row-main">
+                    <span class="data-row-title">${esc(p.description)}</span>
+                    <span class="data-row-meta"><span class="arc-badge" style="height:18px;font-size:10.5px">Previsto</span> · Dia ${p.day}</span>
+                  </div>
+                  <div class="data-row-right">
+                    <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
+                    <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}')">
+                      ${isInc ? 'Recebido' : 'Pago'}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('') || `
+              <div class="empty-state" style="padding:24px 14px">
+                <h3>Nenhum lançamento previsto</h3>
+                <p>Ao cadastrar seu salário (com ou sem adiantamento) ou contas fixas, eles aparecem aqui automaticamente como previstos.</p>
+                <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Cadastrar salário</button>
+              </div>
+            `}
+          </div>
+        </section>
+      </div>
+    `;
+
+    // Bind Leaderboard pills
+    const card = document.getElementById('finora-leaderboard');
+    card.querySelectorAll('.lb-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        lbMode = btn.dataset.lb;
+        updateLeaderboard(true);
+      });
+    });
+    requestAnimationFrame(() => updateLeaderboard(false));
+  }
+
+  // 2. TRANSACTIONS & RECURRING BILLS (Interconnected with Predicted items & Month Selector!)
+  function renderTransactions() {
+    const txYM = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
+    const monthPredicted = Store.getPredictedItems(state, txYM);
+    const predictedFiltered = monthPredicted.filter((p) => {
+      if (txFilter === 'all' || txFilter === 'predicted') return true;
+      return p.type === txFilter;
+    });
+    const confirmedFiltered = state.transactions.filter((t) => {
+      if (txFilter === 'predicted') return false;
+      const inMonth = !t.date || t.date.startsWith(txYM);
+      if (!inMonth) return false;
+      return txFilter === 'all' || t.type === txFilter;
+    });
+
+    contentEl.innerHTML = `
+      <div class="cal-toolbar">
+        <div class="cal-month-nav">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(-1)" aria-label="Mês anterior">‹</button>
+          <div class="cal-month-label">${MONTH_NAMES[txMonth]} ${txYear}</div>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(1)" aria-label="Próximo mês">›</button>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('transfer')">Transferência</button>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('bill')">+ Conta Fixa</button>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div class="arc-tabs" role="tablist">
+          <button class="arc-tab ${txFilter === 'all' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('all')">Todos</button>
+          <button class="arc-tab ${txFilter === 'predicted' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('predicted')">Previstos (${monthPredicted.length})</button>
+          <button class="arc-tab ${txFilter === 'income' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('income')">Entradas</button>
+          <button class="arc-tab ${txFilter === 'expense' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('expense')">Saídas</button>
+          <button class="arc-tab ${txFilter === 'transfer' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('transfer')">Transferências</button>
+        </div>
+      </div>
+
+      <div class="grid-2-1">
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Extrato &amp; Previsões — ${MONTH_NAMES[txMonth]} ${txYear}</h3>
+              <p class="card-sub">Itens claros são previstos automaticamente de salários, fixas e cartões</p>
+            </div>
+          </div>
+
+          <div class="data-list">
+            ${predictedFiltered.map((p) => {
+              const isInc = p.type === 'income';
+              return `
+                <div class="data-row is-predicted">
+                  <div class="data-row-main">
+                    <span class="data-row-title">${esc(p.description)}</span>
+                    <span class="data-row-meta">
+                      <span class="arc-badge" style="height:19px;font-size:10.5px">Previsto</span>
+                      <span>Dia ${p.day}</span> · <span>${esc(p.category)}</span>
+                      ${p.accountId ? `· <span>${esc(accountName(p.accountId))}</span>` : ''}
+                    </span>
+                  </div>
+                  <div class="data-row-right">
+                    <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
+                    <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}', '${txYM}')">
+                      ${isInc ? 'Marcar recebido' : 'Marcar pago'}
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+
+            ${confirmedFiltered.map((t) => {
+              const cls = t.type === 'income' ? 'amount-pos' : t.type === 'expense' ? 'amount-neg' : 'amount-neu';
+              const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '⇄';
+              const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
+              return `
+                <div class="data-row">
+                  <div class="data-row-main">
+                    <span class="data-row-title">${esc(t.description)}</span>
+                    <span class="data-row-meta"><span>${esc(t.date)}</span> · <span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
+                  </div>
+                  <div class="data-row-right">
+                    <span class="${cls} tabular">${sign} ${fmt(t.amount)}</span>
+                    ${t.type !== 'transfer' ? `<button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>` : ''}
+                    <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+
+            ${predictedFiltered.length === 0 && confirmedFiltered.length === 0 ? `
+              <div class="empty-state" style="border:none;padding:28px 12px">
+                <h3>Nenhum lançamento ainda</h3>
+                <p>Registre uma entrada, saída ou cadastre seu salário em Rendas para ver as previsões aqui.</p>
+              </div>
+            ` : ''}
+          </div>
+        </section>
+
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Contas fixas &amp; recorrentes</h3>
+              <p class="card-sub">Despesas mensais previstas</p>
+            </div>
+          </div>
+          <div class="data-list">
+            ${state.recurringBills.map((b) => `
+              <div class="data-row">
+                <div class="data-row-main">
+                  <span class="data-row-title">${esc(b.name)}</span>
+                  <span class="data-row-meta">Dia ${b.dueDay} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
+                </div>
+                <div class="data-row-right">
+                  <span class="tabular">${fmt(b.amount)}</span>
+                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
+                  ${b.paid
+                    ? '<span class="arc-badge arc-badge-success">Pago</span>'
+                    : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>`
+                  }
+                </div>
+              </div>
+            `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhuma conta fixa cadastrada.</p>'}
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  // 3. INCOME, WORK SCHEDULE, ABSENCES (DSR) & HOLERITE
+  function renderIncome() {
+    const m = getMetrics();
+
+    contentEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="font-size:1.25rem;font-weight:500">Fontes de renda &amp; Folha automática</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Tudo que você cadastra aqui gera automaticamente os lançamentos previstos (adiantamento e líquido) na aba Lançamentos.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('absence')" ${state.incomes.length === 0 ? 'disabled' : ''}>Registrar Falta (DSR)</button>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">Interpretar Holerite</button>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Nova Renda</button>
+        </div>
+      </div>
+
+      ${m.payrolls.length === 0 ? `
+        <div class="empty-state">
+          <h3>Nenhuma fonte de renda cadastrada</h3>
+          <p>Cadastre seu emprego CLT (com adiantamento dia 15, INSS, escala e DSR), estágio ou freelancer. Os valores previstos vão aparecer automaticamente nos lançamentos.</p>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Cadastrar primeira fonte de renda</button>
+        </div>
+      ` : `
+        <div class="grid-2">
+          ${m.payrolls.map(({ income, calc }) => {
+            const myAbs = state.absences.filter((a) => a.incomeId === income.id);
+            return `
+              <article class="arc-card">
+                <div class="card-head">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <h3 class="card-title">${esc(income.name)}</h3>
+                      <span class="arc-badge">${esc(income.type)}</span>
+                    </div>
+                    <p class="card-sub">${esc(income.company || 'Autônomo')} · Valor/dia: <strong class="tabular">${fmt(calc.dailyRate)}</strong></p>
+                  </div>
+                  <div class="arc-dropdown">
+                    <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+                      <span>Ações</span>
+                      <svg class="arc-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="arc-dropdown-menu" role="menu">
+                      <button class="arc-dropdown-item" type="button" onclick="window.FinoraApp.openModal('editIncome', '${income.id}')">Editar fonte de renda</button>
+                      <button class="arc-dropdown-item" type="button" onclick="window.FinoraApp.openModal('schedule', '${income.id}')">Editar escala &amp; horário</button>
+                      <button class="arc-dropdown-item" type="button" onclick="window.FinoraApp.openModal('absence', '${income.id}')">Registrar falta (DSR)</button>
+                      <button class="arc-dropdown-item" type="button" onclick="window.FinoraApp.openModal('holerite', '${income.id}')">Registrar holerite</button>
+                      <div class="arc-dropdown-sep"></div>
+                      <button class="arc-dropdown-item is-danger" type="button" onclick="window.FinoraApp.deleteIncome('${income.id}')">Excluir fonte</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="payroll-breakdown">
+                  <div class="payroll-line">
+                    <span>Salário / Renda Bruta</span>
+                    <span class="tabular" style="font-weight:500">${fmt(calc.gross)}</span>
+                  </div>
+                  ${income.type === 'CLT' && income.hasAdvance ? `
+                    <div class="payroll-line">
+                      <span>Adiantamento (${income.advancePercent}% no dia ${calc.advanceDay})</span>
+                      <span class="tabular amount-pos">${fmt(calc.advanceAmount)}</span>
+                    </div>
+                  ` : ''}
+                  ${income.type === 'CLT' ? `
+                    <div class="payroll-line">
+                      <span>INSS (tabela progressiva)</span>
+                      <span class="tabular amount-neg">- ${fmt(calc.inss)}</span>
+                    </div>
+                    <div class="payroll-line">
+                      <span>IRRF estimado</span>
+                      <span class="tabular amount-neg">- ${fmt(calc.irrf)}</span>
+                    </div>
+                  ` : ''}
+                  ${calc.vtDiscount > 0 ? `
+                    <div class="payroll-line">
+                      <span>Vale Transporte</span>
+                      <span class="tabular amount-neg">- ${fmt(calc.vtDiscount)}</span>
+                    </div>
+                  ` : ''}
+                  ${calc.cltLoanDiscount > 0 ? `
+                    <div class="payroll-line">
+                      <span>Empréstimo CLT vinculado (${calc.linkedLoans.length})</span>
+                      <span class="tabular amount-neg">- ${fmt(calc.cltLoanDiscount)}</span>
+                    </div>
+                  ` : ''}
+                  ${calc.absenceDiscount > 0 ? `
+                    <div class="payroll-line">
+                      <span>Faltas (${calc.absenceDays}d) + DSR (${calc.dsrDays}d)</span>
+                      <span class="tabular amount-neg">- ${fmt(calc.absenceDiscount)}</span>
+                    </div>
+                  ` : ''}
+                  <div class="payroll-line is-total">
+                    <span>Líquido total do mês</span>
+                    <span class="tabular amount-pos">${fmt(calc.netMonthly)}</span>
+                  </div>
+                  ${income.type === 'CLT' && income.hasAdvance ? `
+                    <div class="payroll-line" style="font-size:12.5px;color:var(--text-secondary)">
+                      <span>Restante líquido previsto (dia ${calc.payDay})</span>
+                      <span class="tabular" style="font-weight:600;color:var(--foreground)">${fmt(calc.endOfMonthNet)}</span>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div style="margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;color:var(--text-secondary)">
+                  <span class="arc-badge">Escala ${esc(income.scheduleType)}</span>
+                  <span class="arc-badge">${esc(income.shiftStart)} às ${esc(income.shiftEnd)}</span>
+                  <span class="arc-badge">${income.dayOffMode === 'fixa' ? 'Folgas: ' + ((income.daysOff || []).join(', ') || 'Fixas') : 'Folgas alternadas'}</span>
+                  ${income.accountId ? `<span class="arc-badge">Cai em: ${esc(accountName(income.accountId))}</span>` : ''}
+                  <button class="arc-btn arc-btn-ghost arc-btn-sm" style="margin-left:auto" onclick="window.FinoraApp.openScheduleFor('${income.id}')">Calendário do mês →</button>
+                </div>
+
+                ${myAbs.length > 0 ? `
+                  <div class="subaccount-list">
+                    <div style="font-size:12px;font-weight:500;color:var(--text-secondary)">Faltas lançadas neste mês</div>
+                    ${myAbs.map((a) => `
+                      <div class="subaccount-pill">
+                        <div>
+                          <div style="font-size:13px;font-weight:500">${esc(a.date)} · ${a.type === 'unjustified' ? 'Sem justificativa (Dia + DSR)' : a.type === 'half' ? 'Meio período' : 'Justificada'}</div>
+                          <div style="font-size:12px;color:var(--text-muted)">${esc(a.note || 'Sem observação')}</div>
+                        </div>
+                        <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteAbsence('${a.id}')">Remover</button>
+                      </div>
+                    `).join('')}
+                  </div>
+                ` : ''}
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+
+      <section class="arc-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Holerites confirmados</h3>
+            <p class="card-sub">Histórico de holerites interpretados e revisados</p>
+          </div>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">+ Interpretar Holerite</button>
+        </div>
+        <div class="data-list">
+          ${state.holerites.map((h) => `
+            <div class="data-row">
+              <div class="data-row-main">
+                <span class="data-row-title">${esc(h.company)} — ${esc(h.competence)}</span>
+                <span class="data-row-meta">
+                  Bruto ${fmt(h.gross)} · Adiant. ${fmt(h.advance)} · INSS ${fmt(h.inss)} · IRRF ${fmt(h.irrf)} · Consignado ${fmt(h.cltLoan)} · Faltas/DSR ${fmt(h.absences)}
+                </span>
+              </div>
+              <div class="data-row-right">
+                <span class="tabular amount-pos" style="font-weight:600">Líquido: ${fmt(h.net)}</span>
+              </div>
+            </div>
+          `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhum holerite registrado ainda.</p>'}
+        </div>
+      </section>
+    `;
+  }
+
+  // 3B. MONTHLY WORK SCHEDULE CALENDAR (Escala & Folgas)
+  function renderSchedule() {
+    if (state.incomes.length === 0) {
+      contentEl.innerHTML = `
+        <div class="empty-state">
+          <h3>Nenhuma fonte de renda cadastrada para montar escala</h3>
+          <p>Cadastre seu emprego CLT, estágio ou freelancer em Rendas &amp; Holerite para visualizar o calendário do mês, suas folgas fixas ou marcar suas folgas alternadas.</p>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Cadastrar fonte de renda</button>
+        </div>
+      `;
+      return;
+    }
+
+    // Validate selected income still exists
+    if (calSelectedIncomeId !== 'all' && !state.incomes.some((i) => i.id === calSelectedIncomeId)) {
+      calSelectedIncomeId = 'all';
+    }
+
+    const selectedInc = calSelectedIncomeId === 'all' ? null : state.incomes.find((i) => i.id === calSelectedIncomeId);
+    const ym = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+    const firstDow = new Date(calYear, calMonth, 1).getDay();
+    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+    const todayStr = todayISO();
+
+    // Summary counters for selected income or all
+    let workDaysCount = 0;
+    let offDaysCount = 0;
+    let partialOffDaysCount = 0;
+    let absenceCount = 0;
+    const targetIncomes = selectedInc ? [selectedInc] : state.incomes;
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const iso = `${ym}-${String(d).padStart(2, '0')}`;
+      if (selectedInc) {
+        const isOff = Store.isIncomeDayOff(selectedInc, calYear, calMonth, d);
+        const hasAbs = state.absences.some((a) => a.incomeId === selectedInc.id && a.date === iso);
+        if (hasAbs) absenceCount++;
+        if (isOff) offDaysCount++;
+        else workDaysCount++;
+      } else {
+        const anyWork = targetIncomes.some((inc) => !Store.isIncomeDayOff(inc, calYear, calMonth, d));
+        const anyOff = targetIncomes.some((inc) => Store.isIncomeDayOff(inc, calYear, calMonth, d));
+        if (anyWork) {
+          workDaysCount++;
+          if (anyOff) partialOffDaysCount++;
+        } else {
+          offDaysCount++;
+        }
+        absenceCount += state.absences.filter((a) => a.date === iso).length;
+      }
+    }
+
+    const hintText = selectedInc
+      ? calClickMode === 'absence'
+        ? `Modo Marcar Falta (DSR) ativo para ${esc(selectedInc.company || selectedInc.name)}: clique em qualquer dia para marcar ou remover uma falta não justificada (recalcula o holerite na hora).`
+        : selectedInc.dayOffMode === 'aleatoria'
+        ? `Escala com folgas alternadas (${esc(selectedInc.company || selectedInc.name)}): clique nos dias de FOLGA deste mês. Os dias não marcados ficam automaticamente como escalado.`
+        : `Escala com folgas fixas (${(selectedInc.daysOff || []).join(', ') || 'Sábado, Domingo'}): já preenchida automaticamente. Clique em qualquer dia se quiser ajustar uma exceção.`
+      : 'Visão unificada de todos os seus trabalhos. Cada dia mostra a tag de trabalho ou folga de cada fonte de renda. Selecione um trabalho específico acima para clicar e marcar folgas ou faltas.';
+
+    // Build calendar cells
+    let cellsHtml = '';
+    for (let i = 0; i < firstDow; i++) {
+      cellsHtml += `<div class="cal-cell is-empty"></div>`;
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+      const iso = `${ym}-${String(day).padStart(2, '0')}`;
+      const isToday = iso === todayStr;
+
+      let tagsHtml = '';
+      let cellDayOff = false;
+
+      if (selectedInc) {
+        const isOff = Store.isIncomeDayOff(selectedInc, calYear, calMonth, day);
+        const hasAbs = state.absences.some((a) => a.incomeId === selectedInc.id && a.date === iso);
+        cellDayOff = isOff && !hasAbs;
+
+        if (hasAbs) {
+          tagsHtml += `<span class="cal-tag cal-tag-absence">Falta (DSR)</span>`;
+        } else if (isOff) {
+          tagsHtml += `<span class="cal-tag cal-tag-off">Folga</span>`;
+        } else {
+          const shortName = selectedInc.company || selectedInc.name;
+          tagsHtml += `<span class="cal-tag cal-tag-work">${esc(shortName)}</span>`;
+          if (selectedInc.shiftStart && selectedInc.shiftEnd) {
+            tagsHtml += `<span style="font-size:10px;color:var(--text-muted)">${esc(selectedInc.shiftStart)}–${esc(selectedInc.shiftEnd)}</span>`;
+          }
+        }
+      } else {
+        const allOff = targetIncomes.every((inc) => Store.isIncomeDayOff(inc, calYear, calMonth, day));
+        cellDayOff = allOff;
+        targetIncomes.forEach((inc) => {
+          const isOff = Store.isIncomeDayOff(inc, calYear, calMonth, day);
+          const hasAbs = state.absences.some((a) => a.incomeId === inc.id && a.date === iso);
+          const label = inc.company || inc.name;
+          if (hasAbs) {
+            tagsHtml += `<span class="cal-tag cal-tag-absence">Falta · ${esc(label)}</span>`;
+          } else if (isOff) {
+            tagsHtml += `<span class="cal-tag cal-tag-off">Folga · ${esc(label)}</span>`;
+          } else {
+            tagsHtml += `<span class="cal-tag cal-tag-work">${esc(label)}</span>`;
+          }
+        });
+      }
+
+      const clickAttr = selectedInc ? `onclick="window.FinoraApp.toggleCalDayOff('${selectedInc.id}', ${day})"` : '';
+      cellsHtml += `
+        <button type="button" class="cal-cell ${selectedInc ? 'is-interactive' : ''} ${cellDayOff ? 'is-dayoff' : ''} ${isToday ? 'is-today' : ''}" ${clickAttr}>
+          <div class="cal-day-num">
+            <span>${day}</span>
+            ${isToday ? '<span style="font-size:10px;color:var(--foreground)">Hoje</span>' : ''}
+          </div>
+          <div class="cal-tags">${tagsHtml}</div>
+        </button>
+      `;
+    }
+
+    contentEl.innerHTML = `
+      <div class="cal-toolbar">
+        <div class="cal-month-nav">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftCalMonth(-1)" aria-label="Mês anterior">‹</button>
+          <div class="cal-month-label">${MONTH_NAMES[calMonth]} ${calYear}</div>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftCalMonth(1)" aria-label="Próximo mês">›</button>
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          ${selectedInc ? `
+            <div class="arc-tabs" role="tablist" aria-label="Modo de marcação">
+              <button type="button" class="arc-tab ${calClickMode === 'dayoff' ? 'is-active' : ''}" onclick="window.FinoraApp.setCalClickMode('dayoff')">Marcar Folga</button>
+              <button type="button" class="arc-tab ${calClickMode === 'absence' ? 'is-active' : ''}" onclick="window.FinoraApp.setCalClickMode('absence')">Marcar Falta (DSR)</button>
+            </div>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('schedule', '${selectedInc.id}')">Configurar escala</button>
+          ` : `
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('absence')">Registrar Falta (DSR)</button>
+          `}
+        </div>
+      </div>
+
+      <div class="cal-job-pills">
+        <button type="button" class="arc-btn ${calSelectedIncomeId === 'all' ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" onclick="window.FinoraApp.selectCalIncome('all')">
+          Todos os trabalhos (${state.incomes.length})
+        </button>
+        ${state.incomes.map((inc) => `
+          <button type="button" class="arc-btn ${calSelectedIncomeId === inc.id ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" onclick="window.FinoraApp.selectCalIncome('${inc.id}')">
+            ${esc(inc.company || inc.name)} · ${inc.dayOffMode === 'aleatoria' ? 'Folgas alternadas' : 'Folgas fixas'}
+          </button>
+        `).join('')}
+      </div>
+
+      <section class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>${selectedInc ? 'Dias escalados' : 'Dias com expediente'}</span><span class="arc-badge">${MONTH_NAMES[calMonth]}</span></div>
+          <div class="kpi-value tabular">${workDaysCount} dias</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>${selectedInc ? 'Folgas no mês' : 'Folga total'}</span><span class="arc-badge arc-badge-success">Folga</span></div>
+          <div class="kpi-value tabular" style="color:var(--success)">${offDaysCount} dias</div>
+          ${!selectedInc && partialOffDaysCount > 0 ? `<div class="kpi-sub">+ ${partialOffDaysCount} dia(s) com folga em 1 trabalho</div>` : ''}
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Faltas registradas</span><span class="arc-badge ${absenceCount > 0 ? 'arc-badge-danger' : ''}">DSR</span></div>
+          <div class="kpi-value tabular">${absenceCount}</div>
+        </div>
+      </section>
+
+      <div class="cal-hint">${hintText}</div>
+
+      <section class="arc-card" style="padding:16px">
+        <div class="cal-grid" style="margin-bottom:6px">
+          ${WEEKDAY_SHORT.map((d) => `<div class="cal-dow">${d}</div>`).join('')}
+        </div>
+        <div class="cal-grid">
+          ${cellsHtml}
+        </div>
+      </section>
+    `;
+  }
+
+  // 4. ACCOUNTS & SUBACCOUNTS
+  function renderAccounts() {
+    const m = getMetrics();
+
+    contentEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="font-size:1.25rem;font-weight:500">Contas bancárias &amp; Subcontas</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Subcontas (Caixinha, Porquinho, Cofrinho, Investimento) ficam vinculadas ao banco original e não entram no saldo para pagamentos.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('subaccount')" ${m.mainAccounts.length === 0 ? 'disabled' : ''}>+ Nova Subconta</button>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('account')">+ Nova Conta</button>
+        </div>
+      </div>
+
+      <section class="kpi-grid" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Disponível para pagamentos</span><span class="arc-badge arc-badge-success">Contas principais</span></div>
+          <div class="kpi-value tabular">${fmt(m.availableBalance)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Guardado em subcontas</span><span class="arc-badge arc-badge-info">Fora do saldo p/ pagamentos</span></div>
+          <div class="kpi-value tabular">${fmt(m.subBalance)}</div>
+        </div>
+      </section>
+
+      ${m.mainAccounts.length === 0 ? `
+        <div class="empty-state">
+          <h3>Nenhuma conta cadastrada</h3>
+          <p>Comece cadastrando seu banco principal (ex.: Nubank, Inter, Mercado Pago) e depois crie subcontas como Caixinha ou Porquinho.</p>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('account')">+ Criar primeira conta</button>
+        </div>
+      ` : `
+        <div class="grid-2">
+          ${m.mainAccounts.map((acc) => {
+            const subs = m.subAccounts.filter((s) => s.parentId === acc.id);
+            return `
+              <article class="arc-card">
+                <div class="card-head" style="margin-bottom:8px">
+                  <div>
+                    <h3 class="card-title">${esc(acc.name)}</h3>
+                    <p class="card-sub">${esc(acc.bank)} · ${esc(acc.type)}</p>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:10px">
+                    <div style="text-align:right">
+                      <div class="tabular" style="font-family:var(--font-display);font-size:1.25rem;font-weight:500">${fmt(acc.balance)}</div>
+                    </div>
+                    <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editAccount', '${acc.id}')">Editar</button>
+                  </div>
+                </div>
+
+                <div class="subaccount-list">
+                  <div style="display:flex;align-items:center;justify-content:space-between">
+                    <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">Subcontas vinculadas (${subs.length})</span>
+                    <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('subaccount', '${acc.id}')">+ Criar subconta</button>
+                  </div>
+                  ${subs.map((sub) => `
+                    <div class="subaccount-pill">
+                      <div>
+                        <div style="font-size:13px;font-weight:500">${esc(sub.name)}</div>
+                        <div style="font-size:11.5px;color:var(--text-muted)">${esc(sub.type)} · Não conta p/ pagamentos</div>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:8px">
+                        <div style="text-align:right">
+                          <div class="tabular" style="font-weight:600;font-size:13.5px">${fmt(sub.balance)}</div>
+                          ${sub.goal ? `<div style="font-size:11px;color:var(--text-muted)">Meta ${fmt(sub.goal)}</div>` : ''}
+                        </div>
+                        <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editAccount', '${sub.id}')">Editar</button>
+                      </div>
+                    </div>
+                  `).join('') || '<div style="font-size:12.5px;color:var(--text-muted)">Nenhuma caixinha ou subconta neste banco.</div>'}
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+  }
+
+  // 5. CREDIT CARDS
+  function renderCards() {
+    contentEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="font-size:1.25rem;font-weight:500">Cartões de Crédito</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Limite, fechamento, vencimento, compras parceladas e recorrências interligadas à margem livre.</p>
+        </div>
+        <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('card')">+ Novo Cartão</button>
+      </div>
+
+      ${state.cards.length === 0 ? `
+        <div class="empty-state">
+          <h3>Nenhum cartão de crédito cadastrado</h3>
+          <p>Adicione seus cartões com limite, dia de fechamento e vencimento para controlar compras e assinaturas recorrentes.</p>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('card')">+ Cadastrar cartão</button>
+        </div>
+      ` : `
+        <div class="grid-2">
+          ${state.cards.map((card) => {
+            const used = Store.round2((card.purchases || []).reduce((s, p) => s + (Number(p.amount) || 0), 0));
+            const avail = Store.round2(Math.max(0, card.limit - used));
+            const pct = Math.min(100, Math.round((used / (card.limit || 1)) * 100));
+            return `
+              <article class="arc-card">
+                <div class="cc-header">
+                  <div>
+                    <h3 class="card-title">${esc(card.name)}</h3>
+                    <div class="cc-chip">${esc(card.bank)} · •••• ${esc(card.last4)}</div>
+                  </div>
+                  <div class="arc-dropdown">
+                    <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+                      <span>Opções</span>
+                      <svg class="arc-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                    <div class="arc-dropdown-menu" role="menu">
+                      <button class="arc-dropdown-item" type="button" onclick="window.FinoraApp.openModal('cardPurchase', '${card.id}')">Lançar compra / recorrente</button>
+                      <button class="arc-dropdown-item" type="button" onclick="window.FinoraApp.openModal('editCard', '${card.id}')">Editar cartão &amp; limite</button>
+                      <div class="arc-dropdown-sep"></div>
+                      <button class="arc-dropdown-item is-danger" type="button" onclick="window.FinoraApp.deleteCard('${card.id}')">Remover cartão</button>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px">
+                  <div>
+                    <div style="font-size:11.5px;color:var(--text-muted)">Fatura atual</div>
+                    <div class="tabular" style="font-weight:600;font-size:1rem">${fmt(used)}</div>
+                  </div>
+                  <div>
+                    <div style="font-size:11.5px;color:var(--text-muted)">Limite disponível</div>
+                    <div class="tabular" style="font-weight:500;font-size:1rem;color:var(--success)">${fmt(avail)}</div>
+                  </div>
+                  <div>
+                    <div style="font-size:11.5px;color:var(--text-muted)">Fech. / Venc.</div>
+                    <div style="font-weight:500;font-size:13px">Dia ${card.closingDay} / Dia ${card.dueDay}</div>
+                  </div>
+                </div>
+
+                <div class="arc-progress" style="margin-bottom:16px">
+                  <div class="arc-progress-bar ${pct > 80 ? 'is-danger' : ''}" style="width:${pct}%"></div>
+                </div>
+
+                <div class="data-list">
+                  ${(card.purchases || []).map((p) => `
+                    <div class="data-row">
+                      <div class="data-row-main">
+                        <span class="data-row-title">${esc(p.description)}</span>
+                        <span class="data-row-meta">
+                          <span>${esc(p.date)}</span> · <span>${esc(p.category)}</span>
+                          ${p.recurring ? '<span class="arc-badge arc-badge-info" style="height:19px;font-size:10.5px">Recorrente</span>' : `<span>· ${esc(p.installments)}</span>`}
+                        </span>
+                      </div>
+                      <div class="data-row-right">
+                        <span class="tabular" style="font-weight:500">${fmt(p.amount)}</span>
+                        <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteCardPurchase('${card.id}', '${p.id}')" title="Remover">×</button>
+                      </div>
+                    </div>
+                  `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhuma compra lançada.</p>'}
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+  }
+
+  // 6. DEBTS & CLT LOANS
+  function renderDebts() {
+    const cltDebts = state.debts.filter((d) => d.isCltLoan);
+    const extDebts = state.debts.filter((d) => !d.isCltLoan);
+
+    contentEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="font-size:1.25rem;font-weight:500">Dívidas externas &amp; Empréstimos CLT</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Registre atualizações de negociação e vincule empréstimos CLT para abater automaticamente da folha.</p>
+        </div>
+        <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('debt')">+ Nova Dívida / Consignado</button>
+      </div>
+
+      ${state.debts.length === 0 ? `
+        <div class="empty-state">
+          <h3>Nenhuma dívida ou empréstimo cadastrado</h3>
+          <p>Você pode mapear dívidas externas com histórico de propostas ou cadastrar um empréstimo CLT que desconta direto do seu salário previsto.</p>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('debt')">+ Cadastrar dívida</button>
+        </div>
+      ` : ''}
+
+      ${cltDebts.length > 0 ? `
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Empréstimos CLT (Desconto automático em folha)</h3>
+              <p class="card-sub">Abatidos automaticamente da previsão líquida e dos lançamentos previstos</p>
+            </div>
+          </div>
+          <div class="data-list">
+            ${cltDebts.map((d) => `
+              <div class="data-row">
+                <div class="data-row-main">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span class="data-row-title">${esc(d.name)}</span>
+                    <span class="arc-badge arc-badge-info">Desconta de: ${esc(d.company || 'CLT')}</span>
+                  </div>
+                  <span class="data-row-meta">${esc(d.creditor)} · Parcela ${d.paidInstallments}/${d.totalInstallments} · Saldo ${fmt(d.currentAmount)}</span>
+                </div>
+                <div class="data-row-right">
+                  <span class="tabular amount-neg" style="font-weight:600">- ${fmt(d.monthlyInstallment)}/mês</span>
+                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editDebt', '${d.id}')">Editar</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      ` : ''}
+
+      ${extDebts.length > 0 ? `
+        <div class="grid-2">
+          ${extDebts.map((d) => {
+            const badgeCls =
+              d.status === 'Vou renegociar'
+                ? 'arc-badge-warning'
+                : d.status === 'Quitada'
+                ? 'arc-badge-success'
+                : 'arc-badge';
+            return `
+              <article class="arc-card">
+                <div class="card-head">
+                  <div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <h3 class="card-title">${esc(d.name)}</h3>
+                      <span class="arc-badge ${badgeCls}">${esc(d.status)}</span>
+                    </div>
+                    <p class="card-sub">${esc(d.creditor)} · Original: ${fmt(d.originalAmount)}</p>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <div style="text-align:right">
+                      <div style="font-size:11px;color:var(--text-muted)">Valor atual</div>
+                      <div class="tabular" style="font-family:var(--font-display);font-size:1.2rem;font-weight:500">${fmt(d.currentAmount)}</div>
+                    </div>
+                    <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editDebt', '${d.id}')">Editar</button>
+                  </div>
+                </div>
+
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                  <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">Histórico de atualizações (${(d.updates || []).length})</span>
+                  <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('debtUpdate', '${d.id}')">+ Atualizar proposta</button>
+                </div>
+
+                <div class="debt-timeline">
+                  ${(d.updates || []).slice().reverse().map((u) => `
+                    <div class="debt-update-item">
+                      <div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline">
+                        <strong style="font-weight:500">${esc(u.where)}</strong>
+                        <span class="tabular" style="font-weight:600">${fmt(u.value)}</span>
+                      </div>
+                      <div style="font-size:12px;color:var(--text-muted);margin:2px 0">
+                        Visto em ${esc(u.date)} · Decisão: <span style="color:var(--foreground)">${esc(u.decision)}</span>
+                      </div>
+                      ${u.note ? `<div style="font-size:12.5px;color:var(--text-secondary)">${esc(u.note)}</div>` : ''}
+                    </div>
+                  `).join('') || '<div style="font-size:12.5px;color:var(--text-muted)">Nenhuma atualização registrada ainda.</div>'}
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+    `;
+  }
+
+  // 7. SETTINGS (No CPF — only Preferred Name, Email, Phone + Subaccounts)
+  function renderSettings() {
+    const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
+
+    contentEl.innerHTML = `
+      <div class="grid-2">
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Perfil do usuário</h3>
+              <p class="card-sub">E-mail, telefone e como você prefere ser chamado</p>
+            </div>
+          </div>
+          <form id="settings-profile-form" style="display:flex;flex-direction:column;gap:14px">
+            <div class="arc-field">
+              <label class="arc-label" for="set-pref-name">Como prefere ser chamado</label>
+              <input class="arc-input" id="set-pref-name" value="${esc(state.user.preferredName)}" required />
+            </div>
+            <div class="arc-field">
+              <label class="arc-label" for="set-email">E-mail</label>
+              <input class="arc-input" id="set-email" type="email" value="${esc(state.user.email)}" required />
+            </div>
+            <div class="arc-field">
+              <label class="arc-label" for="set-phone">Telefone (WhatsApp)</label>
+              <input class="arc-input mono" id="set-phone" type="tel" maxlength="15" value="${esc(state.user.phone || '')}" placeholder="(11) 99999-9999" />
+            </div>
+            <div>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar perfil</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Criar Subconta (Caixinha / Porquinho / Cofrinho)</h3>
+              <p class="card-sub">Vincule uma subconta a um banco existente sem somar ao saldo de pagamentos</p>
+            </div>
+          </div>
+          ${mainAccounts.length === 0 ? `
+            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">Cadastre primeiro uma conta principal em Contas para vincular subcontas.</p>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('account')">+ Criar conta principal</button>
+          ` : `
+            <form id="settings-sub-form" style="display:flex;flex-direction:column;gap:14px">
+              <div class="arc-field">
+                <label class="arc-label" for="set-sub-parent">Banco original</label>
+                <select class="arc-select" id="set-sub-parent" required>
+                  ${mainAccounts.map((a) => `<option value="${a.id}">${esc(a.name)} (${esc(a.bank)})</option>`).join('')}
+                </select>
+              </div>
+              <div class="form-grid">
+                <div class="arc-field">
+                  <label class="arc-label" for="set-sub-name">Nome da subconta</label>
+                  <input class="arc-input" id="set-sub-name" placeholder="Ex: Caixinha Emergência" required />
+                </div>
+                <div class="arc-field">
+                  <label class="arc-label" for="set-sub-type">Tipo</label>
+                  <select class="arc-select" id="set-sub-type">
+                    <option>Caixinha (Nubank)</option>
+                    <option>Porquinho (Inter)</option>
+                    <option>Cofrinho (Mercado Pago)</option>
+                    <option>Conta de Investimento</option>
+                    <option>Reserva Separada</option>
+                  </select>
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="arc-field">
+                  <label class="arc-label" for="set-sub-bal">Saldo inicial (R$)</label>
+                  <input class="arc-input mono arc-money" id="set-sub-bal" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+                </div>
+                <div class="arc-field">
+                  <label class="arc-label" for="set-sub-goal">Meta opcional (R$)</label>
+                  <input class="arc-input mono arc-money" id="set-sub-goal" type="text" inputmode="numeric" placeholder="R$ 0,00" />
+                </div>
+              </div>
+              <div>
+                <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Criar subconta isolada</button>
+              </div>
+            </form>
+          `}
+        </section>
+      </div>
+
+      <section class="arc-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Aparência &amp; Dados</h3>
+            <p class="card-sub">Alternar tema ou zerar todos os dados da conta</p>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.ArcUI.toggleTheme()">Alternar Claro / Escuro</button>
+          <a href="../admin/" class="arc-btn arc-btn-secondary arc-btn-sm">Abrir Painel Admin (/admin)</a>
+          <button class="arc-btn arc-btn-danger arc-btn-sm" id="btn-reset-demo">Zerar todos os dados</button>
+        </div>
+      </section>
+    `;
+
+    const phoneEl = document.getElementById('set-phone');
+    phoneEl.addEventListener('input', () => {
+      phoneEl.value = Store.formatPhone(phoneEl.value);
+    });
+
+    document.getElementById('settings-profile-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.user.preferredName = document.getElementById('set-pref-name').value.trim();
+      state.user.email = document.getElementById('set-email').value.trim();
+      state.user.phone = phoneEl.value.trim();
+      saveAndRender();
+      UI.toast('Perfil atualizado.', 'success');
+    });
+
+    const subForm = document.getElementById('settings-sub-form');
+    if (subForm) {
+      subForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const parentId = document.getElementById('set-sub-parent').value;
+        const parent = state.accounts.find((a) => a.id === parentId);
+        state.accounts.push({
+          id: Store.uid('sub'),
+          name: document.getElementById('set-sub-name').value.trim(),
+          bank: parent ? parent.bank : 'Banco',
+          type: document.getElementById('set-sub-type').value,
+          balance: UI.parseMoney(document.getElementById('set-sub-bal').value) || 0,
+          goal: UI.parseMoney(document.getElementById('set-sub-goal').value) || 0,
+          isSubaccount: true,
+          parentId,
+        });
+        saveAndRender();
+        UI.toast('Subconta criada (isolada do saldo de pagamentos).', 'success');
+      });
+    }
+
+    document.getElementById('btn-reset-demo').addEventListener('click', () => {
+      state = Store.resetState();
+      render();
+      UI.toast('Conta zerada com sucesso.', 'success');
+    });
+  }
+
+  // =========================================================================
+  // MODALS (Create & Full Edit Flows)
+  // =========================================================================
+  function openModal(type, targetId = null) {
+    const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
+
+    // CREATE OR EDIT TRANSACTION
+    if (type === 'tx' || type === 'editTx') {
+      const existing = type === 'editTx' ? state.transactions.find((t) => t.id === targetId) : null;
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">${existing ? 'Editar lançamento' : 'Novo lançamento'}</h3>
+            <p class="arc-dialog-desc">Apenas contas principais (subcontas não entram para pagamento).</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-tx-form" class="form-grid">
+          <div class="arc-field">
+            <label class="arc-label">Tipo</label>
+            <select class="arc-select" id="m-tx-type">
+              <option value="expense" ${existing?.type === 'expense' ? 'selected' : ''}>Saída</option>
+              <option value="income" ${existing?.type === 'income' ? 'selected' : ''}>Entrada</option>
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Valor (R$)</label>
+            <input class="arc-input mono arc-money" id="m-tx-amount" type="text" inputmode="numeric" value="${existing ? existing.amount : ''}" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Descrição</label>
+            <input class="arc-input" id="m-tx-desc" value="${esc(existing?.description || '')}" placeholder="Ex: Mercado, Aluguel, Projeto..." required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Categoria</label>
+            <input class="arc-input" id="m-tx-cat" value="${esc(existing?.category || 'Geral')}" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Conta principal</label>
+            <select class="arc-select" id="m-tx-acc">
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('') || '<option value="">Sem conta cadastrada</option>'}
+            </select>
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Data</label>
+            <input class="arc-input" id="m-tx-date" type="date" value="${esc(existing?.date || todayISO())}" required />
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${existing ? 'Salvar alterações' : 'Salvar lançamento'}</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('m-tx-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const txType = document.getElementById('m-tx-type').value;
+        const amount = UI.parseMoney(document.getElementById('m-tx-amount').value);
+        const accId = document.getElementById('m-tx-acc').value || null;
+
+        if (existing) {
+          // Revert previous balance impact
+          const oldAcc = state.accounts.find((a) => a.id === existing.accountId);
+          if (oldAcc) oldAcc.balance = Store.round2(oldAcc.balance - (existing.type === 'income' ? existing.amount : -existing.amount));
+          existing.type = txType;
+          existing.amount = amount;
+          existing.description = document.getElementById('m-tx-desc').value.trim();
+          existing.category = document.getElementById('m-tx-cat').value.trim();
+          existing.accountId = accId;
+          existing.date = document.getElementById('m-tx-date').value;
+          const newAcc = state.accounts.find((a) => a.id === accId);
+          if (newAcc) newAcc.balance = Store.round2(newAcc.balance + (txType === 'income' ? amount : -amount));
+        } else {
+          const acc = state.accounts.find((a) => a.id === accId);
+          if (acc) acc.balance = Store.round2(acc.balance + (txType === 'income' ? amount : -amount));
+          state.transactions.unshift({
+            id: Store.uid('tx'),
+            type: txType,
+            description: document.getElementById('m-tx-desc').value.trim(),
+            category: document.getElementById('m-tx-cat').value.trim(),
+            amount,
+            date: document.getElementById('m-tx-date').value,
+            accountId: accId,
+          });
+        }
+        closeModal();
+        saveAndRender();
+        UI.toast(existing ? 'Lançamento atualizado.' : 'Lançamento registrado.', 'success');
+      });
+    }
+
+    // TRANSFER
+    else if (type === 'transfer') {
+      if (state.accounts.length < 2) {
+        UI.toast('Cadastre pelo menos 2 contas/subcontas para transferir.', 'warning');
+        return;
+      }
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">Transferência entre contas</h3>
+            <p class="arc-dialog-desc">Transfira entre contas principais ou para suas caixinhas e subcontas.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-tr-form" class="form-grid">
+          <div class="arc-field">
+            <label class="arc-label">De</label>
+            <select class="arc-select" id="m-tr-from">
+              ${state.accounts.map((a) => `<option value="${a.id}">${esc(a.name)} ${a.isSubaccount ? '(Subconta)' : ''}</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Para</label>
+            <select class="arc-select" id="m-tr-to">
+              ${state.accounts.map((a, idx) => `<option value="${a.id}" ${idx === 1 ? 'selected' : ''}>${esc(a.name)} ${a.isSubaccount ? '(Subconta)' : ''}</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Valor (R$)</label>
+            <input class="arc-input mono arc-money" id="m-tr-amount" type="text" inputmode="numeric" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Data</label>
+            <input class="arc-input" id="m-tr-date" type="date" value="${todayISO()}" required />
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Descrição</label>
+            <input class="arc-input" id="m-tr-desc" placeholder="Ex: Guardar na Caixinha" required />
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Transferir</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('m-tr-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fromId = document.getElementById('m-tr-from').value;
+        const toId = document.getElementById('m-tr-to').value;
+        if (fromId === toId) {
+          UI.toast('Escolha contas diferentes.', 'warning');
+          return;
+        }
+        const amount = UI.parseMoney(document.getElementById('m-tr-amount').value);
+        const fromAcc = state.accounts.find((a) => a.id === fromId);
+        const toAcc = state.accounts.find((a) => a.id === toId);
+        if (fromAcc) fromAcc.balance = Store.round2(fromAcc.balance - amount);
+        if (toAcc) toAcc.balance = Store.round2(toAcc.balance + amount);
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: 'transfer',
+          description: document.getElementById('m-tr-desc').value.trim(),
+          category: 'Transferência',
+          amount,
+          date: document.getElementById('m-tr-date').value,
+          accountId: fromId,
+          toAccountId: toId,
+        });
+        closeModal();
+        saveAndRender();
+        UI.toast('Transferência concluída.', 'success');
+      });
+    }
+
+    // CREATE OR EDIT FIXED BILL
+    else if (type === 'bill' || type === 'editBill') {
+      const existing = type === 'editBill' ? state.recurringBills.find((b) => b.id === targetId) : null;
+      showModal(`
+        <div class="arc-dialog-head">
+          <div><h3 class="arc-dialog-title">${existing ? 'Editar conta fixa' : 'Nova conta fixa / recorrente'}</h3></div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-bill-form" class="form-grid">
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Nome da conta</label>
+            <input class="arc-input" id="m-bill-name" value="${esc(existing?.name || '')}" placeholder="Ex: Aluguel, Internet..." required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Valor (R$)</label>
+            <input class="arc-input mono arc-money" id="m-bill-val" type="text" inputmode="numeric" value="${existing ? existing.amount : ''}" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Dia de vencimento</label>
+            <input class="arc-input" id="m-bill-day" type="number" min="1" max="31" value="${existing ? existing.dueDay : 10}" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Categoria</label>
+            <input class="arc-input" id="m-bill-cat" value="${esc(existing?.category || 'Utilidades')}" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Conta para pagamento</label>
+            <select class="arc-select" id="m-bill-acc">
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('') || '<option value="">Definir ao pagar</option>'}
+            </select>
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            ${existing ? `<button type="button" class="arc-btn arc-btn-danger arc-btn-sm" id="m-bill-del" style="margin-right:auto">Excluir</button>` : ''}
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar</button>
+          </div>
+        </form>
+      `);
+      if (existing) {
+        document.getElementById('m-bill-del').addEventListener('click', () => {
+          state.recurringBills = state.recurringBills.filter((b) => b.id !== existing.id);
+          closeModal();
+          saveAndRender();
+          UI.toast('Conta fixa excluída.');
+        });
+      }
+      document.getElementById('m-bill-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = {
+          name: document.getElementById('m-bill-name').value.trim(),
+          category: document.getElementById('m-bill-cat').value.trim(),
+          amount: UI.parseMoney(document.getElementById('m-bill-val').value),
+          dueDay: Number(document.getElementById('m-bill-day').value),
+          accountId: document.getElementById('m-bill-acc').value || null,
+        };
+        if (existing) {
+          Object.assign(existing, data);
+        } else {
+          state.recurringBills.push({ id: Store.uid('bill'), ...data, paid: false });
+        }
+        closeModal();
+        saveAndRender();
+        UI.toast(existing ? 'Conta fixa atualizada.' : 'Conta fixa cadastrada.', 'success');
+      });
+    }
+
+    // CREATE OR EDIT INCOME SOURCE
+    else if (type === 'income' || type === 'editIncome') {
+      const existing = type === 'editIncome' ? state.incomes.find((i) => i.id === targetId) : null;
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">${existing ? 'Editar fonte de renda' : 'Nova fonte de renda'}</h3>
+            <p class="arc-dialog-desc">Ao salvar, o adiantamento e o salário líquido aparecem automaticamente como previstos em Lançamentos.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-inc-form" class="form-grid">
+          <div class="arc-field">
+            <label class="arc-label">Tipo</label>
+            <select class="arc-select" id="m-inc-type">
+              ${['CLT', 'Estágio', 'Freelancer', 'PJ'].map((t) => `<option value="${t}" ${existing?.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Valor Bruto Mensal (R$)</label>
+            <input class="arc-input mono arc-money" id="m-inc-gross" type="text" inputmode="numeric" value="${existing ? existing.grossAmount : ''}" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Cargo / Título</label>
+            <input class="arc-input" id="m-inc-name" value="${esc(existing?.name || '')}" placeholder="Ex: Analista, Dev..." required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Empresa</label>
+            <input class="arc-input" id="m-inc-comp" value="${esc(existing?.company || '')}" placeholder="Ex: Empresa Ltda" required />
+          </div>
+          <div class="arc-field m-clt-only" id="m-inc-adv-wrap" style="${existing && existing.type !== 'CLT' ? 'display:none' : ''}">
+            <label class="arc-label">Recebe adiantamento?</label>
+            <input type="hidden" id="m-inc-adv" value="${!existing || existing.hasAdvance ? 'yes' : 'no'}" />
+            <div class="arc-tabs" id="m-inc-adv-toggle" style="width:100%;display:grid;grid-template-columns:1fr 1fr">
+              <button type="button" class="arc-tab ${!existing || existing.hasAdvance ? 'is-active' : ''}" data-val="yes">Sim</button>
+              <button type="button" class="arc-tab ${existing && !existing.hasAdvance ? 'is-active' : ''}" data-val="no">Não</button>
+            </div>
+          </div>
+          <div class="arc-field m-clt-only" id="m-inc-adv-details" style="${(existing && existing.type !== 'CLT') || (existing && !existing.hasAdvance) ? 'display:none' : ''}">
+            <label class="arc-label">% Adiantamento / Dia</label>
+            <div style="display:flex;gap:8px">
+              <input class="arc-input" id="m-inc-adv-pct" type="number" value="${existing ? existing.advancePercent : 40}" placeholder="%" />
+              <input class="arc-input" id="m-inc-adv-day" type="number" value="${existing ? existing.advanceDay : 15}" placeholder="Dia" />
+            </div>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Dia do pagamento final</label>
+            <input class="arc-input" id="m-inc-payday" type="number" value="${existing ? existing.payDay : 30}" min="1" max="31" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Conta onde cai o pagamento</label>
+            <select class="arc-select" id="m-inc-acc">
+              <option value="">Escolher ao marcar recebido</option>
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-field m-clt-only" id="m-inc-vt-wrap" style="${existing && existing.type !== 'CLT' ? 'display:none' : ''}">
+            <label class="arc-label">Desconta Vale Transporte?</label>
+            <input type="hidden" id="m-inc-vt" value="${existing?.hasVT ? 'yes' : 'no'}" />
+            <div class="arc-tabs" id="m-inc-vt-toggle" style="width:100%;display:grid;grid-template-columns:1fr 1fr">
+              <button type="button" class="arc-tab ${existing?.hasVT ? 'is-active' : ''}" data-val="yes">Sim</button>
+              <button type="button" class="arc-tab ${!existing?.hasVT ? 'is-active' : ''}" data-val="no">Não</button>
+            </div>
+          </div>
+          <div class="arc-field m-clt-only" id="m-inc-vt-details" style="${(existing && existing.type !== 'CLT') || !existing?.hasVT ? 'display:none' : ''}">
+            <label class="arc-label">Teto VT (R$)</label>
+            <input class="arc-input mono arc-money" id="m-inc-vtcap" type="text" inputmode="numeric" value="${existing ? existing.vtCap || 220 : 220}" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Escala de trabalho</label>
+            <select class="arc-select" id="m-inc-sched">
+              ${['5x2', '6x1', '12x36', 'Flexível'].map((s) => `<option value="${s}" ${existing?.scheduleType === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Horário (Início — Fim)</label>
+            <div style="display:flex;gap:8px">
+              <input class="arc-input" id="m-inc-start" type="time" value="${esc(existing?.shiftStart || '09:00')}" />
+              <input class="arc-input" id="m-inc-end" type="time" value="${esc(existing?.shiftEnd || '18:00')}" />
+            </div>
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Regime de folgas</label>
+            <select class="arc-select" id="m-inc-dayoff">
+              <option value="fixa" ${!existing || existing.dayOffMode === 'fixa' ? 'selected' : ''}>Folgas fixas (preenche automático no calendário)</option>
+              <option value="aleatoria" ${existing?.dayOffMode === 'aleatoria' ? 'selected' : ''}>Folgas alternadas (você clica nas folgas no calendário do mês)</option>
+            </select>
+          </div>
+          <div class="arc-field form-span-2" id="m-inc-fixed-wrap" style="${existing?.dayOffMode === 'aleatoria' ? 'display:none' : ''}">
+            <label class="arc-label">Dias da semana de folga fixa</label>
+            <div class="weekday-chips">
+              ${WEEKDAY_SHORT.map((lbl, idx) => {
+                const defaultFixed = existing?.fixedWeekdays
+                  ? existing.fixedWeekdays.includes(idx)
+                  : existing?.daysOff?.length
+                  ? existing.daysOff.some((d) => d.toLowerCase().startsWith(lbl.toLowerCase().slice(0, 3)))
+                  : idx === 0 || idx === 6;
+                return `<label class="weekday-chip"><input type="checkbox" class="m-inc-wd" value="${idx}" ${defaultFixed ? 'checked' : ''} />${lbl}</label>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${existing ? 'Salvar alterações' : 'Adicionar renda'}</button>
+          </div>
+        </form>
+      `, true);
+
+      function syncCltFields() {
+        const isClt = document.getElementById('m-inc-type').value === 'CLT';
+        const advYes = document.getElementById('m-inc-adv').value === 'yes';
+        const vtYes = document.getElementById('m-inc-vt').value === 'yes';
+        document.getElementById('m-inc-adv-wrap').style.display = isClt ? '' : 'none';
+        document.getElementById('m-inc-adv-details').style.display = isClt && advYes ? '' : 'none';
+        document.getElementById('m-inc-vt-wrap').style.display = isClt ? '' : 'none';
+        document.getElementById('m-inc-vt-details').style.display = isClt && vtYes ? '' : 'none';
+      }
+
+      function bindYesNoToggle(toggleId, inputId) {
+        const wrap = document.getElementById(toggleId);
+        const hidden = document.getElementById(inputId);
+        wrap.querySelectorAll('.arc-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            hidden.value = btn.dataset.val;
+            wrap.querySelectorAll('.arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
+            syncCltFields();
+          });
+        });
+      }
+      bindYesNoToggle('m-inc-adv-toggle', 'm-inc-adv');
+      bindYesNoToggle('m-inc-vt-toggle', 'm-inc-vt');
+      document.getElementById('m-inc-type').addEventListener('change', syncCltFields);
+      syncCltFields();
+
+      document.getElementById('m-inc-dayoff').addEventListener('change', (e) => {
+        document.getElementById('m-inc-fixed-wrap').style.display = e.target.value === 'fixa' ? '' : 'none';
+      });
+      document.getElementById('m-inc-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const dayOffMode = document.getElementById('m-inc-dayoff').value;
+        const checkedWds = Array.from(document.querySelectorAll('.m-inc-wd:checked')).map((el) => Number(el.value));
+        const hasAdv = document.getElementById('m-inc-adv').value === 'yes';
+        const hasVT = document.getElementById('m-inc-vt').value === 'yes';
+        const payload = {
+          type: document.getElementById('m-inc-type').value,
+          name: document.getElementById('m-inc-name').value.trim(),
+          company: document.getElementById('m-inc-comp').value.trim(),
+          grossAmount: UI.parseMoney(document.getElementById('m-inc-gross').value),
+          hasAdvance: hasAdv,
+          advancePercent: hasAdv ? Number(document.getElementById('m-inc-adv-pct').value) || 40 : 0,
+          advanceDay: hasAdv ? Number(document.getElementById('m-inc-adv-day').value) || 15 : 15,
+          payDay: Number(document.getElementById('m-inc-payday').value) || 30,
+          accountId: document.getElementById('m-inc-acc').value || null,
+          hasVT,
+          vtCap: hasVT ? UI.parseMoney(document.getElementById('m-inc-vtcap').value) || 0 : 0,
+          scheduleType: document.getElementById('m-inc-sched').value,
+          dayOffMode,
+          fixedWeekdays: dayOffMode === 'fixa' ? checkedWds : [],
+          daysOff: dayOffMode === 'fixa' ? checkedWds.map((i) => WEEKDAY_NAMES[i]) : [],
+          shiftStart: document.getElementById('m-inc-start').value,
+          shiftEnd: document.getElementById('m-inc-end').value,
+        };
+        if (existing) {
+          Object.assign(existing, payload);
+        } else {
+          state.incomes.push({ id: Store.uid('inc'), ...payload, customDaysOffByMonth: {}, fixedOverridesByMonth: {} });
+        }
+        closeModal();
+        saveAndRender();
+        UI.toast(existing ? 'Fonte de renda atualizada e previsões recalculadas.' : 'Fonte de renda adicionada — previsões criadas em Lançamentos.', 'success');
+      });
+    }
+
+    // EDIT SCHEDULE
+    else if (type === 'schedule') {
+      const inc = state.incomes.find((i) => i.id === targetId) || state.incomes[0];
+      if (!inc) return;
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">Escala de trabalho — ${esc(inc.company || inc.name)}</h3>
+            <p class="arc-dialog-desc">Configure escala, horário e se as folgas são fixas ou alternadas.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-sched-form" class="form-grid">
+          <div class="arc-field">
+            <label class="arc-label">Modelo de escala</label>
+            <select class="arc-select" id="m-sc-type">
+              ${['5x2', '6x1', '12x36', 'Flexível'].map((x) => `<option ${inc.scheduleType === x ? 'selected' : ''}>${x}</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Regime de folgas</label>
+            <select class="arc-select" id="m-sc-mode">
+              <option value="fixa" ${inc.dayOffMode === 'fixa' ? 'selected' : ''}>Folgas fixas</option>
+              <option value="aleatoria" ${inc.dayOffMode === 'aleatoria' ? 'selected' : ''}>Folgas alternadas (marcar no calendário)</option>
+            </select>
+          </div>
+          <div class="arc-field form-span-2" id="m-sc-fixed-wrap" style="${inc.dayOffMode === 'aleatoria' ? 'display:none' : ''}">
+            <label class="arc-label">Dias da semana de folga fixa</label>
+            <div class="weekday-chips">
+              ${WEEKDAY_SHORT.map((lbl, idx) => {
+                const isChecked = Array.isArray(inc.fixedWeekdays) && inc.fixedWeekdays.length
+                  ? inc.fixedWeekdays.includes(idx)
+                  : (inc.daysOff || []).some((d) => d.toLowerCase().startsWith(lbl.toLowerCase().slice(0, 3)));
+                return `<label class="weekday-chip"><input type="checkbox" class="m-sc-wd" value="${idx}" ${isChecked ? 'checked' : ''} />${lbl}</label>`;
+              }).join('')}
+            </div>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Início</label>
+            <input class="arc-input" id="m-sc-start" type="time" value="${esc(inc.shiftStart || '09:00')}" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Fim</label>
+            <input class="arc-input" id="m-sc-end" type="time" value="${esc(inc.shiftEnd || '18:00')}" />
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar escala</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('m-sc-mode').addEventListener('change', (e) => {
+        document.getElementById('m-sc-fixed-wrap').style.display = e.target.value === 'fixa' ? '' : 'none';
+      });
+      document.getElementById('m-sched-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const mode = document.getElementById('m-sc-mode').value;
+        const checkedWds = Array.from(document.querySelectorAll('.m-sc-wd:checked')).map((el) => Number(el.value));
+        inc.scheduleType = document.getElementById('m-sc-type').value;
+        inc.dayOffMode = mode;
+        inc.fixedWeekdays = mode === 'fixa' ? checkedWds : [];
+        inc.daysOff = mode === 'fixa' ? checkedWds.map((i) => WEEKDAY_NAMES[i]) : [];
+        inc.shiftStart = document.getElementById('m-sc-start').value;
+        inc.shiftEnd = document.getElementById('m-sc-end').value;
+        closeModal();
+        saveAndRender();
+        UI.toast('Escala atualizada.', 'success');
+      });
+    }
+
+    // ABSENCE (DSR)
+    else if (type === 'absence') {
+      if (state.incomes.length === 0) {
+        UI.toast('Cadastre uma fonte de renda primeiro.', 'warning');
+        return;
+      }
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">Registrar falta (DSR automático)</h3>
+            <p class="arc-dialog-desc">Falta não justificada desconta 1 dia + 1 DSR automaticamente da previsão do holerite e dos lançamentos previstos.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-abs-form" class="form-grid">
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Fonte de renda</label>
+            <select class="arc-select" id="m-abs-inc">
+              ${state.incomes.map((i) => `<option value="${i.id}" ${i.id === targetId ? 'selected' : ''}>${esc(i.name)} (${esc(i.company)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Data da falta</label>
+            <input class="arc-input" id="m-abs-date" type="date" value="${todayISO()}" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Tipo</label>
+            <select class="arc-select" id="m-abs-type">
+              <option value="unjustified">Não justificada (Dia + DSR)</option>
+              <option value="half">Meio período (0,5 dia)</option>
+              <option value="justified">Justificada / Atestado (R$ 0)</option>
+            </select>
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Observação</label>
+            <input class="arc-input" id="m-abs-note" placeholder="Ex: Imprevisto, atestado..." />
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Registrar falta</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('m-abs-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        state.absences.push({
+          id: Store.uid('abs'),
+          incomeId: document.getElementById('m-abs-inc').value,
+          date: document.getElementById('m-abs-date').value,
+          type: document.getElementById('m-abs-type').value,
+          note: document.getElementById('m-abs-note').value.trim(),
+        });
+        closeModal();
+        saveAndRender();
+        UI.toast('Falta registrada — previsão salarial atualizada.', 'success');
+      });
+    }
+
+    // HOLERITE PARSER
+    else if (type === 'holerite') {
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">Registrar &amp; Interpretar Holerite</h3>
+            <p class="arc-dialog-desc">Cole o texto do holerite para interpretar automaticamente e edite qualquer campo antes de confirmar.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+
+        <div class="arc-field" style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <label class="arc-label" for="m-hol-raw">Texto do holerite</label>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-sample-hol">Carregar exemplo</button>
+          </div>
+          <textarea class="arc-textarea mono" id="m-hol-raw" placeholder="Cole aqui os dados do holerite..."></textarea>
+          <div style="margin-top:6px">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-parse-hol">Interpretar holerite</button>
+          </div>
+        </div>
+
+        <form id="m-hol-form" class="form-grid">
+          <div class="arc-field">
+            <label class="arc-label">Empresa</label>
+            <input class="arc-input" id="h-company" placeholder="Nome da empresa" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Competência</label>
+            <input class="arc-input" id="h-comp" value="Dezembro/2026" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Salário Base (R$)</label>
+            <input class="arc-input mono arc-money h-num" id="h-gross" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Adicionais / Extras (R$)</label>
+            <input class="arc-input mono arc-money h-num" id="h-bonus" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Desc. Adiantamento (R$)</label>
+            <input class="arc-input mono arc-money h-num" id="h-adv" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">INSS (R$)</label>
+            <input class="arc-input mono arc-money h-num" id="h-inss" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">IRRF (R$)</label>
+            <input class="arc-input mono arc-money h-num" id="h-irrf" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Vale Transporte (R$)</label>
+            <input class="arc-input mono arc-money h-num" id="h-vt" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Empréstimo Consignado (R$)</label>
+            <input class="arc-input mono arc-money h-num" id="h-loan" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Faltas / DSR (R$)</label>
+            <input class="arc-input mono arc-money h-num" id="h-abs" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field form-span-2">
+            <div class="payroll-breakdown">
+              <div class="payroll-line is-total" style="margin-top:0;padding-top:0;border-top:none">
+                <span>Líquido final revisado</span>
+                <span class="tabular amount-pos" id="h-net-preview">R$ 0,00</span>
+              </div>
+            </div>
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Confirmar holerite</button>
+          </div>
+        </form>
+      `, true);
+
+      function recalcHolNet() {
+        const g = UI.parseMoney(document.getElementById('h-gross').value) || 0;
+        const b = UI.parseMoney(document.getElementById('h-bonus').value) || 0;
+        const adv = UI.parseMoney(document.getElementById('h-adv').value) || 0;
+        const inss = UI.parseMoney(document.getElementById('h-inss').value) || 0;
+        const irrf = UI.parseMoney(document.getElementById('h-irrf').value) || 0;
+        const vt = UI.parseMoney(document.getElementById('h-vt').value) || 0;
+        const loan = UI.parseMoney(document.getElementById('h-loan').value) || 0;
+        const abs = UI.parseMoney(document.getElementById('h-abs').value) || 0;
+        const net = Store.round2(Math.max(0, g + b - adv - inss - irrf - vt - loan - abs));
+        document.getElementById('h-net-preview').textContent = fmt(net);
+        return net;
+      }
+
+      document.querySelectorAll('.h-num').forEach((el) => el.addEventListener('input', recalcHolNet));
+
+      document.getElementById('btn-sample-hol').addEventListener('click', () => {
+        document.getElementById('m-hol-raw').value =
+          'Empresa: Empresa Exemplo Ltda\nCompetência: Dezembro/2026\nSalário Base: 3.500,00\nHoras Extras: 150,00\nAdiantamento: 1.400,00\nINSS: 318,82\nIRRF: 45,10\nVale Transporte: 180,00\nEmpréstimo Consignado: 250,00\nFaltas/DSR: 0,00';
+      });
+
+      document.getElementById('btn-parse-hol').addEventListener('click', () => {
+        const parsed = Store.parseHoleriteText(document.getElementById('m-hol-raw').value);
+        document.getElementById('h-company').value = parsed.company || 'Minha Empresa';
+        document.getElementById('h-comp').value = parsed.competence;
+        document.getElementById('h-gross').value = UI.formatMoneyInput(parsed.gross);
+        document.getElementById('h-bonus').value = UI.formatMoneyInput(parsed.bonus);
+        document.getElementById('h-adv').value = UI.formatMoneyInput(parsed.advance);
+        document.getElementById('h-inss').value = UI.formatMoneyInput(parsed.inss);
+        document.getElementById('h-irrf').value = UI.formatMoneyInput(parsed.irrf);
+        document.getElementById('h-vt').value = UI.formatMoneyInput(parsed.vt);
+        document.getElementById('h-loan').value = UI.formatMoneyInput(parsed.cltLoan);
+        document.getElementById('h-abs').value = UI.formatMoneyInput(parsed.absences);
+        recalcHolNet();
+        UI.toast('Holerite interpretado — revise antes de confirmar.', 'success');
+      });
+
+      document.getElementById('m-hol-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const net = recalcHolNet();
+        state.holerites.unshift({
+          id: Store.uid('hol'),
+          incomeId: targetId || (state.incomes[0] && state.incomes[0].id) || null,
+          company: document.getElementById('h-company').value.trim(),
+          competence: document.getElementById('h-comp').value.trim(),
+          gross: UI.parseMoney(document.getElementById('h-gross').value) || 0,
+          bonus: UI.parseMoney(document.getElementById('h-bonus').value) || 0,
+          advance: UI.parseMoney(document.getElementById('h-adv').value) || 0,
+          inss: UI.parseMoney(document.getElementById('h-inss').value) || 0,
+          irrf: UI.parseMoney(document.getElementById('h-irrf').value) || 0,
+          vt: UI.parseMoney(document.getElementById('h-vt').value) || 0,
+          cltLoan: UI.parseMoney(document.getElementById('h-loan').value) || 0,
+          absences: UI.parseMoney(document.getElementById('h-abs').value) || 0,
+          net,
+          createdAt: todayISO(),
+        });
+        closeModal();
+        saveAndRender();
+        UI.toast('Holerite confirmado.', 'success');
+      });
+    }
+
+    // CREATE OR EDIT ACCOUNT / SUBACCOUNT
+    else if (type === 'account' || type === 'editAccount') {
+      const existing = type === 'editAccount' ? state.accounts.find((a) => a.id === targetId) : null;
+      const isSub = existing?.isSubaccount;
+      showModal(`
+        <div class="arc-dialog-head">
+          <div><h3 class="arc-dialog-title">${existing ? (isSub ? 'Editar subconta' : 'Editar conta') : 'Nova conta principal'}</h3></div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-acc-form" class="form-grid">
+          <div class="arc-field">
+            <label class="arc-label">Nome</label>
+            <input class="arc-input" id="m-acc-name" value="${esc(existing?.name || '')}" placeholder="Ex: Nubank, Inter..." required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Banco</label>
+            <input class="arc-input" id="m-acc-bank" value="${esc(existing?.bank || '')}" placeholder="Ex: Nubank" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Tipo</label>
+            <input class="arc-input" id="m-acc-type" value="${esc(existing?.type || 'Conta Corrente')}" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Saldo atual (R$)</label>
+            <input class="arc-input mono arc-money" id="m-acc-bal" type="text" inputmode="numeric" value="${existing ? existing.balance : 0}" placeholder="R$ 0,00" />
+          </div>
+          ${isSub ? `
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Meta (R$)</label>
+              <input class="arc-input mono arc-money" id="m-acc-goal" type="text" inputmode="numeric" value="${existing.goal || 0}" placeholder="R$ 0,00" />
+            </div>
+          ` : ''}
+          <div class="arc-dialog-foot form-span-2">
+            ${existing ? `<button type="button" class="arc-btn arc-btn-danger arc-btn-sm" id="m-acc-del" style="margin-right:auto">Excluir</button>` : ''}
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${existing ? 'Salvar' : 'Criar conta'}</button>
+          </div>
+        </form>
+      `);
+      if (existing) {
+        document.getElementById('m-acc-del').addEventListener('click', () => {
+          state.accounts = state.accounts.filter((a) => a.id !== existing.id && a.parentId !== existing.id);
+          closeModal();
+          saveAndRender();
+          UI.toast('Conta removida.');
+        });
+      }
+      document.getElementById('m-acc-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = {
+          name: document.getElementById('m-acc-name').value.trim(),
+          bank: document.getElementById('m-acc-bank').value.trim(),
+          type: document.getElementById('m-acc-type').value.trim(),
+          balance: UI.parseMoney(document.getElementById('m-acc-bal').value) || 0,
+        };
+        if (existing) {
+          Object.assign(existing, data);
+          if (isSub) existing.goal = UI.parseMoney(document.getElementById('m-acc-goal').value) || 0;
+        } else {
+          state.accounts.push({ id: Store.uid('acc'), ...data, isSubaccount: false, parentId: null });
+        }
+        closeModal();
+        saveAndRender();
+        UI.toast(existing ? 'Conta atualizada.' : 'Conta criada.', 'success');
+      });
+    }
+
+    // CREATE SUBACCOUNT
+    else if (type === 'subaccount') {
+      if (mainAccounts.length === 0) {
+        UI.toast('Crie primeiro uma conta principal para vincular uma subconta.', 'warning');
+        return;
+      }
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">Nova Subconta (Caixinha / Porquinho / Cofrinho)</h3>
+            <p class="arc-dialog-desc">Fica vinculada ao banco escolhido, mas não entra no saldo para pagamentos.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-sub-form" class="form-grid">
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Banco original</label>
+            <select class="arc-select" id="m-sub-parent">
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${a.id === targetId ? 'selected' : ''}>${esc(a.name)} (${esc(a.bank)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Nome</label>
+            <input class="arc-input" id="m-sub-name" placeholder="Ex: Caixinha Reserva" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Modelo</label>
+            <select class="arc-select" id="m-sub-type">
+              <option>Caixinha (Nubank)</option>
+              <option>Porquinho (Inter)</option>
+              <option>Cofrinho (Mercado Pago)</option>
+              <option>Conta de Investimento</option>
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Saldo inicial (R$)</label>
+            <input class="arc-input mono arc-money" id="m-sub-bal" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Meta opcional (R$)</label>
+            <input class="arc-input mono arc-money" id="m-sub-goal" type="text" inputmode="numeric" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Criar subconta</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('m-sub-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const pid = document.getElementById('m-sub-parent').value;
+        const parent = state.accounts.find((a) => a.id === pid);
+        state.accounts.push({
+          id: Store.uid('sub'),
+          name: document.getElementById('m-sub-name').value.trim(),
+          bank: parent ? parent.bank : 'Banco',
+          type: document.getElementById('m-sub-type').value,
+          balance: UI.parseMoney(document.getElementById('m-sub-bal').value) || 0,
+          goal: UI.parseMoney(document.getElementById('m-sub-goal').value) || 0,
+          isSubaccount: true,
+          parentId: pid,
+        });
+        closeModal();
+        saveAndRender();
+        UI.toast('Subconta criada.', 'success');
+      });
+    }
+
+    // CREATE OR EDIT CREDIT CARD
+    else if (type === 'card' || type === 'editCard') {
+      const existing = type === 'editCard' ? state.cards.find((c) => c.id === targetId) : null;
+      showModal(`
+        <div class="arc-dialog-head">
+          <div><h3 class="arc-dialog-title">${existing ? 'Editar cartão de crédito' : 'Novo cartão de crédito'}</h3></div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-card-form" class="form-grid">
+          <div class="arc-field">
+            <label class="arc-label">Nome do cartão</label>
+            <input class="arc-input" id="m-c-name" value="${esc(existing?.name || '')}" placeholder="Ex: Nubank" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Banco / Emissor</label>
+            <input class="arc-input" id="m-c-bank" value="${esc(existing?.bank || '')}" placeholder="Ex: Nubank" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Últimos 4 dígitos</label>
+            <input class="arc-input mono" id="m-c-last4" maxlength="4" value="${esc(existing?.last4 || '0000')}" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Limite total (R$)</label>
+            <input class="arc-input mono arc-money" id="m-c-limit" type="text" inputmode="numeric" value="${existing ? existing.limit : ''}" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Dia de fechamento</label>
+            <input class="arc-input" id="m-c-close" type="number" min="1" max="31" value="${existing ? existing.closingDay : 15}" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Dia de vencimento</label>
+            <input class="arc-input" id="m-c-due" type="number" min="1" max="31" value="${existing ? existing.dueDay : 22}" required />
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${existing ? 'Salvar' : 'Adicionar cartão'}</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('m-card-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const data = {
+          name: document.getElementById('m-c-name').value.trim(),
+          bank: document.getElementById('m-c-bank').value.trim(),
+          last4: document.getElementById('m-c-last4').value.trim(),
+          limit: UI.parseMoney(document.getElementById('m-c-limit').value),
+          closingDay: Number(document.getElementById('m-c-close').value),
+          dueDay: Number(document.getElementById('m-c-due').value),
+        };
+        if (existing) Object.assign(existing, data);
+        else state.cards.push({ id: Store.uid('card'), ...data, purchases: [] });
+        closeModal();
+        saveAndRender();
+        UI.toast(existing ? 'Cartão atualizado.' : 'Cartão adicionado.', 'success');
+      });
+    }
+
+    // CARD PURCHASE
+    else if (type === 'cardPurchase') {
+      const card = state.cards.find((c) => c.id === targetId);
+      if (!card) return;
+      showModal(`
+        <div class="arc-dialog-head">
+          <div><h3 class="arc-dialog-title">Lançar compra — ${esc(card.name)}</h3></div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-cp-form" class="form-grid">
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Descrição</label>
+            <input class="arc-input" id="m-cp-desc" placeholder="Ex: Spotify, Monitor..." required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Valor da parcela / mês (R$)</label>
+            <input class="arc-input mono arc-money" id="m-cp-val" type="text" inputmode="numeric" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Modalidade</label>
+            <select class="arc-select" id="m-cp-mode">
+              <option value="single">À vista</option>
+              <option value="recurring">Compra recorrente (assinatura)</option>
+              <option value="installments">Parcelada</option>
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Parcelas (se parcelada)</label>
+            <input class="arc-input" id="m-cp-inst" placeholder="Ex: 1/6" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Categoria</label>
+            <input class="arc-input" id="m-cp-cat" value="Compras" />
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Lançar no cartão</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('m-cp-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const mode = document.getElementById('m-cp-mode').value;
+        card.purchases.unshift({
+          id: Store.uid('cp'),
+          description: document.getElementById('m-cp-desc').value.trim(),
+          amount: UI.parseMoney(document.getElementById('m-cp-val').value),
+          date: todayISO(),
+          recurring: mode === 'recurring',
+          installments: mode === 'recurring' ? 'Recorrente' : mode === 'installments' ? (document.getElementById('m-cp-inst').value || '1/3') : 'À vista',
+          category: document.getElementById('m-cp-cat').value.trim(),
+        });
+        closeModal();
+        saveAndRender();
+        UI.toast('Compra lançada — fatura prevista atualizada.', 'success');
+      });
+    }
+
+    // CREATE OR EDIT DEBT
+    else if (type === 'debt' || type === 'editDebt') {
+      const existing = type === 'editDebt' ? state.debts.find((d) => d.id === targetId) : null;
+      const cltIncomes = state.incomes.filter((i) => i.type === 'CLT');
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">${existing ? 'Editar dívida / consignado' : 'Nova Dívida ou Empréstimo CLT'}</h3>
+            <p class="arc-dialog-desc">Se for empréstimo CLT, vincule à empresa para descontar automaticamente da previsão do holerite.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-debt-form" class="form-grid">
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Tipo</label>
+            <select class="arc-select" id="m-d-type">
+              <option value="ext" ${!existing?.isCltLoan ? 'selected' : ''}>Dívida externa (Serasa, banco, acordo)</option>
+              <option value="clt" ${existing?.isCltLoan ? 'selected' : ''}>Empréstimo CLT (desconto em folha)</option>
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Nome</label>
+            <input class="arc-input" id="m-d-name" value="${esc(existing?.name || '')}" placeholder="Ex: Cartão antigo / Consignado" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Credor / Banco</label>
+            <input class="arc-input" id="m-d-cred" value="${esc(existing?.creditor || '')}" placeholder="Ex: Santander, Pan..." required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Valor original (R$)</label>
+            <input class="arc-input mono arc-money" id="m-d-orig" type="text" inputmode="numeric" value="${existing ? existing.originalAmount : ''}" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Valor atual (R$)</label>
+            <input class="arc-input mono arc-money" id="m-d-curr" type="text" inputmode="numeric" value="${existing ? existing.currentAmount : ''}" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Empresa CLT (se consignado)</label>
+            <select class="arc-select" id="m-d-inc">
+              ${cltIncomes.map((i) => `<option value="${i.id}" data-comp="${esc(i.company)}" ${existing?.incomeId === i.id ? 'selected' : ''}>${esc(i.company)}</option>`).join('') || '<option value="">Nenhuma CLT cadastrada</option>'}
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Parcela mensal CLT (R$)</label>
+            <input class="arc-input mono arc-money" id="m-d-inst" type="text" inputmode="numeric" value="${existing ? existing.monthlyInstallment || 0 : 0}" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Situação / Decisão atual</label>
+            <select class="arc-select" id="m-d-status">
+              ${['Pensando', 'Vou renegociar', 'Futuramente renegocio', 'Em dia (desconto em folha)', 'Quitada'].map((st) => `<option ${existing?.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            ${existing ? `<button type="button" class="arc-btn arc-btn-danger arc-btn-sm" id="m-debt-del" style="margin-right:auto">Excluir</button>` : ''}
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar</button>
+          </div>
+        </form>
+      `);
+      if (existing) {
+        document.getElementById('m-debt-del').addEventListener('click', () => {
+          state.debts = state.debts.filter((d) => d.id !== existing.id);
+          closeModal();
+          saveAndRender();
+          UI.toast('Dívida removida.');
+        });
+      }
+      document.getElementById('m-debt-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const isClt = document.getElementById('m-d-type').value === 'clt';
+        const incSel = document.getElementById('m-d-inc');
+        const comp = incSel.selectedOptions[0] ? incSel.selectedOptions[0].dataset.comp || '' : '';
+        const data = {
+          name: document.getElementById('m-d-name').value.trim(),
+          creditor: document.getElementById('m-d-cred').value.trim(),
+          isCltLoan: isClt,
+          incomeId: isClt ? incSel.value : null,
+          company: isClt ? comp : '',
+          originalAmount: UI.parseMoney(document.getElementById('m-d-orig').value),
+          currentAmount: UI.parseMoney(document.getElementById('m-d-curr').value),
+          monthlyInstallment: isClt ? UI.parseMoney(document.getElementById('m-d-inst').value) || 0 : 0,
+          status: document.getElementById('m-d-status').value,
+        };
+        if (existing) {
+          Object.assign(existing, data);
+        } else {
+          state.debts.unshift({
+            id: Store.uid('debt'),
+            ...data,
+            paidInstallments: 0,
+            totalInstallments: isClt ? 24 : 0,
+            updates: [],
+          });
+        }
+        closeModal();
+        saveAndRender();
+        UI.toast(isClt ? 'Empréstimo CLT interligado ao holerite.' : 'Dívida salva.', 'success');
+      });
+    }
+
+    // DEBT UPDATE
+    else if (type === 'debtUpdate') {
+      const debt = state.debts.find((d) => d.id === targetId);
+      if (!debt) return;
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">Atualizar proposta — ${esc(debt.name)}</h3>
+            <p class="arc-dialog-desc">Registre quando viu, onde viu, por quanto estava e sua decisão.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-du-form" class="form-grid">
+          <div class="arc-field">
+            <label class="arc-label">Quando viu</label>
+            <input class="arc-input" id="m-du-date" type="date" value="${todayISO()}" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Onde viu</label>
+            <input class="arc-input" id="m-du-where" placeholder="Ex: Serasa, App Banco, WhatsApp..." required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Por quanto estava (R$)</label>
+            <input class="arc-input mono arc-money" id="m-du-val" type="text" inputmode="numeric" value="${debt.currentAmount}" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Decisão no momento</label>
+            <select class="arc-select" id="m-du-dec">
+              <option>Vou renegociar</option>
+              <option>Pensando</option>
+              <option>Futuramente renegocio</option>
+              <option>Aguardando desconto maior</option>
+              <option>Quitada</option>
+            </select>
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Anotação</label>
+            <textarea class="arc-textarea" id="m-du-note" placeholder="Detalhes da oferta..."></textarea>
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar atualização</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('m-du-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = UI.parseMoney(document.getElementById('m-du-val').value);
+        const dec = document.getElementById('m-du-dec').value;
+        debt.currentAmount = val;
+        debt.status = dec;
+        debt.updates = debt.updates || [];
+        debt.updates.push({
+          id: Store.uid('du'),
+          date: document.getElementById('m-du-date').value,
+          where: document.getElementById('m-du-where').value.trim(),
+          value: val,
+          decision: dec,
+          note: document.getElementById('m-du-note').value.trim(),
+        });
+        closeModal();
+        saveAndRender();
+        UI.toast('Atualização salva no histórico da dívida.', 'success');
+      });
+    }
+  }
+
+  // Confirm a Predicted Entry (Adiantamento, Salário, Conta Fixa, Fatura) -> Real Transaction + Account Balance!
+  function confirmPredicted(predId, targetYm = null) {
+    const item = Store.getPredictedItems(state, targetYm).find((p) => p.id === predId);
+    if (!item) return;
+
+    const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
+    const isInc = item.type === 'income';
+    const defaultDate = targetYm ? item.date : todayISO();
+
+    // Show quick confirmation modal allowing user to confirm/adjust amount and account
+    showModal(`
+      <div class="arc-dialog-head">
+        <div>
+          <h3 class="arc-dialog-title">${isInc ? 'Confirmar recebimento' : 'Confirmar pagamento'}</h3>
+          <p class="arc-dialog-desc">${esc(item.description)}</p>
+        </div>
+        <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+      </div>
+      <form id="m-pred-confirm" class="form-grid">
+        <div class="arc-field">
+          <label class="arc-label">Valor efetivo (R$)</label>
+          <input class="arc-input mono arc-money" id="m-pc-val" type="text" inputmode="numeric" value="${item.amount}" required placeholder="R$ 0,00" />
+        </div>
+        <div class="arc-field">
+          <label class="arc-label">Data</label>
+          <input class="arc-input" id="m-pc-date" type="date" value="${defaultDate}" required />
+        </div>
+        <div class="arc-field form-span-2">
+          <label class="arc-label">${isInc ? 'Conta onde entrou o dinheiro' : 'Conta usada no pagamento'}</label>
+          <select class="arc-select" id="m-pc-acc">
+            ${mainAccounts.map((a) => `<option value="${a.id}" ${item.accountId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(a.balance)})</option>`).join('') || '<option value="">Sem conta cadastrada (lançar mesmo assim)</option>'}
+          </select>
+        </div>
+        <div class="arc-dialog-foot form-span-2">
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+          <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${isInc ? 'Marcar como recebido' : 'Marcar como pago'}</button>
+        </div>
+      </form>
+    `);
+
+    document.getElementById('m-pred-confirm').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = UI.parseMoney(document.getElementById('m-pc-val').value);
+      const dt = document.getElementById('m-pc-date').value;
+      const accId = document.getElementById('m-pc-acc').value || null;
+
+      if (accId) {
+        const acc = state.accounts.find((a) => a.id === accId);
+        if (acc) acc.balance = Store.round2(acc.balance + (isInc ? val : -val));
+      }
+
+      state.receivedSchedules = state.receivedSchedules || {};
+      if (item.kind === 'fixed_bill') {
+        const now = new Date();
+        const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        if (!targetYm || targetYm === curYm) {
+          const bill = state.recurringBills.find((b) => b.id === item.billId);
+          if (bill) bill.paid = true;
+        }
+        if (item.billMonthKey) state.receivedSchedules[item.billMonthKey] = true;
+      } else {
+        state.receivedSchedules[item.id] = true;
+      }
+
+      state.transactions.unshift({
+        id: Store.uid('tx'),
+        type: item.type,
+        description: item.description,
+        category: item.category,
+        amount: val,
+        date: dt,
+        accountId: accId,
+      });
+
+      closeModal();
+      saveAndRender();
+      UI.toast(isInc ? 'Recebimento confirmado e somado ao saldo.' : 'Pagamento confirmado e descontado do saldo.', 'success');
+    });
+  }
+
+  // Expose actions
+  window.FinoraApp = {
+    navigate,
+    openModal,
+    confirmPredicted,
+    shiftTxMonth(delta) {
+      txMonth += delta;
+      if (txMonth < 0) {
+        txMonth = 11;
+        txYear -= 1;
+      } else if (txMonth > 11) {
+        txMonth = 0;
+        txYear += 1;
+      }
+      renderTransactions();
+    },
+    openScheduleFor(incomeId) {
+      calSelectedIncomeId = incomeId || 'all';
+      navigate('schedule');
+    },
+    setCalClickMode(mode) {
+      calClickMode = mode;
+      renderSchedule();
+    },
+    shiftCalMonth(delta) {
+      calMonth += delta;
+      if (calMonth < 0) {
+        calMonth = 11;
+        calYear -= 1;
+      } else if (calMonth > 11) {
+        calMonth = 0;
+        calYear += 1;
+      }
+      renderSchedule();
+    },
+    selectCalIncome(incomeId) {
+      calSelectedIncomeId = incomeId;
+      renderSchedule();
+    },
+    toggleCalDayOff(incomeId, day) {
+      const inc = state.incomes.find((i) => i.id === incomeId);
+      if (!inc) return;
+      const ym = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+      const iso = `${ym}-${String(day).padStart(2, '0')}`;
+
+      if (calClickMode === 'absence') {
+        const existingIdx = state.absences.findIndex((a) => a.incomeId === incomeId && a.date === iso);
+        if (existingIdx >= 0) {
+          state.absences.splice(existingIdx, 1);
+          saveAndRender();
+          UI.toast('Falta removida — previsão salarial recalculada.');
+        } else {
+          state.absences.push({
+            id: Store.uid('abs'),
+            incomeId,
+            date: iso,
+            type: 'unjustified',
+            note: 'Marcada direto no calendário',
+          });
+          saveAndRender();
+          UI.toast('Falta (Dia + DSR) marcada — holerite recalculado.', 'warning');
+        }
+        return;
+      }
+
+      if (inc.dayOffMode === 'aleatoria') {
+        inc.customDaysOffByMonth = inc.customDaysOffByMonth || {};
+        const list = inc.customDaysOffByMonth[ym] || [];
+        const idx = list.indexOf(day);
+        if (idx >= 0) list.splice(idx, 1);
+        else list.push(day);
+        inc.customDaysOffByMonth[ym] = list;
+      } else {
+        const currentlyOff = Store.isIncomeDayOff(inc, calYear, calMonth, day);
+        inc.fixedOverridesByMonth = inc.fixedOverridesByMonth || {};
+        inc.fixedOverridesByMonth[ym] = inc.fixedOverridesByMonth[ym] || {};
+        inc.fixedOverridesByMonth[ym][day] = !currentlyOff;
+      }
+      saveAndRender();
+    },
+    setTxFilter(f) {
+      txFilter = f;
+      renderTransactions();
+    },
+    payBill(id) {
+      const txYM = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
+      confirmPredicted(`bill_pred_${id}_${txYM}`, txYM);
+    },
+    deleteTx(id) {
+      const tx = state.transactions.find((t) => t.id === id);
+      if (tx && tx.accountId) {
+        const acc = state.accounts.find((a) => a.id === tx.accountId);
+        if (acc) {
+          if (tx.type === 'income') acc.balance = Store.round2(acc.balance - tx.amount);
+          else if (tx.type === 'expense') acc.balance = Store.round2(acc.balance + tx.amount);
+        }
+      }
+      state.transactions = state.transactions.filter((t) => t.id !== id);
+      saveAndRender();
+      UI.toast('Lançamento removido.');
+    },
+    deleteIncome(id) {
+      state.incomes = state.incomes.filter((i) => i.id !== id);
+      saveAndRender();
+      UI.toast('Fonte de renda removida.');
+    },
+    deleteAbsence(id) {
+      state.absences = state.absences.filter((a) => a.id !== id);
+      saveAndRender();
+      UI.toast('Falta removida — previsão atualizada.');
+    },
+    deleteCard(id) {
+      state.cards = state.cards.filter((c) => c.id !== id);
+      saveAndRender();
+      UI.toast('Cartão removido.');
+    },
+    deleteCardPurchase(cardId, purchaseId) {
+      const card = state.cards.find((c) => c.id === cardId);
+      if (card) {
+        card.purchases = (card.purchases || []).filter((p) => p.id !== purchaseId);
+        saveAndRender();
+        UI.toast('Compra removida da fatura.');
+      }
+    },
+  };
+
+  render();
+})();
