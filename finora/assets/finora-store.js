@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Finora Core Store — Multi-User Isolated Workspaces & Payroll Engine
+   Finora Core Store: Multi-User Isolated Workspaces & Payroll Engine
    Owner / Admin: regiss.contato@gmail.com
    ========================================================================== */
 
@@ -386,7 +386,7 @@
             kind: 'income_advance',
             incomeId: inc.id,
             type: 'income',
-            description: `Adiantamento (${inc.advancePercent || 40}%) — ${inc.company || inc.name}`,
+            description: `Adiantamento (${inc.advancePercent || 40}%) · ${inc.company || inc.name}`,
             category: 'Salário · Adiantamento',
             amount: calc.advanceAmount,
             day: calc.advanceDay,
@@ -406,7 +406,7 @@
             kind: 'income_salary',
             incomeId: inc.id,
             type: 'income',
-            description: `${inc.type === 'CLT' ? 'Salário Líquido' : inc.name} — ${inc.company || inc.type}`,
+            description: `${inc.type === 'CLT' ? 'Salário Líquido' : inc.name} · ${inc.company || inc.type}`,
             category: inc.type === 'CLT' ? 'Salário · Líquido' : inc.type,
             amount: finalAmount,
             day: calc.payDay,

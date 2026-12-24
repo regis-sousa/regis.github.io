@@ -337,7 +337,7 @@
       .map((r, idx) => {
         const initial = (r.name || 'F').trim().charAt(0).toUpperCase();
         const deltaCls = r.kind === 'income' || r.kind === 'sub' ? 'is-up' : r.kind === 'expense' ? 'is-down' : '';
-        const deltaGlyph = r.kind === 'income' || r.kind === 'sub' ? '↑' : r.kind === 'expense' ? '↓' : '—';
+        const deltaGlyph = r.kind === 'income' || r.kind === 'sub' ? '↑' : r.kind === 'expense' ? '↓' : '-';
         return `
           <li class="lb-row ${idx === 0 ? 'is-highlight' : ''}" data-row-id="${esc(r.id)}">
             <span class="lb-rank-spacer"></span>
@@ -564,7 +564,7 @@
         <section class="arc-card">
           <div class="card-head">
             <div>
-              <h3 class="card-title">Extrato &amp; Previsões — ${MONTH_NAMES[txMonth]} ${txYear}</h3>
+              <h3 class="card-title">Extrato &amp; Previsões (${MONTH_NAMES[txMonth]} ${txYear})</h3>
               <p class="card-sub">Itens claros são previstos automaticamente de salários, fixas e cartões</p>
             </div>
           </div>
@@ -794,7 +794,7 @@
           ${state.holerites.map((h) => `
             <div class="data-row">
               <div class="data-row-main">
-                <span class="data-row-title">${esc(h.company)} — ${esc(h.competence)}</span>
+                <span class="data-row-title">${esc(h.company)} (${esc(h.competence)})</span>
                 <span class="data-row-meta">
                   Bruto ${fmt(h.gross)} · Adiant. ${fmt(h.advance)} · INSS ${fmt(h.inss)} · IRRF ${fmt(h.irrf)} · Consignado ${fmt(h.cltLoan)} · Faltas/DSR ${fmt(h.absences)}
                 </span>
@@ -895,7 +895,7 @@
           const shortName = selectedInc.company || selectedInc.name;
           tagsHtml += `<span class="cal-tag cal-tag-work">${esc(shortName)}</span>`;
           if (selectedInc.shiftStart && selectedInc.shiftEnd) {
-            tagsHtml += `<span style="font-size:10px;color:var(--text-muted)">${esc(selectedInc.shiftStart)}–${esc(selectedInc.shiftEnd)}</span>`;
+            tagsHtml += `<span style="font-size:10px;color:var(--text-muted)">${esc(selectedInc.shiftStart)} às ${esc(selectedInc.shiftEnd)}</span>`;
           }
         }
       } else {
@@ -1268,7 +1268,7 @@
     `;
   }
 
-  // 7. SETTINGS (No CPF — only Preferred Name, Email, Phone + Subaccounts)
+  // 7. SETTINGS (Preferred Name, Email, Phone + Subaccounts)
   function renderSettings() {
     const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
 
@@ -1713,7 +1713,7 @@
             </select>
           </div>
           <div class="arc-field">
-            <label class="arc-label">Horário (Início — Fim)</label>
+            <label class="arc-label">Horário (Início e Fim)</label>
             <div style="display:flex;gap:8px">
               <input class="arc-input" id="m-inc-start" type="time" value="${esc(existing?.shiftStart || '09:00')}" />
               <input class="arc-input" id="m-inc-end" type="time" value="${esc(existing?.shiftEnd || '18:00')}" />
@@ -1807,7 +1807,7 @@
         }
         closeModal();
         saveAndRender();
-        UI.toast(existing ? 'Fonte de renda atualizada e previsões recalculadas.' : 'Fonte de renda adicionada — previsões criadas em Lançamentos.', 'success');
+        UI.toast(existing ? 'Fonte de renda atualizada e previsões recalculadas.' : 'Fonte de renda adicionada e previsões criadas em Lançamentos.', 'success');
       });
     }
 
@@ -1818,7 +1818,7 @@
       showModal(`
         <div class="arc-dialog-head">
           <div>
-            <h3 class="arc-dialog-title">Escala de trabalho — ${esc(inc.company || inc.name)}</h3>
+            <h3 class="arc-dialog-title">Escala de trabalho: ${esc(inc.company || inc.name)}</h3>
             <p class="arc-dialog-desc">Configure escala, horário e se as folgas são fixas ou alternadas.</p>
           </div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
@@ -1935,7 +1935,7 @@
         });
         closeModal();
         saveAndRender();
-        UI.toast('Falta registrada — previsão salarial atualizada.', 'success');
+        UI.toast('Falta registrada e previsão salarial atualizada.', 'success');
       });
     }
 
@@ -2051,7 +2051,7 @@
         document.getElementById('h-loan').value = UI.formatMoneyInput(parsed.cltLoan);
         document.getElementById('h-abs').value = UI.formatMoneyInput(parsed.absences);
         recalcHolNet();
-        UI.toast('Holerite interpretado — revise antes de confirmar.', 'success');
+        UI.toast('Holerite interpretado. Revise antes de confirmar.', 'success');
       });
 
       document.getElementById('m-hol-form').addEventListener('submit', (e) => {
@@ -2366,7 +2366,7 @@
       if (!card) return;
       showModal(`
         <div class="arc-dialog-head">
-          <div><h3 class="arc-dialog-title">Lançar compra — ${esc(card.name)}</h3></div>
+          <div><h3 class="arc-dialog-title">Lançar compra: ${esc(card.name)}</h3></div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
         </div>
         <form id="m-cp-form" class="form-grid">
@@ -2414,7 +2414,7 @@
         });
         closeModal();
         saveAndRender();
-        UI.toast('Compra lançada — fatura prevista atualizada.', 'success');
+        UI.toast('Compra lançada e fatura prevista atualizada.', 'success');
       });
     }
 
@@ -2525,7 +2525,7 @@
       showModal(`
         <div class="arc-dialog-head">
           <div>
-            <h3 class="arc-dialog-title">Atualizar proposta — ${esc(debt.name)}</h3>
+            <h3 class="arc-dialog-title">Atualizar proposta: ${esc(debt.name)}</h3>
             <p class="arc-dialog-desc">Registre quando viu, onde viu, por quanto estava e sua decisão.</p>
           </div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
@@ -2715,7 +2715,7 @@
         if (existingIdx >= 0) {
           state.absences.splice(existingIdx, 1);
           saveAndRender();
-          UI.toast('Falta removida — previsão salarial recalculada.');
+          UI.toast('Falta removida e previsão salarial recalculada.');
         } else {
           state.absences.push({
             id: Store.uid('abs'),
@@ -2725,7 +2725,7 @@
             note: 'Marcada direto no calendário',
           });
           saveAndRender();
-          UI.toast('Falta (Dia + DSR) marcada — holerite recalculado.', 'warning');
+          UI.toast('Falta (Dia + DSR) marcada e holerite recalculado.', 'warning');
         }
         return;
       }
@@ -2774,7 +2774,7 @@
     deleteAbsence(id) {
       state.absences = state.absences.filter((a) => a.id !== id);
       saveAndRender();
-      UI.toast('Falta removida — previsão atualizada.');
+      UI.toast('Falta removida e previsão atualizada.');
     },
     deleteCard(id) {
       state.cards = state.cards.filter((c) => c.id !== id);
