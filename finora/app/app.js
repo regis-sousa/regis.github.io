@@ -72,13 +72,13 @@
   }
 
   function saveAndRender() {
-    render();
     if (Cloud && currentFbUser && state) {
       Cloud.saveWorkspace(state).catch((err) => {
         console.error(err);
         UI.toast('Não foi possível sincronizar com a nuvem. Verifique sua conexão.', 'warning');
       });
     }
+    render();
   }
 
   function accountName(id) {
@@ -960,7 +960,7 @@
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">+ Interpretar Holerite</button>
         </div>
         <div class="data-list">
-          ${state.holerites.map((h) => `
+          ${(state.holerites || []).map((h) => `
             <div class="data-row">
               <div class="data-row-main">
                 <span class="data-row-title">${esc(h.company)} (${esc(h.competence)})</span>
@@ -1683,10 +1683,12 @@
     document.getElementById('btn-reset-demo').addEventListener('click', () => {
       state.accounts = [];
       state.incomes = [];
+      state.holerites = [];
       state.absences = [];
       state.recurringBills = [];
       state.transactions = [];
       state.confirmedPredictions = {};
+      state.receivedSchedules = {};
       state.cards = [];
       state.debts = [];
       saveAndRender();

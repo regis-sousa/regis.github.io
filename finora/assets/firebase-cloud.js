@@ -106,6 +106,25 @@ async function signOutUser() {
   await signOut(auth);
 }
 
+function sanitizeForFirestore(val) {
+  if (val === undefined) return null;
+  if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+  if (val === null || typeof val !== 'object') return val;
+  if (Array.isArray(val)) {
+    return val.map((item) => sanitizeForFirestore(item));
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(val)) {
+    if (v !== undefined) {
+      out[k] = sanitizeForFirestore(v);
+    }
+  }
+  return out;
+}
+
+let pendingWrites = 0;
+let writeChain = Promise.resolve();
+
 function docToAppState(data) {
   return {
     user: {
@@ -119,10 +138,12 @@ function docToAppState(data) {
     },
     accounts: Array.isArray(data.accounts) ? data.accounts : [],
     incomes: Array.isArray(data.incomes) ? data.incomes : [],
+    holerites: Array.isArray(data.holerites) ? data.holerites : [],
     absences: Array.isArray(data.absences) ? data.absences : [],
     recurringBills: Array.isArray(data.recurringBills) ? data.recurringBills : [],
     transactions: Array.isArray(data.transactions) ? data.transactions : [],
     confirmedPredictions: data.confirmedPredictions && typeof data.confirmedPredictions === 'object' ? data.confirmedPredictions : {},
+    receivedSchedules: data.receivedSchedules && typeof data.receivedSchedules === 'object' ? data.receivedSchedules : {},
     cards: Array.isArray(data.cards) ? data.cards : [],
     debts: Array.isArray(data.debts) ? data.debts : [],
   };
@@ -138,14 +159,16 @@ function appStateToDoc(state, uid) {
     phone: String(u.phone || '').trim().slice(0, 30),
     plan: String(u.plan || (isOwnerEmail(u.email) ? 'Founder' : 'Essencial')).slice(0, 40),
     role: u.role === 'owner' && isOwnerEmail(u.email) ? 'owner' : 'member',
-    accounts: Array.isArray(state.accounts) ? state.accounts.slice(0, 100) : [],
-    incomes: Array.isArray(state.incomes) ? state.incomes.slice(0, 50) : [],
-    absences: Array.isArray(state.absences) ? state.absences.slice(0, 500) : [],
-    recurringBills: Array.isArray(state.recurringBills) ? state.recurringBills.slice(0, 200) : [],
-    transactions: Array.isArray(state.transactions) ? state.transactions.slice(0, 2000) : [],
-    confirmedPredictions: state.confirmedPredictions && typeof state.confirmedPredictions === 'object' ? state.confirmedPredictions : {},
-    cards: Array.isArray(state.cards) ? state.cards.slice(0, 50) : [],
-    debts: Array.isArray(state.debts) ? state.debts.slice(0, 100) : [],
+    accounts: Array.isArray(state.accounts) ? sanitizeForFirestore(state.accounts.slice(0, 100)) : [],
+    incomes: Array.isArray(state.incomes) ? sanitizeForFirestore(state.incomes.slice(0, 50)) : [],
+    holerites: Array.isArray(state.holerites) ? sanitizeForFirestore(state.holerites.slice(0, 100)) : [],
+    absences: Array.isArray(state.absences) ? sanitizeForFirestore(state.absences.slice(0, 500)) : [],
+    recurringBills: Array.isArray(state.recurringBills) ? sanitizeForFirestore(state.recurringBills.slice(0, 200)) : [],
+    transactions: Array.isArray(state.transactions) ? sanitizeForFirestore(state.transactions.slice(0, 2000)) : [],
+    confirmedPredictions: state.confirmedPredictions && typeof state.confirmedPredictions === 'object' ? sanitizeForFirestore(state.confirmedPredictions) : {},
+    receivedSchedules: state.receivedSchedules && typeof state.receivedSchedules === 'object' ? sanitizeForFirestore(state.receivedSchedules) : {},
+    cards: Array.isArray(state.cards) ? sanitizeForFirestore(state.cards.slice(0, 50)) : [],
+    debts: Array.isArray(state.debts) ? sanitizeForFirestore(state.debts.slice(0, 100)) : [],
     createdAt: String(u.createdAt || nowIso).slice(0, 40),
     updatedAt: nowIso,
   };
@@ -173,6 +196,8 @@ async function loadOrCreateWorkspace(fbUser, overrides = {}) {
         ...existing,
         preferredName: (overrides.preferredName || existing.preferredName || 'Usuário').trim().slice(0, 100),
         phone: (overrides.phone !== undefined ? overrides.phone : existing.phone || '').trim().slice(0, 30),
+        holerites: Array.isArray(existing.holerites) ? existing.holerites : [],
+        receivedSchedules: existing.receivedSchedules && typeof existing.receivedSchedules === 'object' ? existing.receivedSchedules : {},
         updatedAt: new Date().toISOString(),
       };
       try {
@@ -203,10 +228,12 @@ async function loadOrCreateWorkspace(fbUser, overrides = {}) {
     role: owner ? 'owner' : 'member',
     accounts: [],
     incomes: [],
+    holerites: [],
     absences: [],
     recurringBills: [],
     transactions: [],
     confirmedPredictions: {},
+    receivedSchedules: {},
     cards: [],
     debts: [],
     createdAt: nowIso,
@@ -221,17 +248,25 @@ async function loadOrCreateWorkspace(fbUser, overrides = {}) {
   return docToAppState(initialDoc);
 }
 
-async function saveWorkspace(state) {
+function saveWorkspace(state) {
   const user = auth.currentUser;
-  if (!user) return;
+  if (!user) return Promise.resolve();
   const path = `users/${user.uid}`;
   const ref = doc(db, 'users', user.uid);
   const payload = appStateToDoc(state, user.uid);
-  try {
-    await setDoc(ref, payload);
-  } catch (err) {
-    handleFirestoreError(err, OperationType.UPDATE, path);
-  }
+  pendingWrites += 1;
+  writeChain = writeChain
+    .catch(() => {})
+    .then(async () => {
+      try {
+        await setDoc(ref, payload);
+      } catch (err) {
+        handleFirestoreError(err, OperationType.UPDATE, path);
+      } finally {
+        pendingWrites = Math.max(0, pendingWrites - 1);
+      }
+    });
+  return writeChain;
 }
 
 function subscribeWorkspace(uid, onData) {
@@ -240,6 +275,7 @@ function subscribeWorkspace(uid, onData) {
   return onSnapshot(
     ref,
     (snap) => {
+      if (pendingWrites > 0 || snap.metadata.hasPendingWrites) return;
       if (snap.exists()) {
         onData(docToAppState(snap.data()));
       }
