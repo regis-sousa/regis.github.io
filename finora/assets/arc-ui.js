@@ -530,6 +530,169 @@
     });
   }
 
+  // Minimalist Finora Date Picker for all input[type="date"]
+  let activeDpEl = null;
+  let activeDpInput = null;
+  let dpViewYear = new Date().getFullYear();
+  let dpViewMonth = new Date().getMonth();
+  const DP_MONTHS = [
+    'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+    'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+  ];
+
+  function closeDatePicker() {
+    if (activeDpEl) {
+      activeDpEl.remove();
+      activeDpEl = null;
+    }
+    activeDpInput = null;
+  }
+
+  function pad2(n) {
+    return String(n).padStart(2, '0');
+  }
+
+  function renderDatePicker() {
+    if (!activeDpEl || !activeDpInput) return;
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+    const selectedStr = /^\d{4}-\d{2}-\d{2}$/.test(activeDpInput.value) ? activeDpInput.value : '';
+
+    const firstDay = new Date(dpViewYear, dpViewMonth, 1).getDay();
+    const daysInMonth = new Date(dpViewYear, dpViewMonth + 1, 0).getDate();
+    const prevMonthDays = new Date(dpViewYear, dpViewMonth, 0).getDate();
+
+    const cells = [];
+    for (let i = firstDay - 1; i >= 0; i -= 1) {
+      const d = prevMonthDays - i;
+      const dt = new Date(dpViewYear, dpViewMonth - 1, d);
+      const iso = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+      cells.push(`<button type="button" class="finora-dp-day is-out" data-dp-iso="${iso}">${d}</button>`);
+    }
+    for (let d = 1; d <= daysInMonth; d += 1) {
+      const iso = `${dpViewYear}-${pad2(dpViewMonth + 1)}-${pad2(d)}`;
+      const cls = [
+        'finora-dp-day',
+        iso === todayStr ? 'is-today' : '',
+        iso === selectedStr ? 'is-selected' : '',
+      ].filter(Boolean).join(' ');
+      cells.push(`<button type="button" class="${cls}" data-dp-iso="${iso}">${d}</button>`);
+    }
+    const rem = (7 - (cells.length % 7)) % 7;
+    for (let d = 1; d <= rem; d += 1) {
+      const dt = new Date(dpViewYear, dpViewMonth + 1, d);
+      const iso = `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+      cells.push(`<button type="button" class="finora-dp-day is-out" data-dp-iso="${iso}">${d}</button>`);
+    }
+
+    activeDpEl.innerHTML = `
+      <div class="finora-dp-head">
+        <button type="button" class="finora-dp-nav" data-dp-shift="-1" aria-label="Mês anterior">‹</button>
+        <div class="finora-dp-title">${DP_MONTHS[dpViewMonth]} ${dpViewYear}</div>
+        <button type="button" class="finora-dp-nav" data-dp-shift="1" aria-label="Próximo mês">›</button>
+      </div>
+      <div class="finora-dp-weekdays">
+        <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+      </div>
+      <div class="finora-dp-grid">${cells.join('')}</div>
+      <div class="finora-dp-foot">
+        <button type="button" class="finora-dp-foot-btn" data-dp-today>Hoje</button>
+        <button type="button" class="finora-dp-foot-btn" data-dp-close>Fechar</button>
+      </div>
+    `;
+  }
+
+  function openDatePickerFor(input) {
+    if (!input || input.disabled || input.readOnly) return;
+    if (activeDpInput === input && activeDpEl) return;
+    closeDatePicker();
+    activeDpInput = input;
+
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(input.value || ''));
+    if (m) {
+      dpViewYear = parseInt(m[1], 10);
+      dpViewMonth = parseInt(m[2], 10) - 1;
+    } else {
+      const now = new Date();
+      dpViewYear = now.getFullYear();
+      dpViewMonth = now.getMonth();
+    }
+
+    activeDpEl = document.createElement('div');
+    activeDpEl.className = 'finora-dp';
+    activeDpEl.setAttribute('role', 'dialog');
+    activeDpEl.setAttribute('aria-label', 'Selecionar data');
+    document.body.appendChild(activeDpEl);
+    renderDatePicker();
+
+    const rect = input.getBoundingClientRect();
+    const dpW = 276;
+    const dpH = activeDpEl.offsetHeight || 310;
+    let left = rect.left;
+    if (left + dpW > window.innerWidth - 10) left = Math.max(10, window.innerWidth - dpW - 10);
+    let top = rect.bottom + 6;
+    if (top + dpH > window.innerHeight - 10) top = Math.max(10, rect.top - dpH - 6);
+    activeDpEl.style.left = `${Math.round(left)}px`;
+    activeDpEl.style.top = `${Math.round(top)}px`;
+
+    activeDpEl.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const shiftBtn = ev.target.closest('[data-dp-shift]');
+      if (shiftBtn) {
+        dpViewMonth += parseInt(shiftBtn.dataset.dpShift, 10);
+        if (dpViewMonth < 0) {
+          dpViewMonth = 11;
+          dpViewYear -= 1;
+        } else if (dpViewMonth > 11) {
+          dpViewMonth = 0;
+          dpViewYear += 1;
+        }
+        renderDatePicker();
+        return;
+      }
+      const dayBtn = ev.target.closest('[data-dp-iso]');
+      if (dayBtn && activeDpInput) {
+        activeDpInput.value = dayBtn.dataset.dpIso;
+        activeDpInput.dispatchEvent(new Event('input', { bubbles: true }));
+        activeDpInput.dispatchEvent(new Event('change', { bubbles: true }));
+        closeDatePicker();
+        return;
+      }
+      if (ev.target.closest('[data-dp-today]') && activeDpInput) {
+        const now = new Date();
+        activeDpInput.value = `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`;
+        activeDpInput.dispatchEvent(new Event('input', { bubbles: true }));
+        activeDpInput.dispatchEvent(new Event('change', { bubbles: true }));
+        closeDatePicker();
+        return;
+      }
+      if (ev.target.closest('[data-dp-close]')) {
+        closeDatePicker();
+      }
+    });
+  }
+
+  let datePickersBound = false;
+  function initDatePickers() {
+    if (datePickersBound) return;
+    datePickersBound = true;
+    document.addEventListener('click', (e) => {
+      const dateInput = e.target.closest('input[type="date"]');
+      if (dateInput) {
+        e.preventDefault();
+        openDatePickerFor(dateInput);
+        return;
+      }
+      if (activeDpEl && !e.target.closest('.finora-dp')) {
+        closeDatePicker();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && activeDpEl) closeDatePicker();
+    });
+    window.addEventListener('resize', closeDatePicker);
+  }
+
   window.ArcUI = {
     initTheme,
     applyTheme,
@@ -542,6 +705,7 @@
     formatMoneyInput,
     parseMoney,
     initMoneyInputs,
+    initDatePickers,
     mountBubbleCluster,
     flipLayout,
   };
@@ -551,9 +715,11 @@
     document.addEventListener('DOMContentLoaded', () => {
       initDropdowns();
       initMoneyInputs();
+      initDatePickers();
     });
   } else {
     initDropdowns();
     initMoneyInputs();
+    initDatePickers();
   }
 })();

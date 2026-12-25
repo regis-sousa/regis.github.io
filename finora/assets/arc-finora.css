@@ -908,6 +908,148 @@ a {
   }
 }
 
+/* Finora Minimalist Date Picker Popover */
+input[type="date"].arc-input {
+  cursor: pointer;
+}
+
+input[type="date"].arc-input::-webkit-calendar-picker-indicator {
+  opacity: 0.55;
+  cursor: pointer;
+}
+
+.finora-dp {
+  position: fixed;
+  z-index: 320;
+  width: 276px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--surface-raised, var(--surface));
+  box-shadow: var(--shadow-floating);
+  color: var(--foreground);
+  user-select: none;
+  animation: toastIn 0.16s ease forwards;
+}
+
+.finora-dp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.finora-dp-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  text-transform: capitalize;
+}
+
+.finora-dp-nav {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  color: var(--foreground);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 15px;
+  line-height: 1;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.finora-dp-nav:hover {
+  background: var(--surface-subtle);
+  border-color: var(--border);
+}
+
+.finora-dp-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  margin-bottom: 4px;
+  text-align: center;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+.finora-dp-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+}
+
+.finora-dp-day {
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+}
+
+.finora-dp-day:hover {
+  background: var(--surface-subtle);
+}
+
+.finora-dp-day.is-out {
+  color: var(--text-muted);
+  opacity: 0.45;
+}
+
+.finora-dp-day.is-today {
+  border-color: var(--border);
+  font-weight: 600;
+}
+
+.finora-dp-day.is-selected {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+  font-weight: 600;
+}
+
+.finora-dp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.finora-dp-foot-btn {
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.finora-dp-foot-btn:hover {
+  color: var(--foreground);
+  background: var(--surface-subtle);
+}
+
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -972,7 +972,7 @@
         </div>
       </div>
 
-      <div class="grid-2-1">
+      <div class="${txViewMode === 'daily' ? '' : 'grid-2-1'}">
         <section class="arc-card">
           <div class="card-head">
             <div>
@@ -1152,8 +1152,7 @@
                           ${srcId ? `· <span>${esc(accountName(srcId))}</span>` : ''}
                         </span>
                       </div>
-                      <div class="data-row-right" style="flex-wrap:wrap;justify-content:flex-end">
-                        ${renderSourceSelect(p)}
+                      <div class="data-row-right">
                         <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
                         <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}', '${txYM}')">
                           ${isInc ? 'Marcar recebido' : 'Marcar pago'}
@@ -1196,32 +1195,34 @@
           })()}
         </section>
 
-        <section class="arc-card">
-          <div class="card-head">
-            <div>
-              <h3 class="card-title">Contas fixas &amp; recorrentes</h3>
-              <p class="card-sub">Despesas mensais previstas</p>
-            </div>
-          </div>
-          <div class="data-list">
-            ${state.recurringBills.map((b) => `
-              <div class="data-row">
-                <div class="data-row-main">
-                  <span class="data-row-title">${esc(b.name)}</span>
-                  <span class="data-row-meta">Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
-                </div>
-                <div class="data-row-right">
-                  <span class="tabular">${fmt(b.amount)}</span>
-                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
-                  ${b.paid
-                    ? '<span class="arc-badge arc-badge-success">Pago</span>'
-                    : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>`
-                  }
-                </div>
+        ${txViewMode === 'daily' ? '' : `
+          <section class="arc-card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Contas fixas &amp; recorrentes</h3>
+                <p class="card-sub">Despesas mensais previstas</p>
               </div>
-            `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhuma conta fixa cadastrada.</p>'}
-          </div>
-        </section>
+            </div>
+            <div class="data-list">
+              ${state.recurringBills.filter((b) => !b.oneOffDate).map((b) => `
+                <div class="data-row">
+                  <div class="data-row-main">
+                    <span class="data-row-title">${esc(b.name)}</span>
+                    <span class="data-row-meta">Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
+                  </div>
+                  <div class="data-row-right">
+                    <span class="tabular">${fmt(b.amount)}</span>
+                    <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
+                    ${b.paid
+                      ? '<span class="arc-badge arc-badge-success">Pago</span>'
+                      : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>`
+                    }
+                  </div>
+                </div>
+              `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhuma conta fixa cadastrada.</p>'}
+            </div>
+          </section>
+        `}
       </div>
     `;
   }
