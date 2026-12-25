@@ -176,6 +176,70 @@
     };
   }
 
+  // Mobile section mapping (4 bottom sections + top sub-tabs)
+  const MOBILE_SECTIONS = {
+    geral: {
+      label: 'Geral',
+      views: [
+        { id: 'overview', label: 'Visão Geral' },
+        { id: 'transactions', label: 'Lançamentos' },
+        { id: 'reconciliation', label: 'Conciliação' },
+      ],
+    },
+    trabalho: {
+      label: 'Trabalho & Renda',
+      views: [
+        { id: 'income', label: 'Fontes de Renda' },
+        { id: 'schedule', label: 'Escala & Folgas' },
+      ],
+    },
+    carteira: {
+      label: 'Carteira',
+      views: [
+        { id: 'accounts', label: 'Contas & Reservas' },
+        { id: 'cards', label: 'Cartões' },
+        { id: 'debts', label: 'Dívidas' },
+      ],
+    },
+    sistema: {
+      label: 'Sistema',
+      views: [
+        { id: 'settings', label: 'Configurações' },
+        { id: 'profile', label: 'Meu perfil' },
+      ],
+    },
+  };
+
+  function getMobileSectionForView(view) {
+    for (const [secKey, sec] of Object.entries(MOBILE_SECTIONS)) {
+      if (sec.views.some((v) => v.id === view)) return secKey;
+    }
+    return 'geral';
+  }
+
+  function syncMobileNav(view) {
+    const activeSecKey = getMobileSectionForView(view);
+    document.querySelectorAll('#mobile-bottom-nav .mbn-item').forEach((btn) => {
+      const isAct = btn.dataset.section === activeSecKey;
+      btn.classList.toggle('is-active', isAct);
+      btn.setAttribute('aria-current', isAct ? 'page' : 'false');
+    });
+
+    const subnavEl = document.getElementById('mobile-subnav');
+    if (subnavEl) {
+      const sec = MOBILE_SECTIONS[activeSecKey];
+      subnavEl.innerHTML = (sec ? sec.views : [])
+        .map(
+          (v) =>
+            `<button type="button" class="mobile-subnav-tab ${v.id === view ? 'is-active' : ''}" data-mobile-view="${v.id}">${esc(v.label)}</button>`
+        )
+        .join('');
+      subnavEl.querySelectorAll('[data-mobile-view]').forEach((btn) => {
+        btn.addEventListener('click', () => navigate(btn.dataset.mobileView));
+      });
+    }
+  }
+
   // Navigation
   function navigate(view) {
     currentView = view;
@@ -183,10 +247,26 @@
     document.querySelectorAll('#sidebar-nav .nav-item').forEach((btn) => {
       btn.classList.toggle('is-active', btn.dataset.view === view);
     });
+    syncMobileNav(view);
     sidebarEl.classList.remove('is-open');
     backdropEl.classList.remove('is-open');
     render();
   }
+
+  document.querySelectorAll('#mobile-bottom-nav .mbn-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const secKey = btn.dataset.section;
+      const sec = MOBILE_SECTIONS[secKey];
+      if (!sec || !sec.views.length) return;
+      if (getMobileSectionForView(currentView) === secKey) {
+        syncMobileNav(currentView);
+        return;
+      }
+      navigate(sec.views[0].id);
+    });
+  });
+
+  syncMobileNav(currentView);
 
   document.querySelectorAll('#sidebar-nav .nav-item').forEach((btn) => {
     btn.addEventListener('click', () => navigate(btn.dataset.view));
