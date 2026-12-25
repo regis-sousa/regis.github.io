@@ -2366,11 +2366,59 @@
     });
   }
 
-  // 9. RECONCILIATION & OPEN FINANCE (Pluggy Passport Personal API + OFX/CSV)
-  let ofTab = null; // 'guide' | 'config' | 'sync'
+  // 9. RECONCILIATION (OFX / CSV / PDF + Optional Open Finance in hidden right drawer)
+  let ofDrawerOpen = false;
+  let ofDrawerTab = 'files'; // 'files' | 'guide' | 'config'
   let ofFilter = 'pending'; // 'pending' | 'reconciled' | 'ignored' | 'all'
   let ofSyncing = false;
+  let ofParsingFile = false;
   let ofSyncResult = { accounts: [], transactions: [], warnings: [], syncedAt: null, source: '' };
+
+  function loadPdfJsGlobal() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      script.onload = () => {
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+            'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          resolve(window.pdfjsLib);
+        } else {
+          reject(new Error('PDF.js não inicializou.'));
+        }
+      };
+      script.onerror = () => reject(new Error('Falha ao carregar leitor de PDF.'));
+      document.head.appendChild(script);
+    });
+  }
+
+  async function extractPdfTextGlobal(file) {
+    const pdfjsLib = await loadPdfJsGlobal();
+    const buf = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+    const pages = [];
+    for (let i = 1; i <= pdf.numPages; i += 1) {
+      const page = await pdf.getPage(i);
+      const content = await page.getTextContent();
+      let lastY = null;
+      let line = '';
+      const lines = [];
+      content.items.forEach((it) => {
+        const y = it.transform ? Math.round(it.transform[5]) : null;
+        if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+          lines.push(line.trim());
+          line = it.str || '';
+        } else {
+          line += (line ? ' ' : '') + (it.str || '');
+        }
+        lastY = y;
+      });
+      if (line.trim()) lines.push(line.trim());
+      pages.push(lines.join('\n'));
+    }
+    return pages.join('\n');
+  }
 
   function getOfStorageKey() {
     const uid = (state && state.user && state.user.uid) || 'local';
@@ -2414,7 +2462,7 @@
       if (Cloud && currentFbUser) {
         Cloud.saveWorkspace(state).catch((err) => {
           console.error(err);
-          UI.toast('Não foi possível sincronizar Open Finance com a nuvem.', 'warning');
+          UI.toast('Não foi possível sincronizar Conciliação com a nuvem.', 'warning');
         });
       }
     }
@@ -2556,12 +2604,84 @@
     return txs;
   }
 
+  function parseBankPdfContent(text, fileName) {
+    const lines = String(text || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const yearMatch = String(text || '').match(/\b(202\d)\b/);
+    const fallbackYear = yearMatch ? yearMatch[1] : String(new Date().getFullYear());
+    const ptShort = {
+      jan: '01', fev: '02', mar: '03', abr: '04', mai: '05', jun: '06',
+      jul: '07', ago: '08', set: '09', out: '10', nov: '11', dez: '12',
+    };
+
+    const skipRx = /^(saldo\s*(anterior|atual|final|dispon[ií]vel|total|em\s+conta|bloqueado)|total\s*(de\s*)?(entradas|sa[ií]das|fatura|geral|cr[eé]ditos|d[eé]bitos)|limite\s*(total|dispon[ií]vel)|resumo\s+da\s+fatura|pagamento\s+m[ií]nimo|vencimento|emiss[aã]o)/i;
+    const creditHintRx = /(pix\s*recebid|transfer[eê]ncia\s*recebid|ted\s*recebid|doc\s*recebid|cr[eé]dito\s+em\s+conta|sal[aá]rio|resgate|rendimento|estorno|reembolso|dep[oó]sito|cashback|recebimento)/i;
+    const debitHintRx = /(pix\s*enviad|transfer[eê]ncia\s*enviad|pagamento|compra|saque|d[eé]bito|tarifa|boleto|fatura|iof|juros|anuidade|recarga)/i;
+
+    const parseDateToken = (str) => {
+      const mFull = str.match(/\b(\d{2})\/(\d{2})\/(\d{2,4})\b/);
+      if (mFull) {
+        const y = mFull[3].length === 2 ? `20${mFull[3]}` : mFull[3];
+        return { date: `${y}-${mFull[2]}-${mFull[1]}`, raw: mFull[0] };
+      }
+      const mShort = str.match(/\b(\d{2})\s+(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)(?:\s+(\d{4}))?\b/i);
+      if (mShort) {
+        const mm = ptShort[mShort[2].toLowerCase()];
+        const yy = mShort[3] || fallbackYear;
+        if (mm) return { date: `${yy}-${mm}-${mShort[1]}`, raw: mShort[0] };
+      }
+      return null;
+    };
+
+    const txs = [];
+    let currentDate = todayISO();
+
+    lines.forEach((line, idx) => {
+      if (skipRx.test(line)) return;
+      const dtInfo = parseDateToken(line);
+      if (dtInfo) currentDate = dtInfo.date;
+
+      // Match monetary value at the end or inside the line: optional +/-, optional R$, digits with comma decimals, optional C/D
+      const amtMatches = [...line.matchAll(/([+-])?\s*(?:R\$\s*)?([+-])?\s*(\d{1,3}(?:\.\d{3})*,\d{2})\s*([CD])?(?!\d)/g)];
+      if (amtMatches.length === 0) return;
+      // Usually the transaction amount is the first amount when followed by running balance, or the last if only 1
+      const chosen = amtMatches.length >= 2 && /saldo/i.test(lines[0] || '') ? amtMatches[0] : amtMatches[amtMatches.length - 1];
+      const sign = chosen[1] || chosen[2] || '';
+      const rawNum = chosen[3];
+      const dc = (chosen[4] || '').toUpperCase();
+      const amount = Number(rawNum.replace(/\./g, '').replace(',', '.'));
+      if (!Number.isFinite(amount) || amount <= 0) return;
+
+      let desc = line;
+      if (dtInfo) desc = desc.replace(dtInfo.raw, '');
+      desc = desc.replace(chosen[0], '').replace(/\s+/g, ' ').replace(/^[\s\-\u2013\u2014·]+|[\s\-\u2013\u2014·]+$/g, '').trim();
+      if (!desc || desc.length < 2 || skipRx.test(desc)) return;
+
+      let type = 'expense';
+      if (sign === '+' || dc === 'C') type = 'income';
+      else if (sign === '-' || dc === 'D') type = 'expense';
+      else if (creditHintRx.test(desc) && !debitHintRx.test(desc)) type = 'income';
+      else type = 'expense';
+
+      txs.push({
+        id: `pdf_${currentDate}_${idx}_${amount}`,
+        accountId: `file_${fileName}`,
+        accountName: fileName,
+        accountType: 'BANK',
+        date: currentDate,
+        description: desc.slice(0, 120),
+        amount,
+        type,
+        category: 'Extrato PDF',
+        status: 'POSTED',
+      });
+    });
+
+    return txs;
+  }
+
   function renderReconciliation() {
     const cfg = loadOfConfig();
     const hasCreds = Boolean(cfg.clientId && cfg.clientSecret && cfg.items.some((i) => i.itemId && i.itemId.trim()));
-    if (!ofTab) {
-      ofTab = hasCreds ? 'sync' : 'guide';
-    }
 
     const defaultTo = todayISO();
     const fromD = new Date();
@@ -2587,319 +2707,318 @@
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
         <div>
-          <h2 style="font-size:1.25rem;font-weight:500">Conciliação &amp; Open Finance</h2>
-          <p style="font-size:13px;color:var(--text-secondary)">Conecte suas contas pessoais gratuitamente via Pluggy Passport (Open Finance) ou importe extrato OFX/CSV para conciliar cada lançamento.</p>
+          <h2 style="font-size:1.25rem;font-weight:500">Conciliação bancária</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Importe seu extrato em OFX, CSV ou PDF (ou consulte via Open Finance) para conciliar com seus lançamentos.</p>
         </div>
-        <div class="arc-tabs" id="of-main-tabs">
-          <button type="button" class="arc-tab ${ofTab === 'guide' ? 'is-active' : ''}" data-of-tab="guide">Passo a passo</button>
-          <button type="button" class="arc-tab ${ofTab === 'config' ? 'is-active' : ''}" data-of-tab="config">Configurar chaves</button>
-          <button type="button" class="arc-tab ${ofTab === 'sync' ? 'is-active' : ''}" data-of-tab="sync">Conciliar agora${pendingCount > 0 ? ` (${pendingCount})` : ''}</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-open-of-drawer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+            <span>Passo a passo &amp; Open Finance</span>
+          </button>
         </div>
       </div>
 
-      ${ofTab === 'guide' ? `
-        <section class="arc-card" style="display:flex;flex-direction:column;gap:16px">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <section class="arc-card" style="display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <div>
+            <h3 class="card-title">Importar extrato (OFX, CSV ou PDF)</h3>
+            <p class="card-sub">
+              ${ofSyncResult.syncedAt
+                ? `Última importação: ${new Date(ofSyncResult.syncedAt).toLocaleString('pt-BR')} (${ofSyncResult.source === 'pluggy' ? 'Open Finance' : 'Arquivo ' + ofSyncResult.source.toUpperCase()})`
+                : 'Baixe o extrato no app do seu banco e importe aqui para conciliar em segundos.'}
+            </p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <label class="arc-btn arc-btn-primary arc-btn-sm" style="cursor:pointer;margin:0">
+              <span>${ofParsingFile ? 'Lendo arquivo...' : '+ Importar OFX / CSV / PDF'}</span>
+              <input type="file" id="of-file-input" accept=".ofx,.qfx,.csv,.pdf,.txt,application/pdf" style="display:none" ${ofParsingFile ? 'disabled' : ''} />
+            </label>
+            ${hasCreds ? `
+              <input class="arc-input" id="of-from" type="date" value="${defaultFrom}" style="width:auto;height:34px;font-size:12.5px" title="Data inicial" />
+              <span style="font-size:12px;color:var(--text-muted)">até</span>
+              <input class="arc-input" id="of-to" type="date" value="${defaultTo}" style="width:auto;height:34px;font-size:12.5px" title="Data final" />
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-sync-now" ${ofSyncing ? 'disabled' : ''}>
+                ${ofSyncing ? 'Consultando...' : 'Consultar Open Finance'}
+              </button>
+            ` : ''}
+          </div>
+        </div>
+
+        ${ofSyncResult.warnings && ofSyncResult.warnings.length > 0 ? `
+          <div style="padding:10px 12px;border-radius:10px;background:var(--warning-subtle, oklch(95% 0.05 85));color:var(--warning, oklch(45% 0.14 75));font-size:12.5px">
+            ${ofSyncResult.warnings.map((w) => `<div>${esc(w)}</div>`).join('')}
+          </div>
+        ` : ''}
+      </section>
+
+      ${ofSyncResult.accounts.length > 0 ? `
+        <section class="arc-card">
+          <div class="card-head">
             <div>
-              <h3 class="card-title">Guia completo: do zero até a integração Open Finance (Uso Pessoal)</h3>
-              <p class="card-sub">100% gratuito para suas próprias contas, sem cartão de crédito e regulado pelo Banco Central.</p>
-            </div>
-            <span class="arc-badge arc-badge-success">Gratuito · Uso Pessoal</span>
-          </div>
-
-          <div class="of-steps-list">
-            <div class="of-step-card">
-              <div class="of-step-num">1</div>
-              <div class="of-step-body">
-                <div class="of-step-title">Crie sua conta gratuita no Pluggy Passport (antigo Meu Pluggy)</div>
-                <div class="of-step-desc">
-                  Acesse <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer">meu.pluggy.ai</a> (ou <a href="https://www.pluggy.ai/passport" target="_blank" rel="noopener noreferrer">pluggy.ai/passport</a>) e clique em criar conta usando seu e-mail e senha.
-                </div>
-                <div class="of-step-tip">Não precisa de convite, CNPJ nem cartão de crédito. A Pluggy é autorizada pelo Banco Central (ITP) e libera a API pessoal sem prazo de expiração.</div>
-              </div>
-            </div>
-
-            <div class="of-step-card">
-              <div class="of-step-num">2</div>
-              <div class="of-step-body">
-                <div class="of-step-title">Conecte seus bancos pelo Open Finance oficial</div>
-                <div class="of-step-desc">
-                  Dentro do Pluggy Passport, clique em <strong>Conectar conta</strong>, escolha seu banco (Nubank, Inter, Mercado Pago, Itaú, Bradesco, Santander, Banco do Brasil, Caixa etc.) e conclua a autorização no app do seu banco. Repita para cada banco que deseja conciliar.
-                </div>
-                <div class="of-step-tip">Você concede apenas permissão de leitura pelo Open Finance oficial do Banco Central e pode revogar quando quiser.</div>
-              </div>
-            </div>
-
-            <div class="of-step-card">
-              <div class="of-step-num">3</div>
-              <div class="of-step-body">
-                <div class="of-step-title">Ative o "Acesso à API" dentro do Pluggy Passport</div>
-                <div class="of-step-desc">
-                  No menu do Pluggy Passport, abra a opção <strong>Acesso à API</strong>, ative o acesso pessoal e <strong>selecione quais bancos conectados</strong> você quer liberar para consulta via API.
-                </div>
-                <div class="of-step-tip">O próprio Passport gera sua aplicação pessoal automaticamente. Você não precisa criar conta comercial nem entrar no Dashboard pago.</div>
-              </div>
-            </div>
-
-            <div class="of-step-card">
-              <div class="of-step-num">4</div>
-              <div class="of-step-body">
-                <div class="of-step-title">Copie as 3 informações: Client ID, Client Secret e Item ID</div>
-                <div class="of-step-desc">
-                  Na tela de <strong>Acesso à API</strong> do Passport, copie:
-                  <br />1. <strong>Client ID</strong> (identificador da sua API pessoal)
-                  <br />2. <strong>Client Secret</strong> (chave secreta: salve assim que aparecer, pois normalmente só é exibida uma vez)
-                  <br />3. <strong>Item ID</strong> de cada banco que você liberou (um código único para cada instituição conectada)
-                </div>
-              </div>
-            </div>
-
-            <div class="of-step-card">
-              <div class="of-step-num">5</div>
-              <div class="of-step-body">
-                <div class="of-step-title">Cole suas credenciais no Finora e teste a conexão</div>
-                <div class="of-step-desc">
-                  Clique no botão <strong>Ir para Configurar chaves</strong> abaixo, cole seu <strong>Client ID</strong>, <strong>Client Secret</strong> e adicione o <strong>Item ID</strong> de cada banco. Depois clique em <strong>Salvar e consultar agora</strong>.
-                </div>
-                <div class="of-step-tip">Privacidade: suas chaves ficam salvas com segurança na sua conta na nuvem (acessíveis em qualquer dispositivo onde você fizer login) e nunca ficam no código do sistema.</div>
-              </div>
-            </div>
-
-            <div class="of-step-card">
-              <div class="of-step-num">6</div>
-              <div class="of-step-body">
-                <div class="of-step-title">Vincule as contas e concilie seus lançamentos</div>
-                <div class="of-step-desc">
-                  Na aba <strong>Conciliar agora</strong>, o Finora busca suas contas e extratos, mostra o saldo real do banco ao lado do saldo no Finora e compara cada lançamento automaticamente:
-                  <br />• <strong>Casou com lançamento:</strong> 1 clique em <em>Conciliar</em> para confirmar que bateu com o banco.
-                  <br />• <strong>Casou com previsto:</strong> 1 clique para confirmar o pagamento ou recebimento previsto.
-                  <br />• <strong>Novo no banco:</strong> 1 clique em <em>Importar</em> para criar o lançamento já na conta certa.
-                </div>
-                <div class="of-step-tip">Dica: o consentimento Open Finance vale por 12 meses (depois basta renovar no Passport). Para bancos fora do Open Finance, você também pode clicar em <strong>Importar OFX / CSV</strong> na aba Conciliar agora.</div>
-              </div>
+              <h3 class="card-title">Vincular conta do extrato ao Finora</h3>
+              <p class="card-sub">Escolha qual conta do Finora corresponde a este extrato para comparar e importar lançamentos</p>
             </div>
           </div>
-
-          <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:4px">
-            <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer" class="arc-btn arc-btn-secondary arc-btn-sm">Abrir Meu Pluggy (meu.pluggy.ai) ↗</a>
-            <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-go-config">Já tenho as chaves → Configurar agora</button>
-            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-of-go-sync">Usar arquivo OFX / CSV sem API</button>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            ${ofSyncResult.accounts.map((acc) => {
+              const mappedId = cfg.accountMap[acc.id] || '';
+              const finAcc = mainAndSubAccs.find((a) => a.id === mappedId);
+              return `
+                <div class="of-map-row">
+                  <div>
+                    <strong style="font-size:13.5px">${esc(acc.name)}</strong>
+                    <div style="font-size:12px;color:var(--text-muted)">${esc(acc.type)}${acc.number ? ` · ${esc(acc.number)}` : ''}</div>
+                  </div>
+                  <div>
+                    ${ofSyncResult.source === 'pluggy' ? `
+                      <div style="font-size:11px;color:var(--text-muted)">Saldo no banco</div>
+                      <div class="tabular" style="font-weight:600">${fmt(acc.balance)}</div>
+                    ` : ''}
+                    ${finAcc ? `<div style="font-size:11.5px;color:var(--text-muted)">Saldo no Finora: <strong class="tabular" style="color:var(--foreground)">${fmt(finAcc.balance)}</strong></div>` : '<div style="font-size:11.5px;color:var(--text-muted)">Selecione a conta ao lado</div>'}
+                  </div>
+                  <div>
+                    <select class="arc-select of-acc-map-sel" data-pluggy-acc="${esc(acc.id)}" style="height:34px;font-size:12.5px">
+                      <option value="">Vincular à conta do Finora...</option>
+                      ${mainAndSubAccs.map((fa) => `<option value="${fa.id}" ${mappedId === fa.id ? 'selected' : ''}>${esc(formatAccountOption(fa))}${fa.isSubaccount ? ' (Subconta)' : ''}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+              `;
+            }).join('')}
           </div>
         </section>
       ` : ''}
 
-      ${ofTab === 'config' ? `
-        <section class="arc-card">
-          <div class="card-head">
-            <div>
-              <h3 class="card-title">Credenciais pessoais do Pluggy Passport</h3>
-              <p class="card-sub">Salvas de forma privada na sua conta na nuvem (acessíveis em qualquer dispositivo).</p>
-            </div>
-            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-of-back-guide">Ver passo a passo</button>
+      <section class="arc-card">
+        <div class="card-head" style="flex-wrap:wrap;gap:10px">
+          <div>
+            <h3 class="card-title">Lançamentos para conciliação</h3>
+            <p class="card-sub">O Finora cruza automaticamente cada linha do extrato com seus lançamentos, transferências, saques e previsões</p>
           </div>
-          <form id="of-config-form" style="display:flex;flex-direction:column;gap:14px">
-            <div class="form-grid">
+          <div class="arc-tabs" id="of-filter-tabs">
+            <button type="button" class="arc-tab ${ofFilter === 'pending' ? 'is-active' : ''}" data-of-filter="pending">Pendentes (${pendingCount})</button>
+            <button type="button" class="arc-tab ${ofFilter === 'reconciled' ? 'is-active' : ''}" data-of-filter="reconciled">Conciliados (${reconciledCount})</button>
+            <button type="button" class="arc-tab ${ofFilter === 'ignored' ? 'is-active' : ''}" data-of-filter="ignored">Ignorados (${ignoredCount})</button>
+            <button type="button" class="arc-tab ${ofFilter === 'all' ? 'is-active' : ''}" data-of-filter="all">Todos (${allRows.length})</button>
+          </div>
+        </div>
+
+        <div class="data-list">
+          ${visibleRows.map((t) => {
+            const isRec = Boolean(cfg.reconciledIds[t.id]);
+            const isIgn = Boolean(cfg.ignoredIds[t.id]);
+            const match = !isRec && !isIgn ? findReconciliationMatch(t, cfg) : null;
+            const isInc = t.type === 'income';
+            return `
+              <div class="data-row">
+                <div class="data-row-main">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span class="data-row-title">${esc(t.description)}</span>
+                    ${isRec ? '<span class="arc-badge arc-badge-success">Conciliado</span>' : ''}
+                    ${isIgn ? '<span class="arc-badge">Ignorado</span>' : ''}
+                    ${match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
+                    ${match && match.kind === 'pred' ? `<span class="arc-badge arc-badge-warning">Previsto: ${esc(match.item.description)}</span>` : ''}
+                    ${!isRec && !isIgn && !match ? '<span class="arc-badge">Novo no extrato</span>' : ''}
+                  </div>
+                  <span class="data-row-meta">${esc(t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
+                </div>
+                <div class="data-row-right">
+                  <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}" style="font-weight:600">${isInc ? '+' : '-'} ${fmt(t.amount)}</span>
+                  ${!isRec && !isIgn ? `
+                    ${match && match.kind === 'tx' ? `
+                      <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}">Conciliar</button>
+                    ` : match && match.kind === 'pred' ? `
+                      <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-pred" data-tx-id="${esc(t.id)}" data-pred-id="${esc(match.item.id)}" data-pred-ym="${esc(match.ym || '')}">Confirmar previsto</button>
+                    ` : `
+                      <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}">Importar</button>
+                    `}
+                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-ignore" data-tx-id="${esc(t.id)}" title="Ignorar">Ignorar</button>
+                  ` : `
+                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-undo" data-tx-id="${esc(t.id)}">Desfazer</button>
+                  `}
+                </div>
+              </div>
+            `;
+          }).join('') || `
+            <div class="empty-state" style="padding:28px 16px">
+              <h3>${allRows.length === 0 ? 'Nenhum extrato importado ainda' : 'Nenhum item neste filtro'}</h3>
+              <p>${allRows.length === 0 ? 'Clique em "+ Importar OFX / CSV / PDF" acima para subir seu extrato bancário e conciliar em segundos.' : 'Alterne os filtros acima para visualizar os outros itens.'}</p>
+            </div>
+          `}
+        </div>
+      </section>
+
+      <!-- HIDDEN RIGHT-SIDE SLIDE-OVER DRAWER: Passo a Passo & Open Finance -->
+      <div class="of-drawer-backdrop ${ofDrawerOpen ? 'is-open' : ''}" id="of-drawer-backdrop"></div>
+      <aside class="of-drawer ${ofDrawerOpen ? 'is-open' : ''}" id="of-drawer" aria-label="Passo a passo e configuração de Conciliação">
+        <div class="of-drawer-head">
+          <div>
+            <h3 style="font-size:1rem;font-weight:600;margin:0">Guia de Conciliação</h3>
+            <p style="font-size:12px;color:var(--text-secondary);margin-top:2px">Passo a passo OFX/CSV/PDF e Open Finance</p>
+          </div>
+          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-close-of-drawer" aria-label="Fechar guia">✕</button>
+        </div>
+
+        <div class="of-drawer-body">
+          <div class="arc-tabs" id="of-drawer-tabs" style="width:100%">
+            <button type="button" class="arc-tab ${ofDrawerTab === 'files' ? 'is-active' : ''}" data-drawer-tab="files" style="flex:1">OFX / CSV / PDF</button>
+            <button type="button" class="arc-tab ${ofDrawerTab === 'guide' ? 'is-active' : ''}" data-drawer-tab="guide" style="flex:1">Open Finance</button>
+            <button type="button" class="arc-tab ${ofDrawerTab === 'config' ? 'is-active' : ''}" data-drawer-tab="config" style="flex:1">Chaves API</button>
+          </div>
+
+          ${ofDrawerTab === 'files' ? `
+            <div class="of-steps-list">
+              <div class="of-step-card">
+                <div class="of-step-num">1</div>
+                <div class="of-step-body">
+                  <div class="of-step-title">Baixe o extrato no app ou site do seu banco</div>
+                  <div class="of-step-desc">
+                    Prefira <strong>OFX</strong> ou <strong>CSV</strong> (leitura 100% precisa) ou <strong>PDF</strong> do extrato mensal:
+                    <br />• <strong>Nubank:</strong> Conta → Pedir extrato → OFX, CSV ou PDF.
+                    <br />• <strong>Inter:</strong> Extrato → Exportar → OFX, CSV ou PDF.
+                    <br />• <strong>Mercado Pago:</strong> Atividades → Relatórios → CSV ou PDF.
+                    <br />• <strong>Itaú / Bradesco / BB / Santander:</strong> Extrato → Salvar em OFX ou PDF.
+                  </div>
+                </div>
+              </div>
+
+              <div class="of-step-card">
+                <div class="of-step-num">2</div>
+                <div class="of-step-body">
+                  <div class="of-step-title">Clique em "+ Importar OFX / CSV / PDF"</div>
+                  <div class="of-step-desc">
+                    Selecione o arquivo baixado. O Finora lê tudo localmente no seu navegador (sem enviar seu arquivo para terceiros) e lista todas as movimentações.
+                  </div>
+                </div>
+              </div>
+
+              <div class="of-step-card">
+                <div class="of-step-num">3</div>
+                <div class="of-step-body">
+                  <div class="of-step-title">Vincule à conta bancária do Finora</div>
+                  <div class="of-step-desc">
+                    Escolha no seletor qual conta cadastrada no Finora corresponde àquele extrato. Assim o Finora compara automaticamente transferências, resgates, saques e pagamentos daquela conta.
+                  </div>
+                </div>
+              </div>
+
+              <div class="of-step-card">
+                <div class="of-step-num">4</div>
+                <div class="of-step-body">
+                  <div class="of-step-title">Concilie com 1 clique</div>
+                  <div class="of-step-desc">
+                    • <strong>Casou com lançamento:</strong> clique em <em>Conciliar</em> para confirmar.<br />
+                    • <strong>Casou com previsto:</strong> clique em <em>Confirmar previsto</em>.<br />
+                    • <strong>Novo no extrato:</strong> clique em <em>Importar</em> para criar já na conta vinculada.<br />
+                    • <strong>Ignorar:</strong> descarta itens duplicados ou irrelevantes.
+                  </div>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          ${ofDrawerTab === 'guide' ? `
+            <div class="of-steps-list">
+              <div class="of-step-card">
+                <div class="of-step-num">1</div>
+                <div class="of-step-body">
+                  <div class="of-step-title">Crie conta grátis no Pluggy Passport</div>
+                  <div class="of-step-desc">Acesse <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer">meu.pluggy.ai</a> e cadastre seu e-mail e senha (grátis para uso pessoal).</div>
+                </div>
+              </div>
+              <div class="of-step-card">
+                <div class="of-step-num">2</div>
+                <div class="of-step-body">
+                  <div class="of-step-title">Conecte seus bancos pelo Open Finance</div>
+                  <div class="of-step-desc">No Passport, clique em <strong>Conectar conta</strong> e autorize no app do seu banco (dica: faça pelo navegador do celular onde o app do banco está instalado).</div>
+                </div>
+              </div>
+              <div class="of-step-card">
+                <div class="of-step-num">3</div>
+                <div class="of-step-body">
+                  <div class="of-step-title">Ative o "Acesso à API"</div>
+                  <div class="of-step-desc">Abra <strong>Acesso à API</strong> no Passport, ative o acesso pessoal e marque quais bancos conectados deseja liberar.</div>
+                </div>
+              </div>
+              <div class="of-step-card">
+                <div class="of-step-num">4</div>
+                <div class="of-step-body">
+                  <div class="of-step-title">Copie Client ID, Client Secret e Item ID</div>
+                  <div class="of-step-desc">Salve o <strong>Client Secret</strong> assim que aparecer e copie o <strong>Item ID</strong> de cada banco conectado.</div>
+                </div>
+              </div>
+              <div class="of-step-card">
+                <div class="of-step-num">5</div>
+                <div class="of-step-body">
+                  <div class="of-step-title">Salve na aba "Chaves API" ao lado</div>
+                  <div class="of-step-desc">Cole as credenciais na aba <strong>Chaves API</strong> deste menu. Elas ficam salvas na sua conta na nuvem para acessar de qualquer dispositivo.</div>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          ${ofDrawerTab === 'config' ? `
+            <form id="of-config-form" style="display:flex;flex-direction:column;gap:12px">
               <div class="arc-field">
-                <label class="arc-label" for="of-client-id">Client ID</label>
+                <label class="arc-label" for="of-client-id">Client ID (Pluggy Passport)</label>
                 <input class="arc-input mono" id="of-client-id" value="${esc(cfg.clientId)}" placeholder="Ex: 12345678-abcd-..." required />
               </div>
               <div class="arc-field">
                 <label class="arc-label" for="of-client-secret">Client Secret</label>
                 <input class="arc-input mono" id="of-client-secret" type="password" value="${esc(cfg.clientSecret)}" placeholder="Cole seu Client Secret" required />
               </div>
-            </div>
-
-            <div style="display:flex;flex-direction:column;gap:8px">
-              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-                <label class="arc-label" style="margin:0">Bancos conectados (Item IDs do Pluggy Passport)</label>
-                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-add-item">+ Adicionar outro banco</button>
-              </div>
-              <div id="of-items-list" style="display:flex;flex-direction:column;gap:8px">
-                ${cfg.items.map((it, idx) => `
-                  <div class="form-grid of-item-row" style="align-items:end">
-                    <div class="arc-field">
-                      <label class="arc-label">Apelido do banco</label>
-                      <input class="arc-input of-item-label" value="${esc(it.label || '')}" placeholder="Ex: Nubank, Inter..." />
-                    </div>
-                    <div class="arc-field" style="display:flex;gap:6px;align-items:center">
-                      <div style="flex:1">
-                        <label class="arc-label">Item ID</label>
-                        <input class="arc-input mono of-item-id" value="${esc(it.itemId || '')}" placeholder="Cole o Item ID deste banco" />
-                      </div>
-                      ${idx > 0 ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-remove-item" style="margin-top:20px" title="Remover">×</button>` : ''}
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px">
-              <button type="submit" class="arc-btn arc-btn-secondary arc-btn-sm">Salvar credenciais</button>
-              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-save-and-sync">Salvar e consultar Open Finance agora</button>
-            </div>
-          </form>
-        </section>
-      ` : ''}
-
-      ${ofTab === 'sync' ? `
-        <section class="arc-card" style="display:flex;flex-direction:column;gap:14px">
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-            <div>
-              <h3 class="card-title">Consultar movimentações bancárias</h3>
-              <p class="card-sub">
-                ${ofSyncResult.syncedAt
-                  ? `Última consulta: ${new Date(ofSyncResult.syncedAt).toLocaleString('pt-BR')} (${ofSyncResult.source === 'file' ? 'Arquivo OFX/CSV' : 'Open Finance Pluggy'})`
-                  : 'Clique no botão ao lado para consultar seu banco agora ou importe um arquivo OFX/CSV.'}
-              </p>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <input class="arc-input" id="of-from" type="date" value="${defaultFrom}" style="width:auto;height:34px;font-size:12.5px" title="Data inicial" />
-              <span style="font-size:12px;color:var(--text-muted)">até</span>
-              <input class="arc-input" id="of-to" type="date" value="${defaultTo}" style="width:auto;height:34px;font-size:12.5px" title="Data final" />
-              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-sync-now" ${ofSyncing ? 'disabled' : ''}>
-                ${ofSyncing ? 'Consultando...' : 'Consultar Open Finance agora'}
-              </button>
-              <label class="arc-btn arc-btn-secondary arc-btn-sm" style="cursor:pointer;margin:0">
-                <span>Importar OFX / CSV</span>
-                <input type="file" id="of-file-input" accept=".ofx,.qfx,.csv,.txt" style="display:none" />
-              </label>
-            </div>
-          </div>
-
-          ${!hasCreds ? `
-            <div class="of-step-tip" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
-              <span>Suas chaves do Pluggy Passport ainda não foram configuradas. Você pode configurar agora ou importar um extrato OFX/CSV.</span>
-              <div style="display:flex;gap:6px">
-                <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-of-tip-guide">Ver passo a passo</button>
-                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-tip-config">Configurar chaves</button>
-              </div>
-            </div>
-          ` : ''}
-
-          ${ofSyncResult.warnings && ofSyncResult.warnings.length > 0 ? `
-            <div style="padding:10px 12px;border-radius:10px;background:var(--warning-subtle, oklch(95% 0.05 85));color:var(--warning, oklch(45% 0.14 75));font-size:12.5px">
-              ${ofSyncResult.warnings.map((w) => `<div>${esc(w)}</div>`).join('')}
-            </div>
-          ` : ''}
-        </section>
-
-        ${ofSyncResult.accounts.length > 0 ? `
-          <section class="arc-card">
-            <div class="card-head">
-              <div>
-                <h3 class="card-title">Contas retornadas &amp; vínculo com o Finora</h3>
-                <p class="card-sub">Vincule cada conta do banco à conta correspondente no Finora para importar e comparar saldos</p>
-              </div>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:8px">
-              ${ofSyncResult.accounts.map((acc) => {
-                const mappedId = cfg.accountMap[acc.id] || '';
-                const finAcc = mainAndSubAccs.find((a) => a.id === mappedId);
-                return `
-                  <div class="of-map-row">
-                    <div>
-                      <strong style="font-size:13.5px">${esc(acc.name)}</strong>
-                      <div style="font-size:12px;color:var(--text-muted)">${esc(acc.type)}${acc.number ? ` · ${esc(acc.number)}` : ''}</div>
-                    </div>
-                    <div>
-                      <div style="font-size:11px;color:var(--text-muted)">Saldo no banco</div>
-                      <div class="tabular" style="font-weight:600">${fmt(acc.balance)}</div>
-                      ${finAcc ? `<div style="font-size:11px;color:var(--text-muted)">No Finora: ${fmt(finAcc.balance)}</div>` : ''}
-                    </div>
-                    <div>
-                      <select class="arc-select of-acc-map-sel" data-pluggy-acc="${esc(acc.id)}" style="height:34px;font-size:12.5px">
-                        <option value="">Vincular à conta do Finora...</option>
-                        ${mainAndSubAccs.map((fa) => `<option value="${fa.id}" ${mappedId === fa.id ? 'selected' : ''}>${esc(formatAccountOption(fa))}${fa.isSubaccount ? ' (Subconta)' : ''}</option>`).join('')}
-                      </select>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </section>
-        ` : ''}
-
-        <section class="arc-card">
-          <div class="card-head" style="flex-wrap:wrap;gap:10px">
-            <div>
-              <h3 class="card-title">Lançamentos para conciliação</h3>
-              <p class="card-sub">Compare cada movimentação real do banco com o que está lançado ou previsto no Finora</p>
-            </div>
-            <div class="arc-tabs" id="of-filter-tabs">
-              <button type="button" class="arc-tab ${ofFilter === 'pending' ? 'is-active' : ''}" data-of-filter="pending">Pendentes (${pendingCount})</button>
-              <button type="button" class="arc-tab ${ofFilter === 'reconciled' ? 'is-active' : ''}" data-of-filter="reconciled">Conciliados (${reconciledCount})</button>
-              <button type="button" class="arc-tab ${ofFilter === 'ignored' ? 'is-active' : ''}" data-of-filter="ignored">Ignorados (${ignoredCount})</button>
-              <button type="button" class="arc-tab ${ofFilter === 'all' ? 'is-active' : ''}" data-of-filter="all">Todos (${allRows.length})</button>
-            </div>
-          </div>
-
-          <div class="data-list">
-            ${visibleRows.map((t) => {
-              const isRec = Boolean(cfg.reconciledIds[t.id]);
-              const isIgn = Boolean(cfg.ignoredIds[t.id]);
-              const match = !isRec && !isIgn ? findReconciliationMatch(t, cfg) : null;
-              const isInc = t.type === 'income';
-              return `
-                <div class="data-row">
-                  <div class="data-row-main">
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                      <span class="data-row-title">${esc(t.description)}</span>
-                      ${isRec ? '<span class="arc-badge arc-badge-success">Conciliado</span>' : ''}
-                      ${isIgn ? '<span class="arc-badge">Ignorado</span>' : ''}
-                      ${match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
-                      ${match && match.kind === 'pred' ? `<span class="arc-badge arc-badge-warning">Previsto: ${esc(match.item.description)}</span>` : ''}
-                      ${!isRec && !isIgn && !match ? '<span class="arc-badge">Novo no banco</span>' : ''}
-                    </div>
-                    <span class="data-row-meta">${esc(t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
-                  </div>
-                  <div class="data-row-right">
-                    <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}" style="font-weight:600">${isInc ? '+' : '-'} ${fmt(t.amount)}</span>
-                    ${!isRec && !isIgn ? `
-                      ${match && match.kind === 'tx' ? `
-                        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}">Conciliar</button>
-                      ` : match && match.kind === 'pred' ? `
-                        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-pred" data-tx-id="${esc(t.id)}" data-pred-id="${esc(match.item.id)}" data-pred-ym="${esc(match.ym || '')}">Confirmar previsto</button>
-                      ` : `
-                        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}">Importar</button>
-                      `}
-                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-ignore" data-tx-id="${esc(t.id)}" title="Ignorar">Ignorar</button>
-                    ` : `
-                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-undo" data-tx-id="${esc(t.id)}">Desfazer</button>
-                    `}
-                  </div>
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <label class="arc-label" style="margin:0">Item IDs dos bancos</label>
+                  <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-add-item">+ Banco</button>
                 </div>
-              `;
-            }).join('') || `
-              <div class="empty-state" style="padding:28px 16px">
-                <h3>${allRows.length === 0 ? 'Nenhuma movimentação consultada ainda' : 'Nenhum item neste filtro'}</h3>
-                <p>${allRows.length === 0 ? 'Clique em "Consultar Open Finance agora" ou importe um extrato OFX / CSV acima para iniciar a conciliação.' : 'Alterne os filtros acima para visualizar os outros itens.'}</p>
+                <div id="of-items-list" style="display:flex;flex-direction:column;gap:8px">
+                  ${cfg.items.map((it, idx) => `
+                    <div class="of-item-row" style="display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+                      <div style="display:flex;gap:6px;align-items:center">
+                        <input class="arc-input of-item-label" value="${esc(it.label || '')}" placeholder="Apelido (Ex: Nubank)" style="height:32px;font-size:12.5px" />
+                        ${idx > 0 ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-remove-item" title="Remover">×</button>` : ''}
+                      </div>
+                      <input class="arc-input mono of-item-id" value="${esc(it.itemId || '')}" placeholder="Item ID deste banco" style="height:32px;font-size:12px" />
+                    </div>
+                  `).join('')}
+                </div>
               </div>
-            `}
-          </div>
-        </section>
-      ` : ''}
+              <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px">
+                <button type="submit" class="arc-btn arc-btn-secondary arc-btn-sm">Salvar na nuvem</button>
+                <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-save-and-sync">Salvar e consultar agora</button>
+              </div>
+            </form>
+          ` : ''}
+        </div>
+      </aside>
     `;
 
-    // Tab switching
-    document.querySelectorAll('#of-main-tabs [data-of-tab]').forEach((btn) => {
+    // Right-side drawer open/close
+    const openDrawerBtn = document.getElementById('btn-open-of-drawer');
+    if (openDrawerBtn) {
+      openDrawerBtn.addEventListener('click', () => {
+        ofDrawerOpen = true;
+        renderReconciliation();
+      });
+    }
+    const closeDrawer = () => {
+      ofDrawerOpen = false;
+      renderReconciliation();
+    };
+    const closeDrawerBtn = document.getElementById('btn-close-of-drawer');
+    if (closeDrawerBtn) closeDrawerBtn.addEventListener('click', closeDrawer);
+    const drawerBackdrop = document.getElementById('of-drawer-backdrop');
+    if (drawerBackdrop) drawerBackdrop.addEventListener('click', closeDrawer);
+
+    document.querySelectorAll('#of-drawer-tabs [data-drawer-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        ofTab = btn.dataset.ofTab;
+        ofDrawerTab = btn.dataset.drawerTab;
         renderReconciliation();
       });
     });
 
-    const goCfgBtn = document.getElementById('btn-of-go-config');
-    if (goCfgBtn) goCfgBtn.addEventListener('click', () => { ofTab = 'config'; renderReconciliation(); });
-    const goSyncBtn = document.getElementById('btn-of-go-sync');
-    if (goSyncBtn) goSyncBtn.addEventListener('click', () => { ofTab = 'sync'; renderReconciliation(); });
-    const backGuideBtn = document.getElementById('btn-of-back-guide');
-    if (backGuideBtn) backGuideBtn.addEventListener('click', () => { ofTab = 'guide'; renderReconciliation(); });
-    const tipGuideBtn = document.getElementById('btn-of-tip-guide');
-    if (tipGuideBtn) tipGuideBtn.addEventListener('click', () => { ofTab = 'guide'; renderReconciliation(); });
-    const tipCfgBtn = document.getElementById('btn-of-tip-config');
-    if (tipCfgBtn) tipCfgBtn.addEventListener('click', () => { ofTab = 'config'; renderReconciliation(); });
-
-    // Config tab handlers
+    // Config form inside drawer
     const cfgForm = document.getElementById('of-config-form');
     if (cfgForm) {
       const readConfigFromForm = () => {
@@ -2940,7 +3059,7 @@
         e.preventDefault();
         const next = readConfigFromForm();
         saveOfConfig(next);
-        UI.toast('Credenciais do Pluggy Passport salvas neste dispositivo.', 'success');
+        UI.toast('Credenciais do Open Finance salvas na sua conta.', 'success');
       });
 
       const saveAndSyncBtn = document.getElementById('btn-of-save-and-sync');
@@ -2952,13 +3071,13 @@
             return;
           }
           saveOfConfig(next);
-          ofTab = 'sync';
+          ofDrawerOpen = false;
           await runOpenFinanceSync(defaultFrom, defaultTo);
         });
       }
     }
 
-    // Sync tab handlers
+    // Open Finance sync button
     const syncBtn = document.getElementById('btn-of-sync-now');
     if (syncBtn) {
       syncBtn.addEventListener('click', async () => {
@@ -2968,11 +3087,42 @@
       });
     }
 
+    // OFX / CSV / PDF file import
     const fileInput = document.getElementById('of-file-input');
     if (fileInput) {
-      fileInput.addEventListener('change', (e) => {
+      fileInput.addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
+        const isPdf = /\.pdf$/i.test(file.name) || file.type === 'application/pdf';
+        if (isPdf) {
+          ofParsingFile = true;
+          renderReconciliation();
+          try {
+            const pdfText = await extractPdfTextGlobal(file);
+            const parsed = parseBankPdfContent(pdfText, file.name);
+            if (parsed.length === 0) {
+              UI.toast('Não encontramos linhas com data e valor neste PDF. Tente exportar em OFX ou CSV no app do banco.', 'warning');
+            } else {
+              ofSyncResult = {
+                accounts: [{ id: `file_${file.name}`, name: `Extrato PDF: ${file.name}`, type: 'PDF', number: '', balance: 0 }],
+                transactions: parsed,
+                warnings: [],
+                syncedAt: new Date().toISOString(),
+                source: 'pdf',
+              };
+              ofFilter = 'pending';
+              UI.toast(`${parsed.length} movimentação(ões) lida(s) do PDF para conciliação!`, 'success');
+            }
+          } catch (err) {
+            console.error(err);
+            UI.toast('Não foi possível ler este PDF (pode ser imagem escaneada). Tente OFX ou CSV.', 'warning');
+          } finally {
+            ofParsingFile = false;
+            renderReconciliation();
+          }
+          return;
+        }
+
         const reader = new FileReader();
         reader.onload = () => {
           const content = String(reader.result || '');
@@ -2983,11 +3133,11 @@
             return;
           }
           ofSyncResult = {
-            accounts: [{ id: `file_${file.name}`, name: `Extrato: ${file.name}`, type: 'BANK', number: '', balance: 0 }],
+            accounts: [{ id: `file_${file.name}`, name: `Extrato: ${file.name}`, type: isOfx ? 'OFX' : 'CSV', number: '', balance: 0 }],
             transactions: parsed,
             warnings: [],
             syncedAt: new Date().toISOString(),
-            source: 'file',
+            source: isOfx ? 'ofx' : 'csv',
           };
           ofFilter = 'pending';
           renderReconciliation();
@@ -3049,7 +3199,7 @@
           id: Store.uid('tx'),
           type: row.type,
           description: row.description,
-          category: row.category || 'Open Finance',
+          category: row.category || 'Extrato Bancário',
           amount: row.amount,
           date: row.date,
           accountId: mappedAccId,
@@ -3086,7 +3236,8 @@
     const cfg = loadOfConfig();
     const itemIds = (cfg.items || []).map((i) => String(i.itemId || '').trim()).filter(Boolean);
     if (!cfg.clientId || !cfg.clientSecret || itemIds.length === 0) {
-      ofTab = 'config';
+      ofDrawerOpen = true;
+      ofDrawerTab = 'config';
       renderReconciliation();
       UI.toast('Configure seu Client ID, Client Secret e pelo menos um Item ID primeiro.', 'warning');
       return;
