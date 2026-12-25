@@ -1967,6 +1967,46 @@
     `;
   }
 
+  // CLT LOAN TIMELINE HELPERS
+  function addMonthsToIsoDate(isoDate, monthOffset) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+    if (!m) return { iso: '', label: '', fullBr: '' };
+    const y = parseInt(m[1], 10);
+    const mo = parseInt(m[2], 10) - 1;
+    const d = parseInt(m[3], 10);
+    const totalMonths = y * 12 + mo + (Number(monthOffset) || 0);
+    const targetY = Math.floor(totalMonths / 12);
+    const targetMo = ((totalMonths % 12) + 12) % 12;
+    const maxDay = new Date(targetY, targetMo + 1, 0).getDate();
+    const targetD = Math.min(d, maxDay);
+    const iso = `${targetY}-${String(targetMo + 1).padStart(2, '0')}-${String(targetD).padStart(2, '0')}`;
+    const shortMonth = (MONTH_NAMES[targetMo] || '').slice(0, 3);
+    const label = `${shortMonth}/${String(targetY).slice(2)}`;
+    const fullBr = `${String(targetD).padStart(2, '0')}/${String(targetMo + 1).padStart(2, '0')}/${targetY}`;
+    return { iso, label, fullBr };
+  }
+
+  function fmtIsoDateBr(isoDate) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
+    if (!m) return '';
+    return `${m[3]}/${m[2]}/${m[1]}`;
+  }
+
+  function getCltPaidSet(debt) {
+    const total = Math.max(0, Number(debt?.totalInstallments) || 0);
+    const set = new Set();
+    if (Array.isArray(debt?.paidInstallmentNumbers)) {
+      debt.paidInstallmentNumbers.forEach((n) => {
+        const num = parseInt(n, 10);
+        if (Number.isFinite(num) && num >= 1 && (total === 0 || num <= total)) set.add(num);
+      });
+    } else {
+      const count = Math.max(0, Math.min(total, Number(debt?.paidInstallments) || 0));
+      for (let i = 1; i <= count; i += 1) set.add(i);
+    }
+    return set;
+  }
+
   // 6. DEBTS & CLT LOANS
   function renderDebts() {
     const cltDebts = state.debts.filter((d) => d.isCltLoan);
@@ -1994,15 +2034,38 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">Empréstimos CLT (Desconto automático em folha)</h3>
-              <p class="card-sub">Abatidos automaticamente da previsão líquida e dos lançamentos previstos</p>
+              <p class="card-sub">Clique em qualquer parcela na linha do tempo para marcar ou desmarcar como paga e recalcular o restante</p>
             </div>
           </div>
           <div class="data-list">
             ${cltDebts.map((d) => {
               const payments = d.payments || [];
-              const isPaidOff = d.status === 'Quitada';
+              const totalInst = Math.max(1, Number(d.totalInstallments) || 1);
+              const instVal = Number(d.monthlyInstallment) || 0;
+              const paidSet = getCltPaidSet(d);
+              const paidCount = paidSet.size;
+              const totalContract = instVal > 0 ? Store.round2(instVal * totalInst) : (Number(d.originalAmount) || 0);
+              const paidTotal = instVal > 0 ? Store.round2(instVal * paidCount) : Store.round2(Math.max(0, totalContract - (Number(d.currentAmount) || 0)));
+              const remaining = instVal > 0 ? Store.round2(Math.max(0, totalContract - paidTotal)) : (Number(d.currentAmount) || 0);
+              const pct = totalInst > 0 ? Math.min(100, Math.round((paidCount / totalInst) * 100)) : 0;
+              const isPaidOff = d.status === 'Quitada' || paidCount >= totalInst;
+              const startBr = fmtIsoDateBr(d.contractStartDate);
+              const firstBr = fmtIsoDateBr(d.firstInstallmentDate);
+
+              const timelineChips = [];
+              for (let i = 1; i <= totalInst; i += 1) {
+                const info = addMonthsToIsoDate(d.firstInstallmentDate, i - 1);
+                const isPaid = paidSet.has(i);
+                timelineChips.push(`
+                  <button type="button" class="clt-inst-chip ${isPaid ? 'is-paid' : ''}" onclick="window.FinoraApp.toggleCltInstallment('${d.id}', ${i})" title="Parcela ${i}/${totalInst}${info.fullBr ? ` (${info.fullBr})` : ''} · ${isPaid ? 'Paga (clique para desmarcar)' : 'Em aberto (clique para marcar como paga)'}">
+                    <span class="clt-inst-num">${isPaid ? '✓ ' : ''}#${i}</span>
+                    <span class="clt-inst-date">${esc(info.label || `Parc. ${i}`)}</span>
+                  </button>
+                `);
+              }
+
               return `
-                <div class="data-row" style="flex-direction:column;align-items:stretch;gap:8px">
+                <div class="data-row" style="flex-direction:column;align-items:stretch;gap:10px;padding:14px 12px">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
                     <div class="data-row-main">
                       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -2010,14 +2073,41 @@
                         <span class="arc-badge arc-badge-info">Desconta de: ${esc(d.company || 'CLT')}</span>
                         ${isPaidOff ? '<span class="arc-badge arc-badge-success">Quitada</span>' : ''}
                       </div>
-                      <span class="data-row-meta">${esc(d.creditor)} · Parcela ${d.paidInstallments}/${d.totalInstallments} · Saldo ${fmt(d.currentAmount)}</span>
+                      <span class="data-row-meta">
+                        ${esc(d.creditor)}
+                        ${startBr ? ` · Início ${startBr}` : ''}
+                        ${firstBr ? ` · 1ª parcela ${firstBr}` : ''}
+                      </span>
                     </div>
                     <div class="data-row-right">
-                      <span class="tabular amount-neg" style="font-weight:600">- ${fmt(d.monthlyInstallment)}/mês</span>
-                      ${isPaidOff ? '' : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('debtPayment', '${d.id}')">Marcar descontada</button>`}
+                      <span class="tabular amount-neg" style="font-weight:600">- ${fmt(instVal)}/mês</span>
                       <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editDebt', '${d.id}')">Editar</button>
                     </div>
                   </div>
+
+                  <div class="clt-summary-bar">
+                    <div class="clt-summary-item">
+                      <span class="clt-summary-label">Total (${totalInst}x)</span>
+                      <span class="clt-summary-val tabular">${fmt(totalContract)}</span>
+                    </div>
+                    <div class="clt-summary-item">
+                      <span class="clt-summary-label">Já pago (${paidCount}/${totalInst})</span>
+                      <span class="clt-summary-val tabular" style="color:var(--success)">${fmt(paidTotal)}</span>
+                    </div>
+                    <div class="clt-summary-item">
+                      <span class="clt-summary-label">Restante (${totalInst - paidCount}x)</span>
+                      <span class="clt-summary-val tabular">${fmt(remaining)}</span>
+                    </div>
+                  </div>
+
+                  <div class="arc-progress" style="height:6px">
+                    <div class="arc-progress-bar" style="width:${pct}%"></div>
+                  </div>
+
+                  <div class="clt-timeline-grid">
+                    ${timelineChips.join('')}
+                  </div>
+
                   ${payments.length > 0 ? `
                     <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px solid var(--border-subtle)">
                       ${payments.slice().reverse().map((p) => `
@@ -4908,11 +4998,15 @@
     else if (type === 'debt' || type === 'editDebt') {
       const existing = type === 'editDebt' ? state.debts.find((d) => d.id === targetId) : null;
       const cltIncomes = state.incomes.filter((i) => i.type === 'CLT');
+      const initialIsClt = Boolean(existing?.isCltLoan);
+      const initialTotalInst = Math.max(1, Math.min(120, Number(existing?.totalInstallments) || 12));
+      const initialPaidSet = existing && existing.isCltLoan ? getCltPaidSet(existing) : new Set();
+
       showModal(`
         <div class="arc-dialog-head">
           <div>
             <h3 class="arc-dialog-title">${existing ? 'Editar dívida / consignado' : 'Nova Dívida ou Empréstimo CLT'}</h3>
-            <p class="arc-dialog-desc">Se for empréstimo CLT, vincule à empresa para descontar automaticamente da previsão do holerite.</p>
+            <p class="arc-dialog-desc">No consignado CLT, informe parcela, quantidade e datas para gerar a linha do tempo e marcar as pagas.</p>
           </div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
         </div>
@@ -4920,42 +5014,90 @@
           <div class="arc-field form-span-2">
             <label class="arc-label">Tipo</label>
             <select class="arc-select" id="m-d-type">
-              <option value="ext" ${!existing?.isCltLoan ? 'selected' : ''}>Dívida externa (Serasa, banco, acordo)</option>
-              <option value="clt" ${existing?.isCltLoan ? 'selected' : ''}>Empréstimo CLT (desconto em folha)</option>
+              <option value="ext" ${!initialIsClt ? 'selected' : ''}>Dívida externa (Serasa, banco, acordo)</option>
+              <option value="clt" ${initialIsClt ? 'selected' : ''}>Empréstimo CLT (desconto em folha)</option>
             </select>
           </div>
+
           <div class="arc-field">
             <label class="arc-label">Nome</label>
-            <input class="arc-input" id="m-d-name" value="${esc(existing?.name || '')}" placeholder="Ex: Cartão antigo / Consignado" required />
+            <input class="arc-input" id="m-d-name" value="${esc(existing?.name || '')}" placeholder="Ex: Consignado / Cartão antigo" required />
           </div>
           <div class="arc-field">
             <label class="arc-label">Credor / Banco</label>
-            <input class="arc-input" id="m-d-cred" value="${esc(existing?.creditor || '')}" placeholder="Ex: Santander, Pan..." required />
+            <input class="arc-input" id="m-d-cred" value="${esc(existing?.creditor || '')}" placeholder="Ex: Santander, Pan, Inter..." required />
           </div>
-          <div class="arc-field">
-            <label class="arc-label">Valor original (R$)</label>
-            <input class="arc-input mono arc-money" id="m-d-orig" type="text" inputmode="numeric" value="${existing ? existing.originalAmount : ''}" required placeholder="R$ 0,00" />
+
+          <!-- CLT-specific fields: installment & count FIRST -->
+          <div class="arc-field m-d-clt-only" style="${initialIsClt ? '' : 'display:none'}">
+            <label class="arc-label">Valor da parcela (R$)</label>
+            <input class="arc-input mono arc-money" id="m-d-inst" type="text" inputmode="numeric" value="${existing ? existing.monthlyInstallment || '' : ''}" placeholder="R$ 0,00" ${initialIsClt ? 'required' : ''} />
           </div>
-          <div class="arc-field">
-            <label class="arc-label">Valor atual (R$)</label>
-            <input class="arc-input mono arc-money" id="m-d-curr" type="text" inputmode="numeric" value="${existing ? existing.currentAmount : ''}" required placeholder="R$ 0,00" />
+          <div class="arc-field m-d-clt-only" style="${initialIsClt ? '' : 'display:none'}">
+            <label class="arc-label">Quantidade de parcelas</label>
+            <input class="arc-input tabular" id="m-d-total-inst" type="number" min="1" max="120" step="1" value="${initialTotalInst}" ${initialIsClt ? 'required' : ''} />
           </div>
-          <div class="arc-field">
-            <label class="arc-label">Empresa CLT (se consignado)</label>
+          <div class="arc-field m-d-clt-only" style="${initialIsClt ? '' : 'display:none'}">
+            <label class="arc-label">Início do contrato</label>
+            <input class="arc-input" id="m-d-contract-start" type="date" value="${esc(existing?.contractStartDate || todayISO())}" />
+          </div>
+          <div class="arc-field m-d-clt-only" style="${initialIsClt ? '' : 'display:none'}">
+            <label class="arc-label">Data da 1ª parcela</label>
+            <input class="arc-input" id="m-d-first-date" type="date" value="${esc(existing?.firstInstallmentDate || todayISO())}" />
+          </div>
+          <div class="arc-field form-span-2 m-d-clt-only" style="${initialIsClt ? '' : 'display:none'}">
+            <label class="arc-label">Empresa CLT (desconto em folha)</label>
             <select class="arc-select" id="m-d-inc">
               ${cltIncomes.map((i) => `<option value="${i.id}" data-comp="${esc(i.company)}" ${existing?.incomeId === i.id ? 'selected' : ''}>${esc(i.company)}</option>`).join('') || '<option value="">Nenhuma CLT cadastrada</option>'}
             </select>
           </div>
-          <div class="arc-field">
-            <label class="arc-label">Parcela mensal CLT (R$)</label>
-            <input class="arc-input mono arc-money" id="m-d-inst" type="text" inputmode="numeric" value="${existing ? existing.monthlyInstallment || 0 : 0}" placeholder="R$ 0,00" />
+
+          <div class="arc-field form-span-2 m-d-clt-only" style="${initialIsClt ? '' : 'display:none'}">
+            <div class="clt-summary-bar" id="m-d-clt-summary">
+              <div class="clt-summary-item">
+                <span class="clt-summary-label">Total do contrato</span>
+                <span class="clt-summary-val tabular" id="m-d-sum-total">R$ 0,00</span>
+              </div>
+              <div class="clt-summary-item">
+                <span class="clt-summary-label">Já pago</span>
+                <span class="clt-summary-val tabular" id="m-d-sum-paid" style="color:var(--success)">0/12 · R$ 0,00</span>
+              </div>
+              <div class="clt-summary-item">
+                <span class="clt-summary-label">Restante</span>
+                <span class="clt-summary-val tabular" id="m-d-sum-rem">R$ 0,00</span>
+              </div>
+            </div>
           </div>
-          <div class="arc-field form-span-2">
+
+          <div class="arc-field form-span-2 m-d-clt-only" style="${initialIsClt ? '' : 'display:none'}">
+            <div class="clt-timeline-box">
+              <div class="clt-timeline-head">
+                <span style="font-size:12px;font-weight:500;color:var(--foreground)">Linha do tempo das parcelas <span style="color:var(--text-muted);font-weight:400">(clique nas já pagas)</span></span>
+                <div style="display:flex;gap:6px">
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="m-d-mark-past" style="height:24px;font-size:11.5px;padding:0 8px">Marcar até hoje</button>
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="m-d-clear-paid" style="height:24px;font-size:11.5px;padding:0 8px">Limpar</button>
+                </div>
+              </div>
+              <div class="clt-timeline-grid" id="m-d-clt-timeline"></div>
+            </div>
+          </div>
+
+          <!-- External debt fields -->
+          <div class="arc-field m-d-ext-only" style="${initialIsClt ? 'display:none' : ''}">
+            <label class="arc-label">Valor original (R$)</label>
+            <input class="arc-input mono arc-money" id="m-d-orig" type="text" inputmode="numeric" value="${existing ? existing.originalAmount : ''}" ${initialIsClt ? '' : 'required'} placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field m-d-ext-only" style="${initialIsClt ? 'display:none' : ''}">
+            <label class="arc-label">Valor atual (R$)</label>
+            <input class="arc-input mono arc-money" id="m-d-curr" type="text" inputmode="numeric" value="${existing ? existing.currentAmount : ''}" ${initialIsClt ? '' : 'required'} placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field form-span-2 m-d-ext-only" style="${initialIsClt ? 'display:none' : ''}">
             <label class="arc-label">Situação / Decisão atual</label>
             <select class="arc-select" id="m-d-status">
               ${['Pensando', 'Vou renegociar', 'Futuramente renegocio', 'Em dia (desconto em folha)', 'Quitada'].map((st) => `<option ${existing?.status === st ? 'selected' : ''}>${st}</option>`).join('')}
             </select>
           </div>
+
           <div class="arc-dialog-foot form-span-2">
             ${existing ? `<button type="button" class="arc-btn arc-btn-danger arc-btn-sm" id="m-debt-del" style="margin-right:auto">Excluir</button>` : ''}
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
@@ -4963,6 +5105,111 @@
           </div>
         </form>
       `);
+
+      const typeEl = document.getElementById('m-d-type');
+      const instEl = document.getElementById('m-d-inst');
+      const totalInstEl = document.getElementById('m-d-total-inst');
+      const firstDateEl = document.getElementById('m-d-first-date');
+      const origEl = document.getElementById('m-d-orig');
+      const currEl = document.getElementById('m-d-curr');
+      const timelineEl = document.getElementById('m-d-clt-timeline');
+      const sumTotalEl = document.getElementById('m-d-sum-total');
+      const sumPaidEl = document.getElementById('m-d-sum-paid');
+      const sumRemEl = document.getElementById('m-d-sum-rem');
+      const paidSet = new Set(initialPaidSet);
+
+      const getModalTotalInst = () => {
+        const n = parseInt(totalInstEl.value, 10);
+        return Number.isFinite(n) ? Math.max(1, Math.min(120, n)) : 1;
+      };
+
+      const renderModalCltTimeline = () => {
+        const totalInst = getModalTotalInst();
+        const instVal = UI.parseMoney(instEl.value) || 0;
+        const firstIso = firstDateEl.value || '';
+
+        for (const n of Array.from(paidSet)) {
+          if (n < 1 || n > totalInst) paidSet.delete(n);
+        }
+
+        const totalVal = Store.round2(instVal * totalInst);
+        const paidCount = paidSet.size;
+        const paidVal = Store.round2(instVal * paidCount);
+        const remVal = Store.round2(Math.max(0, totalVal - paidVal));
+
+        if (sumTotalEl) sumTotalEl.textContent = fmt(totalVal);
+        if (sumPaidEl) sumPaidEl.textContent = `${paidCount}/${totalInst} · ${fmt(paidVal)}`;
+        if (sumRemEl) sumRemEl.textContent = fmt(remVal);
+
+        if (!timelineEl) return;
+        const chips = [];
+        for (let i = 1; i <= totalInst; i += 1) {
+          const info = addMonthsToIsoDate(firstIso, i - 1);
+          const isPaid = paidSet.has(i);
+          chips.push(`
+            <button type="button" class="clt-inst-chip ${isPaid ? 'is-paid' : ''}" data-inst-num="${i}" title="Parcela ${i}/${totalInst}${info.fullBr ? ` (${info.fullBr})` : ''} · ${isPaid ? 'Paga' : 'Em aberto'}">
+              <span class="clt-inst-num">${isPaid ? '✓ ' : ''}#${i}</span>
+              <span class="clt-inst-date">${esc(info.label || `Parc. ${i}`)}</span>
+            </button>
+          `);
+        }
+        timelineEl.innerHTML = chips.join('');
+      };
+
+      const syncDebtTypeUi = () => {
+        const isClt = typeEl.value === 'clt';
+        document.querySelectorAll('.m-d-clt-only').forEach((el) => {
+          el.style.display = isClt ? '' : 'none';
+        });
+        document.querySelectorAll('.m-d-ext-only').forEach((el) => {
+          el.style.display = isClt ? 'none' : '';
+        });
+        instEl.required = isClt;
+        totalInstEl.required = isClt;
+        origEl.required = !isClt;
+        currEl.required = !isClt;
+        if (isClt) renderModalCltTimeline();
+      };
+
+      typeEl.addEventListener('change', syncDebtTypeUi);
+      instEl.addEventListener('input', renderModalCltTimeline);
+      totalInstEl.addEventListener('input', renderModalCltTimeline);
+      firstDateEl.addEventListener('change', renderModalCltTimeline);
+
+      if (timelineEl) {
+        timelineEl.addEventListener('click', (ev) => {
+          const btn = ev.target.closest('.clt-inst-chip');
+          if (!btn) return;
+          const num = parseInt(btn.dataset.instNum, 10);
+          if (!Number.isFinite(num)) return;
+          if (paidSet.has(num)) paidSet.delete(num);
+          else paidSet.add(num);
+          renderModalCltTimeline();
+        });
+      }
+
+      document.getElementById('m-d-mark-past').addEventListener('click', () => {
+        const totalInst = getModalTotalInst();
+        const firstIso = firstDateEl.value || '';
+        const today = todayISO();
+        if (!firstIso) {
+          UI.toast('Informe a data da 1ª parcela primeiro.', 'warning');
+          return;
+        }
+        for (let i = 1; i <= totalInst; i += 1) {
+          const info = addMonthsToIsoDate(firstIso, i - 1);
+          if (info.iso && info.iso <= today) paidSet.add(i);
+        }
+        renderModalCltTimeline();
+      });
+
+      document.getElementById('m-d-clear-paid').addEventListener('click', () => {
+        paidSet.clear();
+        renderModalCltTimeline();
+      });
+
+      syncDebtTypeUi();
+
       if (existing) {
         document.getElementById('m-debt-del').addEventListener('click', () => {
           state.debts = state.debts.filter((d) => d.id !== existing.id);
@@ -4971,36 +5218,66 @@
           UI.toast('Dívida removida.');
         });
       }
+
       document.getElementById('m-debt-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const isClt = document.getElementById('m-d-type').value === 'clt';
+        const isClt = typeEl.value === 'clt';
         const incSel = document.getElementById('m-d-inc');
         const comp = incSel.selectedOptions[0] ? incSel.selectedOptions[0].dataset.comp || '' : '';
-        const data = {
-          name: document.getElementById('m-d-name').value.trim(),
-          creditor: document.getElementById('m-d-cred').value.trim(),
-          isCltLoan: isClt,
-          incomeId: isClt ? incSel.value : null,
-          company: isClt ? comp : '',
-          originalAmount: UI.parseMoney(document.getElementById('m-d-orig').value),
-          currentAmount: UI.parseMoney(document.getElementById('m-d-curr').value),
-          monthlyInstallment: isClt ? UI.parseMoney(document.getElementById('m-d-inst').value) || 0 : 0,
-          status: document.getElementById('m-d-status').value,
-        };
+
+        let data;
+        if (isClt) {
+          const instVal = UI.parseMoney(instEl.value) || 0;
+          const totalInst = getModalTotalInst();
+          const paidNums = Array.from(paidSet).filter((n) => n >= 1 && n <= totalInst).sort((a, b) => a - b);
+          const paidCount = paidNums.length;
+          const totalVal = Store.round2(instVal * totalInst);
+          const remVal = Store.round2(Math.max(0, totalVal - instVal * paidCount));
+          data = {
+            name: document.getElementById('m-d-name').value.trim(),
+            creditor: document.getElementById('m-d-cred').value.trim(),
+            isCltLoan: true,
+            incomeId: incSel.value || null,
+            company: comp,
+            monthlyInstallment: instVal,
+            totalInstallments: totalInst,
+            paidInstallments: paidCount,
+            paidInstallmentNumbers: paidNums,
+            contractStartDate: document.getElementById('m-d-contract-start').value || '',
+            firstInstallmentDate: firstDateEl.value || '',
+            originalAmount: totalVal,
+            currentAmount: remVal,
+            status: paidCount >= totalInst ? 'Quitada' : 'Em dia (desconto em folha)',
+          };
+        } else {
+          data = {
+            name: document.getElementById('m-d-name').value.trim(),
+            creditor: document.getElementById('m-d-cred').value.trim(),
+            isCltLoan: false,
+            incomeId: null,
+            company: '',
+            originalAmount: UI.parseMoney(origEl.value),
+            currentAmount: UI.parseMoney(currEl.value),
+            monthlyInstallment: 0,
+            totalInstallments: 0,
+            paidInstallments: 0,
+            paidInstallmentNumbers: [],
+            status: document.getElementById('m-d-status').value,
+          };
+        }
+
         if (existing) {
           Object.assign(existing, data);
         } else {
           state.debts.unshift({
             id: Store.uid('debt'),
             ...data,
-            paidInstallments: 0,
-            totalInstallments: isClt ? 24 : 0,
             updates: [],
           });
         }
         closeModal();
         saveAndRender();
-        UI.toast(isClt ? 'Empréstimo CLT interligado ao holerite.' : 'Dívida salva.', 'success');
+        UI.toast(isClt ? 'Consignado CLT salvo com linha do tempo calculada.' : 'Dívida salva.', 'success');
       });
     }
 
@@ -5496,6 +5773,39 @@
     navigate,
     openModal,
     confirmPredicted,
+    toggleCltInstallment(debtId, instNum) {
+      const debt = state.debts.find((d) => d.id === debtId && d.isCltLoan);
+      if (!debt) return;
+      const totalInst = Math.max(1, Number(debt.totalInstallments) || 1);
+      const num = parseInt(instNum, 10);
+      if (!Number.isFinite(num) || num < 1 || num > totalInst) return;
+
+      const paidSet = getCltPaidSet(debt);
+      const wasPaid = paidSet.has(num);
+      if (wasPaid) paidSet.delete(num);
+      else paidSet.add(num);
+
+      const paidNums = Array.from(paidSet).sort((a, b) => a - b);
+      const instVal = Number(debt.monthlyInstallment) || 0;
+      const totalVal = instVal > 0 ? Store.round2(instVal * totalInst) : (Number(debt.originalAmount) || 0);
+      const remVal = instVal > 0 ? Store.round2(Math.max(0, totalVal - instVal * paidNums.length)) : (Number(debt.currentAmount) || 0);
+
+      debt.paidInstallmentNumbers = paidNums;
+      debt.paidInstallments = paidNums.length;
+      debt.originalAmount = totalVal;
+      debt.currentAmount = remVal;
+      debt.status = paidNums.length >= totalInst ? 'Quitada' : 'Em dia (desconto em folha)';
+
+      saveAndRender();
+      UI.toast(
+        debt.status === 'Quitada'
+          ? `Parcela #${num} marcada. Consignado quitado!`
+          : wasPaid
+          ? `Parcela #${num} desmarcada. Restante: ${fmt(remVal)}.`
+          : `Parcela #${num} marcada como paga. Restante: ${fmt(remVal)}.`,
+        wasPaid ? 'info' : 'success'
+      );
+    },
     shiftTxMonth(delta) {
       txMonth += delta;
       if (txMonth < 0) {
