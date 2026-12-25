@@ -8,7 +8,12 @@
 (function () {
   const Store = window.FinoraStore;
   const UI = window.ArcUI;
-  const fmt = Store.formatBRL;
+  const PRIVACY_KEY = 'finora_hide_values_v1';
+  let hideValues = false;
+  try {
+    hideValues = localStorage.getItem(PRIVACY_KEY) === '1';
+  } catch (e) {}
+  const fmt = (val) => (hideValues ? 'R$ •••••' : Store.formatBRL(val));
 
   let Cloud = null;
   let currentFbUser = null;
@@ -196,6 +201,28 @@
   });
 
   document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
+
+  const privacyBtn = document.getElementById('btn-privacy-values');
+  function syncPrivacyButton() {
+    if (!privacyBtn) return;
+    privacyBtn.setAttribute('aria-pressed', hideValues ? 'true' : 'false');
+    privacyBtn.setAttribute('aria-label', hideValues ? 'Mostrar valores' : 'Ocultar valores');
+    privacyBtn.setAttribute('title', hideValues ? 'Mostrar valores' : 'Ocultar valores');
+    privacyBtn.innerHTML = hideValues
+      ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c6.5 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.53 13.53 0 0 0 2 12s3.5 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>';
+  }
+  syncPrivacyButton();
+  if (privacyBtn) {
+    privacyBtn.addEventListener('click', () => {
+      hideValues = !hideValues;
+      try {
+        localStorage.setItem(PRIVACY_KEY, hideValues ? '1' : '0');
+      } catch (e) {}
+      syncPrivacyButton();
+      render();
+    });
+  }
 
   function syncOwnerAdminButton(email) {
     const existing = document.getElementById('btn-owner-admin');
@@ -522,6 +549,7 @@
   }
 
   function fmtCompactBRL(val) {
+    if (hideValues) return 'R$ •••';
     const n = Math.abs(Number(val) || 0);
     if (n >= 1000000) return `R$ ${(n / 1000000).toFixed(1).replace('.', ',')}M`;
     if (n >= 1000) return `R$ ${(n / 1000).toFixed(1).replace('.', ',')}k`;
