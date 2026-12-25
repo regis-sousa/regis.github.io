@@ -1674,25 +1674,24 @@
             const totalAllPurchases = (card.purchases || []).length;
             return `
               <article class="arc-card">
-                <div class="cc-header">
+                <div class="cc-header" style="margin-bottom:10px">
                   <div style="display:flex;align-items:center;gap:12px;min-width:0">
                     ${Store.renderBankLogo(card.bankId || card.bank, 34)}
                     <div style="min-width:0">
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                        <h3 class="card-title">${esc(card.name)}</h3>
-                        <span class="arc-badge ${statusCls}" style="height:20px;font-size:11px">Fatura ${inv.status}</span>
-                      </div>
+                      <h3 class="card-title" style="margin:0">${esc(card.name)}</h3>
                       <div class="cc-chip">${esc(formatCardChip(card))}</div>
                     </div>
                   </div>
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" onclick="window.FinoraApp.openCardInvoice('${card.id}')">Acessar fatura</button>
-                    <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('cardPurchase', '${card.id}', '${cardYM}')">+ Compra</button>
-                    <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('editCard', '${card.id}')" title="Configurar cartão">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                      <span>Configurar</span>
-                    </button>
-                  </div>
+                  <span class="arc-badge ${statusCls}" style="height:22px;font-size:11px;flex-shrink:0">Fatura ${inv.status}</span>
+                </div>
+
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-bottom:14px">
+                  <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openCardInvoice('${card.id}')">Acessar fatura</button>
+                  <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openModal('cardPurchase', '${card.id}', '${cardYM}')">+ Compra</button>
+                  <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" style="white-space:nowrap;margin-left:auto" onclick="window.FinoraApp.openModal('editCard', '${card.id}')" title="Configurar cartão">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span>Configurar</span>
+                  </button>
                 </div>
 
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px">
@@ -2175,32 +2174,46 @@
   }
 
   function loadOfConfig() {
-    try {
-      const raw = localStorage.getItem(getOfStorageKey());
-      const parsed = raw ? JSON.parse(raw) : {};
-      return {
-        clientId: String(parsed.clientId || ''),
-        clientSecret: String(parsed.clientSecret || ''),
-        items: Array.isArray(parsed.items) && parsed.items.length > 0
-          ? parsed.items
-          : [{ id: Store.uid('ofi'), label: 'Banco principal', itemId: '' }],
-        accountMap: parsed.accountMap && typeof parsed.accountMap === 'object' ? parsed.accountMap : {},
-        reconciledIds: parsed.reconciledIds && typeof parsed.reconciledIds === 'object' ? parsed.reconciledIds : {},
-        ignoredIds: parsed.ignoredIds && typeof parsed.ignoredIds === 'object' ? parsed.ignoredIds : {},
-      };
-    } catch (e) {
-      return {
-        clientId: '',
-        clientSecret: '',
-        items: [{ id: Store.uid('ofi'), label: 'Banco principal', itemId: '' }],
-        accountMap: {},
-        reconciledIds: {},
-        ignoredIds: {},
-      };
+    const cloudCfg = state && state.openFinance && typeof state.openFinance === 'object' ? state.openFinance : null;
+    const hasCloudData = Boolean(
+      cloudCfg && (cloudCfg.clientId || cloudCfg.clientSecret || (Array.isArray(cloudCfg.items) && cloudCfg.items.some((i) => i && i.itemId)))
+    );
+    let source = hasCloudData ? cloudCfg : null;
+    if (!source) {
+      try {
+        const raw = localStorage.getItem(getOfStorageKey());
+        source = raw ? JSON.parse(raw) : {};
+      } catch (e) {
+        source = {};
+      }
     }
+    const normalized = {
+      clientId: String(source.clientId || ''),
+      clientSecret: String(source.clientSecret || ''),
+      items: Array.isArray(source.items) && source.items.length > 0
+        ? source.items
+        : [{ id: Store.uid('ofi'), label: 'Banco principal', itemId: '' }],
+      accountMap: source.accountMap && typeof source.accountMap === 'object' ? source.accountMap : {},
+      reconciledIds: source.reconciledIds && typeof source.reconciledIds === 'object' ? source.reconciledIds : {},
+      ignoredIds: source.ignoredIds && typeof source.ignoredIds === 'object' ? source.ignoredIds : {},
+    };
+    if (!hasCloudData && (normalized.clientId || normalized.clientSecret) && state && Cloud && currentFbUser) {
+      state.openFinance = normalized;
+      Cloud.saveWorkspace(state).catch((err) => console.error(err));
+    }
+    return normalized;
   }
 
   function saveOfConfig(cfg) {
+    if (state) {
+      state.openFinance = cfg;
+      if (Cloud && currentFbUser) {
+        Cloud.saveWorkspace(state).catch((err) => {
+          console.error(err);
+          UI.toast('Não foi possível sincronizar Open Finance com a nuvem.', 'warning');
+        });
+      }
+    }
     try {
       localStorage.setItem(getOfStorageKey(), JSON.stringify(cfg));
     } catch (e) {}
@@ -2444,7 +2457,7 @@
                 <div class="of-step-desc">
                   Clique no botão <strong>Ir para Configurar chaves</strong> abaixo, cole seu <strong>Client ID</strong>, <strong>Client Secret</strong> e adicione o <strong>Item ID</strong> de cada banco. Depois clique em <strong>Salvar e consultar agora</strong>.
                 </div>
-                <div class="of-step-tip">Privacidade: suas chaves ficam salvas apenas no navegador do seu dispositivo e nunca são gravadas no código do sistema.</div>
+                <div class="of-step-tip">Privacidade: suas chaves ficam salvas com segurança na sua conta na nuvem (acessíveis em qualquer dispositivo onde você fizer login) e nunca ficam no código do sistema.</div>
               </div>
             </div>
 
@@ -2476,7 +2489,7 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">Credenciais pessoais do Pluggy Passport</h3>
-              <p class="card-sub">Salvas apenas neste navegador (por perfil) para consultar seus bancos sob demanda.</p>
+              <p class="card-sub">Salvas de forma privada na sua conta na nuvem (acessíveis em qualquer dispositivo).</p>
             </div>
             <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-of-back-guide">Ver passo a passo</button>
           </div>
