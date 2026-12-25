@@ -2345,11 +2345,19 @@
           <div class="arc-field form-span-2">
             <label class="arc-label">Forma de pagamento</label>
             <select class="arc-select" id="m-bill-method">
-              <option value="direct" ${!existing || existing.paymentMethod !== 'transfer_cash' ? 'selected' : ''}>Débito direto da conta</option>
+              <option value="direct" ${!existing || !existing.paymentMethod || existing.paymentMethod === 'direct' ? 'selected' : ''}>Débito direto da conta</option>
+              <option value="redeem_direct" ${existing?.paymentMethod === 'redeem_direct' ? 'selected' : ''}>Resgatar subconta → Pagar pela conta original</option>
               <option value="transfer_cash" ${existing?.paymentMethod === 'transfer_cash' ? 'selected' : ''}>Transferir (Conta X → Conta Y) + Saque em espécie</option>
+              <option value="redeem_transfer_cash" ${existing?.paymentMethod === 'redeem_transfer_cash' ? 'selected' : ''}>Resgatar subconta → Conta X → Transferir p/ Conta Y → Saque em espécie</option>
             </select>
           </div>
-          <div class="arc-field form-span-2" id="m-bill-cash-wrap" style="${existing?.paymentMethod === 'transfer_cash' ? '' : 'display:none'}">
+          <div class="arc-field form-span-2" id="m-bill-sub-wrap" style="${existing?.paymentMethod === 'redeem_direct' || existing?.paymentMethod === 'redeem_transfer_cash' ? '' : 'display:none'}">
+            <label class="arc-label">Subconta de origem do resgate (Porquinho / Caixinha)</label>
+            <select class="arc-select" id="m-bill-sub-acc">
+              ${state.accounts.filter((a) => a.isSubaccount).map((s) => `<option value="${s.id}" ${existing?.subAccountId === s.id ? 'selected' : ''}>${esc(s.name)} (${esc(s.bank)} · ${fmt(s.balance)})</option>`).join('') || '<option value="">Nenhuma subconta cadastrada</option>'}
+            </select>
+          </div>
+          <div class="arc-field form-span-2" id="m-bill-cash-wrap" style="${existing?.paymentMethod === 'transfer_cash' || existing?.paymentMethod === 'redeem_transfer_cash' ? '' : 'display:none'}">
             <label class="arc-label">Conta intermediária do saque em espécie (Conta Y)</label>
             <select class="arc-select" id="m-bill-cash-acc">
               ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.cashAccountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('') || '<option value="">Definir ao pagar</option>'}
@@ -2370,9 +2378,27 @@
           </div>
         </form>
       `);
-      document.getElementById('m-bill-method').addEventListener('change', (e) => {
-        document.getElementById('m-bill-cash-wrap').style.display = e.target.value === 'transfer_cash' ? '' : 'none';
-      });
+      const billMethodEl = document.getElementById('m-bill-method');
+      const billSubEl = document.getElementById('m-bill-sub-acc');
+      const billAccEl = document.getElementById('m-bill-acc');
+      const syncBillMethodUI = () => {
+        const m = billMethodEl.value;
+        const needsSub = m === 'redeem_direct' || m === 'redeem_transfer_cash';
+        const needsCash = m === 'transfer_cash' || m === 'redeem_transfer_cash';
+        document.getElementById('m-bill-sub-wrap').style.display = needsSub ? '' : 'none';
+        document.getElementById('m-bill-cash-wrap').style.display = needsCash ? '' : 'none';
+        if (needsSub && billSubEl && billSubEl.value) {
+          const sub = state.accounts.find((a) => a.id === billSubEl.value);
+          if (sub && sub.parentId && billAccEl) billAccEl.value = sub.parentId;
+        }
+      };
+      billMethodEl.addEventListener('change', syncBillMethodUI);
+      if (billSubEl) {
+        billSubEl.addEventListener('change', () => {
+          const sub = state.accounts.find((a) => a.id === billSubEl.value);
+          if (sub && sub.parentId && billAccEl) billAccEl.value = sub.parentId;
+        });
+      }
       document.querySelectorAll('#m-bill-bdays-toggle .arc-tab').forEach((btn) => {
         btn.addEventListener('click', () => {
           document.getElementById('m-bill-bdays').value = btn.dataset.val;
@@ -2389,15 +2415,18 @@
       }
       document.getElementById('m-bill-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const paymentMethod = document.getElementById('m-bill-method').value;
+        const paymentMethod = billMethodEl.value;
+        const needsSub = paymentMethod === 'redeem_direct' || paymentMethod === 'redeem_transfer_cash';
+        const needsCash = paymentMethod === 'transfer_cash' || paymentMethod === 'redeem_transfer_cash';
         const data = {
           name: document.getElementById('m-bill-name').value.trim(),
           category: document.getElementById('m-bill-cat').value.trim(),
           amount: UI.parseMoney(document.getElementById('m-bill-val').value),
           dueDay: Number(document.getElementById('m-bill-day').value),
-          accountId: document.getElementById('m-bill-acc').value || null,
+          accountId: billAccEl.value || null,
           paymentMethod,
-          cashAccountId: paymentMethod === 'transfer_cash' ? document.getElementById('m-bill-cash-acc').value || null : null,
+          subAccountId: needsSub && billSubEl ? billSubEl.value || null : null,
+          cashAccountId: needsCash ? document.getElementById('m-bill-cash-acc').value || null : null,
           businessDaysOnly: document.getElementById('m-bill-bdays').value !== 'no',
         };
         if (existing) {
@@ -3809,11 +3838,15 @@
     if (!item) return;
 
     const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
+    const subAccounts = state.accounts.filter((a) => a.isSubaccount);
     const isInc = item.type === 'income';
     const defaultDate = targetYm ? item.date : todayISO();
     const linkedBill = item.kind === 'fixed_bill' ? state.recurringBills.find((b) => b.id === item.billId) : null;
-    const defaultMethod = !isInc && linkedBill && linkedBill.paymentMethod === 'transfer_cash' ? 'transfer_cash' : 'direct';
-    const defaultCashAccId = linkedBill ? linkedBill.cashAccountId : mainAccounts[1] ? mainAccounts[1].id : '';
+    const defaultMethod = !isInc && linkedBill && linkedBill.paymentMethod ? linkedBill.paymentMethod : 'direct';
+    const defaultSubAccId = linkedBill && linkedBill.subAccountId ? linkedBill.subAccountId : subAccounts[0] ? subAccounts[0].id : '';
+    const defaultCashAccId = linkedBill && linkedBill.cashAccountId ? linkedBill.cashAccountId : mainAccounts[1] ? mainAccounts[1].id : '';
+    const initNeedsSub = defaultMethod === 'redeem_direct' || defaultMethod === 'redeem_transfer_cash';
+    const initNeedsCash = defaultMethod === 'transfer_cash' || defaultMethod === 'redeem_transfer_cash';
 
     // Show quick confirmation modal allowing user to confirm/adjust amount, method, and account(s)
     showModal(`
@@ -3838,23 +3871,31 @@
             <label class="arc-label">Forma de pagamento</label>
             <select class="arc-select" id="m-pc-method">
               <option value="direct" ${defaultMethod === 'direct' ? 'selected' : ''}>Débito direto da conta</option>
+              <option value="redeem_direct" ${defaultMethod === 'redeem_direct' ? 'selected' : ''}>Resgatar subconta → Pagar pela conta original</option>
               <option value="transfer_cash" ${defaultMethod === 'transfer_cash' ? 'selected' : ''}>Transferir (Conta X → Conta Y) + Saque em espécie</option>
+              <option value="redeem_transfer_cash" ${defaultMethod === 'redeem_transfer_cash' ? 'selected' : ''}>Resgatar subconta → Conta X → Transferir p/ Conta Y → Saque em espécie</option>
+            </select>
+          </div>
+          <div class="arc-field form-span-2" id="m-pc-sub-wrap" style="${initNeedsSub ? '' : 'display:none'}">
+            <label class="arc-label">Subconta de origem do resgate (Porquinho / Caixinha)</label>
+            <select class="arc-select" id="m-pc-sub-acc">
+              ${subAccounts.map((s) => `<option value="${s.id}" ${defaultSubAccId === s.id ? 'selected' : ''}>${esc(s.name)} (${esc(s.bank)} · ${fmt(s.balance)})</option>`).join('') || '<option value="">Nenhuma subconta cadastrada</option>'}
             </select>
           </div>
         ` : ''}
         <div class="arc-field form-span-2">
-          <label class="arc-label" id="m-pc-acc-label">${isInc ? 'Conta onde entrou o dinheiro' : defaultMethod === 'transfer_cash' ? 'Conta de origem da transferência (Conta X)' : 'Conta usada no pagamento'}</label>
+          <label class="arc-label" id="m-pc-acc-label">${isInc ? 'Conta onde entrou o dinheiro' : initNeedsCash ? 'Conta original / origem da transferência (Conta X)' : initNeedsSub ? 'Conta original que recebe o resgate (Conta X)' : 'Conta usada no pagamento'}</label>
           <select class="arc-select" id="m-pc-acc">
             ${mainAccounts.map((a) => `<option value="${a.id}" ${item.accountId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(a.balance)})</option>`).join('') || '<option value="">Sem conta cadastrada (lançar mesmo assim)</option>'}
           </select>
         </div>
         ${!isInc ? `
-          <div class="arc-field form-span-2" id="m-pc-cash-wrap" style="${defaultMethod === 'transfer_cash' ? '' : 'display:none'}">
+          <div class="arc-field form-span-2" id="m-pc-cash-wrap" style="${initNeedsCash ? '' : 'display:none'}">
             <label class="arc-label">Conta intermediária do saque em espécie (Conta Y)</label>
             <select class="arc-select" id="m-pc-cash-acc">
               ${mainAccounts.map((a) => `<option value="${a.id}" ${defaultCashAccId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(a.balance)})</option>`).join('') || '<option value="">Sem conta cadastrada</option>'}
             </select>
-            <span class="arc-helper">O valor sai da Conta X, passa pela Conta Y e é registrado como saque em espécie para quitar esta conta.</span>
+            <span class="arc-helper" id="m-pc-chain-hint">${defaultMethod === 'redeem_transfer_cash' ? 'Registra 3 movimentações em Lançamentos: 1) Resgate da subconta para Conta X, 2) Transferência Conta X → Conta Y, 3) Saque em espécie na Conta Y.' : 'Registra a transferência Conta X → Conta Y e o saque em espécie na Conta Y.'}</span>
           </div>
         ` : ''}
         <div class="arc-dialog-foot form-span-2">
@@ -3865,24 +3906,129 @@
     `);
 
     const methodSel = document.getElementById('m-pc-method');
+    const pcSubSel = document.getElementById('m-pc-sub-acc');
+    const pcAccSel = document.getElementById('m-pc-acc');
     if (methodSel) {
-      methodSel.addEventListener('change', () => {
-        const isTC = methodSel.value === 'transfer_cash';
-        document.getElementById('m-pc-cash-wrap').style.display = isTC ? '' : 'none';
-        document.getElementById('m-pc-acc-label').textContent = isTC
-          ? 'Conta de origem da transferência (Conta X)'
+      const syncConfirmMethodUI = () => {
+        const m = methodSel.value;
+        const needsSub = m === 'redeem_direct' || m === 'redeem_transfer_cash';
+        const needsCash = m === 'transfer_cash' || m === 'redeem_transfer_cash';
+        document.getElementById('m-pc-sub-wrap').style.display = needsSub ? '' : 'none';
+        document.getElementById('m-pc-cash-wrap').style.display = needsCash ? '' : 'none';
+        document.getElementById('m-pc-acc-label').textContent = needsCash
+          ? 'Conta original / origem da transferência (Conta X)'
+          : needsSub
+          ? 'Conta original que recebe o resgate (Conta X)'
           : 'Conta usada no pagamento';
-      });
+        const hintEl = document.getElementById('m-pc-chain-hint');
+        if (hintEl) {
+          hintEl.textContent = m === 'redeem_transfer_cash'
+            ? 'Registra 3 movimentações em Lançamentos: 1) Resgate da subconta para Conta X, 2) Transferência Conta X → Conta Y, 3) Saque em espécie na Conta Y.'
+            : 'Registra a transferência Conta X → Conta Y e o saque em espécie na Conta Y.';
+        }
+        if (needsSub && pcSubSel && pcSubSel.value) {
+          const sub = state.accounts.find((a) => a.id === pcSubSel.value);
+          if (sub && sub.parentId && pcAccSel) pcAccSel.value = sub.parentId;
+        }
+      };
+      methodSel.addEventListener('change', syncConfirmMethodUI);
+      if (pcSubSel) {
+        pcSubSel.addEventListener('change', () => {
+          const sub = state.accounts.find((a) => a.id === pcSubSel.value);
+          if (sub && sub.parentId && pcAccSel) pcAccSel.value = sub.parentId;
+        });
+      }
     }
+
+    const debitSubaccount = (subAcc, val) => {
+      const prevBal = Number(subAcc.balance) || 0;
+      const prevInv = subAcc.investedAmount !== undefined ? Number(subAcc.investedAmount) : prevBal;
+      const ratio = prevBal > 0 ? Math.max(0, (prevBal - val) / prevBal) : 0;
+      subAcc.balance = Store.round2(Math.max(0, prevBal - val));
+      subAcc.investedAmount = Store.round2(Math.max(0, prevInv * ratio));
+    };
 
     document.getElementById('m-pred-confirm').addEventListener('submit', (e) => {
       e.preventDefault();
       const val = UI.parseMoney(document.getElementById('m-pc-val').value);
       const dt = document.getElementById('m-pc-date').value;
-      const accId = document.getElementById('m-pc-acc').value || null;
+      const accId = pcAccSel.value || null;
       const method = methodSel ? methodSel.value : 'direct';
 
-      if (!isInc && method === 'transfer_cash') {
+      if (!isInc && method === 'redeem_transfer_cash') {
+        const subAccId = pcSubSel ? pcSubSel.value || null : null;
+        const cashAccId = document.getElementById('m-pc-cash-acc').value || null;
+        if (!subAccId || !accId || !cashAccId) {
+          UI.toast('Selecione a subconta, a Conta X e a Conta Y para registrar toda a cadeia.', 'warning');
+          return;
+        }
+        if (accId === cashAccId) {
+          UI.toast('Escolha contas diferentes para Conta X e Conta Y.', 'warning');
+          return;
+        }
+        const subAcc = state.accounts.find((a) => a.id === subAccId);
+        const fromAcc = state.accounts.find((a) => a.id === accId);
+        const cashAcc = state.accounts.find((a) => a.id === cashAccId);
+        if (subAcc) debitSubaccount(subAcc, val);
+        // Conta X recebe o resgate e transfere o mesmo valor para Conta Y; Conta Y saca o mesmo valor (saldo final sai da subconta)
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: 'expense',
+          description: `3/3 Saque em espécie (${cashAcc ? cashAcc.name : 'Conta Y'}) · ${item.description}`,
+          category: 'Saque em espécie · Conta Fixa',
+          amount: val,
+          date: dt,
+          accountId: cashAccId,
+        });
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: 'transfer',
+          description: `2/3 Transferência (${fromAcc ? fromAcc.name : 'Conta X'} → ${cashAcc ? cashAcc.name : 'Conta Y'}) · ${item.description}`,
+          category: 'Transferência p/ Saque',
+          amount: val,
+          date: dt,
+          accountId: accId,
+          toAccountId: cashAccId,
+        });
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: 'transfer',
+          description: `1/3 Resgate subconta (${subAcc ? subAcc.name : 'Subconta'} → ${fromAcc ? fromAcc.name : 'Conta X'}) · ${item.description}`,
+          category: 'Resgate de Subconta',
+          amount: val,
+          date: dt,
+          accountId: subAccId,
+          toAccountId: accId,
+        });
+      } else if (!isInc && method === 'redeem_direct') {
+        const subAccId = pcSubSel ? pcSubSel.value || null : null;
+        if (!subAccId || !accId) {
+          UI.toast('Selecione a subconta e a conta original.', 'warning');
+          return;
+        }
+        const subAcc = state.accounts.find((a) => a.id === subAccId);
+        const fromAcc = state.accounts.find((a) => a.id === accId);
+        if (subAcc) debitSubaccount(subAcc, val);
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: 'expense',
+          description: `2/2 ${item.description}`,
+          category: item.category,
+          amount: val,
+          date: dt,
+          accountId: accId,
+        });
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: 'transfer',
+          description: `1/2 Resgate subconta (${subAcc ? subAcc.name : 'Subconta'} → ${fromAcc ? fromAcc.name : 'Conta X'}) · ${item.description}`,
+          category: 'Resgate de Subconta',
+          amount: val,
+          date: dt,
+          accountId: subAccId,
+          toAccountId: accId,
+        });
+      } else if (!isInc && method === 'transfer_cash') {
         const cashAccId = document.getElementById('m-pc-cash-acc').value || null;
         if (!accId || !cashAccId) {
           UI.toast('Selecione a Conta X e a Conta Y para a transferência + saque em espécie.', 'warning');
@@ -3895,11 +4041,10 @@
         const fromAcc = state.accounts.find((a) => a.id === accId);
         const cashAcc = state.accounts.find((a) => a.id === cashAccId);
         if (fromAcc) fromAcc.balance = Store.round2(fromAcc.balance - val);
-        // Conta Y recebe a transferência e faz o saque em espécie do mesmo valor (saldo líquido em Y fica neutro)
         state.transactions.unshift({
           id: Store.uid('tx'),
           type: 'expense',
-          description: `${item.description} (Saque em espécie · ${cashAcc ? cashAcc.name : 'Conta Y'})`,
+          description: `2/2 Saque em espécie (${cashAcc ? cashAcc.name : 'Conta Y'}) · ${item.description}`,
           category: 'Saque em espécie · Conta Fixa',
           amount: val,
           date: dt,
@@ -3908,7 +4053,7 @@
         state.transactions.unshift({
           id: Store.uid('tx'),
           type: 'transfer',
-          description: `Transf. p/ saque · ${item.description}`,
+          description: `1/2 Transferência (${fromAcc ? fromAcc.name : 'Conta X'} → ${cashAcc ? cashAcc.name : 'Conta Y'}) · ${item.description}`,
           category: 'Transferência p/ Saque',
           amount: val,
           date: dt,
@@ -3949,8 +4094,12 @@
       UI.toast(
         isInc
           ? 'Recebimento confirmado e somado ao saldo.'
+          : method === 'redeem_transfer_cash'
+          ? 'Resgate + transferência + saque em espécie registrados em Lançamentos.'
+          : method === 'redeem_direct'
+          ? 'Resgate da subconta + pagamento registrados em Lançamentos.'
           : method === 'transfer_cash'
-          ? 'Transferência + saque em espécie registrados e conta quitada.'
+          ? 'Transferência + saque em espécie registrados em Lançamentos.'
           : 'Pagamento confirmado e descontado do saldo.',
         'success'
       );
