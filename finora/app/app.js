@@ -473,15 +473,27 @@
     return `<span class="license-tag ${meta.cls}">${meta.icon}<span>${esc(meta.label)}</span></span>`;
   }
 
+  function firstNameOf(name) {
+    const clean = String(name || 'Usuário').trim();
+    return clean.split(/\s+/)[0] || 'Usuário';
+  }
+
+  function timeToMinutes(hhmm) {
+    const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return 24 * 60 + 1;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+
   // =========================================================================
   // RENDER VIEWS
   // =========================================================================
   function render() {
     if (!state) return;
     const displayName = state.user.preferredName || 'Usuário';
-    userNameEl.textContent = displayName;
+    const firstName = firstNameOf(displayName);
+    userNameEl.textContent = firstName;
     const menuNameEl = document.getElementById('user-menu-name');
-    if (menuNameEl) menuNameEl.textContent = displayName;
+    if (menuNameEl) menuNameEl.textContent = firstName;
     const menuLicEl = document.getElementById('user-menu-license');
     if (menuLicEl) menuLicEl.innerHTML = renderLicenseTag(state.user.plan);
 
@@ -591,7 +603,14 @@
     const todayDow = WEEKDAY_NAMES[nowDate.getDay()];
     const todayFormatted = `${todayDow}, ${nowDate.getDate()} de ${MONTH_NAMES[nowDate.getMonth()]} de ${nowDate.getFullYear()}`;
     const todayPredicted = m.predictedItems.filter((p) => p.date === todayStr);
-    const todayScheduleTags = state.incomes.map((inc) => {
+    const sortedIncomes = state.incomes.slice().sort((a, b) => {
+      const diff = timeToMinutes(a.shiftStart) - timeToMinutes(b.shiftStart);
+      if (diff !== 0) return diff;
+      const diffEnd = timeToMinutes(a.shiftEnd) - timeToMinutes(b.shiftEnd);
+      if (diffEnd !== 0) return diffEnd;
+      return String(a.company || a.name || '').localeCompare(String(b.company || b.name || ''), 'pt-BR');
+    });
+    const todayScheduleTags = sortedIncomes.map((inc) => {
       const hasAbs = state.absences.some((a) => a.incomeId === inc.id && a.date === todayStr);
       const isOff = Store.isIncomeDayOff(inc, nowDate.getFullYear(), nowDate.getMonth(), nowDate.getDate());
       const label = inc.company || inc.name;
@@ -1597,21 +1616,40 @@
             </div>
           </div>
           <div class="data-list">
-            ${cltDebts.map((d) => `
-              <div class="data-row">
-                <div class="data-row-main">
-                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                    <span class="data-row-title">${esc(d.name)}</span>
-                    <span class="arc-badge arc-badge-info">Desconta de: ${esc(d.company || 'CLT')}</span>
+            ${cltDebts.map((d) => {
+              const payments = d.payments || [];
+              const isPaidOff = d.status === 'Quitada';
+              return `
+                <div class="data-row" style="flex-direction:column;align-items:stretch;gap:8px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                    <div class="data-row-main">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <span class="data-row-title">${esc(d.name)}</span>
+                        <span class="arc-badge arc-badge-info">Desconta de: ${esc(d.company || 'CLT')}</span>
+                        ${isPaidOff ? '<span class="arc-badge arc-badge-success">Quitada</span>' : ''}
+                      </div>
+                      <span class="data-row-meta">${esc(d.creditor)} · Parcela ${d.paidInstallments}/${d.totalInstallments} · Saldo ${fmt(d.currentAmount)}</span>
+                    </div>
+                    <div class="data-row-right">
+                      <span class="tabular amount-neg" style="font-weight:600">- ${fmt(d.monthlyInstallment)}/mês</span>
+                      ${isPaidOff ? '' : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('debtPayment', '${d.id}')">Marcar descontada</button>`}
+                      <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editDebt', '${d.id}')">Editar</button>
+                    </div>
                   </div>
-                  <span class="data-row-meta">${esc(d.creditor)} · Parcela ${d.paidInstallments}/${d.totalInstallments} · Saldo ${fmt(d.currentAmount)}</span>
+                  ${payments.length > 0 ? `
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px solid var(--border-subtle)">
+                      ${payments.slice().reverse().map((p) => `
+                        <span class="arc-badge" style="font-size:11px;gap:5px">
+                          <span>${p.method === 'payroll' ? 'Descontada' : 'Paga'} em ${esc(p.date)}</span>
+                          <span class="tabular" style="font-weight:600">${fmt(p.amount)}</span>
+                          ${p.excludedFromBalance ? '<span style="opacity:0.7">· fora do saldo</span>' : ''}
+                        </span>
+                      `).join('')}
+                    </div>
+                  ` : ''}
                 </div>
-                <div class="data-row-right">
-                  <span class="tabular amount-neg" style="font-weight:600">- ${fmt(d.monthlyInstallment)}/mês</span>
-                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editDebt', '${d.id}')">Editar</button>
-                </div>
-              </div>
-            `).join('')}
+              `;
+            }).join('')}
           </div>
         </section>
       ` : ''}
@@ -1625,6 +1663,7 @@
                 : d.status === 'Quitada'
                 ? 'arc-badge-success'
                 : 'arc-badge';
+            const payments = d.payments || [];
             return `
               <article class="arc-card">
                 <div class="card-head">
@@ -1644,10 +1683,25 @@
                   </div>
                 </div>
 
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-                  <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">Histórico de atualizações (${(d.updates || []).length})</span>
-                  <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('debtUpdate', '${d.id}')">+ Atualizar proposta</button>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+                  <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">Histórico (${(d.updates || []).length} atualizações · ${payments.length} pagamento(s))</span>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap">
+                    ${d.status === 'Quitada' ? '' : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('debtPayment', '${d.id}')">Marcar paga</button>`}
+                    <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('debtUpdate', '${d.id}')">+ Proposta</button>
+                  </div>
                 </div>
+
+                ${payments.length > 0 ? `
+                  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
+                    ${payments.slice().reverse().map((p) => `
+                      <span class="arc-badge arc-badge-success" style="font-size:11px;gap:5px">
+                        <span>${p.method === 'payroll' ? 'Descontada do salário' : 'Paga'} em ${esc(p.date)}</span>
+                        <span class="tabular" style="font-weight:600">${fmt(p.amount)}</span>
+                        ${p.excludedFromBalance ? '<span style="opacity:0.75">· fora do saldo</span>' : ''}
+                      </span>
+                    `).join('')}
+                  </div>
+                ` : ''}
 
                 <div class="debt-timeline">
                   ${(d.updates || []).slice().reverse().map((u) => `
@@ -1674,7 +1728,8 @@
   // 7. PROFILE (User Identity, License Icon+Tag & Password)
   function renderProfile() {
     const licMeta = getLicenseMeta(state.user.plan);
-    const initial = String(state.user.preferredName || state.user.email || 'U').trim().charAt(0).toUpperCase();
+    const firstName = firstNameOf(state.user.preferredName || state.user.email);
+    const initial = firstName.charAt(0).toUpperCase();
 
     contentEl.innerHTML = `
       <section class="profile-header-box">
@@ -1682,7 +1737,7 @@
           <div class="profile-avatar">${esc(initial)}</div>
           <div>
             <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-              <h2 style="font-size:1.15rem;margin:0">${esc(state.user.preferredName || 'Usuário')}</h2>
+              <h2 style="font-size:1.15rem;margin:0">${esc(firstName)}</h2>
               ${renderLicenseTag(state.user.plan)}
             </div>
             <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px">${esc(state.user.email)} · ${esc(licMeta.desc)}</p>
@@ -3436,6 +3491,152 @@
         closeModal();
         saveAndRender();
         UI.toast('Atualização salva no histórico da dívida.', 'success');
+      });
+    }
+
+    // DEBT PAYMENT / PAYROLL DEDUCTION
+    else if (type === 'debtPayment') {
+      const debt = state.debts.find((d) => d.id === targetId);
+      if (!debt) return;
+      const mainAccs = state.accounts.filter((a) => !a.isSubaccount);
+      const rawStart = String((state.user && state.user.startMonth) || '').trim();
+      const startIso = rawStart.length === 7 ? `${rawStart}-01` : rawStart.length === 10 ? rawStart : '';
+      const fmtDateBR = (iso) => {
+        const p = String(iso || '').split('-');
+        return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : iso;
+      };
+      const defaultMethod = debt.isCltLoan ? 'payroll' : 'account';
+      const defaultAmount = debt.isCltLoan ? (Number(debt.monthlyInstallment) || Number(debt.currentAmount) || 0) : (Number(debt.currentAmount) || 0);
+
+      showModal(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">Registrar pagamento: ${esc(debt.name)}</h3>
+            <p class="arc-dialog-desc">Marque como já paga ou descontada do salário informando a data.</p>
+          </div>
+          <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+        <form id="m-dp-form" class="form-grid">
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Forma de baixa</label>
+            <select class="arc-select" id="m-dp-method">
+              <option value="payroll" ${defaultMethod === 'payroll' ? 'selected' : ''}>Descontada do salário (folha)</option>
+              <option value="account" ${defaultMethod === 'account' ? 'selected' : ''}>Já paga (conta bancária)</option>
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Data do pagamento / desconto</label>
+            <input class="arc-input" id="m-dp-date" type="date" value="${todayISO()}" required />
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Valor pago (R$)</label>
+            <input class="arc-input mono arc-money" id="m-dp-val" type="text" inputmode="numeric" value="${defaultAmount}" required placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field form-span-2" id="m-dp-acc-wrap" style="display:none">
+            <label class="arc-label">Conta debitada</label>
+            <select class="arc-select" id="m-dp-acc">
+              ${mainAccs.map((a) => `<option value="${a.id}">${esc(formatAccountOption(a))} (${fmt(a.balance)})</option>`).join('') || '<option value="">Sem conta principal cadastrada</option>'}
+            </select>
+          </div>
+          <div class="arc-field form-span-2" id="m-dp-info-wrap">
+            <div id="m-dp-info" style="font-size:12.5px;color:var(--text-secondary);padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)"></div>
+          </div>
+          <div class="arc-dialog-foot form-span-2">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Confirmar baixa</button>
+          </div>
+        </form>
+      `);
+
+      const methodEl = document.getElementById('m-dp-method');
+      const dateEl = document.getElementById('m-dp-date');
+      const accWrap = document.getElementById('m-dp-acc-wrap');
+      const infoEl = document.getElementById('m-dp-info');
+
+      const syncDebtPayUi = () => {
+        const method = methodEl.value;
+        const dt = dateEl.value;
+        const isBeforeStart = Boolean(startIso && dt && dt < startIso);
+        const shouldDebitAccount = method === 'account' && !isBeforeStart && mainAccs.length > 0;
+        if (accWrap) accWrap.style.display = shouldDebitAccount ? '' : 'none';
+        if (infoEl) {
+          if (isBeforeStart) {
+            infoEl.textContent = `Data anterior ao ponto de partida (${fmtDateBR(startIso)}): o valor será abatido da dívida e salvo no histórico, sem alterar seu saldo atual.`;
+          } else if (method === 'payroll') {
+            infoEl.textContent = 'Desconto em folha registrado no histórico da dívida, sem alterar o saldo atual das suas contas.';
+          } else if (mainAccs.length === 0) {
+            infoEl.textContent = 'Nenhuma conta principal cadastrada: o pagamento será registrado apenas no histórico da dívida.';
+          } else {
+            infoEl.textContent = 'O valor será debitado da conta selecionada e registrado em Lançamentos.';
+          }
+        }
+      };
+
+      methodEl.addEventListener('change', syncDebtPayUi);
+      dateEl.addEventListener('change', syncDebtPayUi);
+      syncDebtPayUi();
+
+      document.getElementById('m-dp-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const method = methodEl.value;
+        const dt = dateEl.value || todayISO();
+        const val = UI.parseMoney(document.getElementById('m-dp-val').value);
+        if (!val || val <= 0) {
+          UI.toast('Informe um valor válido.', 'warning');
+          return;
+        }
+        const isBeforeStart = Boolean(startIso && dt < startIso);
+        const excludedFromBalance = isBeforeStart || method === 'payroll';
+        let usedAccId = '';
+
+        if (!excludedFromBalance && method === 'account') {
+          const accId = document.getElementById('m-dp-acc').value;
+          const acc = state.accounts.find((a) => a.id === accId);
+          if (acc) {
+            usedAccId = acc.id;
+            acc.balance = Store.round2((Number(acc.balance) || 0) - val);
+            state.transactions.unshift({
+              id: Store.uid('tx'),
+              type: 'expense',
+              description: `Pagamento dívida: ${debt.name}`,
+              category: 'Dívidas',
+              amount: val,
+              date: dt,
+              accountId: acc.id,
+              status: 'paid',
+            });
+          }
+        }
+
+        debt.payments = debt.payments || [];
+        debt.payments.push({
+          id: Store.uid('dp'),
+          date: dt,
+          amount: val,
+          method,
+          accountId: usedAccId,
+          excludedFromBalance: excludedFromBalance || !usedAccId,
+        });
+
+        debt.currentAmount = Store.round2(Math.max(0, (Number(debt.currentAmount) || 0) - val));
+        if (debt.isCltLoan) {
+          const totalInst = Math.max(1, Number(debt.totalInstallments) || 1);
+          debt.paidInstallments = Math.min(totalInst, (Number(debt.paidInstallments) || 0) + 1);
+          if (debt.paidInstallments >= totalInst || debt.currentAmount <= 0) {
+            debt.status = 'Quitada';
+          }
+        } else if (debt.currentAmount <= 0) {
+          debt.status = 'Quitada';
+        }
+
+        closeModal();
+        saveAndRender();
+        UI.toast(
+          excludedFromBalance
+            ? 'Baixa registrada no histórico da dívida (sem alterar saldo atual).'
+            : 'Pagamento registrado e debitado da conta.',
+          'success'
+        );
       });
     }
   }
