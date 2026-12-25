@@ -429,7 +429,7 @@
     return addMonthsYM(`${y}-${String(m).padStart(2, '0')}`, offset);
   }
 
-  function getCardInvoiceForMonth(card, targetYm) {
+  function getCardInvoiceForMonth(card, targetYm, receivedSchedules = {}) {
     const now = new Date();
     const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const currentOpenYm = getPurchaseBillingYM(todayStr, card.closingDay, card.dueDay);
@@ -468,9 +468,64 @@
     });
 
     const total = round2(items.reduce((s, p) => s + (Number(p.amount) || 0), 0));
+    const isPaid = Boolean(receivedSchedules && receivedSchedules[`card_inv_${card.id}_${ym}`]);
     const cmp = diffMonthsYM(currentOpenYm, ym);
-    const status = cmp < 0 ? 'Fechada' : cmp === 0 ? 'Aberta' : 'Próxima';
-    return { ym, items, total, status, currentOpenYm };
+    const status = isPaid ? 'Paga' : cmp < 0 ? 'Fechada' : cmp === 0 ? 'Aberta' : 'Próxima';
+    return { ym, items, total, status, isPaid, currentOpenYm };
+  }
+
+  function getCardCommittedLimit(card, receivedSchedules = {}) {
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const currentOpenYm = getPurchaseBillingYM(todayStr, card.closingDay, card.dueDay);
+    const isMonthPaid = (ym) => Boolean(receivedSchedules && receivedSchedules[`card_inv_${card.id}_${ym}`]);
+
+    let committedTotal = 0;
+    const unpaidMonths = new Set();
+
+    (card.purchases || []).forEach((p) => {
+      const amt = Number(p.amount) || 0;
+      if (amt <= 0) return;
+      const startYm = p.billingMonth || getPurchaseBillingYM(p.date, card.closingDay, card.dueDay);
+
+      if (p.recurring) {
+        const targetYm = diffMonthsYM(currentOpenYm, startYm) > 0 ? startYm : currentOpenYm;
+        if (!isMonthPaid(targetYm)) {
+          committedTotal += amt;
+          unpaidMonths.add(targetYm);
+        }
+        return;
+      }
+
+      let startInst = 1;
+      let totalInst = Number(p.totalInstallments) || 1;
+      if (totalInst <= 1 && typeof p.installments === 'string' && p.installments.includes('/')) {
+        const [a, b] = p.installments.split('/').map((n) => parseInt(n, 10));
+        if (a > 0 && b > 1) {
+          startInst = a;
+          totalInst = b;
+        }
+      }
+
+      if (totalInst > 1) {
+        for (let inst = startInst; inst <= totalInst; inst += 1) {
+          const instYm = addMonthsYM(startYm, inst - startInst);
+          if (!isMonthPaid(instYm)) {
+            committedTotal += amt;
+            unpaidMonths.add(instYm);
+          }
+        }
+      } else if (!isMonthPaid(startYm)) {
+        committedTotal += amt;
+        unpaidMonths.add(startYm);
+      }
+    });
+
+    return {
+      committedTotal: round2(committedTotal),
+      unpaidMonthsCount: unpaidMonths.size,
+      currentOpenYm,
+    };
   }
 
   function adjustToBusinessDay(ym, rawDay, businessDaysOnly = true) {
@@ -852,6 +907,7 @@
     calculateIncomePayroll,
     getPurchaseBillingYM,
     getCardInvoiceForMonth,
+    getCardCommittedLimit,
     adjustToBusinessDay,
     getPredictedItems,
     isIncomeDayOff,

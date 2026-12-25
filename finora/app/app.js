@@ -1673,14 +1673,16 @@
   // 5. CREDIT CARDS & MONTHLY INVOICES
   function renderCardInvoiceDetail(card) {
     const cardYM = `${cardYear}-${String(cardMonth + 1).padStart(2, '0')}`;
-    const inv = Store.getCardInvoiceForMonth(card, cardYM);
+    const inv = Store.getCardInvoiceForMonth(card, cardYM, state.receivedSchedules);
+    const { committedTotal, unpaidMonthsCount } = Store.getCardCommittedLimit(card, state.receivedSchedules);
     const used = inv.total;
     const baseLimit = Number(card.limit) || 0;
     const { guaranteedTotal, linkedSubs } = getCardGuaranteedLimit(card.id);
     const effectiveLimit = Store.round2(baseLimit + guaranteedTotal);
-    const avail = Store.round2(Math.max(0, effectiveLimit - used));
-    const pct = Math.min(100, Math.round((used / (effectiveLimit || 1)) * 100));
-    const statusCls = inv.status === 'Aberta' ? 'arc-badge-info' : inv.status === 'Fechada' ? '' : 'arc-badge-success';
+    const avail = Store.round2(effectiveLimit - committedTotal);
+    const pctDisplay = effectiveLimit > 0 ? Math.round((committedTotal / effectiveLimit) * 100) : (committedTotal > 0 ? 100 : 0);
+    const pct = Math.min(100, Math.max(0, pctDisplay));
+    const statusCls = inv.isPaid ? 'arc-badge-success' : inv.status === 'Aberta' ? 'arc-badge-info' : inv.status === 'Fechada' ? '' : 'arc-badge-warning';
 
     const recurringTotal = Store.round2(inv.items.filter((i) => i.recurring).reduce((s, i) => s + (Number(i.amount) || 0), 0));
     const installmentTotal = Store.round2(inv.items.filter((i) => !i.recurring && (Number(i.totalInstallments) || 1) > 1).reduce((s, i) => s + (Number(i.amount) || 0), 0));
@@ -1691,8 +1693,8 @@
       const d = new Date(cardYear, cardMonth + offset, 1);
       const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const label = `${MONTH_NAMES[d.getMonth()].slice(0, 3)}/${String(d.getFullYear()).slice(2)}`;
-      const mInv = Store.getCardInvoiceForMonth(card, ym);
-      return { ym, label, total: mInv.total, active: ym === cardYM };
+      const mInv = Store.getCardInvoiceForMonth(card, ym, state.receivedSchedules);
+      return { ym, label, total: mInv.total, isPaid: mInv.isPaid, active: ym === cardYM };
     });
 
     contentEl.innerHTML = `
@@ -1712,6 +1714,11 @@
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('editCard', '${card.id}')">Configurar</button>
+          ${inv.total > 0 && !inv.isPaid
+            ? `<button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.confirmPredicted('card_inv_${card.id}_${cardYM}', '${cardYM}')">Registrar pagamento</button>`
+            : inv.isPaid
+            ? `<button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="window.FinoraApp.unpayCardInvoice('${card.id}', '${cardYM}')">Desfazer pagamento</button>`
+            : ''}
           <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('cardPurchase', '${card.id}', '${cardYM}')">+ Lançar nesta fatura</button>
         </div>
       </div>
@@ -1725,7 +1732,7 @@
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
           ${quickMonths.map((qm) => `
             <button type="button" class="arc-btn ${qm.active ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" onclick="window.FinoraApp.setCardYM('${qm.ym}')">
-              <span>${qm.label}</span>
+              <span>${qm.label}${qm.isPaid ? ' ✓' : ''}</span>
               <span class="tabular" style="opacity:0.8;font-size:11.5px">${fmtCompactBRL(qm.total)}</span>
             </button>
           `).join('')}
@@ -1734,24 +1741,24 @@
 
       <section class="kpi-grid">
         <div class="kpi-card">
-          <div class="kpi-label"><span>Total da fatura</span><span class="arc-badge ${statusCls}">${inv.status}</span></div>
+          <div class="kpi-label"><span>Fatura ${MONTH_NAMES[cardMonth].slice(0, 3)}/${String(cardYear).slice(2)}</span><span class="arc-badge ${statusCls}">${inv.status}</span></div>
           <div class="kpi-value tabular">${fmt(used)}</div>
-          <div class="kpi-sub">${inv.items.length} lançamento(s) em ${MONTH_NAMES[cardMonth]} ${cardYear}</div>
+          <div class="kpi-sub">${inv.items.length} lançamento(s) · Venc. ${String(card.dueDay).padStart(2, '0')}/${String(cardMonth + 1).padStart(2, '0')}</div>
         </div>
         <div class="kpi-card">
-          <div class="kpi-label"><span>Limite disponível</span><span class="arc-badge">${pct}% usado</span></div>
-          <div class="kpi-value tabular" style="color:var(--success)">${fmt(avail)}</div>
-          <div class="kpi-sub">Total: ${fmt(effectiveLimit)}${guaranteedTotal > 0 ? ` (+${fmt(guaranteedTotal)} garantido)` : ''}</div>
+          <div class="kpi-label"><span>Limite disponível</span><span class="arc-badge ${avail < 0 ? 'arc-badge-danger' : ''}">${pctDisplay}% usado</span></div>
+          <div class="kpi-value tabular" style="color:${avail < 0 ? 'var(--danger)' : 'var(--success)'}">${avail < 0 ? `- ${fmt(Math.abs(avail))}` : fmt(avail)}</div>
+          <div class="kpi-sub">Total: ${fmt(effectiveLimit)} · Comprometido: ${fmt(committedTotal)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Comprometido total</span><span class="arc-badge">${unpaidMonthsCount} fatura(s)</span></div>
+          <div class="kpi-value tabular">${fmt(committedTotal)}</div>
+          <div class="kpi-sub">Soma de todas as faturas em aberto</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label"><span>Parceladas &amp; Recorrentes</span></div>
           <div class="kpi-value tabular">${fmt(Store.round2(installmentTotal + recurringTotal))}</div>
-          <div class="kpi-sub">Parceladas ${fmt(installmentTotal)} · Recorrentes ${fmt(recurringTotal)}</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label"><span>À vista / Avulsos</span></div>
-          <div class="kpi-value tabular">${fmt(singleTotal)}</div>
-          <div class="kpi-sub">Vencimento em ${String(card.dueDay).padStart(2, '0')}/${String(cardMonth + 1).padStart(2, '0')}/${cardYear}</div>
+          <div class="kpi-sub">À vista nesta fatura: ${fmt(singleTotal)}</div>
         </div>
       </section>
 
@@ -1772,7 +1779,7 @@
         </div>
 
         <div class="arc-progress" style="margin-bottom:16px">
-          <div class="arc-progress-bar ${pct > 80 ? 'is-danger' : ''}" style="width:${pct}%"></div>
+          <div class="arc-progress-bar ${pctDisplay > 80 ? 'is-danger' : ''}" style="width:${pct}%"></div>
         </div>
 
         <div class="data-list">
@@ -1817,14 +1824,14 @@
 
     const cardYM = `${cardYear}-${String(cardMonth + 1).padStart(2, '0')}`;
     const totalMonthInvoices = Store.round2(
-      state.cards.reduce((s, c) => s + Store.getCardInvoiceForMonth(c, cardYM).total, 0)
+      state.cards.reduce((s, c) => s + Store.getCardInvoiceForMonth(c, cardYM, state.receivedSchedules).total, 0)
     );
 
     contentEl.innerHTML = `
       <div class="cal-toolbar">
         <div>
           <h2 style="font-size:1.25rem;font-weight:500">Cartões &amp; Faturas</h2>
-          <p style="font-size:13px;color:var(--text-secondary)">Clique em Acessar fatura para ver o detalhamento completo, avançar os meses e lançar valores direto na fatura desejada.</p>
+          <p style="font-size:13px;color:var(--text-secondary)">Clique em Acessar fatura para ver o detalhamento completo, avançar os meses e registrar o pagamento para liberar o limite.</p>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <div class="cal-month-nav">
@@ -1858,14 +1865,16 @@
       ` : `
         <div class="grid-2">
           ${state.cards.map((card) => {
-            const inv = Store.getCardInvoiceForMonth(card, cardYM);
+            const inv = Store.getCardInvoiceForMonth(card, cardYM, state.receivedSchedules);
+            const { committedTotal, unpaidMonthsCount } = Store.getCardCommittedLimit(card, state.receivedSchedules);
             const used = inv.total;
             const baseLimit = Number(card.limit) || 0;
             const { guaranteedTotal, linkedSubs } = getCardGuaranteedLimit(card.id);
             const effectiveLimit = Store.round2(baseLimit + guaranteedTotal);
-            const avail = Store.round2(Math.max(0, effectiveLimit - used));
-            const pct = Math.min(100, Math.round((used / (effectiveLimit || 1)) * 100));
-            const statusCls = inv.status === 'Aberta' ? 'arc-badge-info' : inv.status === 'Fechada' ? '' : 'arc-badge-success';
+            const avail = Store.round2(effectiveLimit - committedTotal);
+            const pctDisplay = effectiveLimit > 0 ? Math.round((committedTotal / effectiveLimit) * 100) : (committedTotal > 0 ? 100 : 0);
+            const pct = Math.min(100, Math.max(0, pctDisplay));
+            const statusCls = inv.isPaid ? 'arc-badge-success' : inv.status === 'Aberta' ? 'arc-badge-info' : inv.status === 'Fechada' ? '' : 'arc-badge-warning';
             const totalAllPurchases = (card.purchases || []).length;
             return `
               <article class="arc-card">
@@ -1896,11 +1905,11 @@
                   </div>
                   <div>
                     <div style="font-size:11.5px;color:var(--text-muted)">Limite disponível</div>
-                    <div class="tabular" style="font-weight:500;font-size:1rem;color:var(--success)">${fmt(avail)}</div>
+                    <div class="tabular" style="font-weight:600;font-size:1rem;color:${avail < 0 ? 'var(--danger)' : 'var(--success)'}">${avail < 0 ? `- ${fmt(Math.abs(avail))}` : fmt(avail)}</div>
                   </div>
                   <div>
-                    <div style="font-size:11.5px;color:var(--text-muted)">Fech. / Venc.</div>
-                    <div style="font-weight:500;font-size:13px">Dia ${card.closingDay} / Dia ${card.dueDay}</div>
+                    <div style="font-size:11.5px;color:var(--text-muted)">Comprometido</div>
+                    <div class="tabular" style="font-weight:500;font-size:13px">${fmt(committedTotal)} (${unpaidMonthsCount}m)</div>
                   </div>
                 </div>
 
@@ -1912,7 +1921,7 @@
                 ` : ''}
 
                 <div class="arc-progress" style="margin-bottom:16px">
-                  <div class="arc-progress-bar ${pct > 80 ? 'is-danger' : ''}" style="width:${pct}%"></div>
+                  <div class="arc-progress-bar ${pctDisplay > 80 ? 'is-danger' : ''}" style="width:${pct}%"></div>
                 </div>
 
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
@@ -5509,6 +5518,12 @@
       cardYear = d.getFullYear();
       cardMonth = d.getMonth();
       renderCards();
+    },
+    unpayCardInvoice(cardId, ym) {
+      state.receivedSchedules = state.receivedSchedules || {};
+      delete state.receivedSchedules[`card_inv_${cardId}_${ym}`];
+      saveAndRender();
+      UI.toast('Pagamento da fatura desfeito e limite recalculado.');
     },
     deleteCard(id) {
       if (selectedCardId === id) selectedCardId = null;
