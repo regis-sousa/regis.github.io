@@ -2961,28 +2961,35 @@
           ${ofDrawerTab === 'config' ? `
             <form id="of-config-form" style="display:flex;flex-direction:column;gap:12px">
               <div class="arc-field">
-                <label class="arc-label" for="of-client-id">Client ID (Pluggy Passport)</label>
+                <label class="arc-label" for="of-client-id">Client ID (1º código da API)</label>
                 <input class="arc-input mono" id="of-client-id" value="${esc(cfg.clientId)}" placeholder="Ex: 12345678-abcd-..." required />
               </div>
               <div class="arc-field">
-                <label class="arc-label" for="of-client-secret">Client Secret</label>
+                <label class="arc-label" for="of-client-secret">Client Secret (2º código da API)</label>
                 <input class="arc-input mono" id="of-client-secret" type="password" value="${esc(cfg.clientSecret)}" placeholder="Cole seu Client Secret" required />
               </div>
               <div style="display:flex;flex-direction:column;gap:8px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                  <label class="arc-label" style="margin:0">Item IDs dos bancos</label>
+                  <label class="arc-label" style="margin:0">Vincular cada banco (Item ID → Finora)</label>
                   <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-add-item">+ Banco</button>
                 </div>
                 <div id="of-items-list" style="display:flex;flex-direction:column;gap:8px">
-                  ${cfg.items.map((it, idx) => `
-                    <div class="of-item-row" style="display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
-                      <div style="display:flex;gap:6px;align-items:center">
-                        <input class="arc-input of-item-label" value="${esc(it.label || '')}" placeholder="Apelido (Ex: Nubank)" style="height:32px;font-size:12.5px" />
-                        ${idx > 0 ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-remove-item" title="Remover">×</button>` : ''}
+                  ${cfg.items.map((it, idx) => {
+                    const mainAccs = state.accounts.filter((a) => !a.isSubaccount);
+                    const selectedAccId = it.finoraAccountId || '';
+                    return `
+                      <div class="of-item-row" style="display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+                        <div style="display:flex;gap:6px;align-items:center">
+                          <select class="arc-select of-item-account" style="height:32px;font-size:12.5px;flex:1">
+                            <option value="">Selecionar banco no Finora...</option>
+                            ${mainAccs.map((a) => `<option value="${a.id}" ${selectedAccId === a.id ? 'selected' : ''}>${esc(formatAccountOption(a))}</option>`).join('')}
+                          </select>
+                          ${idx > 0 ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-remove-item" title="Remover">×</button>` : ''}
+                        </div>
+                        <input class="arc-input mono of-item-id" value="${esc(it.itemId || '')}" placeholder="Código Item ID deste banco no Pluggy" style="height:32px;font-size:12px" />
                       </div>
-                      <input class="arc-input mono of-item-id" value="${esc(it.itemId || '')}" placeholder="Item ID deste banco" style="height:32px;font-size:12px" />
-                    </div>
-                  `).join('')}
+                    `;
+                  }).join('')}
                 </div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px">
@@ -3024,16 +3031,22 @@
     if (cfgForm) {
       const readConfigFromForm = () => {
         const rows = Array.from(document.querySelectorAll('#of-items-list .of-item-row'));
-        const items = rows.map((row) => ({
-          id: Store.uid('ofi'),
-          label: row.querySelector('.of-item-label').value.trim() || 'Banco',
-          itemId: row.querySelector('.of-item-id').value.trim(),
-        })).filter((x) => x.itemId || rows.length === 1);
+        const items = rows.map((row) => {
+          const accSel = row.querySelector('.of-item-account');
+          const finoraAccountId = accSel ? accSel.value : '';
+          const finAcc = state.accounts.find((a) => a.id === finoraAccountId);
+          return {
+            id: Store.uid('ofi'),
+            finoraAccountId,
+            label: finAcc ? formatAccountOption(finAcc) : 'Banco',
+            itemId: row.querySelector('.of-item-id').value.trim(),
+          };
+        }).filter((x) => x.itemId || x.finoraAccountId || rows.length === 1);
         return {
           ...cfg,
           clientId: document.getElementById('of-client-id').value.trim(),
           clientSecret: document.getElementById('of-client-secret').value.trim(),
-          items: items.length > 0 ? items : [{ id: Store.uid('ofi'), label: 'Banco principal', itemId: '' }],
+          items: items.length > 0 ? items : [{ id: Store.uid('ofi'), finoraAccountId: '', label: 'Banco principal', itemId: '' }],
         };
       };
 
@@ -3041,7 +3054,7 @@
       if (addItemBtn) {
         addItemBtn.addEventListener('click', () => {
           const next = readConfigFromForm();
-          next.items.push({ id: Store.uid('ofi'), label: `Banco ${next.items.length + 1}`, itemId: '' });
+          next.items.push({ id: Store.uid('ofi'), finoraAccountId: '', label: `Banco ${next.items.length + 1}`, itemId: '' });
           saveOfConfig(next);
           renderReconciliation();
         });
@@ -3060,7 +3073,7 @@
         e.preventDefault();
         const next = readConfigFromForm();
         saveOfConfig(next);
-        UI.toast('Credenciais do Open Finance salvas na sua conta.', 'success');
+        UI.toast('Credenciais e vínculos dos bancos salvos na nuvem.', 'success');
       });
 
       const saveAndSyncBtn = document.getElementById('btn-of-save-and-sync');
@@ -3263,8 +3276,23 @@
       if (!resp.ok) {
         UI.toast(data.error || 'Erro ao consultar o Open Finance.', 'warning');
       } else {
+        const returnedAccs = Array.isArray(data.accounts) ? data.accounts : [];
+        let mapChanged = false;
+        returnedAccs.forEach((acc) => {
+          if (!cfg.accountMap[acc.id]) {
+            const linkedItem = (cfg.items || []).find(
+              (it) => it && it.itemId && String(it.itemId).trim() === String(acc.itemId || '').trim() && it.finoraAccountId
+            );
+            if (linkedItem) {
+              cfg.accountMap[acc.id] = linkedItem.finoraAccountId;
+              mapChanged = true;
+            }
+          }
+        });
+        if (mapChanged) saveOfConfig(cfg);
+
         ofSyncResult = {
-          accounts: Array.isArray(data.accounts) ? data.accounts : [],
+          accounts: returnedAccs,
           transactions: Array.isArray(data.transactions) ? data.transactions : [],
           warnings: Array.isArray(data.warnings) ? data.warnings : [],
           syncedAt: data.syncedAt || new Date().toISOString(),
