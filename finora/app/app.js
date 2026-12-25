@@ -1631,25 +1631,26 @@
                       const invested = sub.investedAmount !== undefined && sub.investedAmount !== null ? Number(sub.investedAmount) : bal;
                       const yieldAmt = Store.round2(bal - invested);
                       return `
-                      <div class="subaccount-pill">
-                        <div>
+                      <div class="subaccount-pill" style="gap:10px;align-items:center">
+                        <div style="min-width:0;flex:1">
                           <div style="font-size:13px;font-weight:500">${esc(sub.name)}</div>
                           <div style="font-size:11.5px;color:var(--text-muted)">
-                            ${esc(sub.type)} · Não conta p/ pagamentos
-                            ${yieldAmt > 0 ? ` · Guardado ${fmt(invested)}` : ''}
+                            ${esc(sub.type)}${yieldAmt > 0 ? ` · Guardado ${fmt(invested)}` : ''}
                           </div>
-                          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
-                            ${yieldAmt > 0 ? `<span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">+ ${fmt(yieldAmt)} juros</span>` : ''}
-                            ${sub.countsAsCardLimit && sub.linkedCardId ? `<span class="arc-badge arc-badge-info" style="height:19px;font-size:10.5px">+ Limite no cartão · ${esc(cardName(sub.linkedCardId))}</span>` : ''}
-                          </div>
+                          ${yieldAmt > 0 || (sub.countsAsCardLimit && sub.linkedCardId) ? `
+                            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
+                              ${yieldAmt > 0 ? `<span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">+ ${fmt(yieldAmt)} juros</span>` : ''}
+                              ${sub.countsAsCardLimit && sub.linkedCardId ? `<span class="arc-badge arc-badge-info" style="height:19px;font-size:10.5px">+ Limite · ${esc(cardName(sub.linkedCardId))}</span>` : ''}
+                            </div>
+                          ` : ''}
                         </div>
-                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end">
-                          <div style="text-align:right;margin-right:4px">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;flex-shrink:0;justify-content:flex-end">
+                          <div style="text-align:right;margin-right:4px;white-space:nowrap">
                             <div class="tabular" style="font-weight:600;font-size:13.5px" title="Disponível para retirar">${fmt(bal)}</div>
                             ${sub.goal ? `<div style="font-size:11px;color:var(--text-muted)">Meta ${fmt(sub.goal)}</div>` : `<div style="font-size:10.5px;color:var(--text-muted)">Disponível</div>`}
                           </div>
-                          ${bal > 0 ? `<button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('redeemSub', '${sub.id}')">Resgatar</button>` : ''}
-                          <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('editAccount', '${sub.id}')">Editar</button>
+                          ${bal > 0 ? `<button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openModal('redeemSub', '${sub.id}')">Resgatar</button>` : ''}
+                          <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openModal('editAccount', '${sub.id}')">Editar</button>
                         </div>
                       </div>
                       `;
