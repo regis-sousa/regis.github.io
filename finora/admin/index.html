@@ -554,6 +554,47 @@
       });
     }
 
+    function planDefaultPrice(plan) {
+      if (isLifetimePlan(plan) || /trial/i.test(String(plan || ''))) return 0;
+      if (/pro|nora/i.test(String(plan || ''))) return 29.9;
+      if (/essencial/i.test(String(plan || ''))) return 14.9;
+      return 0;
+    }
+
+    async function syncUserLicenseRecord(u, planOverride = null) {
+      if (!u || !u.email) return null;
+      const emailLower = String(u.email).trim().toLowerCase();
+      const plan = planOverride || u.plan || 'Essencial';
+      const lifetime = isLifetimePlan(plan);
+      const isTrial = /trial/i.test(plan);
+      const isOwner = Cloud && Cloud.isOwnerEmail(emailLower);
+
+      const existingIdx = licenses.findIndex(
+        (l) => String(l.email || '').trim().toLowerCase() === emailLower || l.id === `lic_user_${u.uid}`
+      );
+      const existing = existingIdx >= 0 ? licenses[existingIdx] : null;
+      const licId = existing ? existing.id : (isOwner ? 'lic_owner' : `lic_user_${u.uid}`);
+      const code = Math.floor(1000 + Math.random() * 9000);
+      const payload = {
+        key: existing && existing.key ? existing.key : `FNR-${(lifetime ? 'LIFE' : plan.slice(0, 3).toUpperCase())}-${code}-LIVE`,
+        email: emailLower,
+        user: `${u.preferredName || 'Usuário'} (${emailLower})`,
+        plan,
+        status: isTrial ? 'Trial' : (existing && existing.status === 'Suspensa' && !planOverride ? 'Suspensa' : 'Ativa'),
+        expiresAt: lifetime ? 'Vitalícia' : (existing && existing.expiresAt && !isLifetimePlan(existing.expiresAt) ? existing.expiresAt : '2027-12-31'),
+        price: planDefaultPrice(plan),
+        protected: Boolean(isOwner || (existing && existing.protected)),
+        createdAt: (existing && existing.createdAt) || u.createdAt || new Date().toISOString(),
+      };
+      const saved = await Cloud.saveAdminLicense(licId, payload);
+      if (existingIdx >= 0) {
+        licenses[existingIdx] = saved;
+      } else {
+        licenses.push(saved);
+      }
+      return saved;
+    }
+
     async function handleAdminAuth(fbUser) {
       gateError.classList.remove('is-visible');
       if (fbUser && Cloud.isOwnerEmail(fbUser.email)) {
@@ -567,6 +608,15 @@
           ]);
           licenses = lics;
           usersList = usrs;
+          // Auto-sync any registered profile that does not yet have a license row
+          const missingUsers = usersList.filter((u) => {
+            const em = String(u.email || '').trim().toLowerCase();
+            return em && !licenses.some((l) => String(l.email || '').trim().toLowerCase() === em || l.id === `lic_user_${u.uid}`);
+          });
+          for (const mu of missingUsers) {
+            await syncUserLicenseRecord(mu);
+          }
+          licenses.sort((a, b) => (b.protected ? 1 : 0) - (a.protected ? 1 : 0));
           renderAdmin();
         } catch (err) {
           console.error(err);
@@ -641,9 +691,12 @@
       try {
         await Cloud.updateUserPlan(uid, plan);
         const u = usersList.find((x) => x.uid === uid);
-        if (u) u.plan = plan;
+        if (u) {
+          u.plan = plan;
+          await syncUserLicenseRecord(u, plan);
+        }
         renderAdmin();
-        UI.toast(`Plano atualizado para "${isLifetimePlan(plan) ? 'Vitalício' : plan}".`, 'success');
+        UI.toast(`Plano e licença atualizados para "${isLifetimePlan(plan) ? 'Vitalício' : plan}".`, 'success');
       } catch (err) {
         console.error(err);
         UI.toast('Não foi possível atualizar o plano do perfil.', 'warning');
