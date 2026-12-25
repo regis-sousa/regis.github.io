@@ -19,12 +19,200 @@ const MIME = {
   '.woff2': 'font/woff2',
 };
 
+const ALLOWED_ORIGINS = new Set([
+  'https://regiss.me',
+  'https://www.regiss.me',
+  'https://finora-868436472824.us-east1.run.app',
+  'https://finora-5viwnnnngq-ue.a.run.app',
+  'http://localhost:8080',
+  'http://localhost:8000',
+  'http://localhost:3000',
+]);
+
+function setCorsHeaders(req, res) {
+  const origin = req.headers.origin;
+  if (origin && ALLOWED_ORIGINS.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(data));
+}
+
+function readJsonBody(req, maxBytes = 65536) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        reject(new Error('Payload too large'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      try {
+        const raw = Buffer.concat(chunks).toString('utf8');
+        resolve(raw ? JSON.parse(raw) : {});
+      } catch (e) {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+async function handlePluggySync(req, res) {
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    sendJson(res, 400, { error: err.message || 'Corpo inválido.' });
+    return;
+  }
+
+  const clientId = String(body.clientId || '').trim();
+  const clientSecret = String(body.clientSecret || '').trim();
+  const rawItems = Array.isArray(body.itemIds) ? body.itemIds : [];
+  const itemIds = rawItems.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 10);
+  const from = String(body.from || '').trim();
+  const to = String(body.to || '').trim();
+
+  if (!clientId || !clientSecret) {
+    sendJson(res, 400, { error: 'Informe seu Client ID e Client Secret do Pluggy Passport.' });
+    return;
+  }
+  if (itemIds.length === 0) {
+    sendJson(res, 400, { error: 'Informe pelo menos um Item ID de banco conectado no Pluggy Passport.' });
+    return;
+  }
+
+  try {
+    // 1. Authenticate with Pluggy API
+    const authRes = await fetch('https://api.pluggy.ai/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId, clientSecret }),
+    });
+    const authData = await authRes.json().catch(() => ({}));
+    if (!authRes.ok || !authData.apiKey) {
+      sendJson(res, 401, {
+        error: authData.message || 'Credenciais inválidas no Pluggy. Confira seu Client ID e Client Secret.',
+      });
+      return;
+    }
+
+    const apiKey = authData.apiKey;
+    const headers = { 'X-API-KEY': apiKey, Accept: 'application/json' };
+    const accounts = [];
+    const transactions = [];
+    const warnings = [];
+
+    // 2. Fetch accounts and transactions for each Item ID
+    for (const itemId of itemIds) {
+      const accUrl = `https://api.pluggy.ai/accounts?itemId=${encodeURIComponent(itemId)}`;
+      const accRes = await fetch(accUrl, { headers });
+      const accJson = await accRes.json().catch(() => ({}));
+      if (!accRes.ok) {
+        warnings.push(`Item ${itemId.slice(0, 8)}...: ${accJson.message || 'Erro ao buscar contas'}`);
+        continue;
+      }
+      const itemAccounts = Array.isArray(accJson.results) ? accJson.results : [];
+      for (const acc of itemAccounts) {
+        accounts.push({
+          id: acc.id,
+          itemId,
+          name: acc.name || acc.marketingName || 'Conta Open Finance',
+          type: acc.type || 'BANK',
+          subtype: acc.subtype || '',
+          number: acc.number || '',
+          balance: Number(acc.balance) || 0,
+          currencyCode: acc.currencyCode || 'BRL',
+        });
+
+        const txParams = new URLSearchParams({ accountId: acc.id, pageSize: '200' });
+        if (/^\d{4}-\d{2}-\d{2}$/.test(from)) txParams.set('from', from);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(to)) txParams.set('to', to);
+        const txUrl = `https://api.pluggy.ai/transactions?${txParams.toString()}`;
+        const txRes = await fetch(txUrl, { headers });
+        const txJson = await txRes.json().catch(() => ({}));
+        if (!txRes.ok) {
+          warnings.push(`Conta ${acc.name || acc.id}: ${txJson.message || 'Erro ao buscar extrato'}`);
+          continue;
+        }
+        const rows = Array.isArray(txJson.results) ? txJson.results : [];
+        for (const t of rows) {
+          // Convert UTC timestamp to America/Sao_Paulo YYYY-MM-DD
+          let dateStr = '';
+          if (t.date) {
+            const d = new Date(t.date);
+            if (!Number.isNaN(d.getTime())) {
+              dateStr = new Intl.DateTimeFormat('en-CA', {
+                timeZone: 'America/Sao_Paulo',
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+              }).format(d);
+            }
+          }
+          const rawAmount = Number(t.amount) || 0;
+          const isCredit = acc.type === 'CREDIT'
+            ? rawAmount < 0
+            : (t.type === 'CREDIT' || rawAmount > 0);
+          transactions.push({
+            id: t.id,
+            accountId: acc.id,
+            accountName: acc.name || acc.marketingName || 'Conta',
+            accountType: acc.type || 'BANK',
+            date: dateStr,
+            description: String(t.description || t.descriptionRaw || 'Movimentação bancária').trim(),
+            amount: Math.abs(rawAmount),
+            type: isCredit ? 'income' : 'expense',
+            category: t.category || 'Open Finance',
+            status: t.status || 'POSTED',
+          });
+        }
+      }
+    }
+
+    transactions.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    sendJson(res, 200, {
+      accounts,
+      transactions,
+      warnings,
+      syncedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    console.error('Open Finance proxy error:', err.message);
+    sendJson(res, 502, { error: 'Falha ao consultar a API da Pluggy. Tente novamente em instantes.' });
+  }
+}
+
 const server = http.createServer((req, res) => {
+  setCorsHeaders(req, res);
   const urlObj = new URL(req.url || '/', 'http://localhost');
   let reqPath = decodeURIComponent(urlObj.pathname);
 
   if (reqPath === '/finora' || reqPath.startsWith('/finora/')) {
     reqPath = reqPath.slice('/finora'.length) || '/';
+  }
+
+  if (req.method === 'OPTIONS' && reqPath.startsWith('/api/')) {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  if (req.method === 'POST' && reqPath === '/api/openfinance/sync') {
+    handlePluggySync(req, res);
+    return;
   }
 
   // Redirect directory URLs without trailing slash so relative ../ links resolve properly

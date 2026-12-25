@@ -46,6 +46,7 @@
   const VIEW_TITLES = {
     overview: 'Visão Geral',
     transactions: 'Lançamentos',
+    reconciliation: 'Conciliação & Open Finance',
     income: 'Fontes de Renda',
     schedule: 'Escala & Folgas',
     accounts: 'Contas & Reservas',
@@ -507,6 +508,7 @@
 
     if (currentView === 'overview') renderOverview();
     else if (currentView === 'transactions') renderTransactions();
+    else if (currentView === 'reconciliation') renderReconciliation();
     else if (currentView === 'income') renderIncome();
     else if (currentView === 'schedule') renderSchedule();
     else if (currentView === 'accounts') renderAccounts();
@@ -2131,6 +2133,759 @@
       saveAndRender();
       UI.toast('Conta zerada com sucesso na nuvem.', 'success');
     });
+  }
+
+  // 9. RECONCILIATION & OPEN FINANCE (Pluggy Passport Personal API + OFX/CSV)
+  let ofTab = null; // 'guide' | 'config' | 'sync'
+  let ofFilter = 'pending'; // 'pending' | 'reconciled' | 'ignored' | 'all'
+  let ofSyncing = false;
+  let ofSyncResult = { accounts: [], transactions: [], warnings: [], syncedAt: null, source: '' };
+
+  function getOfStorageKey() {
+    const uid = (state && state.user && state.user.uid) || 'local';
+    return `finora_openfinance_v1_${uid}`;
+  }
+
+  function loadOfConfig() {
+    try {
+      const raw = localStorage.getItem(getOfStorageKey());
+      const parsed = raw ? JSON.parse(raw) : {};
+      return {
+        clientId: String(parsed.clientId || ''),
+        clientSecret: String(parsed.clientSecret || ''),
+        items: Array.isArray(parsed.items) && parsed.items.length > 0
+          ? parsed.items
+          : [{ id: Store.uid('ofi'), label: 'Banco principal', itemId: '' }],
+        accountMap: parsed.accountMap && typeof parsed.accountMap === 'object' ? parsed.accountMap : {},
+        reconciledIds: parsed.reconciledIds && typeof parsed.reconciledIds === 'object' ? parsed.reconciledIds : {},
+        ignoredIds: parsed.ignoredIds && typeof parsed.ignoredIds === 'object' ? parsed.ignoredIds : {},
+      };
+    } catch (e) {
+      return {
+        clientId: '',
+        clientSecret: '',
+        items: [{ id: Store.uid('ofi'), label: 'Banco principal', itemId: '' }],
+        accountMap: {},
+        reconciledIds: {},
+        ignoredIds: {},
+      };
+    }
+  }
+
+  function saveOfConfig(cfg) {
+    try {
+      localStorage.setItem(getOfStorageKey(), JSON.stringify(cfg));
+    } catch (e) {}
+  }
+
+  function getOpenFinanceEndpoint() {
+    const host = window.location.hostname;
+    if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.run.app')) {
+      return '/api/openfinance/sync';
+    }
+    return 'https://finora-868436472824.us-east1.run.app/api/openfinance/sync';
+  }
+
+  function daysBetweenISO(a, b) {
+    if (!a || !b) return 999;
+    const da = new Date(`${a}T12:00:00`);
+    const db = new Date(`${b}T12:00:00`);
+    if (Number.isNaN(da.getTime()) || Number.isNaN(db.getTime())) return 999;
+    return Math.abs(Math.round((da - db) / 86400000));
+  }
+
+  function findReconciliationMatch(bankTx, cfg) {
+    const mappedAccId = cfg.accountMap[bankTx.accountId] || '';
+    const amount = Number(bankTx.amount) || 0;
+
+    // 1. Check already recorded Finora transactions (including transfers & redemptions!)
+    const txMatch = state.transactions.find((t) => {
+      const sameAmount = Math.abs((Number(t.amount) || 0) - amount) <= 0.05;
+      if (!sameAmount) return false;
+      const closeDate = daysBetweenISO(t.date, bankTx.date) <= 4;
+      if (!closeDate) return false;
+      if (t.type === 'transfer') {
+        if (!mappedAccId) return true;
+        return t.accountId === mappedAccId || t.toAccountId === mappedAccId;
+      }
+      if (t.type !== bankTx.type) return false;
+      if (mappedAccId && t.accountId && t.accountId !== mappedAccId) return false;
+      return true;
+    });
+    if (txMatch) return { kind: 'tx', item: txMatch };
+
+    // 2. Check predicted items (current month & bankTx's month)
+    const txYm = bankTx.date && bankTx.date.length >= 7 ? bankTx.date.slice(0, 7) : null;
+    const preds = Store.getPredictedItems(state, txYm);
+    const predMatch = preds.find((p) => {
+      const sameAmount = Math.abs((Number(p.amount) || 0) - amount) <= 0.05;
+      if (!sameAmount) return false;
+      if (p.type !== bankTx.type) return false;
+      return daysBetweenISO(p.date, bankTx.date) <= 5;
+    });
+    if (predMatch) return { kind: 'pred', item: predMatch, ym: txYm };
+
+    return null;
+  }
+
+  function parseOfxContent(text, fileName) {
+    const blocks = text.split(/<STMTTRN>/i).slice(1);
+    const txs = [];
+    blocks.forEach((blk, idx) => {
+      const getTag = (tag) => {
+        const m = blk.match(new RegExp(`<${tag}>([^<\\r\\n]+)`, 'i'));
+        return m ? m[1].trim() : '';
+      };
+      const rawDt = getTag('DTPOSTED').replace(/\D/g, '');
+      const date = rawDt.length >= 8 ? `${rawDt.slice(0, 4)}-${rawDt.slice(4, 6)}-${rawDt.slice(6, 8)}` : todayISO();
+      const rawAmt = Number(getTag('TRNAMT').replace(',', '.')) || 0;
+      const memo = getTag('MEMO') || getTag('NAME') || 'Movimentação OFX';
+      const fitid = getTag('FITID') || `ofx_${date}_${idx}_${Math.abs(rawAmt)}`;
+      if (rawAmt !== 0) {
+        txs.push({
+          id: fitid,
+          accountId: `file_${fileName}`,
+          accountName: fileName,
+          accountType: 'BANK',
+          date,
+          description: memo,
+          amount: Math.abs(rawAmt),
+          type: rawAmt > 0 ? 'income' : 'expense',
+          category: 'Extrato OFX',
+          status: 'POSTED',
+        });
+      }
+    });
+    return txs;
+  }
+
+  function parseCsvContent(text, fileName) {
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    if (lines.length < 2) return [];
+    const sep = lines[0].includes(';') ? ';' : ',';
+    const splitRow = (line) => line.split(sep).map((c) => c.replace(/^"|"$/g, '').trim());
+    const header = splitRow(lines[0]).map((h) => h.toLowerCase());
+    const dateIdx = header.findIndex((h) => /data|date|dt/.test(h));
+    const descIdx = header.findIndex((h) => /desc|hist|title|memo|lan[cç]amento|estabelecimento/.test(h));
+    const amtIdx = header.findIndex((h) => /valor|amount|quantia|total/.test(h));
+    const dI = dateIdx >= 0 ? dateIdx : 0;
+    const descI = descIdx >= 0 ? descIdx : 1;
+    const aI = amtIdx >= 0 ? amtIdx : header.length - 1;
+
+    const txs = [];
+    lines.slice(1).forEach((line, idx) => {
+      const cols = splitRow(line);
+      if (cols.length < 2) return;
+      const rawDate = cols[dI] || '';
+      let date = todayISO();
+      const brM = rawDate.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+      const isoM = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (brM) date = `${brM[3]}-${brM[2]}-${brM[1]}`;
+      else if (isoM) date = `${isoM[1]}-${isoM[2]}-${isoM[3]}`;
+
+      const rawValStr = String(cols[aI] || '').replace(/[R$\s]/g, '');
+      let num = 0;
+      if (rawValStr.includes(',') && rawValStr.includes('.')) {
+        num = Number(rawValStr.replace(/\./g, '').replace(',', '.'));
+      } else if (rawValStr.includes(',')) {
+        num = Number(rawValStr.replace(',', '.'));
+      } else {
+        num = Number(rawValStr);
+      }
+      if (!Number.isFinite(num) || num === 0) return;
+
+      const desc = cols[descI] || 'Movimentação CSV';
+      txs.push({
+        id: `csv_${date}_${idx}_${Math.abs(num)}`,
+        accountId: `file_${fileName}`,
+        accountName: fileName,
+        accountType: 'BANK',
+        date,
+        description: desc,
+        amount: Math.abs(num),
+        type: num > 0 ? 'income' : 'expense',
+        category: 'Extrato CSV',
+        status: 'POSTED',
+      });
+    });
+    return txs;
+  }
+
+  function renderReconciliation() {
+    const cfg = loadOfConfig();
+    const hasCreds = Boolean(cfg.clientId && cfg.clientSecret && cfg.items.some((i) => i.itemId && i.itemId.trim()));
+    if (!ofTab) {
+      ofTab = hasCreds ? 'sync' : 'guide';
+    }
+
+    const defaultTo = todayISO();
+    const fromD = new Date();
+    fromD.setDate(fromD.getDate() - 30);
+    const defaultFrom = `${fromD.getFullYear()}-${String(fromD.getMonth() + 1).padStart(2, '0')}-${String(fromD.getDate()).padStart(2, '0')}`;
+
+    const allRows = ofSyncResult.transactions || [];
+    const pendingCount = allRows.filter((t) => !cfg.reconciledIds[t.id] && !cfg.ignoredIds[t.id]).length;
+    const reconciledCount = allRows.filter((t) => Boolean(cfg.reconciledIds[t.id])).length;
+    const ignoredCount = allRows.filter((t) => Boolean(cfg.ignoredIds[t.id])).length;
+
+    const visibleRows = allRows.filter((t) => {
+      const isRec = Boolean(cfg.reconciledIds[t.id]);
+      const isIgn = Boolean(cfg.ignoredIds[t.id]);
+      if (ofFilter === 'pending') return !isRec && !isIgn;
+      if (ofFilter === 'reconciled') return isRec;
+      if (ofFilter === 'ignored') return isIgn;
+      return true;
+    });
+
+    const mainAndSubAccs = state.accounts;
+
+    contentEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+          <h2 style="font-size:1.25rem;font-weight:500">Conciliação &amp; Open Finance</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Conecte suas contas pessoais gratuitamente via Pluggy Passport (Open Finance) ou importe extrato OFX/CSV para conciliar cada lançamento.</p>
+        </div>
+        <div class="arc-tabs" id="of-main-tabs">
+          <button type="button" class="arc-tab ${ofTab === 'guide' ? 'is-active' : ''}" data-of-tab="guide">Passo a passo</button>
+          <button type="button" class="arc-tab ${ofTab === 'config' ? 'is-active' : ''}" data-of-tab="config">Configurar chaves</button>
+          <button type="button" class="arc-tab ${ofTab === 'sync' ? 'is-active' : ''}" data-of-tab="sync">Conciliar agora${pendingCount > 0 ? ` (${pendingCount})` : ''}</button>
+        </div>
+      </div>
+
+      ${ofTab === 'guide' ? `
+        <section class="arc-card" style="display:flex;flex-direction:column;gap:16px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div>
+              <h3 class="card-title">Guia completo: do zero até a integração Open Finance (Uso Pessoal)</h3>
+              <p class="card-sub">100% gratuito para suas próprias contas, sem cartão de crédito e regulado pelo Banco Central.</p>
+            </div>
+            <span class="arc-badge arc-badge-success">Gratuito · Uso Pessoal</span>
+          </div>
+
+          <div class="of-steps-list">
+            <div class="of-step-card">
+              <div class="of-step-num">1</div>
+              <div class="of-step-body">
+                <div class="of-step-title">Crie sua conta gratuita no Pluggy Passport (antigo Meu Pluggy)</div>
+                <div class="of-step-desc">
+                  Acesse <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer">meu.pluggy.ai</a> (ou <a href="https://www.pluggy.ai/passport" target="_blank" rel="noopener noreferrer">pluggy.ai/passport</a>) e clique em criar conta usando seu e-mail e senha.
+                </div>
+                <div class="of-step-tip">Não precisa de convite, CNPJ nem cartão de crédito. A Pluggy é autorizada pelo Banco Central (ITP) e libera a API pessoal sem prazo de expiração.</div>
+              </div>
+            </div>
+
+            <div class="of-step-card">
+              <div class="of-step-num">2</div>
+              <div class="of-step-body">
+                <div class="of-step-title">Conecte seus bancos pelo Open Finance oficial</div>
+                <div class="of-step-desc">
+                  Dentro do Pluggy Passport, clique em <strong>Conectar conta</strong>, escolha seu banco (Nubank, Inter, Mercado Pago, Itaú, Bradesco, Santander, Banco do Brasil, Caixa etc.) e conclua a autorização no app do seu banco. Repita para cada banco que deseja conciliar.
+                </div>
+                <div class="of-step-tip">Você concede apenas permissão de leitura pelo Open Finance oficial do Banco Central e pode revogar quando quiser.</div>
+              </div>
+            </div>
+
+            <div class="of-step-card">
+              <div class="of-step-num">3</div>
+              <div class="of-step-body">
+                <div class="of-step-title">Ative o "Acesso à API" dentro do Pluggy Passport</div>
+                <div class="of-step-desc">
+                  No menu do Pluggy Passport, abra a opção <strong>Acesso à API</strong>, ative o acesso pessoal e <strong>selecione quais bancos conectados</strong> você quer liberar para consulta via API.
+                </div>
+                <div class="of-step-tip">O próprio Passport gera sua aplicação pessoal automaticamente. Você não precisa criar conta comercial nem entrar no Dashboard pago.</div>
+              </div>
+            </div>
+
+            <div class="of-step-card">
+              <div class="of-step-num">4</div>
+              <div class="of-step-body">
+                <div class="of-step-title">Copie as 3 informações: Client ID, Client Secret e Item ID</div>
+                <div class="of-step-desc">
+                  Na tela de <strong>Acesso à API</strong> do Passport, copie:
+                  <br />1. <strong>Client ID</strong> (identificador da sua API pessoal)
+                  <br />2. <strong>Client Secret</strong> (chave secreta: salve assim que aparecer, pois normalmente só é exibida uma vez)
+                  <br />3. <strong>Item ID</strong> de cada banco que você liberou (um código único para cada instituição conectada)
+                </div>
+              </div>
+            </div>
+
+            <div class="of-step-card">
+              <div class="of-step-num">5</div>
+              <div class="of-step-body">
+                <div class="of-step-title">Cole suas credenciais no Finora e teste a conexão</div>
+                <div class="of-step-desc">
+                  Clique no botão <strong>Ir para Configurar chaves</strong> abaixo, cole seu <strong>Client ID</strong>, <strong>Client Secret</strong> e adicione o <strong>Item ID</strong> de cada banco. Depois clique em <strong>Salvar e consultar agora</strong>.
+                </div>
+                <div class="of-step-tip">Privacidade: suas chaves ficam salvas apenas no navegador do seu dispositivo e nunca são gravadas no código do sistema.</div>
+              </div>
+            </div>
+
+            <div class="of-step-card">
+              <div class="of-step-num">6</div>
+              <div class="of-step-body">
+                <div class="of-step-title">Vincule as contas e concilie seus lançamentos</div>
+                <div class="of-step-desc">
+                  Na aba <strong>Conciliar agora</strong>, o Finora busca suas contas e extratos, mostra o saldo real do banco ao lado do saldo no Finora e compara cada lançamento automaticamente:
+                  <br />• <strong>Casou com lançamento:</strong> 1 clique em <em>Conciliar</em> para confirmar que bateu com o banco.
+                  <br />• <strong>Casou com previsto:</strong> 1 clique para confirmar o pagamento ou recebimento previsto.
+                  <br />• <strong>Novo no banco:</strong> 1 clique em <em>Importar</em> para criar o lançamento já na conta certa.
+                </div>
+                <div class="of-step-tip">Dica: o consentimento Open Finance vale por 12 meses (depois basta renovar no Passport). Para bancos fora do Open Finance, você também pode clicar em <strong>Importar OFX / CSV</strong> na aba Conciliar agora.</div>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:10px;flex-wrap:wrap;padding-top:4px">
+            <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer" class="arc-btn arc-btn-secondary arc-btn-sm">Abrir Meu Pluggy (meu.pluggy.ai) ↗</a>
+            <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-go-config">Já tenho as chaves → Configurar agora</button>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-of-go-sync">Usar arquivo OFX / CSV sem API</button>
+          </div>
+        </section>
+      ` : ''}
+
+      ${ofTab === 'config' ? `
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Credenciais pessoais do Pluggy Passport</h3>
+              <p class="card-sub">Salvas apenas neste navegador (por perfil) para consultar seus bancos sob demanda.</p>
+            </div>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-of-back-guide">Ver passo a passo</button>
+          </div>
+          <form id="of-config-form" style="display:flex;flex-direction:column;gap:14px">
+            <div class="form-grid">
+              <div class="arc-field">
+                <label class="arc-label" for="of-client-id">Client ID</label>
+                <input class="arc-input mono" id="of-client-id" value="${esc(cfg.clientId)}" placeholder="Ex: 12345678-abcd-..." required />
+              </div>
+              <div class="arc-field">
+                <label class="arc-label" for="of-client-secret">Client Secret</label>
+                <input class="arc-input mono" id="of-client-secret" type="password" value="${esc(cfg.clientSecret)}" placeholder="Cole seu Client Secret" required />
+              </div>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+                <label class="arc-label" style="margin:0">Bancos conectados (Item IDs do Pluggy Passport)</label>
+                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-add-item">+ Adicionar outro banco</button>
+              </div>
+              <div id="of-items-list" style="display:flex;flex-direction:column;gap:8px">
+                ${cfg.items.map((it, idx) => `
+                  <div class="form-grid of-item-row" style="align-items:end">
+                    <div class="arc-field">
+                      <label class="arc-label">Apelido do banco</label>
+                      <input class="arc-input of-item-label" value="${esc(it.label || '')}" placeholder="Ex: Nubank, Inter..." />
+                    </div>
+                    <div class="arc-field" style="display:flex;gap:6px;align-items:center">
+                      <div style="flex:1">
+                        <label class="arc-label">Item ID</label>
+                        <input class="arc-input mono of-item-id" value="${esc(it.itemId || '')}" placeholder="Cole o Item ID deste banco" />
+                      </div>
+                      ${idx > 0 ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-remove-item" style="margin-top:20px" title="Remover">×</button>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px">
+              <button type="submit" class="arc-btn arc-btn-secondary arc-btn-sm">Salvar credenciais</button>
+              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-save-and-sync">Salvar e consultar Open Finance agora</button>
+            </div>
+          </form>
+        </section>
+      ` : ''}
+
+      ${ofTab === 'sync' ? `
+        <section class="arc-card" style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div>
+              <h3 class="card-title">Consultar movimentações bancárias</h3>
+              <p class="card-sub">
+                ${ofSyncResult.syncedAt
+                  ? `Última consulta: ${new Date(ofSyncResult.syncedAt).toLocaleString('pt-BR')} (${ofSyncResult.source === 'file' ? 'Arquivo OFX/CSV' : 'Open Finance Pluggy'})`
+                  : 'Clique no botão ao lado para consultar seu banco agora ou importe um arquivo OFX/CSV.'}
+              </p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <input class="arc-input" id="of-from" type="date" value="${defaultFrom}" style="width:auto;height:34px;font-size:12.5px" title="Data inicial" />
+              <span style="font-size:12px;color:var(--text-muted)">até</span>
+              <input class="arc-input" id="of-to" type="date" value="${defaultTo}" style="width:auto;height:34px;font-size:12.5px" title="Data final" />
+              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-sync-now" ${ofSyncing ? 'disabled' : ''}>
+                ${ofSyncing ? 'Consultando...' : 'Consultar Open Finance agora'}
+              </button>
+              <label class="arc-btn arc-btn-secondary arc-btn-sm" style="cursor:pointer;margin:0">
+                <span>Importar OFX / CSV</span>
+                <input type="file" id="of-file-input" accept=".ofx,.qfx,.csv,.txt" style="display:none" />
+              </label>
+            </div>
+          </div>
+
+          ${!hasCreds ? `
+            <div class="of-step-tip" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+              <span>Suas chaves do Pluggy Passport ainda não foram configuradas. Você pode configurar agora ou importar um extrato OFX/CSV.</span>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-of-tip-guide">Ver passo a passo</button>
+                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-tip-config">Configurar chaves</button>
+              </div>
+            </div>
+          ` : ''}
+
+          ${ofSyncResult.warnings && ofSyncResult.warnings.length > 0 ? `
+            <div style="padding:10px 12px;border-radius:10px;background:var(--warning-subtle, oklch(95% 0.05 85));color:var(--warning, oklch(45% 0.14 75));font-size:12.5px">
+              ${ofSyncResult.warnings.map((w) => `<div>${esc(w)}</div>`).join('')}
+            </div>
+          ` : ''}
+        </section>
+
+        ${ofSyncResult.accounts.length > 0 ? `
+          <section class="arc-card">
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Contas retornadas &amp; vínculo com o Finora</h3>
+                <p class="card-sub">Vincule cada conta do banco à conta correspondente no Finora para importar e comparar saldos</p>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${ofSyncResult.accounts.map((acc) => {
+                const mappedId = cfg.accountMap[acc.id] || '';
+                const finAcc = mainAndSubAccs.find((a) => a.id === mappedId);
+                return `
+                  <div class="of-map-row">
+                    <div>
+                      <strong style="font-size:13.5px">${esc(acc.name)}</strong>
+                      <div style="font-size:12px;color:var(--text-muted)">${esc(acc.type)}${acc.number ? ` · ${esc(acc.number)}` : ''}</div>
+                    </div>
+                    <div>
+                      <div style="font-size:11px;color:var(--text-muted)">Saldo no banco</div>
+                      <div class="tabular" style="font-weight:600">${fmt(acc.balance)}</div>
+                      ${finAcc ? `<div style="font-size:11px;color:var(--text-muted)">No Finora: ${fmt(finAcc.balance)}</div>` : ''}
+                    </div>
+                    <div>
+                      <select class="arc-select of-acc-map-sel" data-pluggy-acc="${esc(acc.id)}" style="height:34px;font-size:12.5px">
+                        <option value="">Vincular à conta do Finora...</option>
+                        ${mainAndSubAccs.map((fa) => `<option value="${fa.id}" ${mappedId === fa.id ? 'selected' : ''}>${esc(formatAccountOption(fa))}${fa.isSubaccount ? ' (Subconta)' : ''}</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        ` : ''}
+
+        <section class="arc-card">
+          <div class="card-head" style="flex-wrap:wrap;gap:10px">
+            <div>
+              <h3 class="card-title">Lançamentos para conciliação</h3>
+              <p class="card-sub">Compare cada movimentação real do banco com o que está lançado ou previsto no Finora</p>
+            </div>
+            <div class="arc-tabs" id="of-filter-tabs">
+              <button type="button" class="arc-tab ${ofFilter === 'pending' ? 'is-active' : ''}" data-of-filter="pending">Pendentes (${pendingCount})</button>
+              <button type="button" class="arc-tab ${ofFilter === 'reconciled' ? 'is-active' : ''}" data-of-filter="reconciled">Conciliados (${reconciledCount})</button>
+              <button type="button" class="arc-tab ${ofFilter === 'ignored' ? 'is-active' : ''}" data-of-filter="ignored">Ignorados (${ignoredCount})</button>
+              <button type="button" class="arc-tab ${ofFilter === 'all' ? 'is-active' : ''}" data-of-filter="all">Todos (${allRows.length})</button>
+            </div>
+          </div>
+
+          <div class="data-list">
+            ${visibleRows.map((t) => {
+              const isRec = Boolean(cfg.reconciledIds[t.id]);
+              const isIgn = Boolean(cfg.ignoredIds[t.id]);
+              const match = !isRec && !isIgn ? findReconciliationMatch(t, cfg) : null;
+              const isInc = t.type === 'income';
+              return `
+                <div class="data-row">
+                  <div class="data-row-main">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <span class="data-row-title">${esc(t.description)}</span>
+                      ${isRec ? '<span class="arc-badge arc-badge-success">Conciliado</span>' : ''}
+                      ${isIgn ? '<span class="arc-badge">Ignorado</span>' : ''}
+                      ${match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
+                      ${match && match.kind === 'pred' ? `<span class="arc-badge arc-badge-warning">Previsto: ${esc(match.item.description)}</span>` : ''}
+                      ${!isRec && !isIgn && !match ? '<span class="arc-badge">Novo no banco</span>' : ''}
+                    </div>
+                    <span class="data-row-meta">${esc(t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
+                  </div>
+                  <div class="data-row-right">
+                    <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}" style="font-weight:600">${isInc ? '+' : '-'} ${fmt(t.amount)}</span>
+                    ${!isRec && !isIgn ? `
+                      ${match && match.kind === 'tx' ? `
+                        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}">Conciliar</button>
+                      ` : match && match.kind === 'pred' ? `
+                        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-pred" data-tx-id="${esc(t.id)}" data-pred-id="${esc(match.item.id)}" data-pred-ym="${esc(match.ym || '')}">Confirmar previsto</button>
+                      ` : `
+                        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}">Importar</button>
+                      `}
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-ignore" data-tx-id="${esc(t.id)}" title="Ignorar">Ignorar</button>
+                    ` : `
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-undo" data-tx-id="${esc(t.id)}">Desfazer</button>
+                    `}
+                  </div>
+                </div>
+              `;
+            }).join('') || `
+              <div class="empty-state" style="padding:28px 16px">
+                <h3>${allRows.length === 0 ? 'Nenhuma movimentação consultada ainda' : 'Nenhum item neste filtro'}</h3>
+                <p>${allRows.length === 0 ? 'Clique em "Consultar Open Finance agora" ou importe um extrato OFX / CSV acima para iniciar a conciliação.' : 'Alterne os filtros acima para visualizar os outros itens.'}</p>
+              </div>
+            `}
+          </div>
+        </section>
+      ` : ''}
+    `;
+
+    // Tab switching
+    document.querySelectorAll('#of-main-tabs [data-of-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ofTab = btn.dataset.ofTab;
+        renderReconciliation();
+      });
+    });
+
+    const goCfgBtn = document.getElementById('btn-of-go-config');
+    if (goCfgBtn) goCfgBtn.addEventListener('click', () => { ofTab = 'config'; renderReconciliation(); });
+    const goSyncBtn = document.getElementById('btn-of-go-sync');
+    if (goSyncBtn) goSyncBtn.addEventListener('click', () => { ofTab = 'sync'; renderReconciliation(); });
+    const backGuideBtn = document.getElementById('btn-of-back-guide');
+    if (backGuideBtn) backGuideBtn.addEventListener('click', () => { ofTab = 'guide'; renderReconciliation(); });
+    const tipGuideBtn = document.getElementById('btn-of-tip-guide');
+    if (tipGuideBtn) tipGuideBtn.addEventListener('click', () => { ofTab = 'guide'; renderReconciliation(); });
+    const tipCfgBtn = document.getElementById('btn-of-tip-config');
+    if (tipCfgBtn) tipCfgBtn.addEventListener('click', () => { ofTab = 'config'; renderReconciliation(); });
+
+    // Config tab handlers
+    const cfgForm = document.getElementById('of-config-form');
+    if (cfgForm) {
+      const readConfigFromForm = () => {
+        const rows = Array.from(document.querySelectorAll('#of-items-list .of-item-row'));
+        const items = rows.map((row) => ({
+          id: Store.uid('ofi'),
+          label: row.querySelector('.of-item-label').value.trim() || 'Banco',
+          itemId: row.querySelector('.of-item-id').value.trim(),
+        })).filter((x) => x.itemId || rows.length === 1);
+        return {
+          ...cfg,
+          clientId: document.getElementById('of-client-id').value.trim(),
+          clientSecret: document.getElementById('of-client-secret').value.trim(),
+          items: items.length > 0 ? items : [{ id: Store.uid('ofi'), label: 'Banco principal', itemId: '' }],
+        };
+      };
+
+      const addItemBtn = document.getElementById('btn-of-add-item');
+      if (addItemBtn) {
+        addItemBtn.addEventListener('click', () => {
+          const next = readConfigFromForm();
+          next.items.push({ id: Store.uid('ofi'), label: `Banco ${next.items.length + 1}`, itemId: '' });
+          saveOfConfig(next);
+          renderReconciliation();
+        });
+      }
+
+      document.querySelectorAll('.of-remove-item').forEach((btn, idx) => {
+        btn.addEventListener('click', () => {
+          const next = readConfigFromForm();
+          next.items.splice(idx + 1, 1);
+          saveOfConfig(next);
+          renderReconciliation();
+        });
+      });
+
+      cfgForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const next = readConfigFromForm();
+        saveOfConfig(next);
+        UI.toast('Credenciais do Pluggy Passport salvas neste dispositivo.', 'success');
+      });
+
+      const saveAndSyncBtn = document.getElementById('btn-of-save-and-sync');
+      if (saveAndSyncBtn) {
+        saveAndSyncBtn.addEventListener('click', async () => {
+          const next = readConfigFromForm();
+          if (!next.clientId || !next.clientSecret || !next.items.some((i) => i.itemId)) {
+            UI.toast('Preencha Client ID, Client Secret e pelo menos um Item ID.', 'warning');
+            return;
+          }
+          saveOfConfig(next);
+          ofTab = 'sync';
+          await runOpenFinanceSync(defaultFrom, defaultTo);
+        });
+      }
+    }
+
+    // Sync tab handlers
+    const syncBtn = document.getElementById('btn-of-sync-now');
+    if (syncBtn) {
+      syncBtn.addEventListener('click', async () => {
+        const fromVal = document.getElementById('of-from').value;
+        const toVal = document.getElementById('of-to').value;
+        await runOpenFinanceSync(fromVal, toVal);
+      });
+    }
+
+    const fileInput = document.getElementById('of-file-input');
+    if (fileInput) {
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const content = String(reader.result || '');
+          const isOfx = /\.ofx$|\.qfx$/i.test(file.name) || /<OFX>|<STMTTRN>/i.test(content);
+          const parsed = isOfx ? parseOfxContent(content, file.name) : parseCsvContent(content, file.name);
+          if (parsed.length === 0) {
+            UI.toast('Não foi possível ler lançamentos deste arquivo. Verifique se é OFX ou CSV válido.', 'warning');
+            return;
+          }
+          ofSyncResult = {
+            accounts: [{ id: `file_${file.name}`, name: `Extrato: ${file.name}`, type: 'BANK', number: '', balance: 0 }],
+            transactions: parsed,
+            warnings: [],
+            syncedAt: new Date().toISOString(),
+            source: 'file',
+          };
+          ofFilter = 'pending';
+          renderReconciliation();
+          UI.toast(`${parsed.length} lançamento(s) carregado(s) do arquivo para conciliação.`, 'success');
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    document.querySelectorAll('.of-acc-map-sel').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const next = loadOfConfig();
+        next.accountMap[sel.dataset.pluggyAcc] = sel.value;
+        saveOfConfig(next);
+        renderReconciliation();
+      });
+    });
+
+    document.querySelectorAll('#of-filter-tabs [data-of-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ofFilter = btn.dataset.ofFilter;
+        renderReconciliation();
+      });
+    });
+
+    document.querySelectorAll('.of-act-reconcile').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = loadOfConfig();
+        next.reconciledIds[btn.dataset.txId] = true;
+        delete next.ignoredIds[btn.dataset.txId];
+        saveOfConfig(next);
+        renderReconciliation();
+        UI.toast('Lançamento conciliado com sucesso.', 'success');
+      });
+    });
+
+    document.querySelectorAll('.of-act-pred').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = loadOfConfig();
+        next.reconciledIds[btn.dataset.txId] = true;
+        saveOfConfig(next);
+        confirmPredicted(btn.dataset.predId, btn.dataset.predYm || null);
+      });
+    });
+
+    document.querySelectorAll('.of-act-import').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = (ofSyncResult.transactions || []).find((x) => x.id === btn.dataset.txId);
+        if (!row) return;
+        const nextCfg = loadOfConfig();
+        const mappedAccId = nextCfg.accountMap[row.accountId] || (state.accounts.find((a) => !a.isSubaccount)?.id || null);
+        if (mappedAccId) {
+          const acc = state.accounts.find((a) => a.id === mappedAccId);
+          if (acc) {
+            acc.balance = Store.round2((Number(acc.balance) || 0) + (row.type === 'income' ? row.amount : -row.amount));
+          }
+        }
+        state.transactions.unshift({
+          id: Store.uid('tx'),
+          type: row.type,
+          description: row.description,
+          category: row.category || 'Open Finance',
+          amount: row.amount,
+          date: row.date,
+          accountId: mappedAccId,
+        });
+        nextCfg.reconciledIds[row.id] = true;
+        saveOfConfig(nextCfg);
+        saveAndRender();
+        UI.toast('Lançamento importado para o Finora e conciliado.', 'success');
+      });
+    });
+
+    document.querySelectorAll('.of-act-ignore').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = loadOfConfig();
+        next.ignoredIds[btn.dataset.txId] = true;
+        delete next.reconciledIds[btn.dataset.txId];
+        saveOfConfig(next);
+        renderReconciliation();
+      });
+    });
+
+    document.querySelectorAll('.of-act-undo').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const next = loadOfConfig();
+        delete next.reconciledIds[btn.dataset.txId];
+        delete next.ignoredIds[btn.dataset.txId];
+        saveOfConfig(next);
+        renderReconciliation();
+      });
+    });
+  }
+
+  async function runOpenFinanceSync(from, to) {
+    const cfg = loadOfConfig();
+    const itemIds = (cfg.items || []).map((i) => String(i.itemId || '').trim()).filter(Boolean);
+    if (!cfg.clientId || !cfg.clientSecret || itemIds.length === 0) {
+      ofTab = 'config';
+      renderReconciliation();
+      UI.toast('Configure seu Client ID, Client Secret e pelo menos um Item ID primeiro.', 'warning');
+      return;
+    }
+
+    ofSyncing = true;
+    renderReconciliation();
+
+    try {
+      const resp = await fetch(getOpenFinanceEndpoint(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          clientId: cfg.clientId,
+          clientSecret: cfg.clientSecret,
+          itemIds,
+          from,
+          to,
+        }),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) {
+        UI.toast(data.error || 'Erro ao consultar o Open Finance.', 'warning');
+      } else {
+        ofSyncResult = {
+          accounts: Array.isArray(data.accounts) ? data.accounts : [],
+          transactions: Array.isArray(data.transactions) ? data.transactions : [],
+          warnings: Array.isArray(data.warnings) ? data.warnings : [],
+          syncedAt: data.syncedAt || new Date().toISOString(),
+          source: 'pluggy',
+        };
+        ofFilter = 'pending';
+        UI.toast(
+          `${ofSyncResult.accounts.length} conta(s) e ${ofSyncResult.transactions.length} movimentação(ões) carregadas do Open Finance.`,
+          'success'
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      UI.toast('Não foi possível conectar ao servidor Open Finance. Tente novamente.', 'warning');
+    } finally {
+      ofSyncing = false;
+      renderReconciliation();
+    }
   }
 
   // =========================================================================
