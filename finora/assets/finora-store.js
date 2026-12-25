@@ -665,6 +665,39 @@
           }
         }
       });
+
+      (state.debts || []).forEach((d) => {
+        if (d.isCltLoan || d.status === 'Quitada' || !d.autoPredict) return;
+        const instVal = Number(d.monthlyInstallment) || 0;
+        const dueDay = Number(d.dueDay) || 0;
+        if (instVal <= 0 || dueDay <= 0) return;
+        const debtKey = `debt_pred_${d.id}_${ym}`;
+        if (received[debtKey]) return;
+        const debtAdj = adjustToBusinessDay(ym, dueDay, Boolean(d.businessDaysOnly));
+        const debtBeforeStart = Boolean(startDate && debtAdj.date < startDate);
+        if (debtBeforeStart) return;
+        const rem = Number(d.currentAmount) || 0;
+        const amt = rem > 0 ? round2(Math.min(instVal, rem)) : round2(instVal);
+        if (amt <= 0) return;
+        const isTransfer = d.paymentMethod === 'transfer_pay';
+        const baseCat = isTransfer ? 'Dívida · Transferência prevista' : 'Dívida · Parcela prevista';
+        items.push({
+          id: debtKey,
+          kind: 'debt_installment',
+          debtId: d.id,
+          type: 'expense',
+          description: `Parcela dívida: ${d.name}${d.creditor ? ` (${d.creditor})` : ''}`,
+          category: debtAdj.shifted ? `${baseCat} (dia útil, ant. dia ${debtAdj.originalDay})` : baseCat,
+          amount: amt,
+          day: debtAdj.day,
+          date: debtAdj.date,
+          shiftedFromDay: debtAdj.shifted ? debtAdj.originalDay : null,
+          accountId: d.sourceAccountId || null,
+          destAccountId: d.destAccountId || null,
+          paymentMethod: d.paymentMethod || 'direct',
+          predicted: true,
+        });
+      });
     }
 
     (state.cards || []).forEach((c) => {

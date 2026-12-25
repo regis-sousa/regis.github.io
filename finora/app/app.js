@@ -23,6 +23,7 @@
 
   let currentView = 'overview';
   let txFilter = 'all';
+  let debtStatusFilter = 'all';
   let txViewMode = 'list'; // 'list' | 'cards'
   let txSpacious = false;
   let lbMode = 'all'; // 'all' | 'realized' | 'predicted'
@@ -2009,23 +2010,111 @@
 
   // 6. DEBTS & CLT LOANS
   function renderDebts() {
-    const cltDebts = state.debts.filter((d) => d.isCltLoan);
-    const extDebts = state.debts.filter((d) => !d.isCltLoan);
+    const allDebts = state.debts || [];
+    const allClt = allDebts.filter((d) => d.isCltLoan);
+    const allExt = allDebts.filter((d) => !d.isCltLoan);
+
+    const getDebtRemaining = (d) => {
+      if (d.status === 'Quitada') return 0;
+      if (d.isCltLoan) {
+        const totalInst = Math.max(1, Number(d.totalInstallments) || 1);
+        const instVal = Number(d.monthlyInstallment) || 0;
+        const paidCount = getCltPaidSet(d).size;
+        if (instVal > 0) return Store.round2(Math.max(0, instVal * (totalInst - paidCount)));
+      }
+      return Math.max(0, Number(d.currentAmount) || 0);
+    };
+
+    const pendingClt = Store.round2(allClt.reduce((s, d) => s + getDebtRemaining(d), 0));
+    const pendingExt = Store.round2(allExt.reduce((s, d) => s + getDebtRemaining(d), 0));
+    const totalPending = Store.round2(pendingClt + pendingExt);
+    const activeCltCount = allClt.filter((d) => getDebtRemaining(d) > 0 && d.status !== 'Quitada').length;
+    const activeExtCount = allExt.filter((d) => d.status !== 'Quitada').length;
+    const monthlyPlannedClt = Store.round2(
+      allClt.filter((d) => d.status !== 'Quitada' && getDebtRemaining(d) > 0).reduce((s, d) => s + (Number(d.monthlyInstallment) || 0), 0)
+    );
+    const monthlyPlannedExt = Store.round2(
+      allExt.filter((d) => d.status !== 'Quitada' && d.autoPredict && Number(d.monthlyInstallment) > 0).reduce((s, d) => s + (Number(d.monthlyInstallment) || 0), 0)
+    );
+    const totalMonthlyPlanned = Store.round2(monthlyPlannedClt + monthlyPlannedExt);
+
+    const statusFilters = [
+      { id: 'all', label: 'Todas' },
+      { id: 'Em dia', label: 'Em dia' },
+      { id: 'Em dia (desconto em folha)', label: 'Em dia (folha)' },
+      { id: 'Vou renegociar', label: 'Vou renegociar' },
+      { id: 'Pensando', label: 'Pensando' },
+      { id: 'Futuramente renegocio', label: 'Futuramente renegocio' },
+      { id: 'Quitada', label: 'Quitada' },
+    ];
+
+    const matchesStatusFilter = (d) => {
+      if (debtStatusFilter === 'all') return true;
+      return d.status === debtStatusFilter;
+    };
+
+    const cltDebts = allClt.filter(matchesStatusFilter);
+    const extDebts = allExt.filter(matchesStatusFilter);
+    const filteredTotal = cltDebts.length + extDebts.length;
 
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
         <div>
           <h2 style="font-size:1.25rem;font-weight:500">Dívidas externas &amp; Empréstimos CLT</h2>
-          <p style="font-size:13px;color:var(--text-secondary)">Registre atualizações de negociação e vincule empréstimos CLT para abater automaticamente da folha.</p>
+          <p style="font-size:13px;color:var(--text-secondary)">Acompanhe o saldo pendente, filtre por situação e gere previsões mensais automáticas em Lançamentos.</p>
         </div>
         <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('debt')">+ Nova Dívida / Consignado</button>
       </div>
 
-      ${state.debts.length === 0 ? `
+      ${allDebts.length > 0 ? `
+        <section class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Total pendente</span><span class="arc-badge ${totalPending > 0 ? 'arc-badge-warning' : 'arc-badge-success'}">${activeCltCount + activeExtCount} ativa(s)</span></div>
+            <div class="kpi-value tabular">${fmt(totalPending)}</div>
+            <div class="kpi-sub">Soma restante de consignados e dívidas externas</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Pendente Consignado CLT</span><span class="arc-badge arc-badge-info">${activeCltCount} contrato(s)</span></div>
+            <div class="kpi-value tabular">${fmt(pendingClt)}</div>
+            <div class="kpi-sub">Desconto em folha: ${fmt(monthlyPlannedClt)}/mês</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Pendente Dívidas externas</span><span class="arc-badge">${activeExtCount} dívida(s)</span></div>
+            <div class="kpi-value tabular">${fmt(pendingExt)}</div>
+            <div class="kpi-sub">Parcelas previstas: ${fmt(monthlyPlannedExt)}/mês</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>Parcelas previstas/mês</span><span class="arc-badge">CLT + Externas</span></div>
+            <div class="kpi-value tabular">${fmt(totalMonthlyPlanned)}</div>
+            <div class="kpi-sub">Comprometimento mensal com dívidas ativas</div>
+          </div>
+        </section>
+
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          ${statusFilters.map((f) => {
+            const count = f.id === 'all' ? allDebts.length : allDebts.filter((d) => d.status === f.id).length;
+            const active = debtStatusFilter === f.id;
+            return `
+              <button type="button" class="arc-btn ${active ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" style="height:30px;font-size:12px" onclick="window.FinoraApp.setDebtStatusFilter('${esc(f.id)}')">
+                <span>${esc(f.label)}</span>
+                <span style="opacity:0.75;font-size:11px">(${count})</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      ` : ''}
+
+      ${allDebts.length === 0 ? `
         <div class="empty-state">
           <h3>Nenhuma dívida ou empréstimo cadastrado</h3>
           <p>Você pode mapear dívidas externas com histórico de propostas ou cadastrar um empréstimo CLT que desconta direto do seu salário previsto.</p>
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('debt')">+ Cadastrar dívida</button>
+        </div>
+      ` : filteredTotal === 0 ? `
+        <div class="empty-state" style="padding:32px 16px">
+          <h3>Nenhuma dívida em "${esc(debtStatusFilter)}"</h3>
+          <p>Altere o filtro acima ou clique em Todas para ver todos os registros.</p>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.setDebtStatusFilter('all')">Ver todas as dívidas</button>
         </div>
       ` : ''}
 
@@ -2134,8 +2223,12 @@
                 ? 'arc-badge-warning'
                 : d.status === 'Quitada'
                 ? 'arc-badge-success'
+                : d.status === 'Em dia'
+                ? 'arc-badge-info'
                 : 'arc-badge';
             const payments = d.payments || [];
+            const srcAcc = d.sourceAccountId ? state.accounts.find((a) => a.id === d.sourceAccountId) : null;
+            const dstAcc = d.destAccountId ? state.accounts.find((a) => a.id === d.destAccountId) : null;
             return `
               <article class="arc-card">
                 <div class="card-head">
@@ -2155,6 +2248,20 @@
                   </div>
                 </div>
 
+                ${d.autoPredict && Number(d.monthlyInstallment) > 0 && d.status !== 'Quitada' ? `
+                  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:8px 10px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);font-size:12px;margin-bottom:10px">
+                    <span style="color:var(--text-secondary)">
+                      Previsão dia <strong style="color:var(--foreground)">${d.dueDay || 10}</strong>${d.businessDaysOnly ? ' (dia útil)' : ''} ·
+                      <strong class="tabular" style="color:var(--foreground)">${fmt(d.monthlyInstallment)}/mês</strong>
+                    </span>
+                    <span class="arc-badge arc-badge-info" style="height:20px;font-size:11px">
+                      ${d.paymentMethod === 'transfer_pay'
+                        ? `Transf. ${esc(srcAcc ? srcAcc.name : 'Conta X')} → ${esc(dstAcc ? dstAcc.name : 'Outro banco')}`
+                        : `Débito ${esc(srcAcc ? srcAcc.name : 'Conta')}`}
+                    </span>
+                  </div>
+                ` : ''}
+
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
                   <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">Histórico (${(d.updates || []).length} atualizações · ${payments.length} pagamento(s))</span>
                   <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -2167,7 +2274,7 @@
                   <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px">
                     ${payments.slice().reverse().map((p) => `
                       <span class="arc-badge arc-badge-success" style="font-size:11px;gap:5px">
-                        <span>${p.method === 'payroll' ? 'Descontada do salário' : 'Paga'} em ${esc(p.date)}</span>
+                        <span>${p.method === 'payroll' ? 'Descontada do salário' : p.method === 'transfer_pay' ? 'Transferida' : 'Paga'} em ${esc(p.date)}</span>
                         <span class="tabular" style="font-weight:600">${fmt(p.amount)}</span>
                         ${p.excludedFromBalance ? '<span style="opacity:0.75">· fora do saldo</span>' : ''}
                       </span>
@@ -5317,8 +5424,54 @@
           <div class="arc-field form-span-2 m-d-ext-only" style="${initialIsClt ? 'display:none' : ''}">
             <label class="arc-label">Situação / Decisão atual</label>
             <select class="arc-select" id="m-d-status">
-              ${['Pensando', 'Vou renegociar', 'Futuramente renegocio', 'Em dia (desconto em folha)', 'Quitada'].map((st) => `<option ${existing?.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+              ${['Em dia', 'Pensando', 'Vou renegociar', 'Futuramente renegocio', 'Em dia (desconto em folha)', 'Quitada'].map((st) => `<option ${existing?.status === st ? 'selected' : ''}>${st}</option>`).join('')}
             </select>
+          </div>
+
+          <div class="arc-field form-span-2 m-d-ext-only" style="${initialIsClt ? 'display:none' : ''}">
+            <div style="padding:12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px">
+              <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;color:var(--foreground);cursor:pointer">
+                <input type="checkbox" id="m-d-ext-predict" ${existing?.autoPredict ? 'checked' : ''} />
+                <span>Gerar previsão mensal de pagamento/transferência em Lançamentos</span>
+              </label>
+              <div id="m-d-ext-predict-fields" class="form-grid" style="${existing?.autoPredict ? '' : 'display:none'}">
+                <div class="arc-field">
+                  <label class="arc-label">Valor da parcela mensal (R$)</label>
+                  <input class="arc-input mono arc-money" id="m-d-ext-inst" type="text" inputmode="numeric" value="${existing && !existing.isCltLoan ? existing.monthlyInstallment || '' : ''}" placeholder="R$ 0,00" />
+                </div>
+                <div class="arc-field">
+                  <label class="arc-label">Dia de vencimento</label>
+                  <input class="arc-input tabular" id="m-d-ext-due" type="number" min="1" max="31" value="${existing?.dueDay || 10}" />
+                </div>
+                <div class="arc-field form-span-2">
+                  <label class="arc-label">Forma de pagamento prevista</label>
+                  <select class="arc-select" id="m-d-ext-method">
+                    <option value="transfer_pay" ${(existing?.paymentMethod || 'transfer_pay') === 'transfer_pay' ? 'selected' : ''}>Transferência de outra conta (Conta X → Conta Y / Banco)</option>
+                    <option value="direct" ${existing?.paymentMethod === 'direct' ? 'selected' : ''}>Débito direto em conta (Conta X)</option>
+                  </select>
+                </div>
+                <div class="arc-field">
+                  <label class="arc-label" id="m-d-ext-src-label">Conta de origem (Conta X)</label>
+                  <select class="arc-select" id="m-d-ext-src">
+                    <option value="">Escolher ao confirmar</option>
+                    ${state.accounts.filter((a) => !a.isSubaccount).map((a) => `<option value="${a.id}" ${existing?.sourceAccountId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(a.balance)})</option>`).join('')}
+                  </select>
+                </div>
+                <div class="arc-field" id="m-d-ext-dst-wrap" style="${(existing?.paymentMethod || 'transfer_pay') === 'transfer_pay' ? '' : 'display:none'}">
+                  <label class="arc-label">Conta destino (Conta Y)</label>
+                  <select class="arc-select" id="m-d-ext-dst">
+                    <option value="">Outro banco externo / Pix</option>
+                    ${state.accounts.filter((a) => !a.isSubaccount).map((a) => `<option value="${a.id}" ${existing?.destAccountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="arc-field form-span-2">
+                  <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-secondary);cursor:pointer">
+                    <input type="checkbox" id="m-d-ext-biz" ${existing?.businessDaysOnly ? 'checked' : ''} />
+                    <span>Considerar apenas dias úteis (antecipa para o dia útil anterior se cair no fim de semana)</span>
+                  </label>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="arc-dialog-foot form-span-2">
@@ -5335,11 +5488,26 @@
       const firstDateEl = document.getElementById('m-d-first-date');
       const origEl = document.getElementById('m-d-orig');
       const currEl = document.getElementById('m-d-curr');
+      const extPredictChk = document.getElementById('m-d-ext-predict');
+      const extPredictFields = document.getElementById('m-d-ext-predict-fields');
+      const extMethodEl = document.getElementById('m-d-ext-method');
+      const extDstWrap = document.getElementById('m-d-ext-dst-wrap');
       const timelineEl = document.getElementById('m-d-clt-timeline');
       const sumTotalEl = document.getElementById('m-d-sum-total');
       const sumPaidEl = document.getElementById('m-d-sum-paid');
       const sumRemEl = document.getElementById('m-d-sum-rem');
       const paidSet = new Set(initialPaidSet);
+
+      const syncExtPredictUi = () => {
+        if (!extPredictChk || !extPredictFields) return;
+        extPredictFields.style.display = extPredictChk.checked ? '' : 'none';
+        if (extDstWrap && extMethodEl) {
+          extDstWrap.style.display = extMethodEl.value === 'transfer_pay' ? '' : 'none';
+        }
+      };
+      if (extPredictChk) extPredictChk.addEventListener('change', syncExtPredictUi);
+      if (extMethodEl) extMethodEl.addEventListener('change', syncExtPredictUi);
+      syncExtPredictUi();
 
       const getModalTotalInst = () => {
         const n = parseInt(totalInstEl.value, 10);
@@ -5470,9 +5638,14 @@
             firstInstallmentDate: firstDateEl.value || '',
             originalAmount: totalVal,
             currentAmount: remVal,
+            autoPredict: false,
             status: paidCount >= totalInst ? 'Quitada' : 'Em dia (desconto em folha)',
           };
         } else {
+          const autoPredict = Boolean(extPredictChk && extPredictChk.checked);
+          const extInst = autoPredict ? (UI.parseMoney(document.getElementById('m-d-ext-inst').value) || 0) : 0;
+          const extDue = autoPredict ? Math.max(1, Math.min(31, parseInt(document.getElementById('m-d-ext-due').value, 10) || 10)) : 0;
+          const extMethod = autoPredict && extMethodEl ? extMethodEl.value : 'direct';
           data = {
             name: document.getElementById('m-d-name').value.trim(),
             creditor: document.getElementById('m-d-cred').value.trim(),
@@ -5481,10 +5654,16 @@
             company: '',
             originalAmount: UI.parseMoney(origEl.value),
             currentAmount: UI.parseMoney(currEl.value),
-            monthlyInstallment: 0,
+            monthlyInstallment: extInst,
             totalInstallments: 0,
             paidInstallments: 0,
             paidInstallmentNumbers: [],
+            autoPredict,
+            dueDay: extDue,
+            businessDaysOnly: autoPredict ? Boolean(document.getElementById('m-d-ext-biz')?.checked) : false,
+            paymentMethod: extMethod,
+            sourceAccountId: autoPredict ? (document.getElementById('m-d-ext-src')?.value || null) : null,
+            destAccountId: autoPredict && extMethod === 'transfer_pay' ? (document.getElementById('m-d-ext-dst')?.value || null) : null,
             status: document.getElementById('m-d-status').value,
           };
         }
@@ -5500,7 +5679,14 @@
         }
         closeModal();
         saveAndRender();
-        UI.toast(isClt ? 'Consignado CLT salvo com linha do tempo calculada.' : 'Dívida salva.', 'success');
+        UI.toast(
+          isClt
+            ? 'Consignado CLT salvo com linha do tempo calculada.'
+            : data.autoPredict && data.monthlyInstallment > 0
+            ? 'Dívida salva com previsão mensal em Lançamentos!'
+            : 'Dívida salva.',
+          'success'
+        );
       });
     }
 
@@ -5532,6 +5718,7 @@
           <div class="arc-field">
             <label class="arc-label">Decisão no momento</label>
             <select class="arc-select" id="m-du-dec">
+              <option>Em dia</option>
               <option>Vou renegociar</option>
               <option>Pensando</option>
               <option>Futuramente renegocio</option>
@@ -5717,7 +5904,7 @@
     }
   }
 
-  // Confirm a Predicted Entry (Adiantamento, Salário, Conta Fixa, Fatura) -> Real Transaction + Account Balance!
+  // Confirm a Predicted Entry (Adiantamento, Salário, Conta Fixa, Dívida, Fatura) -> Real Transaction + Account Balance!
   function confirmPredicted(predId, targetYm = null) {
     const item = Store.getPredictedItems(state, targetYm).find((p) => p.id === predId);
     if (!item) return;
@@ -5727,11 +5914,24 @@
     const isInc = item.type === 'income';
     const defaultDate = targetYm ? item.date : todayISO();
     const linkedBill = item.kind === 'fixed_bill' ? state.recurringBills.find((b) => b.id === item.billId) : null;
-    const defaultMethod = !isInc && linkedBill && linkedBill.paymentMethod ? linkedBill.paymentMethod : 'direct';
+    const defaultMethod = !isInc
+      ? linkedBill && linkedBill.paymentMethod
+        ? linkedBill.paymentMethod
+        : item.kind === 'debt_installment' && item.paymentMethod
+        ? item.paymentMethod
+        : 'direct'
+      : 'direct';
     const defaultSubAccId = linkedBill && linkedBill.subAccountId ? linkedBill.subAccountId : subAccounts[0] ? subAccounts[0].id : '';
-    const defaultCashAccId = linkedBill && linkedBill.cashAccountId ? linkedBill.cashAccountId : mainAccounts[1] ? mainAccounts[1].id : '';
+    const defaultCashAccId =
+      item.kind === 'debt_installment'
+        ? item.destAccountId || ''
+        : linkedBill && linkedBill.cashAccountId
+        ? linkedBill.cashAccountId
+        : mainAccounts[1]
+        ? mainAccounts[1].id
+        : '';
     const initNeedsSub = defaultMethod === 'redeem_direct' || defaultMethod === 'redeem_transfer_cash';
-    const initNeedsCash = defaultMethod === 'transfer_cash' || defaultMethod === 'redeem_transfer_cash';
+    const initNeedsDest = defaultMethod === 'transfer_pay' || defaultMethod === 'transfer_cash' || defaultMethod === 'redeem_transfer_cash';
 
     // Show quick confirmation modal allowing user to confirm/adjust amount, method, and account(s)
     showModal(`
@@ -5756,6 +5956,7 @@
             <label class="arc-label">Forma de pagamento</label>
             <select class="arc-select" id="m-pc-method">
               <option value="direct" ${defaultMethod === 'direct' ? 'selected' : ''}>Débito direto da conta</option>
+              <option value="transfer_pay" ${defaultMethod === 'transfer_pay' ? 'selected' : ''}>Transferência de outra conta (Conta X → Conta Y / Banco)</option>
               <option value="redeem_direct" ${defaultMethod === 'redeem_direct' ? 'selected' : ''}>Resgatar subconta → Pagar pela conta original</option>
               <option value="transfer_cash" ${defaultMethod === 'transfer_cash' ? 'selected' : ''}>Transferir (Conta X → Conta Y) + Saque em espécie</option>
               <option value="redeem_transfer_cash" ${defaultMethod === 'redeem_transfer_cash' ? 'selected' : ''}>Resgatar subconta → Conta X → Transferir p/ Conta Y → Saque em espécie</option>
@@ -5769,18 +5970,19 @@
           </div>
         ` : ''}
         <div class="arc-field form-span-2">
-          <label class="arc-label" id="m-pc-acc-label">${isInc ? 'Conta onde entrou o dinheiro' : initNeedsCash ? 'Conta original / origem da transferência (Conta X)' : initNeedsSub ? 'Conta original que recebe o resgate (Conta X)' : 'Conta usada no pagamento'}</label>
+          <label class="arc-label" id="m-pc-acc-label">${isInc ? 'Conta onde entrou o dinheiro' : initNeedsDest ? 'Conta de origem da transferência (Conta X)' : initNeedsSub ? 'Conta original que recebe o resgate (Conta X)' : 'Conta usada no pagamento'}</label>
           <select class="arc-select" id="m-pc-acc">
             ${mainAccounts.map((a) => `<option value="${a.id}" ${item.accountId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(a.balance)})</option>`).join('') || '<option value="">Sem conta cadastrada (lançar mesmo assim)</option>'}
           </select>
         </div>
         ${!isInc ? `
-          <div class="arc-field form-span-2" id="m-pc-cash-wrap" style="${initNeedsCash ? '' : 'display:none'}">
-            <label class="arc-label">Conta intermediária do saque em espécie (Conta Y)</label>
+          <div class="arc-field form-span-2" id="m-pc-cash-wrap" style="${initNeedsDest ? '' : 'display:none'}">
+            <label class="arc-label" id="m-pc-dest-label">${defaultMethod === 'transfer_pay' ? 'Conta destino da transferência (Conta Y)' : 'Conta intermediária do saque em espécie (Conta Y)'}</label>
             <select class="arc-select" id="m-pc-cash-acc">
-              ${mainAccounts.map((a) => `<option value="${a.id}" ${defaultCashAccId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(a.balance)})</option>`).join('') || '<option value="">Sem conta cadastrada</option>'}
+              <option value="" ${!defaultCashAccId ? 'selected' : ''}>Outro banco externo / Pix</option>
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${defaultCashAccId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(a.balance)})</option>`).join('')}
             </select>
-            <span class="arc-helper" id="m-pc-chain-hint">${defaultMethod === 'redeem_transfer_cash' ? 'Registra 3 movimentações em Lançamentos: 1) Resgate da subconta para Conta X, 2) Transferência Conta X → Conta Y, 3) Saque em espécie na Conta Y.' : 'Registra a transferência Conta X → Conta Y e o saque em espécie na Conta Y.'}</span>
+            <span class="arc-helper" id="m-pc-chain-hint">${defaultMethod === 'transfer_pay' ? 'Registra a transferência da Conta X para a Conta Y (ou banco externo) e dá baixa automaticamente na dívida.' : defaultMethod === 'redeem_transfer_cash' ? 'Registra 3 movimentações em Lançamentos: 1) Resgate da subconta para Conta X, 2) Transferência Conta X → Conta Y, 3) Saque em espécie na Conta Y.' : 'Registra a transferência Conta X → Conta Y e o saque em espécie na Conta Y.'}</span>
           </div>
         ` : ''}
         <div class="arc-dialog-foot form-span-2">
@@ -5797,19 +5999,28 @@
       const syncConfirmMethodUI = () => {
         const m = methodSel.value;
         const needsSub = m === 'redeem_direct' || m === 'redeem_transfer_cash';
-        const needsCash = m === 'transfer_cash' || m === 'redeem_transfer_cash';
+        const needsDest = m === 'transfer_pay' || m === 'transfer_cash' || m === 'redeem_transfer_cash';
         document.getElementById('m-pc-sub-wrap').style.display = needsSub ? '' : 'none';
-        document.getElementById('m-pc-cash-wrap').style.display = needsCash ? '' : 'none';
-        document.getElementById('m-pc-acc-label').textContent = needsCash
-          ? 'Conta original / origem da transferência (Conta X)'
+        document.getElementById('m-pc-cash-wrap').style.display = needsDest ? '' : 'none';
+        document.getElementById('m-pc-acc-label').textContent = needsDest
+          ? 'Conta de origem da transferência (Conta X)'
           : needsSub
           ? 'Conta original que recebe o resgate (Conta X)'
           : 'Conta usada no pagamento';
+        const destLbl = document.getElementById('m-pc-dest-label');
+        if (destLbl) {
+          destLbl.textContent = m === 'transfer_pay'
+            ? 'Conta destino da transferência (Conta Y)'
+            : 'Conta intermediária do saque em espécie (Conta Y)';
+        }
         const hintEl = document.getElementById('m-pc-chain-hint');
         if (hintEl) {
-          hintEl.textContent = m === 'redeem_transfer_cash'
-            ? 'Registra 3 movimentações em Lançamentos: 1) Resgate da subconta para Conta X, 2) Transferência Conta X → Conta Y, 3) Saque em espécie na Conta Y.'
-            : 'Registra a transferência Conta X → Conta Y e o saque em espécie na Conta Y.';
+          hintEl.textContent =
+            m === 'transfer_pay'
+              ? 'Registra a transferência da Conta X para a Conta Y (ou banco externo) e dá baixa na parcela.'
+              : m === 'redeem_transfer_cash'
+              ? 'Registra 3 movimentações em Lançamentos: 1) Resgate da subconta para Conta X, 2) Transferência Conta X → Conta Y, 3) Saque em espécie na Conta Y.'
+              : 'Registra a transferência Conta X → Conta Y e o saque em espécie na Conta Y.';
         }
         if (needsSub && pcSubSel && pcSubSel.value) {
           const sub = state.accounts.find((a) => a.id === pcSubSel.value);
@@ -5855,7 +6066,6 @@
         const fromAcc = state.accounts.find((a) => a.id === accId);
         const cashAcc = state.accounts.find((a) => a.id === cashAccId);
         if (subAcc) debitSubaccount(subAcc, val);
-        // Conta X recebe o resgate e transfere o mesmo valor para Conta Y; Conta Y saca o mesmo valor (saldo final sai da subconta)
         state.transactions.unshift({
           id: Store.uid('tx'),
           type: 'expense',
@@ -5945,6 +6155,42 @@
           accountId: accId,
           toAccountId: cashAccId,
         });
+      } else if (!isInc && method === 'transfer_pay') {
+        const destAccId = document.getElementById('m-pc-cash-acc').value || null;
+        const fromAcc = accId ? state.accounts.find((a) => a.id === accId) : null;
+        const destAcc = destAccId ? state.accounts.find((a) => a.id === destAccId) : null;
+        if (fromAcc) fromAcc.balance = Store.round2(fromAcc.balance - val);
+        if (destAcc && destAccId !== accId) {
+          state.transactions.unshift({
+            id: Store.uid('tx'),
+            type: 'expense',
+            description: `2/2 Quitação (${destAcc.name}) · ${item.description}`,
+            category: item.category,
+            amount: val,
+            date: dt,
+            accountId: destAccId,
+          });
+          state.transactions.unshift({
+            id: Store.uid('tx'),
+            type: 'transfer',
+            description: `1/2 Transferência (${fromAcc ? fromAcc.name : 'Conta X'} → ${destAcc.name}) · ${item.description}`,
+            category: 'Transferência p/ Quitação',
+            amount: val,
+            date: dt,
+            accountId: accId,
+            toAccountId: destAccId,
+          });
+        } else {
+          state.transactions.unshift({
+            id: Store.uid('tx'),
+            type: 'expense',
+            description: `Transferência (${fromAcc ? fromAcc.name : 'Conta X'} → Banco externo) · ${item.description}`,
+            category: item.category,
+            amount: val,
+            date: dt,
+            accountId: accId,
+          });
+        }
       } else {
         if (accId) {
           const acc = state.accounts.find((a) => a.id === accId);
@@ -5959,6 +6205,25 @@
           date: dt,
           accountId: accId,
         });
+      }
+
+      if (item.kind === 'debt_installment' && item.debtId) {
+        const debt = (state.debts || []).find((d) => d.id === item.debtId);
+        if (debt) {
+          debt.currentAmount = Store.round2(Math.max(0, (Number(debt.currentAmount) || 0) - val));
+          debt.payments = debt.payments || [];
+          debt.payments.push({
+            id: Store.uid('dp'),
+            date: dt,
+            amount: val,
+            method: method === 'transfer_pay' ? 'transfer_pay' : 'account',
+            excludedFromBalance: false,
+            note: 'Confirmado via Lançamentos',
+          });
+          if (debt.currentAmount <= 0) {
+            debt.status = 'Quitada';
+          }
+        }
       }
 
       state.receivedSchedules = state.receivedSchedules || {};
@@ -5979,6 +6244,10 @@
       UI.toast(
         isInc
           ? 'Recebimento confirmado e somado ao saldo.'
+          : item.kind === 'debt_installment'
+          ? 'Parcela da dívida confirmada e saldo pendente atualizado!'
+          : method === 'transfer_pay'
+          ? 'Transferência + quitação registradas em Lançamentos.'
           : method === 'redeem_transfer_cash'
           ? 'Resgate + transferência + saque em espécie registrados em Lançamentos.'
           : method === 'redeem_direct'
@@ -5996,6 +6265,10 @@
     navigate,
     openModal,
     confirmPredicted,
+    setDebtStatusFilter(status) {
+      debtStatusFilter = status || 'all';
+      renderDebts();
+    },
     toggleCltInstallment(debtId, instNum) {
       const debt = state.debts.find((d) => d.id === debtId && d.isCltLoan);
       if (!debt) return;
