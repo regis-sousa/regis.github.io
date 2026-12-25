@@ -765,7 +765,24 @@
     const inss = extractNum([/\binss\b[^\d]*([\d.,]+)/i]);
     const irrf = extractNum([/(?:\birrf\b|imposto\s*de\s*renda)[^\d]*([\d.,]+)/i]);
     const vt = extractNum([/(?:vale\s*transporte|\bv\.?t\.?\b)[^\d]*([\d.,]+)/i]);
-    const cltLoan = extractNum([/(?:consignado|empr[eé]stimo\s*clt|empr[eé]stimo\s*consignado|empr[eé]stimo)[^\d]*([\d.,]+)/i]);
+    const cltLoanPatterns = [
+      /(?:consignado|e-?consignado|cr[eé]dito\s*do\s*trabalhador|empr[eé]stimo\s*clt|empr[eé]stimo\s*consignado|desc\.?\s*empr[eé]stimo|empr[eé]stimo\s*banc[aá]rio|empr[eé]stimo)[^\d\n]*([\d.,]+)/gi,
+    ];
+    let cltLoan = 0;
+    const cltLoanLines = [];
+    for (const rx of cltLoanPatterns) {
+      let m;
+      while ((m = rx.exec(text)) !== null) {
+        if (m[1]) {
+          const clean = m[1].replace(/\./g, '').replace(',', '.');
+          const num = parseFloat(clean);
+          if (!isNaN(num) && num > 0) {
+            cltLoan = round2(cltLoan + num);
+            cltLoanLines.push({ raw: m[0].trim(), amount: num });
+          }
+        }
+      }
+    }
     const absences = extractNum([/(?:faltas|dsr|atrasos)[^\d]*([\d.,]+)/i]);
     const bonus = extractNum([/(?:horas?\s*extras?|adicional|b[oô]nus|comiss[aã]o|gratifica[cç][aã]o)[^\d]*([\d.,]+)/i]);
     const reportedNet = extractNum([/(?:valor\s*l[ií]quido|l[ií]quido\s*a\s*receber|total\s*l[ií]quido)[^\d]*([\d.,]+)/i]);
@@ -790,6 +807,7 @@
       irrf,
       vt,
       cltLoan,
+      cltLoanLines,
       absences,
       otherDiscounts,
       net,

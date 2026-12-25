@@ -4144,6 +4144,7 @@
               <span>Ajustar automaticamente o lançamento previsto deste trabalho em Lançamentos</span>
             </label>
           </div>
+          <div class="arc-field form-span-2" id="h-clt-loan-box" style="display:none"></div>
           <div class="arc-dialog-foot form-span-2">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
             <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Confirmar holerite</button>
@@ -4239,7 +4240,153 @@
         hBannerEl.innerHTML = `Previsto originalmente (${esc(inc.company || inc.name)} · ${kind === 'advance' ? 'Adiantamento' : 'Salário'}): <strong class="tabular">${fmt(origPred)}</strong> → Com este holerite: <strong class="tabular">${fmt(netVal)}</strong> (${diffStr}).`;
       }
 
-      function recalcHolNet() {
+      const hCltLoanBox = document.getElementById('h-clt-loan-box');
+      let lastParsedLoanLines = [];
+      let cltSettleSelections = {}; // debtId -> { checked: boolean, instNum: number, userTouched: boolean }
+
+      function findDefaultInstallmentForMonth(debt, ym) {
+        const totalInst = Math.max(1, Number(debt.totalInstallments) || 1);
+        const paidSet = getCltPaidSet(debt);
+        if (debt.firstInstallmentDate && ym) {
+          for (let i = 1; i <= totalInst; i += 1) {
+            const info = addMonthsToIsoDate(debt.firstInstallmentDate, i - 1);
+            if (info.iso && info.iso.slice(0, 7) === ym) {
+              return { instNum: i, matchedByMonth: true };
+            }
+          }
+        }
+        for (let i = 1; i <= totalInst; i += 1) {
+          if (!paidSet.has(i)) return { instNum: i, matchedByMonth: false };
+        }
+        return { instNum: totalInst, matchedByMonth: false };
+      }
+
+      function updateCltLoanSettleBox(loanVal, resetSelections = false) {
+        if (!hCltLoanBox) return;
+        const incId = hIncSel.value;
+        const ym = hMonthEl.value || defaultYM;
+        const allCltDebts = (state.debts || []).filter((d) => d.isCltLoan);
+
+        if (loanVal <= 0 || allCltDebts.length === 0) {
+          hCltLoanBox.style.display = 'none';
+          hCltLoanBox.innerHTML = '';
+          return;
+        }
+
+        const linkedDebts = incId ? allCltDebts.filter((d) => d.incomeId === incId) : [];
+        const candidates = linkedDebts.length > 0 ? linkedDebts : allCltDebts;
+        const activeSum = Store.round2(
+          candidates.filter((d) => d.status !== 'Quitada').reduce((s, d) => s + (Number(d.monthlyInstallment) || 0), 0)
+        );
+        const sumMatchesLoan = activeSum > 0 && Math.abs(activeSum - loanVal) <= Math.max(10, activeSum * 0.03);
+
+        if (resetSelections) cltSettleSelections = {};
+
+        const rowsHtml = candidates.map((d) => {
+          const totalInst = Math.max(1, Number(d.totalInstallments) || 1);
+          const instVal = Number(d.monthlyInstallment) || 0;
+          const paidSet = getCltPaidSet(d);
+          const { instNum: suggestedInst, matchedByMonth } = findDefaultInstallmentForMonth(d, ym);
+
+          const lineMatches = lastParsedLoanLines.some(
+            (ln) => instVal > 0 && Math.abs(ln.amount - instVal) <= Math.max(5, instVal * 0.03)
+          );
+          const directMatches = instVal > 0 && Math.abs(loanVal - instVal) <= Math.max(5, instVal * 0.03);
+          const autoMatched = candidates.length === 1 || directMatches || lineMatches || (sumMatchesLoan && d.status !== 'Quitada');
+
+          let sel = cltSettleSelections[d.id];
+          if (!sel || !sel.userTouched) {
+            const alreadyPaidSuggested = paidSet.has(suggestedInst);
+            sel = {
+              checked: autoMatched && !alreadyPaidSuggested,
+              instNum: suggestedInst,
+              userTouched: false,
+            };
+            cltSettleSelections[d.id] = sel;
+          }
+
+          const chosenInst = Math.max(1, Math.min(totalInst, Number(sel.instNum) || suggestedInst));
+          const isChosenAlreadyPaid = paidSet.has(chosenInst);
+          const willBePaidCount = sel.checked && !isChosenAlreadyPaid ? paidSet.size + 1 : paidSet.size;
+          const totalContract = instVal > 0 ? Store.round2(instVal * totalInst) : (Number(d.originalAmount) || 0);
+          const remBefore = instVal > 0 ? Store.round2(Math.max(0, totalContract - instVal * paidSet.size)) : (Number(d.currentAmount) || 0);
+          const remAfter = instVal > 0 ? Store.round2(Math.max(0, totalContract - instVal * willBePaidCount)) : remBefore;
+
+          const optionsHtml = [];
+          for (let i = 1; i <= totalInst; i += 1) {
+            const info = addMonthsToIsoDate(d.firstInstallmentDate, i - 1);
+            const paidTag = paidSet.has(i) ? ' (já paga)' : '';
+            optionsHtml.push(
+              `<option value="${i}" ${i === chosenInst ? 'selected' : ''}>Parcela #${i}/${totalInst}${info.label ? ` · ${info.label}` : ''}${paidTag}</option>`
+            );
+          }
+
+          return `
+            <div class="h-clt-settle-row" data-debt-id="${d.id}" style="padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid ${sel.checked ? 'color-mix(in srgb, var(--success) 45%, var(--border))' : 'var(--border-subtle)'};display:flex;flex-direction:column;gap:8px">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;min-width:0;flex:1">
+                  <input type="checkbox" class="h-clt-chk" data-debt-id="${d.id}" ${sel.checked ? 'checked' : ''} style="margin-top:2px" />
+                  <div style="min-width:0">
+                    <div style="font-size:13px;font-weight:600;color:var(--foreground);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <span>${esc(d.name)}</span>
+                      ${isChosenAlreadyPaid ? '<span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">Parcela já paga</span>' : matchedByMonth ? '<span class="arc-badge arc-badge-info" style="height:19px;font-size:10.5px">Mês compatível</span>' : ''}
+                    </div>
+                    <div style="font-size:11.5px;color:var(--text-secondary)">
+                      ${esc(d.creditor)}${d.company ? ` · ${esc(d.company)}` : ''} · Parcela cadastrada: <strong class="tabular">${fmt(instVal)}</strong>
+                    </div>
+                  </div>
+                </label>
+                <select class="arc-select h-clt-inst-sel" data-debt-id="${d.id}" style="width:auto;min-width:170px;height:30px;font-size:12px;padding:0 26px 0 8px">
+                  ${optionsHtml.join('')}
+                </select>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--text-secondary);padding-top:6px;border-top:1px solid var(--border-subtle)">
+                <span>Pagas: <strong class="tabular">${paidSet.size}/${totalInst}</strong> ${sel.checked && !isChosenAlreadyPaid ? `→ <strong class="tabular" style="color:var(--success)">${willBePaidCount}/${totalInst}${willBePaidCount >= totalInst ? ' (Quitada!)' : ''}</strong>` : ''}</span>
+                <span>Restante: <strong class="tabular">${fmt(remBefore)}</strong> ${sel.checked && !isChosenAlreadyPaid ? `→ <strong class="tabular" style="color:var(--success)">${fmt(remAfter)}</strong>` : ''}</span>
+              </div>
+            </div>
+          `;
+        });
+
+        hCltLoanBox.style.display = 'block';
+        hCltLoanBox.innerHTML = `
+          <div style="padding:12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border);display:flex;flex-direction:column;gap:10px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <div>
+                <div style="font-size:12.5px;font-weight:600;color:var(--foreground)">Baixa automática de Consignado CLT</div>
+                <div style="font-size:11.5px;color:var(--text-secondary)">Desconto de <strong class="tabular">${fmt(loanVal)}</strong> reconhecido no holerite. Revise abaixo antes de confirmar a baixa:</div>
+              </div>
+              <span class="arc-badge arc-badge-info" style="height:21px;font-size:11px">Prévia da baixa</span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${rowsHtml.join('')}
+            </div>
+          </div>
+        `;
+
+        hCltLoanBox.querySelectorAll('.h-clt-chk').forEach((chk) => {
+          chk.addEventListener('change', () => {
+            const did = chk.dataset.debtId;
+            if (!cltSettleSelections[did]) cltSettleSelections[did] = { checked: chk.checked, instNum: 1, userTouched: true };
+            cltSettleSelections[did].checked = chk.checked;
+            cltSettleSelections[did].userTouched = true;
+            updateCltLoanSettleBox(UI.parseMoney(document.getElementById('h-loan').value) || 0, false);
+          });
+        });
+
+        hCltLoanBox.querySelectorAll('.h-clt-inst-sel').forEach((selEl) => {
+          selEl.addEventListener('change', () => {
+            const did = selEl.dataset.debtId;
+            const num = parseInt(selEl.value, 10) || 1;
+            if (!cltSettleSelections[did]) cltSettleSelections[did] = { checked: true, instNum: num, userTouched: true };
+            cltSettleSelections[did].instNum = num;
+            cltSettleSelections[did].userTouched = true;
+            updateCltLoanSettleBox(UI.parseMoney(document.getElementById('h-loan').value) || 0, false);
+          });
+        });
+      }
+
+      function recalcHolNet(resetLoanSelections = false) {
         const g = UI.parseMoney(document.getElementById('h-gross').value) || 0;
         const b = UI.parseMoney(document.getElementById('h-bonus').value) || 0;
         const adv = UI.parseMoney(document.getElementById('h-adv').value) || 0;
@@ -4252,11 +4399,13 @@
         const net = Store.round2(Math.max(0, g + b - adv - inss - irrf - vt - loan - abs - other));
         document.getElementById('h-net-preview').textContent = fmt(net);
         updatePredComparison(net);
+        updateCltLoanSettleBox(loan, resetLoanSelections);
         return net;
       }
 
       function applyParsedHolerite(rawText) {
         const parsed = Store.parseHoleriteText(rawText, state.incomes);
+        lastParsedLoanLines = Array.isArray(parsed.cltLoanLines) ? parsed.cltLoanLines : [];
         if (parsed.incomeId && hIncSel) {
           hIncSel.value = parsed.incomeId;
         }
@@ -4281,18 +4430,20 @@
         document.getElementById('h-loan').value = UI.formatMoneyInput(parsed.cltLoan);
         document.getElementById('h-abs').value = UI.formatMoneyInput(parsed.absences);
         document.getElementById('h-other').value = UI.formatMoneyInput(parsed.otherDiscounts || 0);
-        recalcHolNet();
+        recalcHolNet(true);
       }
 
-      document.querySelectorAll('.h-num').forEach((el) => el.addEventListener('input', recalcHolNet));
+      document.querySelectorAll('.h-num').forEach((el) =>
+        el.addEventListener('input', () => recalcHolNet(el.id === 'h-loan'))
+      );
       hIncSel.addEventListener('change', () => {
         const inc = state.incomes.find((i) => i.id === hIncSel.value);
         if (inc && !hCompEl.value.trim()) hCompEl.value = inc.company || inc.name;
-        recalcHolNet();
+        recalcHolNet(true);
       });
-      hKindSel.addEventListener('change', recalcHolNet);
-      hMonthEl.addEventListener('change', recalcHolNet);
-      recalcHolNet();
+      hKindSel.addEventListener('change', () => recalcHolNet(false));
+      hMonthEl.addEventListener('change', () => recalcHolNet(true));
+      recalcHolNet(true);
 
       document.getElementById('m-hol-pdf').addEventListener('change', async (e) => {
         const file = e.target.files && e.target.files[0];
@@ -4331,12 +4482,65 @@
 
       document.getElementById('m-hol-form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const net = recalcHolNet();
+        const net = recalcHolNet(false);
         const ym = hMonthEl.value || defaultYM;
         const isBeforeStart = Boolean(startYm && ym < startYm);
         const incId = hIncSel.value || null;
         const applyToPrediction = !isBeforeStart && Boolean(incId && hApplyChk.checked);
         const kind = hKindSel.value;
+        const loanVal = UI.parseMoney(document.getElementById('h-loan').value) || 0;
+
+        // Apply confirmed CLT consignado installment settlements
+        const settledCltLoans = [];
+        if (loanVal > 0 && hCltLoanBox) {
+          hCltLoanBox.querySelectorAll('.h-clt-settle-row').forEach((row) => {
+            const debtId = row.dataset.debtId;
+            const chk = row.querySelector('.h-clt-chk');
+            const selEl = row.querySelector('.h-clt-inst-sel');
+            if (!chk || !chk.checked || !debtId) return;
+            const debt = state.debts.find((d) => d.id === debtId && d.isCltLoan);
+            if (!debt) return;
+
+            const totalInst = Math.max(1, Number(debt.totalInstallments) || 1);
+            const instNum = Math.max(1, Math.min(totalInst, parseInt(selEl?.value, 10) || 1));
+            const paidSet = getCltPaidSet(debt);
+            const alreadyPaid = paidSet.has(instNum);
+            paidSet.add(instNum);
+
+            const paidNums = Array.from(paidSet).sort((a, b) => a - b);
+            const instVal = Number(debt.monthlyInstallment) || loanVal;
+            const totalVal = instVal > 0 ? Store.round2(instVal * totalInst) : (Number(debt.originalAmount) || 0);
+            const remVal = instVal > 0 ? Store.round2(Math.max(0, totalVal - instVal * paidNums.length)) : (Number(debt.currentAmount) || 0);
+
+            debt.paidInstallmentNumbers = paidNums;
+            debt.paidInstallments = paidNums.length;
+            debt.originalAmount = totalVal;
+            debt.currentAmount = remVal;
+            debt.status = paidNums.length >= totalInst ? 'Quitada' : 'Em dia (desconto em folha)';
+
+            if (!alreadyPaid) {
+              const info = addMonthsToIsoDate(debt.firstInstallmentDate, instNum - 1);
+              debt.payments = debt.payments || [];
+              debt.payments.push({
+                id: Store.uid('dp'),
+                date: info.iso || `${ym}-01`,
+                amount: instVal,
+                method: 'payroll',
+                excludedFromBalance: isBeforeStart,
+                installmentNumber: instNum,
+                note: `Baixa automática via holerite (${formatYMName(ym)})`,
+              });
+            }
+
+            settledCltLoans.push({
+              debtId: debt.id,
+              name: debt.name,
+              installmentNumber: instNum,
+              totalInstallments: totalInst,
+              amount: instVal,
+            });
+          });
+        }
 
         state.holerites = state.holerites || [];
         state.holerites.unshift({
@@ -4353,12 +4557,13 @@
           inss: UI.parseMoney(document.getElementById('h-inss').value) || 0,
           irrf: UI.parseMoney(document.getElementById('h-irrf').value) || 0,
           vt: UI.parseMoney(document.getElementById('h-vt').value) || 0,
-          cltLoan: UI.parseMoney(document.getElementById('h-loan').value) || 0,
+          cltLoan: loanVal,
           absences: UI.parseMoney(document.getElementById('h-abs').value) || 0,
           otherDiscounts: UI.parseMoney(document.getElementById('h-other').value) || 0,
           net,
           beforeStartDate: isBeforeStart,
           applyToPrediction,
+          settledCltLoans,
           createdAt: todayISO(),
         });
 
@@ -4369,12 +4574,16 @@
         }
         closeModal();
         saveAndRender();
+        const settledMsg =
+          settledCltLoans.length > 0
+            ? ` Baixa registrada: ${settledCltLoans.map((s) => `${s.name} (#${s.installmentNumber}/${s.totalInstallments})`).join(', ')}.`
+            : '';
         UI.toast(
-          isBeforeStart
+          (isBeforeStart
             ? 'Holerite salvo no Detalhamento histórico (fora do saldo atual).'
             : applyToPrediction
             ? 'Holerite salvo e previsão de recebimento ajustada automaticamente!'
-            : 'Holerite salvo no Detalhamento.',
+            : 'Holerite salvo no Detalhamento.') + settledMsg,
           'success'
         );
       });
