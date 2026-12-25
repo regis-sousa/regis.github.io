@@ -1004,6 +1004,22 @@
               `;
             };
 
+            const renderRecBadges = (sources) => {
+              if (!Array.isArray(sources) || sources.length === 0) return '';
+              const map = {
+                openfinance: { label: '✓ Open Finance', cls: 'arc-badge-info' },
+                ofx: { label: '✓ Extrato OFX', cls: 'arc-badge-success' },
+                csv: { label: '✓ Extrato CSV', cls: 'arc-badge-success' },
+                pdf: { label: '✓ Extrato PDF', cls: 'arc-badge-success' },
+              };
+              return sources
+                .map((s) => {
+                  const meta = map[s] || { label: `✓ ${s}`, cls: 'arc-badge-success' };
+                  return `<span class="arc-badge ${meta.cls}" style="height:19px;font-size:10.5px">${meta.label}</span>`;
+                })
+                .join('');
+            };
+
             if (txViewMode === 'daily') {
               const m = computeMetrics();
               let runningBal = Number(m.liquidBalance) || 0;
@@ -1099,7 +1115,10 @@
                             return `
                               <div class="data-row">
                                 <div class="data-row-main">
-                                  <span class="data-row-title">${esc(t.description)}</span>
+                                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                                    <span class="data-row-title">${esc(t.description)}</span>
+                                    ${renderRecBadges(t.reconciledSources)}
+                                  </div>
                                   <span class="data-row-meta"><span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
                                 </div>
                                 <div class="data-row-right">
@@ -1151,7 +1170,10 @@
                   return `
                     <div class="data-row" data-flip-id="tx_${esc(t.id)}">
                       <div class="data-row-main">
-                        <span class="data-row-title">${esc(t.description)}</span>
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                          <span class="data-row-title">${esc(t.description)}</span>
+                          ${renderRecBadges(t.reconciledSources)}
+                        </div>
                         <span class="data-row-meta"><span>${esc(t.date)}</span> · <span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
                       </div>
                       <div class="data-row-right">
@@ -3230,19 +3252,43 @@
 
         <div class="data-list">
           ${visibleRows.map((t) => {
-            const isRec = Boolean(cfg.reconciledIds[t.id]);
+            const recVal = cfg.reconciledIds[t.id];
+            const isRec = Boolean(recVal);
             const isIgn = Boolean(cfg.ignoredIds[t.id]);
-            const match = !isRec && !isIgn ? findReconciliationMatch(t, cfg) : null;
+            const match = !isIgn ? findReconciliationMatch(t, cfg) : null;
             const isInc = t.type === 'income';
+            const activeSrcKind = ofSyncResult.source === 'pluggy' ? 'openfinance' : (ofSyncResult.source || 'ofx');
+            const recSrcList = [];
+            if (isRec) {
+              if (typeof recVal === 'string') recSrcList.push(recVal);
+              else recSrcList.push(activeSrcKind);
+            }
+            if (match && match.kind === 'tx' && Array.isArray(match.item.reconciledSources)) {
+              match.item.reconciledSources.forEach((s) => {
+                if (!recSrcList.includes(s)) recSrcList.push(s);
+              });
+            }
+            const srcBadgeMap = {
+              openfinance: { label: '✓ Open Finance', cls: 'arc-badge-info' },
+              ofx: { label: '✓ Extrato OFX', cls: 'arc-badge-success' },
+              csv: { label: '✓ Extrato CSV', cls: 'arc-badge-success' },
+              pdf: { label: '✓ Extrato PDF', cls: 'arc-badge-success' },
+            };
+            const recBadgesHtml = recSrcList
+              .map((s) => {
+                const meta = srcBadgeMap[s] || { label: '✓ Conciliado', cls: 'arc-badge-success' };
+                return `<span class="arc-badge ${meta.cls}">${meta.label}</span>`;
+              })
+              .join('');
             return `
               <div class="data-row">
                 <div class="data-row-main">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                     <span class="data-row-title">${esc(t.description)}</span>
-                    ${isRec ? '<span class="arc-badge arc-badge-success">Conciliado</span>' : ''}
+                    ${recBadgesHtml}
                     ${isIgn ? '<span class="arc-badge">Ignorado</span>' : ''}
-                    ${match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
-                    ${match && match.kind === 'pred' ? `<span class="arc-badge arc-badge-warning">Previsto: ${esc(match.item.description)}</span>` : ''}
+                    ${!isRec && match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
+                    ${!isRec && match && match.kind === 'pred' ? `<span class="arc-badge arc-badge-warning">Previsto: ${esc(match.item.description)}</span>` : ''}
                     ${!isRec && !isIgn && !match ? '<span class="arc-badge">Novo no extrato</span>' : ''}
                   </div>
                   <span class="data-row-meta">${esc(t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
@@ -3251,7 +3297,7 @@
                   <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}" style="font-weight:600">${isInc ? '+' : '-'} ${fmt(t.amount)}</span>
                   ${!isRec && !isIgn ? `
                     ${match && match.kind === 'tx' ? `
-                      <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}">Conciliar</button>
+                      <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}" data-match-tx-id="${esc(match.item.id)}">Conciliar</button>
                     ` : match && match.kind === 'pred' ? `
                       <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-pred" data-tx-id="${esc(t.id)}" data-pred-id="${esc(match.item.id)}" data-pred-ym="${esc(match.ym || '')}">Confirmar previsto</button>
                     ` : `
@@ -3395,8 +3441,8 @@
               </div>
               <div style="display:flex;flex-direction:column;gap:8px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                  <label class="arc-label" style="margin:0">Vincular cada banco (Item ID → Finora)</label>
-                  <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-add-item">+ Banco</button>
+                  <label class="arc-label" style="margin:0">Vincular cada banco (Item ID → Finora) · ${cfg.items.length}/5</label>
+                  <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-add-item" ${cfg.items.length >= 5 ? 'disabled' : ''}>+ Banco</button>
                 </div>
                 <div id="of-items-list" style="display:flex;flex-direction:column;gap:8px">
                   ${cfg.items.map((it, idx) => {
@@ -3463,9 +3509,9 @@
     // Config form inside drawer
     const cfgForm = document.getElementById('of-config-form');
     if (cfgForm) {
-      const readConfigFromForm = () => {
+      const readConfigFromForm = (keepEmpty = false) => {
         const rows = Array.from(document.querySelectorAll('#of-items-list .of-item-row'));
-        const items = rows.map((row) => {
+        const mapped = rows.map((row) => {
           const accSel = row.querySelector('.of-item-account');
           const finoraAccountId = accSel ? accSel.value : '';
           const finAcc = state.accounts.find((a) => a.id === finoraAccountId);
@@ -3475,19 +3521,24 @@
             label: finAcc ? formatAccountOption(finAcc) : 'Banco',
             itemId: row.querySelector('.of-item-id').value.trim(),
           };
-        }).filter((x) => x.itemId || x.finoraAccountId || rows.length === 1);
+        });
+        const items = keepEmpty ? mapped : mapped.filter((x) => x.itemId || x.finoraAccountId || rows.length === 1);
         return {
           ...cfg,
           clientId: document.getElementById('of-client-id').value.trim(),
           clientSecret: document.getElementById('of-client-secret').value.trim(),
-          items: items.length > 0 ? items : [{ id: Store.uid('ofi'), finoraAccountId: '', label: 'Banco principal', itemId: '' }],
+          items: (items.length > 0 ? items : [{ id: Store.uid('ofi'), finoraAccountId: '', label: 'Banco principal', itemId: '' }]).slice(0, 5),
         };
       };
 
       const addItemBtn = document.getElementById('btn-of-add-item');
       if (addItemBtn) {
         addItemBtn.addEventListener('click', () => {
-          const next = readConfigFromForm();
+          const next = readConfigFromForm(true);
+          if (next.items.length >= 5) {
+            UI.toast('Limite de 5 bancos do Pluggy atingido.', 'warning');
+            return;
+          }
           next.items.push({ id: Store.uid('ofi'), finoraAccountId: '', label: `Banco ${next.items.length + 1}`, itemId: '' });
           saveOfConfig(next);
           renderReconciliation();
@@ -3496,7 +3547,7 @@
 
       document.querySelectorAll('.of-remove-item').forEach((btn, idx) => {
         btn.addEventListener('click', () => {
-          const next = readConfigFromForm();
+          const next = readConfigFromForm(true);
           next.items.splice(idx + 1, 1);
           saveOfConfig(next);
           renderReconciliation();
@@ -3611,21 +3662,36 @@
       });
     });
 
+    const currentRecSource = ofSyncResult.source === 'pluggy' ? 'openfinance' : (ofSyncResult.source || 'ofx');
+    const currentRecLabel =
+      currentRecSource === 'openfinance'
+        ? 'Open Finance'
+        : `Extrato ${currentRecSource.toUpperCase()}`;
+
     document.querySelectorAll('.of-act-reconcile').forEach((btn) => {
       btn.addEventListener('click', () => {
         const next = loadOfConfig();
-        next.reconciledIds[btn.dataset.txId] = true;
+        next.reconciledIds[btn.dataset.txId] = currentRecSource;
         delete next.ignoredIds[btn.dataset.txId];
+        const matchTxId = btn.dataset.matchTxId;
+        if (matchTxId) {
+          const matchedTx = state.transactions.find((x) => x.id === matchTxId);
+          if (matchedTx) {
+            matchedTx.reconciledSources = Array.from(
+              new Set([...(matchedTx.reconciledSources || []), currentRecSource])
+            );
+          }
+        }
         saveOfConfig(next);
-        renderReconciliation();
-        UI.toast('Lançamento conciliado com sucesso.', 'success');
+        saveAndRender();
+        UI.toast(`Lançamento conciliado via ${currentRecLabel}.`, 'success');
       });
     });
 
     document.querySelectorAll('.of-act-pred').forEach((btn) => {
       btn.addEventListener('click', () => {
         const next = loadOfConfig();
-        next.reconciledIds[btn.dataset.txId] = true;
+        next.reconciledIds[btn.dataset.txId] = currentRecSource;
         saveOfConfig(next);
         confirmPredicted(btn.dataset.predId, btn.dataset.predYm || null);
       });
@@ -3651,11 +3717,12 @@
           amount: row.amount,
           date: row.date,
           accountId: mappedAccId,
+          reconciledSources: [currentRecSource],
         });
-        nextCfg.reconciledIds[row.id] = true;
+        nextCfg.reconciledIds[row.id] = currentRecSource;
         saveOfConfig(nextCfg);
         saveAndRender();
-        UI.toast('Lançamento importado para o Finora e conciliado.', 'success');
+        UI.toast(`Lançamento importado e conciliado via ${currentRecLabel}.`, 'success');
       });
     });
 
