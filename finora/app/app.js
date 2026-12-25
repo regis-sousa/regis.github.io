@@ -41,6 +41,11 @@
   let cardMonth = nowDate.getMonth(); // 0-11
   let selectedCardId = null;
 
+  let showHoleritesDetail = false;
+  let holYear = nowDate.getFullYear();
+  let holMonth = nowDate.getMonth(); // 0-11
+  let holIncomeFilter = 'all';
+
   const WEEKDAY_NAMES = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
   const WEEKDAY_SHORT = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
   const MONTH_NAMES = [
@@ -976,8 +981,197 @@
   }
 
   // 3. INCOME, WORK SCHEDULE, ABSENCES (DSR) & HOLERITE
+  function normalizeHoleriteMonth(h) {
+    if (h && /^\d{4}-\d{2}$/.test(String(h.month || ''))) return h.month;
+    const comp = String((h && h.competence) || '');
+    const m1 = comp.match(/\b(0?[1-9]|1[0-2])\s*\/\s*(20\d{2})\b/);
+    if (m1) return `${m1[2]}-${String(m1[1]).padStart(2, '0')}`;
+    const norm = comp.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const map = {
+      janeiro: '01', jan: '01', fevereiro: '02', fev: '02', marco: '03', mar: '03',
+      abril: '04', abr: '04', maio: '05', mai: '05', junho: '06', jun: '06',
+      julho: '07', jul: '07', agosto: '08', ago: '08', setembro: '09', set: '09',
+      outubro: '10', out: '10', novembro: '11', nov: '11', dezembro: '12', dez: '12',
+    };
+    const m2 = norm.match(/\b(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[\s\/-]+(20\d{2})\b/);
+    if (m2 && map[m2[1]]) return `${m2[2]}-${map[m2[1]]}`;
+    return `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
+  }
+
+  function renderHoleritesDetail() {
+    const holYM = `${holYear}-${String(holMonth + 1).padStart(2, '0')}`;
+    const allHols = (state.holerites || []).map((h) => ({ ...h, month: normalizeHoleriteMonth(h) }));
+
+    // Unique months that have holerites, sorted desc
+    const monthCounts = new Map();
+    allHols.forEach((h) => {
+      monthCounts.set(h.month, (monthCounts.get(h.month) || 0) + 1);
+    });
+    const monthsWithData = Array.from(monthCounts.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+
+    const monthHols = allHols.filter((h) => h.month === holYM);
+    const filteredHols = monthHols.filter((h) => {
+      if (holIncomeFilter === 'all') return true;
+      return h.incomeId === holIncomeFilter;
+    });
+
+    const totalGross = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.gross) || 0), 0));
+    const totalBonus = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.bonus) || 0), 0));
+    const totalAdv = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.advance) || 0), 0));
+    const totalInss = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.inss) || 0), 0));
+    const totalIrrf = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.irrf) || 0), 0));
+    const totalVt = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.vt) || 0), 0));
+    const totalLoan = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.cltLoan) || 0), 0));
+    const totalAbs = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.absences) || 0), 0));
+    const totalOther = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.otherDiscounts) || 0), 0));
+    const totalDiscounts = Store.round2(totalInss + totalIrrf + totalVt + totalLoan + totalAbs + totalOther);
+    const totalNet = Store.round2(filteredHols.reduce((s, h) => s + (Number(h.net) || 0), 0));
+    const advCount = filteredHols.filter((h) => h.kind === 'advance').length;
+    const salCount = filteredHols.length - advCount;
+
+    const jobLabelOf = (h) => {
+      if (h.incomeId) {
+        const inc = state.incomes.find((i) => i.id === h.incomeId);
+        if (inc) return inc.company || inc.name;
+      }
+      return h.company || 'Sem trabalho vinculado';
+    };
+
+    contentEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.closeHoleritesDetail()">← Voltar para Rendas</button>
+          <div>
+            <h2 style="font-size:1.25rem;font-weight:500;margin:0">Detalhamento de Holerites</h2>
+            <p style="font-size:12.5px;color:var(--text-secondary);margin-top:2px">Compilado mensal de todos os holerites anexados (adiantamentos e salários)</p>
+          </div>
+        </div>
+        <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('holerite', '${holIncomeFilter !== 'all' ? holIncomeFilter : ''}')">+ Anexar / Interpretar Holerite</button>
+      </div>
+
+      <section class="arc-card" style="padding:14px 18px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+          <div class="cal-month-nav">
+            <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftHolMonth(-1)" aria-label="Mês anterior">‹</button>
+            <div class="cal-month-label">${MONTH_NAMES[holMonth]} ${holYear}</div>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftHolMonth(1)" aria-label="Próximo mês">›</button>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <button type="button" class="arc-btn ${holIncomeFilter === 'all' ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" onclick="window.FinoraApp.setHolIncomeFilter('all')">Todos os trabalhos</button>
+            ${state.incomes.map((inc) => `
+              <button type="button" class="arc-btn ${holIncomeFilter === inc.id ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" onclick="window.FinoraApp.setHolIncomeFilter('${inc.id}')">
+                ${esc(inc.company || inc.name)}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        ${monthsWithData.length > 0 ? `
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border-subtle)">
+            <span style="font-size:11.5px;color:var(--text-muted);margin-right:4px">Meses com holerite:</span>
+            ${monthsWithData.slice(0, 12).map(([ym, cnt]) => `
+              <button type="button" class="arc-btn ${ym === holYM ? 'arc-btn-primary' : 'arc-btn-ghost'} arc-btn-sm" style="height:26px;font-size:11.5px" onclick="window.FinoraApp.setHolYM('${ym}')">
+                ${formatYMName(ym)} (${cnt})
+              </button>
+            `).join('')}
+          </div>
+        ` : ''}
+      </section>
+
+      <section class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Total Líquido (${MONTH_NAMES[holMonth].slice(0, 3)})</span><span class="arc-badge arc-badge-success">${filteredHols.length} holerite(s)</span></div>
+          <div class="kpi-value tabular" style="color:var(--success)">${fmt(totalNet)}</div>
+          <div class="kpi-sub">${salCount} salário(s) · ${advCount} adiantamento(s)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Total Bruto + Extras</span></div>
+          <div class="kpi-value tabular">${fmt(Store.round2(totalGross + totalBonus))}</div>
+          <div class="kpi-sub">Base ${fmt(totalGross)} · Extras ${fmt(totalBonus)}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Total de Descontos</span></div>
+          <div class="kpi-value tabular amount-neg">${fmt(totalDiscounts)}</div>
+          <div class="kpi-sub">INSS ${fmt(totalInss)} · IRRF ${fmt(totalIrrf)}${totalLoan > 0 ? ` · Consignado ${fmt(totalLoan)}` : ''}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Desc. Adiantamentos</span></div>
+          <div class="kpi-value tabular">${fmt(totalAdv)}</div>
+          <div class="kpi-sub">${totalVt > 0 ? `VT ${fmt(totalVt)}` : 'VT R$ 0,00'}${totalAbs > 0 ? ` · Faltas ${fmt(totalAbs)}` : ''}</div>
+        </div>
+      </section>
+
+      ${filteredHols.length > 0 && totalDiscounts > 0 ? `
+        <section class="arc-card" style="padding:16px 20px">
+          <h3 class="card-title" style="margin-bottom:10px">Compilado de descontos em ${MONTH_NAMES[holMonth]} ${holYear}</h3>
+          <div class="payroll-breakdown">
+            ${totalInss > 0 ? `<div class="payroll-line"><span>INSS</span><span class="tabular amount-neg">- ${fmt(totalInss)}</span></div>` : ''}
+            ${totalIrrf > 0 ? `<div class="payroll-line"><span>IRRF</span><span class="tabular amount-neg">- ${fmt(totalIrrf)}</span></div>` : ''}
+            ${totalVt > 0 ? `<div class="payroll-line"><span>Vale Transporte</span><span class="tabular amount-neg">- ${fmt(totalVt)}</span></div>` : ''}
+            ${totalLoan > 0 ? `<div class="payroll-line"><span>Empréstimo Consignado CLT</span><span class="tabular amount-neg">- ${fmt(totalLoan)}</span></div>` : ''}
+            ${totalAbs > 0 ? `<div class="payroll-line"><span>Faltas / DSR</span><span class="tabular amount-neg">- ${fmt(totalAbs)}</span></div>` : ''}
+            ${totalOther > 0 ? `<div class="payroll-line"><span>Outros descontos</span><span class="tabular amount-neg">- ${fmt(totalOther)}</span></div>` : ''}
+            <div class="payroll-line is-total"><span>Total de descontos</span><span class="tabular amount-neg">- ${fmt(totalDiscounts)}</span></div>
+          </div>
+        </section>
+      ` : ''}
+
+      <section class="arc-card">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title">Holerites registrados em ${MONTH_NAMES[holMonth]} ${holYear}</h3>
+            <p class="card-sub">Você pode registrar mais de um holerite no mesmo mês (ex.: adiantamento + salário ou múltiplos trabalhos)</p>
+          </div>
+        </div>
+        <div class="data-list">
+          ${filteredHols.map((h) => {
+            const isAdv = h.kind === 'advance';
+            const totalHDesc = Store.round2((Number(h.inss) || 0) + (Number(h.irrf) || 0) + (Number(h.vt) || 0) + (Number(h.cltLoan) || 0) + (Number(h.absences) || 0) + (Number(h.otherDiscounts) || 0));
+            return `
+              <div class="data-row" style="flex-direction:column;align-items:stretch;gap:8px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                  <div class="data-row-main">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <span class="data-row-title">${esc(jobLabelOf(h))}</span>
+                      <span class="arc-badge ${isAdv ? 'arc-badge-info' : ''}">${isAdv ? 'Adiantamento' : 'Salário Mensal'}</span>
+                      ${h.beforeStartDate
+                        ? '<span class="arc-badge">Histórico · fora do saldo</span>'
+                        : h.applyToPrediction !== false
+                        ? '<span class="arc-badge arc-badge-success">Previsão ajustada</span>'
+                        : ''}
+                      ${h.fileName ? `<span class="arc-badge" style="font-size:11px">PDF: ${esc(h.fileName)}</span>` : ''}
+                    </div>
+                    <span class="data-row-meta">
+                      Bruto ${fmt(h.gross)}${(Number(h.bonus) || 0) > 0 ? ` + Extras ${fmt(h.bonus)}` : ''} · Descontos ${fmt(totalHDesc)}${(Number(h.advance) || 0) > 0 ? ` · Desc. Adiant. ${fmt(h.advance)}` : ''}
+                    </span>
+                  </div>
+                  <div class="data-row-right">
+                    <span class="tabular amount-pos" style="font-weight:600;font-size:15px">${fmt(h.net)}</span>
+                    <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="window.FinoraApp.deleteHolerite('${h.id}')" title="Remover holerite">×</button>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('') || `
+            <div class="empty-state" style="padding:28px 16px">
+              <h3>Nenhum holerite registrado em ${MONTH_NAMES[holMonth]} ${holYear}</h3>
+              <p>Anexe o PDF do seu holerite (mesmo de meses anteriores ao início do controle) para montar o compilado mensal aqui.</p>
+              <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('holerite', '${holIncomeFilter !== 'all' ? holIncomeFilter : ''}')">+ Anexar PDF do Holerite</button>
+            </div>
+          `}
+        </div>
+      </section>
+    `;
+  }
+
   function renderIncome() {
+    if (showHoleritesDetail) {
+      renderHoleritesDetail();
+      return;
+    }
+
     const m = getMetrics();
+    const holCount = (state.holerites || []).length;
 
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
@@ -991,6 +1185,7 @@
           </span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.openHoleritesDetail()">Detalhamento${holCount > 0 ? ` (${holCount})` : ''}</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('absence')" ${state.incomes.length === 0 ? 'disabled' : ''}>Registrar Falta (DSR)</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">Interpretar Holerite</button>
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Nova Renda</button>
@@ -3547,39 +3742,66 @@
       });
     }
 
-    // HOLERITE PARSER
+    // HOLERITE PARSER (PDF upload via PDF.js + text paste + automatic prediction adjustment)
     else if (type === 'holerite') {
+      const defaultYM = `${holYear}-${String(holMonth + 1).padStart(2, '0')}`;
+      const preselectedIncId = targetId && state.incomes.some((i) => i.id === targetId)
+        ? targetId
+        : (state.incomes[0] ? state.incomes[0].id : '');
+      const preselectedInc = state.incomes.find((i) => i.id === preselectedIncId);
+      const rawStart = String((state.user && state.user.startMonth) || '').trim();
+      const startIso = rawStart.length === 7 ? `${rawStart}-01` : rawStart.length === 10 ? rawStart : '';
+      const startYm = startIso ? startIso.slice(0, 7) : '';
+
       showModal(`
         <div class="arc-dialog-head">
           <div>
             <h3 class="arc-dialog-title">Registrar &amp; Interpretar Holerite</h3>
-            <p class="arc-dialog-desc">Cole o texto do holerite para interpretar automaticamente e edite qualquer campo antes de confirmar.</p>
+            <p class="arc-dialog-desc">Anexe o PDF do holerite (ou cole o texto) para reconhecer os valores e ajustar automaticamente a previsão de recebimento.</p>
           </div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
         </div>
 
         <div class="arc-field" style="margin-bottom:12px">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <label class="arc-label" for="m-hol-raw">Texto do holerite</label>
-            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-sample-hol">Carregar exemplo</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
+            <label class="arc-btn arc-btn-primary arc-btn-sm" style="cursor:pointer;margin:0">
+              <span id="m-hol-pdf-label">Anexar PDF do holerite</span>
+              <input type="file" id="m-hol-pdf" accept=".pdf,application/pdf" style="display:none" />
+            </label>
+            <div style="display:flex;gap:6px;align-items:center">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-parse-hol">Interpretar texto</button>
+              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-sample-hol">Exemplo</button>
+            </div>
           </div>
-          <textarea class="arc-textarea mono" id="m-hol-raw" placeholder="Cole aqui os dados do holerite..."></textarea>
-          <div style="margin-top:6px">
-            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-parse-hol">Interpretar holerite</button>
-          </div>
+          <div id="m-hol-pdf-status" style="font-size:12px;color:var(--text-secondary);margin-bottom:6px;display:none"></div>
+          <textarea class="arc-textarea mono" id="m-hol-raw" style="min-height:76px" placeholder="Anexe o PDF acima ou cole aqui o texto do holerite..."></textarea>
         </div>
 
         <form id="m-hol-form" class="form-grid">
           <div class="arc-field">
+            <label class="arc-label">Trabalho / Fonte de Renda</label>
+            <select class="arc-select" id="h-income">
+              <option value="">Sem vínculo (apenas histórico)</option>
+              ${state.incomes.map((inc) => `<option value="${inc.id}" ${inc.id === preselectedIncId ? 'selected' : ''}>${esc(inc.company || inc.name)} (${esc(inc.type)})</option>`).join('')}
+            </select>
+          </div>
+          <div class="arc-field">
+            <label class="arc-label">Tipo de holerite</label>
+            <select class="arc-select" id="h-kind">
+              <option value="salary">Salário Mensal (Pagamento)</option>
+              <option value="advance">Adiantamento Salarial</option>
+            </select>
+          </div>
+          <div class="arc-field">
             <label class="arc-label">Empresa</label>
-            <input class="arc-input" id="h-company" placeholder="Nome da empresa" required />
+            <input class="arc-input" id="h-company" value="${esc(preselectedInc ? (preselectedInc.company || preselectedInc.name) : '')}" placeholder="Nome da empresa" required />
           </div>
           <div class="arc-field">
-            <label class="arc-label">Competência</label>
-            <input class="arc-input" id="h-comp" value="Dezembro/2026" required />
+            <label class="arc-label">Mês de competência</label>
+            <input class="arc-input" id="h-month" type="month" value="${defaultYM}" required />
           </div>
           <div class="arc-field">
-            <label class="arc-label">Salário Base (R$)</label>
+            <label class="arc-label">Salário Base / Proventos (R$)</label>
             <input class="arc-input mono arc-money h-num" id="h-gross" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
@@ -3603,12 +3825,16 @@
             <input class="arc-input mono arc-money h-num" id="h-vt" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
-            <label class="arc-label">Empréstimo Consignado (R$)</label>
+            <label class="arc-label">Empréstimo Consignado CLT (R$)</label>
             <input class="arc-input mono arc-money h-num" id="h-loan" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field">
             <label class="arc-label">Faltas / DSR (R$)</label>
             <input class="arc-input mono arc-money h-num" id="h-abs" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
+          </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Outros descontos (R$)</label>
+            <input class="arc-input mono arc-money h-num" id="h-other" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
           </div>
           <div class="arc-field form-span-2">
             <div class="payroll-breakdown">
@@ -3618,12 +3844,107 @@
               </div>
             </div>
           </div>
+          <div class="arc-field form-span-2" id="h-pred-box">
+            <div id="h-pred-banner" style="font-size:12.5px;color:var(--text-secondary);padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)"></div>
+            <label id="h-apply-wrap" style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--foreground);margin-top:8px;cursor:pointer">
+              <input type="checkbox" id="h-apply-pred" checked />
+              <span>Ajustar automaticamente o lançamento previsto deste trabalho em Lançamentos</span>
+            </label>
+          </div>
           <div class="arc-dialog-foot form-span-2">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
             <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Confirmar holerite</button>
           </div>
         </form>
       `, true);
+
+      let attachedPdfName = '';
+
+      function loadPdfJsLib() {
+        if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+        return new Promise((resolve, reject) => {
+          const script = document.createElement('script');
+          script.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+          script.onload = () => {
+            if (window.pdfjsLib) {
+              window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+                'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+              resolve(window.pdfjsLib);
+            } else {
+              reject(new Error('PDF.js não inicializou.'));
+            }
+          };
+          script.onerror = () => reject(new Error('Falha ao carregar leitor de PDF.'));
+          document.head.appendChild(script);
+        });
+      }
+
+      async function extractPdfText(file) {
+        const pdfjsLib = await loadPdfJsLib();
+        const buf = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+        const pages = [];
+        for (let i = 1; i <= pdf.numPages; i += 1) {
+          const page = await pdf.getPage(i);
+          const content = await page.getTextContent();
+          let lastY = null;
+          let line = '';
+          const lines = [];
+          content.items.forEach((it) => {
+            const y = it.transform ? Math.round(it.transform[5]) : null;
+            if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+              lines.push(line.trim());
+              line = it.str || '';
+            } else {
+              line += (line ? ' ' : '') + (it.str || '');
+            }
+            lastY = y;
+          });
+          if (line.trim()) lines.push(line.trim());
+          pages.push(lines.join('\n'));
+        }
+        return pages.join('\n\n');
+      }
+
+      const hIncSel = document.getElementById('h-income');
+      const hKindSel = document.getElementById('h-kind');
+      const hMonthEl = document.getElementById('h-month');
+      const hCompEl = document.getElementById('h-company');
+      const hBannerEl = document.getElementById('h-pred-banner');
+      const hApplyWrap = document.getElementById('h-apply-wrap');
+      const hApplyChk = document.getElementById('h-apply-pred');
+
+      function updatePredComparison(netVal) {
+        const incId = hIncSel.value;
+        const kind = hKindSel.value;
+        const ym = hMonthEl.value || defaultYM;
+        const isBeforeStart = Boolean(startYm && ym < startYm);
+
+        if (isBeforeStart) {
+          hApplyChk.checked = false;
+          hApplyWrap.style.display = 'none';
+          hBannerEl.textContent = `Competência (${formatYMName(ym)}) anterior ao seu ponto de partida (${formatYMName(startYm)}): o holerite será salvo apenas no Detalhamento, sem alterar saldo nem previsões.`;
+          return;
+        }
+
+        if (!incId) {
+          hApplyChk.checked = false;
+          hApplyWrap.style.display = 'none';
+          hBannerEl.textContent = 'Sem trabalho vinculado: o holerite será salvo apenas no Detalhamento mensal.';
+          return;
+        }
+
+        hApplyWrap.style.display = 'flex';
+        const inc = state.incomes.find((i) => i.id === incId);
+        if (!inc) return;
+        const calc = Store.calculateIncomePayroll(inc, state.debts, state.absences);
+        const origPred = kind === 'advance'
+          ? (inc.type === 'CLT' && inc.hasAdvance ? calc.advanceAmount : 0)
+          : (inc.type === 'CLT' && inc.hasAdvance ? calc.endOfMonthNet : calc.netMonthly);
+        const diff = Store.round2(netVal - origPred);
+        const diffStr = diff === 0 ? 'sem diferença' : `${diff > 0 ? '+' : '-'} ${fmt(Math.abs(diff))}`;
+        hBannerEl.innerHTML = `Previsto originalmente (${esc(inc.company || inc.name)} · ${kind === 'advance' ? 'Adiantamento' : 'Salário'}): <strong class="tabular">${fmt(origPred)}</strong> → Com este holerite: <strong class="tabular">${fmt(netVal)}</strong> (${diffStr}).`;
+      }
 
       function recalcHolNet() {
         const g = UI.parseMoney(document.getElementById('h-gross').value) || 0;
@@ -3634,22 +3955,30 @@
         const vt = UI.parseMoney(document.getElementById('h-vt').value) || 0;
         const loan = UI.parseMoney(document.getElementById('h-loan').value) || 0;
         const abs = UI.parseMoney(document.getElementById('h-abs').value) || 0;
-        const net = Store.round2(Math.max(0, g + b - adv - inss - irrf - vt - loan - abs));
+        const other = UI.parseMoney(document.getElementById('h-other').value) || 0;
+        const net = Store.round2(Math.max(0, g + b - adv - inss - irrf - vt - loan - abs - other));
         document.getElementById('h-net-preview').textContent = fmt(net);
+        updatePredComparison(net);
         return net;
       }
 
-      document.querySelectorAll('.h-num').forEach((el) => el.addEventListener('input', recalcHolNet));
-
-      document.getElementById('btn-sample-hol').addEventListener('click', () => {
-        document.getElementById('m-hol-raw').value =
-          'Empresa: Empresa Exemplo Ltda\nCompetência: Dezembro/2026\nSalário Base: 3.500,00\nHoras Extras: 150,00\nAdiantamento: 1.400,00\nINSS: 318,82\nIRRF: 45,10\nVale Transporte: 180,00\nEmpréstimo Consignado: 250,00\nFaltas/DSR: 0,00';
-      });
-
-      document.getElementById('btn-parse-hol').addEventListener('click', () => {
-        const parsed = Store.parseHoleriteText(document.getElementById('m-hol-raw').value);
-        document.getElementById('h-company').value = parsed.company || 'Minha Empresa';
-        document.getElementById('h-comp').value = parsed.competence;
+      function applyParsedHolerite(rawText) {
+        const parsed = Store.parseHoleriteText(rawText, state.incomes);
+        if (parsed.incomeId && hIncSel) {
+          hIncSel.value = parsed.incomeId;
+        }
+        if (parsed.kind && hKindSel) {
+          hKindSel.value = parsed.kind;
+        }
+        if (parsed.company) {
+          hCompEl.value = parsed.company;
+        } else if (hIncSel.value) {
+          const inc = state.incomes.find((i) => i.id === hIncSel.value);
+          if (inc) hCompEl.value = inc.company || inc.name;
+        }
+        if (parsed.month) {
+          hMonthEl.value = parsed.month;
+        }
         document.getElementById('h-gross').value = UI.formatMoneyInput(parsed.gross);
         document.getElementById('h-bonus').value = UI.formatMoneyInput(parsed.bonus);
         document.getElementById('h-adv').value = UI.formatMoneyInput(parsed.advance);
@@ -3658,18 +3987,73 @@
         document.getElementById('h-vt').value = UI.formatMoneyInput(parsed.vt);
         document.getElementById('h-loan').value = UI.formatMoneyInput(parsed.cltLoan);
         document.getElementById('h-abs').value = UI.formatMoneyInput(parsed.absences);
+        document.getElementById('h-other').value = UI.formatMoneyInput(parsed.otherDiscounts || 0);
         recalcHolNet();
+      }
+
+      document.querySelectorAll('.h-num').forEach((el) => el.addEventListener('input', recalcHolNet));
+      hIncSel.addEventListener('change', () => {
+        const inc = state.incomes.find((i) => i.id === hIncSel.value);
+        if (inc && !hCompEl.value.trim()) hCompEl.value = inc.company || inc.name;
+        recalcHolNet();
+      });
+      hKindSel.addEventListener('change', recalcHolNet);
+      hMonthEl.addEventListener('change', recalcHolNet);
+      recalcHolNet();
+
+      document.getElementById('m-hol-pdf').addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const lbl = document.getElementById('m-hol-pdf-label');
+        const statusEl = document.getElementById('m-hol-pdf-status');
+        lbl.textContent = 'Lendo PDF...';
+        statusEl.style.display = 'block';
+        statusEl.textContent = `Extraindo texto de ${file.name}...`;
+        try {
+          const text = await extractPdfText(file);
+          attachedPdfName = file.name;
+          document.getElementById('m-hol-raw').value = text;
+          applyParsedHolerite(text);
+          statusEl.textContent = `PDF lido: ${file.name}. Revise os campos abaixo antes de confirmar.`;
+          UI.toast('PDF do holerite interpretado! Revise e confirme.', 'success');
+        } catch (err) {
+          console.error(err);
+          statusEl.textContent = 'Não foi possível extrair texto deste PDF (pode ser imagem escaneada). Cole o texto ou preencha os campos manualmente.';
+          UI.toast('Não foi possível ler o PDF automaticamente.', 'warning');
+        } finally {
+          lbl.textContent = 'Trocar PDF do holerite';
+        }
+      });
+
+      document.getElementById('btn-sample-hol').addEventListener('click', () => {
+        document.getElementById('m-hol-raw').value =
+          'Empresa: Empresa Exemplo Ltda\nCompetência: 01/2027\nSalário Base: 3.500,00\nHoras Extras: 150,00\nAdiantamento: 1.400,00\nINSS: 318,82\nIRRF: 45,10\nVale Transporte: 180,00\nEmpréstimo Consignado: 250,00\nFaltas/DSR: 0,00';
+        applyParsedHolerite(document.getElementById('m-hol-raw').value);
+      });
+
+      document.getElementById('btn-parse-hol').addEventListener('click', () => {
+        applyParsedHolerite(document.getElementById('m-hol-raw').value);
         UI.toast('Holerite interpretado. Revise antes de confirmar.', 'success');
       });
 
       document.getElementById('m-hol-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const net = recalcHolNet();
+        const ym = hMonthEl.value || defaultYM;
+        const isBeforeStart = Boolean(startYm && ym < startYm);
+        const incId = hIncSel.value || null;
+        const applyToPrediction = !isBeforeStart && Boolean(incId && hApplyChk.checked);
+        const kind = hKindSel.value;
+
+        state.holerites = state.holerites || [];
         state.holerites.unshift({
           id: Store.uid('hol'),
-          incomeId: targetId || (state.incomes[0] && state.incomes[0].id) || null,
-          company: document.getElementById('h-company').value.trim(),
-          competence: document.getElementById('h-comp').value.trim(),
+          incomeId: incId,
+          kind,
+          month: ym,
+          company: hCompEl.value.trim(),
+          competence: formatYMName(ym),
+          fileName: attachedPdfName || '',
           gross: UI.parseMoney(document.getElementById('h-gross').value) || 0,
           bonus: UI.parseMoney(document.getElementById('h-bonus').value) || 0,
           advance: UI.parseMoney(document.getElementById('h-adv').value) || 0,
@@ -3678,12 +4062,28 @@
           vt: UI.parseMoney(document.getElementById('h-vt').value) || 0,
           cltLoan: UI.parseMoney(document.getElementById('h-loan').value) || 0,
           absences: UI.parseMoney(document.getElementById('h-abs').value) || 0,
+          otherDiscounts: UI.parseMoney(document.getElementById('h-other').value) || 0,
           net,
+          beforeStartDate: isBeforeStart,
+          applyToPrediction,
           createdAt: todayISO(),
         });
+
+        const [hy, hm] = ym.split('-').map(Number);
+        if (hy && hm) {
+          holYear = hy;
+          holMonth = hm - 1;
+        }
         closeModal();
         saveAndRender();
-        UI.toast('Holerite confirmado.', 'success');
+        UI.toast(
+          isBeforeStart
+            ? 'Holerite salvo no Detalhamento histórico (fora do saldo atual).'
+            : applyToPrediction
+            ? 'Holerite salvo e previsão de recebimento ajustada automaticamente!'
+            : 'Holerite salvo no Detalhamento.',
+          'success'
+        );
       });
     }
 
@@ -5031,6 +5431,38 @@
       state.incomes = state.incomes.filter((i) => i.id !== id);
       saveAndRender();
       UI.toast('Fonte de renda removida.');
+    },
+    openHoleritesDetail() {
+      showHoleritesDetail = true;
+      renderIncome();
+    },
+    closeHoleritesDetail() {
+      showHoleritesDetail = false;
+      renderIncome();
+      UI.initDropdowns(contentEl);
+    },
+    shiftHolMonth(delta) {
+      const d = new Date(holYear, holMonth + delta, 1);
+      holYear = d.getFullYear();
+      holMonth = d.getMonth();
+      renderIncome();
+    },
+    setHolYM(ym) {
+      const [y, m] = String(ym || '').split('-').map(Number);
+      if (y && m) {
+        holYear = y;
+        holMonth = m - 1;
+        renderIncome();
+      }
+    },
+    setHolIncomeFilter(incId) {
+      holIncomeFilter = incId || 'all';
+      renderIncome();
+    },
+    deleteHolerite(id) {
+      state.holerites = (state.holerites || []).filter((h) => h.id !== id);
+      saveAndRender();
+      UI.toast('Holerite removido e previsões recalculadas.');
     },
     deleteAbsence(id) {
       state.absences = state.absences.filter((a) => a.id !== id);

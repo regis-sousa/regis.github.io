@@ -514,20 +514,33 @@
         const calc = calculateIncomePayroll(inc, state.debts || [], state.absences || []);
         const useBusinessDays = inc.businessDaysOnly !== false;
 
-        if (inc.type === 'CLT' && inc.hasAdvance && calc.advanceAmount > 0) {
+        const holsForInc = (state.holerites || []).filter(
+          (h) => h && h.incomeId === inc.id && h.month === ym && h.applyToPrediction !== false
+        );
+        const advHol = holsForInc.find((h) => h.kind === 'advance');
+        const salHol = holsForInc.find((h) => h.kind !== 'advance');
+
+        if ((inc.type === 'CLT' && inc.hasAdvance && calc.advanceAmount > 0) || advHol) {
           const advAdj = adjustToBusinessDay(ym, Number(calc.advanceDay) || 15, useBusinessDays);
           const advAlreadyPassed = ym === currentYm && advAdj.date < todayIso;
           const advBeforeStart = Boolean(startDate && advAdj.date < startDate);
           const key = `inc_adv_${inc.id}_${ym}`;
-          if (!advAlreadyPassed && !advBeforeStart && !received[key]) {
+          const effectiveAdvAmount = advHol ? Number(advHol.net) || 0 : calc.advanceAmount;
+          if (effectiveAdvAmount > 0 && !advAlreadyPassed && !advBeforeStart && !received[key]) {
             items.push({
               id: key,
               kind: 'income_advance',
               incomeId: inc.id,
               type: 'income',
               description: `Adiantamento (${inc.advancePercent || 40}%) · ${inc.company || inc.name}`,
-              category: advAdj.shifted ? `Salário · Adiantamento (dia útil, ant. dia ${advAdj.originalDay})` : 'Salário · Adiantamento',
-              amount: calc.advanceAmount,
+              category: advHol
+                ? 'Salário · Adiantamento (ajustado por holerite)'
+                : advAdj.shifted
+                ? `Salário · Adiantamento (dia útil, ant. dia ${advAdj.originalDay})`
+                : 'Salário · Adiantamento',
+              amount: effectiveAdvAmount,
+              originalAmount: advHol ? calc.advanceAmount : null,
+              adjustedByHolerite: Boolean(advHol),
               day: advAdj.day,
               date: advAdj.date,
               shiftedFromDay: advAdj.shifted ? advAdj.originalDay : null,
@@ -537,7 +550,8 @@
           }
         }
 
-        const finalAmount = inc.type === 'CLT' && inc.hasAdvance ? calc.endOfMonthNet : calc.netMonthly;
+        const baseFinalAmount = inc.type === 'CLT' && inc.hasAdvance ? calc.endOfMonthNet : calc.netMonthly;
+        const finalAmount = salHol ? Number(salHol.net) || 0 : baseFinalAmount;
         if (finalAmount > 0) {
           const payAdj = adjustToBusinessDay(ym, Number(calc.payDay) || 30, useBusinessDays);
           const payAlreadyPassed = ym === currentYm && payAdj.date < todayIso;
@@ -550,12 +564,16 @@
               incomeId: inc.id,
               type: 'income',
               description: `${inc.type === 'CLT' ? 'Salário Líquido' : inc.name} · ${inc.company || inc.type}`,
-              category: payAdj.shifted
+              category: salHol
+                ? `${inc.type === 'CLT' ? 'Salário · Líquido' : inc.type} (ajustado por holerite)`
+                : payAdj.shifted
                 ? `${inc.type === 'CLT' ? 'Salário · Líquido' : inc.type} (dia útil, ant. dia ${payAdj.originalDay})`
                 : inc.type === 'CLT'
                 ? 'Salário · Líquido'
                 : inc.type,
               amount: finalAmount,
+              originalAmount: salHol ? baseFinalAmount : null,
+              adjustedByHolerite: Boolean(salHol),
               day: payAdj.day,
               date: payAdj.date,
               shiftedFromDay: payAdj.shifted ? payAdj.originalDay : null,
@@ -617,8 +635,15 @@
     return items.sort((a, b) => a.day - b.day);
   }
 
-  function parseHoleriteText(rawText) {
+  function parseHoleriteText(rawText, incomes = []) {
     const text = String(rawText || '');
+    const norm = (s) =>
+      String(s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    const textNorm = norm(text);
+
     const extractNum = (patterns) => {
       for (const rx of patterns) {
         const m = text.match(rx);
@@ -634,30 +659,84 @@
     const companyMatch = text.match(/(?:empresa|empregador|raz[aã]o social)[:\s-]+([^\n]+)/i);
     const monthMatch = text.match(/(?:compet[eê]ncia|refer[eê]ncia|m[eê]s)[:\s-]+([^\n]+)/i);
 
-    const gross = extractNum([
-      /(?:sal[aá]rio\s*base|sal[aá]rio\s*bruto|vencimento\s*base|total\s*proventos)[^\d]*([\d.,]+)/i,
-    ]);
-    const advance = extractNum([/(?:adiantamento|vale\s*salarial|desc\.?\s*adiant)[^\d]*([\d.,]+)/i]);
-    const inss = extractNum([/inss[^\d]*([\d.,]+)/i]);
-    const irrf = extractNum([/(?:irrf|imposto\s*de\s*renda)[^\d]*([\d.,]+)/i]);
-    const vt = extractNum([/(?:vale\s*transporte|v\.?t\.?)[^\d]*([\d.,]+)/i]);
-    const cltLoan = extractNum([/(?:consignado|empr[eé]stimo\s*clt|empr[eé]stimo)[^\d]*([\d.,]+)/i]);
-    const absences = extractNum([/(?:faltas|dsr|atrasos)[^\d]*([\d.,]+)/i]);
-    const bonus = extractNum([/(?:horas?\s*extras?|adicional|b[oô]nus|comiss[aã]o)[^\d]*([\d.,]+)/i]);
+    // Detect YYYY-MM competence month
+    const now = new Date();
+    let month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const ptMonths = {
+      jan: '01', janeiro: '01',
+      fev: '02', fevereiro: '02',
+      mar: '03', marco: '03',
+      abr: '04', abril: '04',
+      mai: '05', maio: '05',
+      jun: '06', junho: '06',
+      jul: '07', julho: '07',
+      ago: '08', agosto: '08',
+      set: '09', setembro: '09',
+      out: '10', outubro: '10',
+      nov: '11', novembro: '11',
+      dez: '12', dezembro: '12',
+    };
+    const mmYyyy = text.match(/\b(0?[1-9]|1[0-2])\s*\/\s*(20\d{2})\b/);
+    const ptMonthM = textNorm.match(/\b(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)\s*(?:de|\/|-|\s)\s*(20\d{2})\b/);
+    if (ptMonthM && ptMonths[ptMonthM[1]]) {
+      month = `${ptMonthM[2]}-${ptMonths[ptMonthM[1]]}`;
+    } else if (mmYyyy) {
+      month = `${mmYyyy[2]}-${String(mmYyyy[1]).padStart(2, '0')}`;
+    }
 
-    const net = round2(Math.max(0, gross + bonus - advance - inss - irrf - vt - cltLoan - absences));
+    // Auto-match registered income by company or name
+    let matchedIncomeId = '';
+    let matchedCompany = companyMatch ? companyMatch[1].trim() : '';
+    if (Array.isArray(incomes) && incomes.length > 0) {
+      const found = incomes.find((inc) => {
+        const comp = norm(inc.company);
+        const nm = norm(inc.name);
+        return (comp && comp.length >= 3 && textNorm.includes(comp)) || (nm && nm.length >= 3 && textNorm.includes(nm));
+      });
+      if (found) {
+        matchedIncomeId = found.id;
+        if (!matchedCompany) matchedCompany = found.company || found.name;
+      }
+    }
+
+    const isAdvanceDoc =
+      /(?:folha\s+de\s+adiantamento|recibo\s+de\s+adiantamento|adiantamento\s+salarial|adiantamento\s+quinzenal)/i.test(textNorm) &&
+      !/total\s+de\s+descontos|inss\s+sobre/i.test(textNorm);
+
+    const gross = extractNum([
+      /(?:sal[aá]rio\s*base|sal[aá]rio\s*bruto|vencimento\s*base|total\s*(?:de\s*)?proventos|total\s*(?:de\s*)?vencimentos|bolsa\s*aux[ií]lio)[^\d]*([\d.,]+)/i,
+    ]);
+    const advance = extractNum([/(?:desc\.?\s*adiant\w*|adiantamento\s*salarial|adiantamento|vale\s*salarial)[^\d]*([\d.,]+)/i]);
+    const inss = extractNum([/\binss\b[^\d]*([\d.,]+)/i]);
+    const irrf = extractNum([/(?:\birrf\b|imposto\s*de\s*renda)[^\d]*([\d.,]+)/i]);
+    const vt = extractNum([/(?:vale\s*transporte|\bv\.?t\.?\b)[^\d]*([\d.,]+)/i]);
+    const cltLoan = extractNum([/(?:consignado|empr[eé]stimo\s*clt|empr[eé]stimo\s*consignado|empr[eé]stimo)[^\d]*([\d.,]+)/i]);
+    const absences = extractNum([/(?:faltas|dsr|atrasos)[^\d]*([\d.,]+)/i]);
+    const bonus = extractNum([/(?:horas?\s*extras?|adicional|b[oô]nus|comiss[aã]o|gratifica[cç][aã]o)[^\d]*([\d.,]+)/i]);
+    const reportedNet = extractNum([/(?:valor\s*l[ií]quido|l[ií]quido\s*a\s*receber|total\s*l[ií]quido)[^\d]*([\d.,]+)/i]);
+
+    const effectiveGross = isAdvanceDoc ? (gross || advance || reportedNet) : gross;
+    const effectiveAdvance = isAdvanceDoc ? 0 : advance;
+    const effectiveInss = isAdvanceDoc ? 0 : inss;
+    const calcBaseNet = round2(Math.max(0, effectiveGross + bonus - effectiveAdvance - effectiveInss - irrf - vt - cltLoan - absences));
+    const otherDiscounts = reportedNet > 0 && calcBaseNet > reportedNet ? round2(calcBaseNet - reportedNet) : 0;
+    const net = reportedNet > 0 ? round2(reportedNet) : calcBaseNet;
 
     return {
-      company: companyMatch ? companyMatch[1].trim() : '',
-      competence: monthMatch ? monthMatch[1].trim() : 'Dezembro/2026',
-      gross,
+      company: matchedCompany,
+      incomeId: matchedIncomeId,
+      kind: isAdvanceDoc ? 'advance' : 'salary',
+      month,
+      competence: monthMatch ? monthMatch[1].trim() : month,
+      gross: effectiveGross,
       bonus,
-      advance,
-      inss: inss || calcINSS(gross),
+      advance: effectiveAdvance,
+      inss: effectiveInss,
       irrf,
       vt,
       cltLoan,
       absences,
+      otherDiscounts,
       net,
     };
   }
