@@ -640,6 +640,30 @@
       });
 
       (state.recurringBills || []).forEach((b) => {
+        if (b.oneOffDate) {
+          if (!String(b.oneOffDate).startsWith(ym)) return;
+          const billMonthKey = `bill_paid_${b.id}_${ym}`;
+          if (received[billMonthKey]) return;
+          const billBeforeStart = Boolean(startDate && b.oneOffDate < startDate);
+          if (billBeforeStart) return;
+          const dayNum = parseInt(String(b.oneOffDate).slice(8, 10), 10) || 1;
+          items.push({
+            id: `bill_pred_${b.id}_${ym}`,
+            kind: 'fixed_bill',
+            billId: b.id,
+            billMonthKey,
+            type: b.txType === 'income' ? 'income' : 'expense',
+            description: b.name,
+            category: `${b.category || 'Parcelado'} · Parcela prevista`,
+            amount: Number(b.amount) || 0,
+            day: dayNum,
+            date: b.oneOffDate,
+            shiftedFromDay: null,
+            accountId: b.accountId || null,
+            predicted: true,
+          });
+          return;
+        }
         const billMonthKey = `bill_paid_${b.id}_${ym}`;
         const isPaidForMonth = ym === currentYm ? Boolean(b.paid || received[billMonthKey]) : Boolean(received[billMonthKey]);
         if (!isPaidForMonth) {

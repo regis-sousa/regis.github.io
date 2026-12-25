@@ -967,6 +967,7 @@
           <div class="arc-tabs" id="tx-view-tabs" role="tablist" aria-label="Modo de visualização">
             <button class="arc-tab ${txViewMode === 'list' ? 'is-active' : ''}" data-tx-mode="list" type="button" onclick="window.FinoraApp.setTxViewMode('list')">Lista</button>
             <button class="arc-tab ${txViewMode === 'cards' ? 'is-active' : ''}" data-tx-mode="cards" type="button" onclick="window.FinoraApp.setTxViewMode('cards')">Cards</button>
+            <button class="arc-tab ${txViewMode === 'daily' ? 'is-active' : ''}" data-tx-mode="daily" type="button" onclick="window.FinoraApp.setTxViewMode('daily')">Por dia</button>
           </div>
         </div>
       </div>
@@ -975,60 +976,202 @@
         <section class="arc-card">
           <div class="card-head">
             <div>
-              <h3 class="card-title">Extrato &amp; Previsões (${MONTH_NAMES[txMonth]} ${txYear})</h3>
-              <p class="card-sub">Itens claros são previstos automaticamente de salários, fixas e cartões</p>
+              <h3 class="card-title">${txViewMode === 'daily' ? `Detalhamento por dia (${MONTH_NAMES[txMonth]} ${txYear})` : `Extrato &amp; Previsões (${MONTH_NAMES[txMonth]} ${txYear})`}</h3>
+              <p class="card-sub">${txViewMode === 'daily' ? 'Previsão de saldo dia a dia e origem de pagamento (conta corrente ou caixinha)' : 'Itens claros são previstos automaticamente de salários, fixas e cartões'}</p>
             </div>
           </div>
 
-          <div id="tx-morph-list" class="data-list morph-list ${txViewMode === 'cards' ? 'is-cards' : ''} ${txSpacious ? 'is-spacious' : ''}">
-            ${predictedFiltered.map((p) => {
-              const isInc = p.type === 'income';
+          ${(() => {
+            const mainAccs = state.accounts.filter((a) => !a.isSubaccount);
+            const subAccs = state.accounts.filter((a) => a.isSubaccount);
+            const srcMap = state.receivedSchedules || {};
+            const getEffectiveSourceId = (p) => srcMap[`src_${p.id}`] || p.accountId || '';
+            const renderSourceSelect = (p) => {
+              if (p.type === 'income') return '';
+              const curSrc = getEffectiveSourceId(p);
               return `
-                <div class="data-row is-predicted" data-flip-id="pred_${esc(p.id)}">
-                  <div class="data-row-main">
-                    <span class="data-row-title">${esc(p.description)}</span>
-                    <span class="data-row-meta">
-                      <span class="arc-badge" style="height:19px;font-size:10.5px">Previsto</span>
-                      <span>Dia ${p.day}</span> · <span>${esc(p.category)}</span>
-                      ${p.accountId ? `· <span>${esc(accountName(p.accountId))}</span>` : ''}
-                    </span>
+                <select class="arc-select daily-source-select" onchange="window.FinoraApp.setPredictedSource('${esc(p.id)}', this.value)" title="Origem prevista do pagamento (conta corrente ou caixinha)">
+                  <option value="" ${!curSrc ? 'selected' : ''}>Origem: definir</option>
+                  <optgroup label="Contas correntes">
+                    ${mainAccs.map((a) => `<option value="${a.id}" ${curSrc === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+                  </optgroup>
+                  ${subAccs.length > 0 ? `
+                    <optgroup label="Subcontas / Caixinhas">
+                      ${subAccs.map((s) => `<option value="${s.id}" ${curSrc === s.id ? 'selected' : ''}>${esc(s.name)} (${esc(s.bank)})</option>`).join('')}
+                    </optgroup>
+                  ` : ''}
+                </select>
+              `;
+            };
+
+            if (txViewMode === 'daily') {
+              const m = computeMetrics();
+              let runningBal = Number(m.liquidBalance) || 0;
+              const byDay = {};
+              const ensureDay = (iso) => {
+                if (!byDay[iso]) byDay[iso] = { iso, items: [] };
+                return byDay[iso];
+              };
+
+              predictedFiltered.forEach((p) => {
+                const iso = p.date || `${txYM}-${String(p.day || 1).padStart(2, '0')}`;
+                ensureDay(iso).items.push({ kind: 'pred', data: p });
+              });
+              confirmedFiltered.forEach((t) => {
+                const iso = t.date || `${txYM}-01`;
+                ensureDay(iso).items.push({ kind: 'tx', data: t });
+              });
+
+              const sortedDays = Object.keys(byDay).sort();
+              const ptWeekdays = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+              if (sortedDays.length === 0) {
+                return `
+                  <div class="empty-state" style="border:none;padding:28px 12px">
+                    <h3>Nenhum lançamento neste mês</h3>
+                    <p>Registre uma entrada, saída ou cadastre seu salário em Rendas para ver a previsão diária.</p>
                   </div>
-                  <div class="data-row-right">
-                    <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
-                    <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}', '${txYM}')">
-                      ${isInc ? 'Marcar recebido' : 'Marcar pago'}
-                    </button>
-                  </div>
+                `;
+              }
+
+              return `
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);margin-bottom:12px;font-size:12.5px">
+                  <span style="color:var(--text-secondary)">Saldo atual em contas correntes (base da projeção):</span>
+                  <strong class="tabular" style="font-size:14px;color:var(--foreground)">${fmt(runningBal)}</strong>
+                </div>
+                <div class="daily-groups">
+                  ${sortedDays.map((iso) => {
+                    const group = byDay[iso];
+                    const [yy, mm, dd] = iso.split('-').map(Number);
+                    const wd = yy && mm && dd ? ptWeekdays[new Date(yy, mm - 1, dd).getDay()] : '';
+                    let dayPredDelta = 0;
+                    group.items.forEach((entry) => {
+                      if (entry.kind === 'pred') {
+                        const p = entry.data;
+                        const srcId = getEffectiveSourceId(p);
+                        const srcAcc = srcId ? state.accounts.find((a) => a.id === srcId) : null;
+                        const isFromSub = Boolean(srcAcc && srcAcc.isSubaccount);
+                        if (p.type === 'income') dayPredDelta = Store.round2(dayPredDelta + p.amount);
+                        else if (!isFromSub) dayPredDelta = Store.round2(dayPredDelta - p.amount);
+                      }
+                    });
+                    runningBal = Store.round2(runningBal + dayPredDelta);
+                    return `
+                      <div class="daily-group-card">
+                        <div class="daily-group-head">
+                          <span class="daily-group-date">Dia ${String(dd || 1).padStart(2, '0')}/${String(mm || 1).padStart(2, '0')} ${wd ? `· ${wd}` : ''}</span>
+                          <div class="daily-group-bal">
+                            <span>Saldo previsto:</span>
+                            <strong class="tabular" style="color:${runningBal < 0 ? 'var(--danger)' : 'var(--foreground)'}">${fmt(runningBal)}</strong>
+                          </div>
+                        </div>
+                        <div class="data-list" style="padding:4px 8px">
+                          ${group.items.map((entry) => {
+                            if (entry.kind === 'pred') {
+                              const p = entry.data;
+                              const isInc = p.type === 'income';
+                              const srcId = getEffectiveSourceId(p);
+                              const srcAcc = srcId ? state.accounts.find((a) => a.id === srcId) : null;
+                              return `
+                                <div class="data-row is-predicted">
+                                  <div class="data-row-main">
+                                    <span class="data-row-title">${esc(p.description)}</span>
+                                    <span class="data-row-meta">
+                                      <span class="arc-badge" style="height:19px;font-size:10.5px">Previsto</span>
+                                      <span>${esc(p.category)}</span>
+                                      ${srcAcc && srcAcc.isSubaccount ? `<span class="arc-badge arc-badge-info" style="height:19px;font-size:10.5px">Caixinha: ${esc(srcAcc.name)}</span>` : ''}
+                                    </span>
+                                  </div>
+                                  <div class="data-row-right" style="flex-wrap:wrap;justify-content:flex-end">
+                                    ${renderSourceSelect(p)}
+                                    <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
+                                    <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}', '${txYM}')">
+                                      ${isInc ? 'Recebido' : 'Pago'}
+                                    </button>
+                                  </div>
+                                </div>
+                              `;
+                            }
+                            const t = entry.data;
+                            const cls = t.type === 'income' ? 'amount-pos' : t.type === 'expense' ? 'amount-neg' : 'amount-neu';
+                            const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '⇄';
+                            const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
+                            return `
+                              <div class="data-row">
+                                <div class="data-row-main">
+                                  <span class="data-row-title">${esc(t.description)}</span>
+                                  <span class="data-row-meta"><span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
+                                </div>
+                                <div class="data-row-right">
+                                  <span class="${cls} tabular">${sign} ${fmt(t.amount)}</span>
+                                  ${t.type !== 'transfer' ? `<button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>` : ''}
+                                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
+                                </div>
+                              </div>
+                            `;
+                          }).join('')}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
                 </div>
               `;
-            }).join('')}
+            }
 
-            ${confirmedFiltered.map((t) => {
-              const cls = t.type === 'income' ? 'amount-pos' : t.type === 'expense' ? 'amount-neg' : 'amount-neu';
-              const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '⇄';
-              const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
-              return `
-                <div class="data-row" data-flip-id="tx_${esc(t.id)}">
-                  <div class="data-row-main">
-                    <span class="data-row-title">${esc(t.description)}</span>
-                    <span class="data-row-meta"><span>${esc(t.date)}</span> · <span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
-                  </div>
-                  <div class="data-row-right">
-                    <span class="${cls} tabular">${sign} ${fmt(t.amount)}</span>
-                    ${t.type !== 'transfer' ? `<button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>` : ''}
-                    <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
-                  </div>
-                </div>
-              `;
-            }).join('')}
+            return `
+              <div id="tx-morph-list" class="data-list morph-list ${txViewMode === 'cards' ? 'is-cards' : ''} ${txSpacious ? 'is-spacious' : ''}">
+                ${predictedFiltered.map((p) => {
+                  const isInc = p.type === 'income';
+                  const srcId = getEffectiveSourceId(p);
+                  return `
+                    <div class="data-row is-predicted" data-flip-id="pred_${esc(p.id)}">
+                      <div class="data-row-main">
+                        <span class="data-row-title">${esc(p.description)}</span>
+                        <span class="data-row-meta">
+                          <span class="arc-badge" style="height:19px;font-size:10.5px">Previsto</span>
+                          <span>Dia ${p.day}</span> · <span>${esc(p.category)}</span>
+                          ${srcId ? `· <span>${esc(accountName(srcId))}</span>` : ''}
+                        </span>
+                      </div>
+                      <div class="data-row-right" style="flex-wrap:wrap;justify-content:flex-end">
+                        ${renderSourceSelect(p)}
+                        <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
+                        <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}', '${txYM}')">
+                          ${isInc ? 'Marcar recebido' : 'Marcar pago'}
+                        </button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
 
-            ${predictedFiltered.length === 0 && confirmedFiltered.length === 0 ? `
-              <div class="empty-state" style="border:none;padding:28px 12px">
-                <h3>Nenhum lançamento ainda</h3>
-                <p>Registre uma entrada, saída ou cadastre seu salário em Rendas para ver as previsões aqui.</p>
+                ${confirmedFiltered.map((t) => {
+                  const cls = t.type === 'income' ? 'amount-pos' : t.type === 'expense' ? 'amount-neg' : 'amount-neu';
+                  const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '⇄';
+                  const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
+                  return `
+                    <div class="data-row" data-flip-id="tx_${esc(t.id)}">
+                      <div class="data-row-main">
+                        <span class="data-row-title">${esc(t.description)}</span>
+                        <span class="data-row-meta"><span>${esc(t.date)}</span> · <span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
+                      </div>
+                      <div class="data-row-right">
+                        <span class="${cls} tabular">${sign} ${fmt(t.amount)}</span>
+                        ${t.type !== 'transfer' ? `<button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>` : ''}
+                        <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+
+                ${predictedFiltered.length === 0 && confirmedFiltered.length === 0 ? `
+                  <div class="empty-state" style="border:none;padding:28px 12px">
+                    <h3>Nenhum lançamento ainda</h3>
+                    <p>Registre uma entrada, saída ou cadastre seu salário em Rendas para ver as previsões aqui.</p>
+                  </div>
+                ` : ''}
               </div>
-            ` : ''}
-          </div>
+            `;
+          })()}
         </section>
 
         <section class="arc-card">
@@ -3613,11 +3756,12 @@
     // CREATE OR EDIT TRANSACTION
     if (type === 'tx' || type === 'editTx') {
       const existing = type === 'editTx' ? state.transactions.find((t) => t.id === targetId) : null;
+      const subAccounts = state.accounts.filter((a) => a.isSubaccount);
       showModal(`
         <div class="arc-dialog-head">
           <div>
             <h3 class="arc-dialog-title">${existing ? 'Editar lançamento' : 'Novo lançamento'}</h3>
-            <p class="arc-dialog-desc">Apenas contas principais (subcontas não entram para pagamento).</p>
+            <p class="arc-dialog-desc">Informe 2 ou mais parcelas para abrir o detalhamento editável com valor e data de cada parcela.</p>
           </div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
         </div>
@@ -3630,61 +3774,173 @@
             </select>
           </div>
           <div class="arc-field">
-            <label class="arc-label">Valor (R$)</label>
+            <label class="arc-label">Valor ${existing ? '(R$)' : 'da parcela / total (R$)'}</label>
             <input class="arc-input mono arc-money" id="m-tx-amount" type="text" inputmode="numeric" value="${existing ? existing.amount : ''}" required placeholder="R$ 0,00" />
           </div>
           <div class="arc-field form-span-2">
             <label class="arc-label">Descrição</label>
-            <input class="arc-input" id="m-tx-desc" value="${esc(existing?.description || '')}" placeholder="Ex: Mercado, Aluguel, Projeto..." required />
+            <input class="arc-input" id="m-tx-desc" value="${esc(existing?.description || '')}" placeholder="Ex: Mercado, Aluguel, Curso..." required />
           </div>
           <div class="arc-field">
             <label class="arc-label">Categoria</label>
             <input class="arc-input" id="m-tx-cat" value="${esc(existing?.category || 'Geral')}" required />
           </div>
           <div class="arc-field">
-            <label class="arc-label">Conta principal</label>
+            <label class="arc-label">Conta / Caixinha de origem</label>
             <select class="arc-select" id="m-tx-acc">
-              ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('') || '<option value="">Sem conta cadastrada</option>'}
+              <optgroup label="Contas correntes">
+                ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.accountId === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('') || '<option value="">Sem conta cadastrada</option>'}
+              </optgroup>
+              ${subAccounts.length > 0 ? `
+                <optgroup label="Subcontas / Caixinhas">
+                  ${subAccounts.map((s) => `<option value="${s.id}" ${existing?.accountId === s.id ? 'selected' : ''}>${esc(s.name)} (${esc(s.bank)})</option>`).join('')}
+                </optgroup>
+              ` : ''}
             </select>
           </div>
-          <div class="arc-field form-span-2">
-            <label class="arc-label">Data</label>
+          <div class="arc-field ${existing ? 'form-span-2' : ''}">
+            <label class="arc-label">${existing ? 'Data' : 'Data da 1ª parcela / pagamento'}</label>
             <input class="arc-input" id="m-tx-date" type="date" value="${esc(existing?.date || todayISO())}" required />
           </div>
+          ${!existing ? `
+            <div class="arc-field">
+              <label class="arc-label">Parcelas / Repetições</label>
+              <input class="arc-input tabular" id="m-tx-inst-count" type="number" min="1" max="60" step="1" value="1" />
+            </div>
+            <div class="arc-field form-span-2" id="m-tx-inst-wrap" style="display:none">
+              <div class="inst-breakdown-box">
+                <div class="inst-breakdown-head">
+                  <span style="font-size:12.5px;font-weight:600;color:var(--foreground)">Detalhamento das parcelas</span>
+                  <span style="font-size:11.5px;color:var(--text-muted)">Edite descrição, valor ou data individualmente</span>
+                </div>
+                <div class="inst-breakdown-list" id="m-tx-inst-list"></div>
+              </div>
+            </div>
+          ` : ''}
           <div class="arc-dialog-foot form-span-2">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
             <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${existing ? 'Salvar alterações' : 'Salvar lançamento'}</button>
           </div>
         </form>
-      `);
+      `, !existing);
+
+      const txInstCountEl = document.getElementById('m-tx-inst-count');
+      const txInstWrap = document.getElementById('m-tx-inst-wrap');
+      const txInstList = document.getElementById('m-tx-inst-list');
+      const txDescEl = document.getElementById('m-tx-desc');
+      const txAmountEl = document.getElementById('m-tx-amount');
+      const txDateEl = document.getElementById('m-tx-date');
+
+      const renderTxInstallments = () => {
+        if (!txInstCountEl || !txInstWrap || !txInstList) return;
+        const count = Math.max(1, Math.min(60, parseInt(txInstCountEl.value, 10) || 1));
+        if (count <= 1) {
+          txInstWrap.style.display = 'none';
+          txInstList.innerHTML = '';
+          return;
+        }
+        txInstWrap.style.display = '';
+        const baseDesc = txDescEl.value.trim() || 'Lançamento';
+        const baseAmt = UI.parseMoney(txAmountEl.value) || 0;
+        const baseDate = txDateEl.value || todayISO();
+        const rows = [];
+        for (let i = 1; i <= count; i += 1) {
+          const info = addMonthsToIsoDate(baseDate, i - 1);
+          rows.push(`
+            <div class="inst-breakdown-row" data-idx="${i}">
+              <input class="arc-input inst-row-desc" type="text" value="${esc(`(${i}/${count}) ${baseDesc}`)}" aria-label="Descrição parcela ${i}" />
+              <input class="arc-input mono arc-money inst-row-val" type="text" inputmode="numeric" value="${UI.formatMoneyInput(baseAmt)}" aria-label="Valor parcela ${i}" />
+              <input class="arc-input inst-row-date" type="date" value="${esc(info.iso || baseDate)}" aria-label="Data parcela ${i}" />
+            </div>
+          `);
+        }
+        txInstList.innerHTML = rows.join('');
+      };
+
+      if (txInstCountEl) {
+        txInstCountEl.addEventListener('input', renderTxInstallments);
+        txDescEl.addEventListener('input', renderTxInstallments);
+        txAmountEl.addEventListener('input', renderTxInstallments);
+        txDateEl.addEventListener('change', renderTxInstallments);
+      }
+
       document.getElementById('m-tx-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const txType = document.getElementById('m-tx-type').value;
-        const amount = UI.parseMoney(document.getElementById('m-tx-amount').value);
+        const amount = UI.parseMoney(txAmountEl.value);
         const accId = document.getElementById('m-tx-acc').value || null;
+        const cat = document.getElementById('m-tx-cat').value.trim() || 'Geral';
+        const count = !existing && txInstCountEl ? Math.max(1, Math.min(60, parseInt(txInstCountEl.value, 10) || 1)) : 1;
 
         if (existing) {
-          // Revert previous balance impact
           const oldAcc = state.accounts.find((a) => a.id === existing.accountId);
           if (oldAcc) oldAcc.balance = Store.round2(oldAcc.balance - (existing.type === 'income' ? existing.amount : -existing.amount));
           existing.type = txType;
           existing.amount = amount;
-          existing.description = document.getElementById('m-tx-desc').value.trim();
-          existing.category = document.getElementById('m-tx-cat').value.trim();
+          existing.description = txDescEl.value.trim();
+          existing.category = cat;
           existing.accountId = accId;
-          existing.date = document.getElementById('m-tx-date').value;
+          existing.date = txDateEl.value;
           const newAcc = state.accounts.find((a) => a.id === accId);
           if (newAcc) newAcc.balance = Store.round2(newAcc.balance + (txType === 'income' ? amount : -amount));
+        } else if (count > 1 && txInstList) {
+          const today = todayISO();
+          let realizedCount = 0;
+          let predictedCount = 0;
+          const acc = state.accounts.find((a) => a.id === accId);
+          txInstList.querySelectorAll('.inst-breakdown-row').forEach((row) => {
+            const rowDesc = row.querySelector('.inst-row-desc')?.value.trim() || txDescEl.value.trim();
+            const rowAmt = UI.parseMoney(row.querySelector('.inst-row-val')?.value) || 0;
+            const rowDate = row.querySelector('.inst-row-date')?.value || today;
+            if (rowAmt <= 0) return;
+            if (rowDate <= today) {
+              if (acc) acc.balance = Store.round2(acc.balance + (txType === 'income' ? rowAmt : -rowAmt));
+              state.transactions.unshift({
+                id: Store.uid('tx'),
+                type: txType,
+                description: rowDesc,
+                category: cat,
+                amount: rowAmt,
+                date: rowDate,
+                accountId: accId,
+              });
+              realizedCount += 1;
+            } else {
+              state.recurringBills = state.recurringBills || [];
+              state.recurringBills.push({
+                id: Store.uid('bill'),
+                name: rowDesc,
+                category: cat,
+                amount: rowAmt,
+                dueDay: parseInt(rowDate.slice(8, 10), 10) || 10,
+                businessDaysOnly: false,
+                accountId: accId,
+                paymentMethod: acc && acc.isSubaccount ? 'redeem_direct' : 'direct',
+                subAccountId: acc && acc.isSubaccount ? acc.id : null,
+                oneOffDate: rowDate,
+                txType,
+                paid: false,
+              });
+              predictedCount += 1;
+            }
+          });
+          closeModal();
+          saveAndRender();
+          UI.toast(
+            `${realizedCount + predictedCount} parcelas criadas (${realizedCount} lançada(s), ${predictedCount} prevista(s) nos próximos meses).`,
+            'success'
+          );
+          return;
         } else {
           const acc = state.accounts.find((a) => a.id === accId);
           if (acc) acc.balance = Store.round2(acc.balance + (txType === 'income' ? amount : -amount));
           state.transactions.unshift({
             id: Store.uid('tx'),
             type: txType,
-            description: document.getElementById('m-tx-desc').value.trim(),
-            category: document.getElementById('m-tx-cat').value.trim(),
+            description: txDescEl.value.trim(),
+            category: cat,
             amount,
-            date: document.getElementById('m-tx-date').value,
+            date: txDateEl.value,
             accountId: accId,
           });
         }
@@ -5327,6 +5583,15 @@
             <label class="arc-label">Categoria</label>
             <input class="arc-input" id="m-cp-cat" value="Compras" />
           </div>
+          <div class="arc-field form-span-2" id="m-cp-inst-breakdown-wrap" style="display:none">
+            <div class="inst-breakdown-box">
+              <div class="inst-breakdown-head">
+                <span style="font-size:12.5px;font-weight:600;color:var(--foreground)">Detalhamento das parcelas na fatura</span>
+                <span style="font-size:11.5px;color:var(--text-muted)">Edite descrição, valor ou mês da fatura</span>
+              </div>
+              <div class="inst-breakdown-list" id="m-cp-inst-list"></div>
+            </div>
+          </div>
           <div class="cal-hint form-span-2" id="m-cp-billing-preview">
             Este lançamento entra diretamente na fatura de <strong>${formatYMName(initialYM)}</strong>.
           </div>
@@ -5335,15 +5600,50 @@
             <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Lançar na fatura</button>
           </div>
         </form>
-      `);
+      `, true);
 
       const cpDateEl = document.getElementById('m-cp-date');
       const cpBillingYmEl = document.getElementById('m-cp-billing-ym');
       const cpModeEl = document.getElementById('m-cp-mode');
       const cpDescEl = document.getElementById('m-cp-desc');
+      const cpValEl = document.getElementById('m-cp-val');
+      const cpInstEl = document.getElementById('m-cp-inst');
       const cpInstWrap = document.getElementById('m-cp-inst-wrap');
+      const cpInstBreakWrap = document.getElementById('m-cp-inst-breakdown-wrap');
+      const cpInstList = document.getElementById('m-cp-inst-list');
       const cpPreview = document.getElementById('m-cp-billing-preview');
       let manualBillingYM = hasForcedYM;
+
+      const renderCpInstallments = () => {
+        if (!cpInstBreakWrap || !cpInstList) return;
+        const mode = cpModeEl.value;
+        if (mode !== 'installments') {
+          cpInstBreakWrap.style.display = 'none';
+          cpInstList.innerHTML = '';
+          return;
+        }
+        const n = Math.max(2, Math.min(48, parseInt(cpInstEl.value, 10) || 2));
+        cpInstBreakWrap.style.display = '';
+        const baseDesc = cpDescEl.value.trim() || 'Compra';
+        const baseAmt = UI.parseMoney(cpValEl.value) || 0;
+        const baseYm = cpBillingYmEl.value || initialYM;
+        const [by, bm] = baseYm.split('-').map(Number);
+        const rows = [];
+        for (let i = 1; i <= n; i += 1) {
+          const totalM = (by * 12 + (bm - 1)) + (i - 1);
+          const ty = Math.floor(totalM / 12);
+          const tm = ((totalM % 12) + 12) % 12;
+          const rowYm = `${ty}-${String(tm + 1).padStart(2, '0')}`;
+          rows.push(`
+            <div class="inst-breakdown-row" data-idx="${i}">
+              <input class="arc-input cp-row-desc" type="text" value="${esc(`(${i}/${n}) ${baseDesc}`)}" aria-label="Descrição parcela ${i}" />
+              <input class="arc-input mono arc-money cp-row-val" type="text" inputmode="numeric" value="${UI.formatMoneyInput(baseAmt)}" aria-label="Valor parcela ${i}" />
+              <input class="arc-input cp-row-ym" type="month" value="${rowYm}" aria-label="Fatura parcela ${i}" />
+            </div>
+          `);
+        }
+        cpInstList.innerHTML = rows.join('');
+      };
 
       const updateBillingPreview = (fromDateChange = false) => {
         if (fromDateChange && !manualBillingYM) {
@@ -5358,13 +5658,14 @@
         if (mode === 'recurring') {
           cpPreview.innerHTML = `Esta assinatura começa na fatura de <strong>${formatYMName(ym)}</strong> e se repete todo mês.`;
         } else if (mode === 'installments') {
-          const n = Math.max(2, Number(document.getElementById('m-cp-inst').value) || 2);
-          cpPreview.innerHTML = `A 1ª de ${n} parcelas entra na fatura de <strong>${formatYMName(ym)}</strong> (e as próximas nos meses seguintes).`;
+          const n = Math.max(2, Number(cpInstEl.value) || 2);
+          cpPreview.innerHTML = `A 1ª de ${n} parcelas entra na fatura de <strong>${formatYMName(ym)}</strong> (você pode ajustar cada parcela acima).`;
         } else if (mode === 'full_invoice') {
           cpPreview.innerHTML = `Lançamento avulso do valor cheio na fatura de <strong>${formatYMName(ym)}</strong>.`;
         } else {
           cpPreview.innerHTML = `Este lançamento entra na fatura de <strong>${formatYMName(ym)}</strong>.`;
         }
+        renderCpInstallments();
       };
 
       cpDateEl.addEventListener('change', () => updateBillingPreview(true));
@@ -5373,26 +5674,51 @@
         updateBillingPreview(false);
       });
       cpModeEl.addEventListener('change', () => updateBillingPreview(false));
-      document.getElementById('m-cp-inst').addEventListener('input', () => updateBillingPreview(false));
+      cpInstEl.addEventListener('input', () => updateBillingPreview(false));
+      cpDescEl.addEventListener('input', renderCpInstallments);
+      cpValEl.addEventListener('input', renderCpInstallments);
 
       document.getElementById('m-cp-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const mode = cpModeEl.value;
         const purchaseDate = cpDateEl.value || todayISO();
         const billingMonth = cpBillingYmEl.value || Store.getPurchaseBillingYM(purchaseDate, card.closingDay, card.dueDay);
-        const totalInstallments = mode === 'installments' ? Math.max(2, Number(document.getElementById('m-cp-inst').value) || 2) : 1;
+        const cat = document.getElementById('m-cp-cat').value.trim() || 'Compras';
         card.purchases = card.purchases || [];
-        card.purchases.unshift({
-          id: Store.uid('cp'),
-          description: cpDescEl.value.trim() || `Fatura ${formatYMName(billingMonth)}`,
-          amount: UI.parseMoney(document.getElementById('m-cp-val').value),
-          date: purchaseDate,
-          billingMonth,
-          recurring: mode === 'recurring',
-          totalInstallments,
-          installments: mode === 'recurring' ? 'Recorrente' : mode === 'installments' ? `1/${totalInstallments}` : mode === 'full_invoice' ? 'Fatura cheia' : 'À vista',
-          category: document.getElementById('m-cp-cat').value.trim() || 'Compras',
-        });
+
+        if (mode === 'installments' && cpInstList) {
+          const rows = Array.from(cpInstList.querySelectorAll('.inst-breakdown-row'));
+          const totalN = rows.length || Math.max(2, Number(cpInstEl.value) || 2);
+          rows.forEach((row, idx) => {
+            const rowDesc = row.querySelector('.cp-row-desc')?.value.trim() || `(${idx + 1}/${totalN}) ${cpDescEl.value.trim()}`;
+            const rowVal = UI.parseMoney(row.querySelector('.cp-row-val')?.value) || 0;
+            const rowYm = row.querySelector('.cp-row-ym')?.value || billingMonth;
+            if (rowVal <= 0) return;
+            card.purchases.unshift({
+              id: Store.uid('cp'),
+              description: rowDesc,
+              amount: rowVal,
+              date: purchaseDate,
+              billingMonth: rowYm,
+              recurring: false,
+              totalInstallments: 1,
+              installments: `${idx + 1}/${totalN}`,
+              category: cat,
+            });
+          });
+        } else {
+          card.purchases.unshift({
+            id: Store.uid('cp'),
+            description: cpDescEl.value.trim() || `Fatura ${formatYMName(billingMonth)}`,
+            amount: UI.parseMoney(cpValEl.value),
+            date: purchaseDate,
+            billingMonth,
+            recurring: mode === 'recurring',
+            totalInstallments: 1,
+            installments: mode === 'recurring' ? 'Recorrente' : mode === 'full_invoice' ? 'Fatura cheia' : 'À vista',
+            category: cat,
+          });
+        }
         const [by, bm] = billingMonth.split('-').map(Number);
         if (by && bm) {
           cardYear = by;
@@ -5400,7 +5726,12 @@
         }
         closeModal();
         saveAndRender();
-        UI.toast(`Lançamento adicionado à fatura de ${formatYMName(billingMonth)}.`, 'success');
+        UI.toast(
+          mode === 'installments'
+            ? `Parcelas lançadas a partir da fatura de ${formatYMName(billingMonth)}.`
+            : `Lançamento adicionado à fatura de ${formatYMName(billingMonth)}.`,
+          'success'
+        );
       });
     }
 
@@ -5994,14 +6325,28 @@
     const isInc = item.type === 'income';
     const defaultDate = targetYm ? item.date : todayISO();
     const linkedBill = item.kind === 'fixed_bill' ? state.recurringBills.find((b) => b.id === item.billId) : null;
+    const savedSrcId = (state.receivedSchedules && state.receivedSchedules[`src_${predId}`]) || '';
+    const savedSrcAcc = savedSrcId ? state.accounts.find((a) => a.id === savedSrcId) : null;
+    const savedIsSub = Boolean(savedSrcAcc && savedSrcAcc.isSubaccount);
     const defaultMethod = !isInc
-      ? linkedBill && linkedBill.paymentMethod
+      ? savedIsSub
+        ? 'redeem_direct'
+        : linkedBill && linkedBill.paymentMethod
         ? linkedBill.paymentMethod
         : item.kind === 'debt_installment' && item.paymentMethod
         ? item.paymentMethod
         : 'direct'
       : 'direct';
-    const defaultSubAccId = linkedBill && linkedBill.subAccountId ? linkedBill.subAccountId : subAccounts[0] ? subAccounts[0].id : '';
+    const defaultSubAccId = savedIsSub
+      ? savedSrcAcc.id
+      : linkedBill && linkedBill.subAccountId
+      ? linkedBill.subAccountId
+      : subAccounts[0]
+      ? subAccounts[0].id
+      : '';
+    if (savedSrcAcc) {
+      item.accountId = savedIsSub ? (savedSrcAcc.parentId || item.accountId) : savedSrcAcc.id;
+    }
     const defaultCashAccId =
       item.kind === 'debt_installment'
         ? item.destAccountId || ''
@@ -6461,11 +6806,33 @@
       txFilter = f;
       renderTransactions();
     },
+    setPredictedSource(predId, accId) {
+      if (!predId) return;
+      state.receivedSchedules = state.receivedSchedules || {};
+      if (accId) {
+        state.receivedSchedules[`src_${predId}`] = accId;
+      } else {
+        delete state.receivedSchedules[`src_${predId}`];
+      }
+      saveAndRender();
+      const acc = accId ? state.accounts.find((a) => a.id === accId) : null;
+      UI.toast(
+        acc
+          ? `Origem prevista definida: ${acc.name}${acc.isSubaccount ? ' (Caixinha)' : ''}.`
+          : 'Origem prevista removida.',
+        'info'
+      );
+    },
     setTxViewMode(mode) {
       if (txViewMode === mode) return;
+      const prevMode = txViewMode;
+      txViewMode = mode;
+      if (mode === 'daily' || prevMode === 'daily') {
+        renderTransactions();
+        return;
+      }
       const listEl = document.getElementById('tx-morph-list');
       UI.flipLayout(listEl, '.data-row[data-flip-id]', () => {
-        txViewMode = mode;
         if (listEl) listEl.classList.toggle('is-cards', mode === 'cards');
       });
       document.querySelectorAll('#tx-view-tabs [data-tx-mode]').forEach((btn) => {
