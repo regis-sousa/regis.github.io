@@ -396,6 +396,17 @@
       </section>
 
       <section class="arc-card">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+          <div>
+            <h2 style="font-size:1.05rem">Perfis cadastrados</h2>
+            <p style="font-size:12.5px;color:var(--text-secondary)">Contas criadas no Finora e tipo de licença vinculada ao perfil</p>
+          </div>
+          <span class="arc-badge" id="admin-users-count">0 perfil(is)</span>
+        </div>
+        <div class="admin-lic-list" id="users-list"></div>
+      </section>
+
+      <section class="arc-card">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
           <div>
             <h2 style="font-size:1.05rem">Licenças cadastradas</h2>
@@ -455,7 +466,7 @@
           <select class="arc-select" id="lic-plan">
             <option value="Pro + Nora|29.9">Pro + Nora (R$ 29,90)</option>
             <option value="Essencial|14.9">Essencial (R$ 14,90)</option>
-            <option value="Founder Lifetime|0">Founder Lifetime (Vitalícia)</option>
+            <option value="Founder Lifetime|0">Vitalício (Founder Lifetime)</option>
           </select>
         </div>
         <div class="arc-field">
@@ -465,9 +476,14 @@
             <option value="Trial">Trial</option>
           </select>
         </div>
-        <div class="arc-field form-span-2">
+        <div class="arc-field form-span-2" id="lic-exp-wrap">
           <label class="arc-label">Validade</label>
-          <input class="arc-input" id="lic-exp" value="2027-12-31" required />
+          <input class="arc-input" id="lic-exp" type="date" value="2027-12-31" required />
+        </div>
+        <div class="arc-field form-span-2 is-hidden" id="lic-lifetime-note">
+          <div style="font-size:12.5px;color:var(--text-secondary);padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            Licença vitalícia não possui data de expiração.
+          </div>
         </div>
         <div class="arc-dialog-foot form-span-2">
           <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="cancel-admin-modal">Cancelar</button>
@@ -489,9 +505,47 @@
 
     let Cloud = null;
     let licenses = [];
+    let usersList = [];
     let filterStatus = 'all';
     let adminViewMode = 'table'; // 'table' | 'cards'
     let adminSpacious = false;
+
+    function isLifetimePlan(plan) {
+      return /vital|lifetime|founder/i.test(String(plan || ''));
+    }
+
+    function esc(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function renderPlanTag(plan) {
+      const p = String(plan || 'Essencial');
+      if (isLifetimePlan(p)) {
+        return `<span class="arc-badge" style="gap:5px;background:var(--foreground);color:var(--background);border-color:var(--foreground)"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h20"/><path d="m4 14 2-8 6 4 6-4 2 8Z"/></svg>Vitalício</span>`;
+      }
+      if (/pro|nora/i.test(p)) {
+        return `<span class="arc-badge arc-badge-info" style="gap:5px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/></svg>Pro + Nora</span>`;
+      }
+      if (/trial/i.test(p)) {
+        return `<span class="arc-badge arc-badge-warning" style="gap:5px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>Trial</span>`;
+      }
+      return `<span class="arc-badge" style="gap:5px"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>Essencial</span>`;
+    }
+
+    function syncLicExpVisibility() {
+      const [plan] = (document.getElementById('lic-plan').value || '').split('|');
+      const lifetime = isLifetimePlan(plan);
+      const expWrap = document.getElementById('lic-exp-wrap');
+      const expInput = document.getElementById('lic-exp');
+      const lifeNote = document.getElementById('lic-lifetime-note');
+      if (expWrap) expWrap.classList.toggle('is-hidden', lifetime);
+      if (lifeNote) lifeNote.classList.toggle('is-hidden', !lifetime);
+      if (expInput) expInput.required = !lifetime;
+    }
 
     function waitForCloud() {
       if (window.FinoraCloud) return Promise.resolve(window.FinoraCloud);
@@ -507,11 +561,16 @@
         appEl.classList.remove('is-hidden');
         document.getElementById('owner-email-label').textContent = fbUser.email;
         try {
-          licenses = await Cloud.loadAdminLicenses();
+          const [lics, usrs] = await Promise.all([
+            Cloud.loadAdminLicenses(),
+            Cloud.loadAdminUsers(),
+          ]);
+          licenses = lics;
+          usersList = usrs;
           renderAdmin();
         } catch (err) {
           console.error(err);
-          UI.toast('Erro ao carregar licenças do Firestore.', 'warning');
+          UI.toast('Erro ao carregar dados do Firestore. Verifique se as regras estão atualizadas.', 'warning');
         }
       } else {
         appEl.classList.add('is-hidden');
@@ -536,21 +595,78 @@
 
     document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
 
+    function renderUsersList() {
+      const countEl = document.getElementById('admin-users-count');
+      if (countEl) countEl.textContent = `${usersList.length} perfil(is)`;
+      const el = document.getElementById('users-list');
+      if (!el) return;
+      if (!usersList.length) {
+        el.innerHTML = '<div style="padding:18px 12px;font-size:13px;color:var(--text-muted)">Nenhum perfil cadastrado encontrado.</div>';
+        return;
+      }
+      el.innerHTML = usersList.map((u, idx) => {
+        const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
+        const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString('pt-BR') : 'Sem data';
+        const openUp = usersList.length > 2 && idx >= usersList.length - 2 ? 'open-up' : '';
+        return `
+          <div class="admin-lic-row" style="grid-template-columns:1.2fr 1.6fr 1fr 0.9fr 0.8fr 130px">
+            <div>
+              <strong>${esc(u.preferredName)}</strong>
+              ${isOwner ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}
+            </div>
+            <div style="font-size:12.5px;color:var(--text-secondary)">${esc(u.email)}</div>
+            <div class="mono" style="font-size:12px;color:var(--text-secondary)">${esc(u.phone || 'Sem telefone')}</div>
+            <div>${renderPlanTag(u.plan)}</div>
+            <div class="tabular" style="font-size:12px;color:var(--text-muted)">${created}</div>
+            <div class="lic-cell-actions" style="text-align:right">
+              <div class="arc-dropdown">
+                <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+                  <span>Alterar plano</span>
+                  <svg class="arc-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="arc-dropdown-menu ${openUp}" role="menu">
+                  <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Founder Lifetime')">Vitalício</button>
+                  <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Pro + Nora')">Pro + Nora</button>
+                  <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Essencial')">Essencial</button>
+                  <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Trial')">Trial</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.setUserPlan = async function (uid, plan) {
+      try {
+        await Cloud.updateUserPlan(uid, plan);
+        const u = usersList.find((x) => x.uid === uid);
+        if (u) u.plan = plan;
+        renderAdmin();
+        UI.toast(`Plano atualizado para "${isLifetimePlan(plan) ? 'Vitalício' : plan}".`, 'success');
+      } catch (err) {
+        console.error(err);
+        UI.toast('Não foi possível atualizar o plano do perfil.', 'warning');
+      }
+    };
+
     function renderAdmin() {
       const active = licenses.filter((l) => l.status === 'Ativa').length;
       const trials = licenses.filter((l) => l.status === 'Trial').length;
       const mrr = licenses.filter((l) => l.status === 'Ativa').reduce((s, l) => s + (Number(l.price) || 0), 0);
 
       document.getElementById('admin-kpis').innerHTML = `
-        <div class="kpi-card"><div class="kpi-label">Total de licenças</div><div class="kpi-val tabular">${licenses.length}</div></div>
+        <div class="kpi-card"><div class="kpi-label">Perfis cadastrados</div><div class="kpi-val tabular">${usersList.length}</div></div>
         <div class="kpi-card"><div class="kpi-label">Licenças ativas</div><div class="kpi-val tabular" style="color:var(--success)">${active}</div></div>
         <div class="kpi-card"><div class="kpi-label">Em período Trial</div><div class="kpi-val tabular">${trials}</div></div>
         <div class="kpi-card"><div class="kpi-label">MRR estimado</div><div class="kpi-val tabular">${Store.formatBRL(mrr)}</div></div>
       `;
 
+      renderUsersList();
+
       const planCounts = new Map();
       licenses.forEach((l) => {
-        const p = l.plan || 'Outro';
+        const p = isLifetimePlan(l.plan) ? 'Vitalício' : (l.plan || 'Outro');
         planCounts.set(p, (planCounts.get(p) || 0) + 1);
       });
       const planItems = Array.from(planCounts.entries()).map(([plan, count]) => ({
@@ -584,13 +700,14 @@
             : 'arc-badge-danger';
         const isProtected = Boolean(l.protected || Store.isOwner(l.email));
         const openUp = filtered.length > 2 && idx >= filtered.length - 2 ? 'open-up' : '';
+        const validityText = isLifetimePlan(l.plan) || isLifetimePlan(l.expiresAt) ? 'Sem expiração' : esc(l.expiresAt);
         return `
           <div class="admin-lic-row" data-flip-id="${l.id}">
-            <div class="mono" style="font-size:12.5px"><span class="lic-cell-label">Chave:</span>${l.key}</div>
-            <div><span class="lic-cell-label">Usuário:</span>${l.user} ${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}</div>
-            <div><span class="lic-cell-label">Plano:</span>${l.plan}</div>
-            <div><span class="lic-cell-label">Status:</span><span class="arc-badge ${badge}">${l.status}</span></div>
-            <div class="tabular"><span class="lic-cell-label">Validade:</span>${l.expiresAt}</div>
+            <div class="mono" style="font-size:12.5px"><span class="lic-cell-label">Chave:</span>${esc(l.key)}</div>
+            <div><span class="lic-cell-label">Usuário:</span>${esc(l.user)} ${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}</div>
+            <div><span class="lic-cell-label">Plano:</span>${renderPlanTag(l.plan)}</div>
+            <div><span class="lic-cell-label">Status:</span><span class="arc-badge ${badge}">${esc(l.status)}</span></div>
+            <div class="tabular"><span class="lic-cell-label">Validade:</span>${validityText}</div>
             <div class="tabular"><span class="lic-cell-label">Valor:</span>${l.price ? Store.formatBRL(l.price) : 'Isento'}</div>
             <div class="lic-cell-actions" style="text-align:right">
               <div class="arc-dropdown">
@@ -684,13 +801,18 @@
 
     const modal = document.getElementById('admin-modal-backdrop');
     const closeM = () => modal.classList.remove('is-open');
-    document.getElementById('btn-new-license').addEventListener('click', () => modal.classList.add('is-open'));
+    document.getElementById('btn-new-license').addEventListener('click', () => {
+      syncLicExpVisibility();
+      modal.classList.add('is-open');
+    });
+    document.getElementById('lic-plan').addEventListener('change', syncLicExpVisibility);
     document.getElementById('close-admin-modal').addEventListener('click', closeM);
     document.getElementById('cancel-admin-modal').addEventListener('click', closeM);
 
     document.getElementById('form-new-license').addEventListener('submit', async (e) => {
       e.preventDefault();
       const [plan, price] = document.getElementById('lic-plan').value.split('|');
+      const lifetime = isLifetimePlan(plan);
       const code = Math.floor(1000 + Math.random() * 9000);
       const id = Store.uid('lic');
       const newLic = {
@@ -700,7 +822,7 @@
         user: document.getElementById('lic-user').value.trim(),
         plan,
         status: document.getElementById('lic-status').value,
-        expiresAt: document.getElementById('lic-exp').value.trim(),
+        expiresAt: lifetime ? 'Vitalícia' : (document.getElementById('lic-exp').value.trim() || '2027-12-31'),
         price: Number(price),
         protected: false,
         createdAt: new Date().toISOString(),
@@ -709,6 +831,7 @@
       licenses.unshift(newLic);
       closeM();
       e.target.reset();
+      syncLicExpVisibility();
       renderAdmin();
       UI.toast('Nova licença salva no Firestore.', 'success');
     });

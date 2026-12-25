@@ -388,6 +388,58 @@ async function deleteAdminLicense(id) {
   }
 }
 
+async function loadAdminUsers() {
+  const path = 'users';
+  const colRef = collection(db, 'users');
+  let snap;
+  try {
+    snap = await getDocs(colRef);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, path);
+  }
+  const users = [];
+  snap.forEach((d) => {
+    const data = d.data() || {};
+    users.push({
+      uid: d.id,
+      email: data.email || '',
+      preferredName: data.preferredName || 'Usuário',
+      phone: data.phone || '',
+      plan: data.plan || (isOwnerEmail(data.email) ? 'Founder Lifetime' : 'Essencial'),
+      role: data.role || (isOwnerEmail(data.email) ? 'owner' : 'member'),
+      createdAt: data.createdAt || '',
+      updatedAt: data.updatedAt || '',
+    });
+  });
+  return users.sort((a, b) => (isOwnerEmail(b.email) ? 1 : 0) - (isOwnerEmail(a.email) ? 1 : 0));
+}
+
+async function updateUserPlan(uid, newPlan) {
+  const path = `users/${uid}`;
+  const ref = doc(db, 'users', uid);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+  if (!snap.exists()) throw new Error('Perfil não encontrado.');
+  const existing = snap.data();
+  const updated = {
+    ...existing,
+    plan: String(newPlan || 'Essencial').trim().slice(0, 40),
+    holerites: Array.isArray(existing.holerites) ? existing.holerites : [],
+    receivedSchedules: existing.receivedSchedules && typeof existing.receivedSchedules === 'object' ? existing.receivedSchedules : {},
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+  return updated;
+}
+
 function waitForAuthUser() {
   return new Promise((resolve) => {
     const unsub = onAuthStateChanged(auth, (user) => {
@@ -418,6 +470,8 @@ window.FinoraCloud = {
   loadAdminLicenses,
   saveAdminLicense,
   deleteAdminLicense,
+  loadAdminUsers,
+  updateUserPlan,
 };
 
 window.dispatchEvent(new CustomEvent('finora-cloud-ready'));

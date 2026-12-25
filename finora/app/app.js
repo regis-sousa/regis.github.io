@@ -50,6 +50,7 @@
     accounts: 'Contas & Reservas',
     cards: 'Cartões',
     debts: 'Dívidas',
+    profile: 'Meu Perfil',
     settings: 'Configurações',
   };
 
@@ -433,12 +434,56 @@
     });
   }
 
+  function getLicenseMeta(plan) {
+    const p = String(plan || 'Essencial');
+    if (/vital|lifetime|founder/i.test(p)) {
+      return {
+        label: 'Vitalício',
+        desc: 'Licença vitalícia sem data de expiração',
+        cls: 'is-lifetime',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 18h20"/><path d="m4 14 2-8 6 4 6-4 2 8Z"/></svg>',
+      };
+    }
+    if (/pro|nora/i.test(p)) {
+      return {
+        label: 'Pro + Nora',
+        desc: 'Acesso completo ao Finora e assistente Nora',
+        cls: 'is-pro',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2Z"/></svg>',
+      };
+    }
+    if (/trial/i.test(p)) {
+      return {
+        label: 'Trial',
+        desc: 'Período de avaliação da conta',
+        cls: 'is-trial',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>',
+      };
+    }
+    return {
+      label: 'Essencial',
+      desc: 'Licença padrão ativa na sua conta',
+      cls: 'is-essential',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>',
+    };
+  }
+
+  function renderLicenseTag(plan) {
+    const meta = getLicenseMeta(plan);
+    return `<span class="license-tag ${meta.cls}">${meta.icon}<span>${esc(meta.label)}</span></span>`;
+  }
+
   // =========================================================================
   // RENDER VIEWS
   // =========================================================================
   function render() {
     if (!state) return;
-    userNameEl.textContent = state.user.preferredName || 'Usuário';
+    const displayName = state.user.preferredName || 'Usuário';
+    userNameEl.textContent = displayName;
+    const menuNameEl = document.getElementById('user-menu-name');
+    if (menuNameEl) menuNameEl.textContent = displayName;
+    const menuLicEl = document.getElementById('user-menu-license');
+    if (menuLicEl) menuLicEl.innerHTML = renderLicenseTag(state.user.plan);
 
     const predCountEl = document.getElementById('nav-pred-count');
     if (predCountEl) {
@@ -454,6 +499,7 @@
     else if (currentView === 'accounts') renderAccounts();
     else if (currentView === 'cards') renderCards();
     else if (currentView === 'debts') renderDebts();
+    else if (currentView === 'profile') renderProfile();
     else if (currentView === 'settings') renderSettings();
 
     UI.initDropdowns(contentEl);
@@ -1625,33 +1671,46 @@
     `;
   }
 
-  // 7. SETTINGS (Preferred Name, Email, Phone, Password, Start Month, Subaccounts & Notifications)
-  function renderSettings() {
-    const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
-    const firstMain = mainAccounts[0];
-    const initialSubModels = firstMain ? Store.getSubaccountModelsForBank(firstMain.bankId || firstMain.bank) : [];
+  // 7. PROFILE (User Identity, License Icon+Tag & Password)
+  function renderProfile() {
+    const licMeta = getLicenseMeta(state.user.plan);
+    const initial = String(state.user.preferredName || state.user.email || 'U').trim().charAt(0).toUpperCase();
 
     contentEl.innerHTML = `
+      <section class="profile-header-box">
+        <div style="display:flex;align-items:center;gap:14px">
+          <div class="profile-avatar">${esc(initial)}</div>
+          <div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+              <h2 style="font-size:1.15rem;margin:0">${esc(state.user.preferredName || 'Usuário')}</h2>
+              ${renderLicenseTag(state.user.plan)}
+            </div>
+            <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px">${esc(state.user.email)} · ${esc(licMeta.desc)}</p>
+          </div>
+        </div>
+        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.navigate('settings')">Ir para Configurações</button>
+      </section>
+
       <div class="grid-2">
         <section class="arc-card">
           <div class="card-head">
             <div>
-              <h3 class="card-title">Perfil do usuário</h3>
+              <h3 class="card-title">Dados do perfil</h3>
               <p class="card-sub">E-mail, telefone e como você prefere ser chamado</p>
             </div>
           </div>
-          <form id="settings-profile-form" style="display:flex;flex-direction:column;gap:14px">
+          <form id="profile-edit-form" style="display:flex;flex-direction:column;gap:14px">
             <div class="arc-field">
-              <label class="arc-label" for="set-pref-name">Como prefere ser chamado</label>
-              <input class="arc-input" id="set-pref-name" value="${esc(state.user.preferredName)}" required />
+              <label class="arc-label" for="prof-pref-name">Como prefere ser chamado</label>
+              <input class="arc-input" id="prof-pref-name" value="${esc(state.user.preferredName)}" required />
             </div>
             <div class="arc-field">
-              <label class="arc-label" for="set-email">E-mail</label>
-              <input class="arc-input" id="set-email" type="email" value="${esc(state.user.email)}" readonly style="opacity:0.75" />
+              <label class="arc-label" for="prof-email">E-mail</label>
+              <input class="arc-input" id="prof-email" type="email" value="${esc(state.user.email)}" readonly style="opacity:0.75" />
             </div>
             <div class="arc-field">
-              <label class="arc-label" for="set-phone">Telefone (WhatsApp)</label>
-              <input class="arc-input mono" id="set-phone" type="tel" inputmode="numeric" maxlength="18" value="${esc(state.user.phone || '')}" placeholder="(85) 9 9999-9999" />
+              <label class="arc-label" for="prof-phone">Telefone (WhatsApp)</label>
+              <input class="arc-input mono" id="prof-phone" type="tel" inputmode="numeric" maxlength="18" value="${esc(state.user.phone || '')}" placeholder="(85) 9 9999-9999" />
             </div>
             <div>
               <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar perfil</button>
@@ -1662,67 +1721,78 @@
         <section class="arc-card">
           <div class="card-head">
             <div>
-              <h3 class="card-title">Criar Subconta (Caixinha / Porquinho / Cofrinho)</h3>
-              <p class="card-sub">Os modelos disponíveis se ajustam automaticamente conforme o banco selecionado</p>
+              <h3 class="card-title">Acesso com E-mail e Senha</h3>
+              <p class="card-sub">Defina ou altere uma senha para entrar sem precisar autorizar pelo Google no celular</p>
             </div>
           </div>
-          ${mainAccounts.length === 0 ? `
-            <p style="font-size:13px;color:var(--text-secondary);margin-bottom:12px">Cadastre primeiro uma conta principal em Contas para vincular subcontas.</p>
-            <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('account')">+ Criar conta principal</button>
-          ` : `
-            <form id="settings-sub-form" style="display:flex;flex-direction:column;gap:14px">
-              <div class="arc-field">
-                <label class="arc-label" for="set-sub-parent">Banco original</label>
-                <select class="arc-select" id="set-sub-parent" required>
-                  ${mainAccounts.map((a) => `<option value="${a.id}">${esc(formatAccountOption(a))}</option>`).join('')}
-                </select>
-              </div>
-              <div class="form-grid">
-                <div class="arc-field">
-                  <label class="arc-label" for="set-sub-name">Nome da subconta</label>
-                  <input class="arc-input" id="set-sub-name" placeholder="Ex: Reserva, Mais Limite..." required />
-                </div>
-                <div class="arc-field">
-                  <label class="arc-label" for="set-sub-type">Tipo (${esc(firstMain.bank)})</label>
-                  <select class="arc-select" id="set-sub-type">
-                    ${initialSubModels.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('')}
-                  </select>
-                </div>
-              </div>
-              <div class="form-grid">
-                <div class="arc-field">
-                  <label class="arc-label" for="set-sub-bal">Saldo inicial (R$)</label>
-                  <input class="arc-input mono arc-money" id="set-sub-bal" type="text" inputmode="numeric" value="0" placeholder="R$ 0,00" />
-                </div>
-                <div class="arc-field">
-                  <label class="arc-label" for="set-sub-goal">Meta opcional (R$)</label>
-                  <input class="arc-input mono arc-money" id="set-sub-goal" type="text" inputmode="numeric" placeholder="R$ 0,00" />
-                </div>
-              </div>
-              <div class="arc-field">
-                <label class="arc-label">Entra como limite de crédito em um cartão?</label>
-                <div class="arc-tabs" id="set-sub-limit-toggle" style="width:fit-content">
-                  <button type="button" class="arc-tab is-active" data-val="no">Não</button>
-                  <button type="button" class="arc-tab" data-val="yes">Sim</button>
-                </div>
-                <input type="hidden" id="set-sub-counts-limit" value="no" />
-              </div>
-              <div class="arc-field" id="set-sub-card-wrap" style="display:none">
-                <label class="arc-label" for="set-sub-card">Cartão que recebe este limite</label>
-                ${state.cards.length > 0 ? `
-                  <select class="arc-select" id="set-sub-card">
-                    ${state.cards.map((c) => `<option value="${c.id}">${esc(c.name)} (${esc(c.bank)})</option>`).join('')}
-                  </select>
-                ` : `<p style="font-size:12.5px;color:var(--text-muted)">Cadastre primeiro um cartão na aba Cartões para vincular o limite.</p>`}
-              </div>
-              <div>
-                <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Criar subconta isolada</button>
-              </div>
-            </form>
-          `}
+          <form id="profile-pass-form" style="display:flex;flex-direction:column;gap:12px">
+            <div class="arc-field">
+              <label class="arc-label" for="prof-new-pass">Nova senha (mínimo 6 caracteres)</label>
+              <input class="arc-input" id="prof-new-pass" type="password" minlength="6" placeholder="Digite sua senha de acesso" required />
+            </div>
+            <div>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-prof-save-pass">Salvar senha</button>
+            </div>
+          </form>
         </section>
       </div>
+    `;
 
+    const phoneEl = document.getElementById('prof-phone');
+    let isFormattingPhone = false;
+    const applyPhoneMask = (e) => {
+      if (isFormattingPhone || (e && e.isComposing)) return;
+      const formatted = Store.formatPhone(phoneEl.value);
+      if (phoneEl.value !== formatted) {
+        isFormattingPhone = true;
+        phoneEl.value = formatted;
+        isFormattingPhone = false;
+      }
+    };
+    phoneEl.addEventListener('input', applyPhoneMask);
+    phoneEl.addEventListener('blur', applyPhoneMask);
+
+    document.getElementById('profile-edit-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.user.preferredName = document.getElementById('prof-pref-name').value.trim();
+      state.user.phone = phoneEl.value.trim();
+      saveAndRender();
+      UI.toast('Perfil atualizado.', 'success');
+    });
+
+    document.getElementById('profile-pass-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const pwInput = document.getElementById('prof-new-pass');
+      const saveBtn = document.getElementById('btn-prof-save-pass');
+      const pw = pwInput.value;
+      if (!pw || pw.length < 6) {
+        UI.toast('A senha precisa ter pelo menos 6 caracteres.', 'warning');
+        return;
+      }
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Salvando...';
+      try {
+        await Cloud.setAccountPassword(pw);
+        pwInput.value = '';
+        UI.toast('Senha salva! Agora você pode entrar com e-mail e senha.', 'success');
+      } catch (err) {
+        const code = err && err.code ? err.code : '';
+        if (code === 'auth/requires-recent-login') {
+          UI.toast('Por segurança, saia e entre novamente uma vez antes de alterar a senha.', 'warning');
+        } else {
+          UI.toast('Não foi possível salvar a senha. Tente novamente.', 'warning');
+        }
+        console.error(err);
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Salvar senha';
+      }
+    });
+  }
+
+  // 8. SETTINGS (Start Date, Notifications, Appearance & Data)
+  function renderSettings() {
+    contentEl.innerHTML = `
       <div class="grid-2">
         <section class="arc-card">
           <div class="card-head">
@@ -1748,41 +1818,23 @@
         <section class="arc-card">
           <div class="card-head">
             <div>
-              <h3 class="card-title">Acesso com E-mail e Senha</h3>
-              <p class="card-sub">Defina ou altere uma senha para entrar sem precisar autorizar pelo Google no celular</p>
+              <h3 class="card-title">Notificações</h3>
+              <p class="card-sub">Escolha onde os avisos do Finora aparecem ou oculte todos eles</p>
             </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" id="btn-test-toast">Testar aviso</button>
           </div>
-          <form id="settings-pass-form" style="display:flex;flex-direction:column;gap:12px">
-            <div class="arc-field">
-              <label class="arc-label" for="set-new-pass">Nova senha (mínimo 6 caracteres)</label>
-              <input class="arc-input" id="set-new-pass" type="password" minlength="6" placeholder="Digite sua senha de acesso" required />
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div class="arc-tabs" id="toast-pref-tabs" role="radiogroup" aria-label="Posição das notificações" style="flex-wrap:wrap">
+              <button class="arc-tab ${UI.getToastPref() === 'bottom-right' ? 'is-active' : ''}" data-toast-pref="bottom-right" type="button">Inferior direito</button>
+              <button class="arc-tab ${UI.getToastPref() === 'top-right' ? 'is-active' : ''}" data-toast-pref="top-right" type="button">Superior direito</button>
+              <button class="arc-tab ${UI.getToastPref() === 'hidden' ? 'is-active' : ''}" data-toast-pref="hidden" type="button">Ocultar</button>
             </div>
-            <div>
-              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-save-pass">Salvar senha</button>
-            </div>
-          </form>
+            <span id="toast-pref-status" style="font-size:12.5px;color:var(--text-muted)">
+              ${UI.getToastPref() === 'hidden' ? 'Notificações ocultas.' : UI.getToastPref() === 'top-right' ? 'Exibindo no canto superior direito.' : 'Exibindo no canto inferior direito.'}
+            </span>
+          </div>
         </section>
       </div>
-
-      <section class="arc-card">
-        <div class="card-head">
-          <div>
-            <h3 class="card-title">Notificações</h3>
-            <p class="card-sub">Escolha onde os avisos do Finora aparecem ou oculte todos eles</p>
-          </div>
-          <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" id="btn-test-toast">Testar aviso</button>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between">
-          <div class="arc-tabs" id="toast-pref-tabs" role="radiogroup" aria-label="Posição das notificações">
-            <button class="arc-tab ${UI.getToastPref() === 'bottom-right' ? 'is-active' : ''}" data-toast-pref="bottom-right" type="button">Canto inferior direito</button>
-            <button class="arc-tab ${UI.getToastPref() === 'top-right' ? 'is-active' : ''}" data-toast-pref="top-right" type="button">Canto superior direito</button>
-            <button class="arc-tab ${UI.getToastPref() === 'hidden' ? 'is-active' : ''}" data-toast-pref="hidden" type="button">Ocultar notificações</button>
-          </div>
-          <span id="toast-pref-status" style="font-size:12.5px;color:var(--text-muted)">
-            ${UI.getToastPref() === 'hidden' ? 'Notificações ocultas.' : UI.getToastPref() === 'top-right' ? 'Exibindo no canto superior direito.' : 'Exibindo no canto inferior direito.'}
-          </span>
-        </div>
-      </section>
 
       <section class="arc-card">
         <div class="card-head">
@@ -1793,6 +1845,7 @@
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.ArcUI.toggleTheme()">Alternar Claro / Escuro</button>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.navigate('profile')">Editar Meu Perfil</button>
           <button class="arc-btn arc-btn-danger arc-btn-sm" id="btn-reset-demo">Zerar meus dados</button>
         </div>
       </section>
@@ -1829,35 +1882,6 @@
       });
     }
 
-    document.getElementById('settings-pass-form').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const pwInput = document.getElementById('set-new-pass');
-      const saveBtn = document.getElementById('btn-save-pass');
-      const pw = pwInput.value;
-      if (!pw || pw.length < 6) {
-        UI.toast('A senha precisa ter pelo menos 6 caracteres.', 'warning');
-        return;
-      }
-      saveBtn.disabled = true;
-      saveBtn.textContent = 'Salvando...';
-      try {
-        await Cloud.setAccountPassword(pw);
-        pwInput.value = '';
-        UI.toast('Senha salva! Agora você pode entrar com e-mail e senha.', 'success');
-      } catch (err) {
-        const code = err && err.code ? err.code : '';
-        if (code === 'auth/requires-recent-login') {
-          UI.toast('Por segurança, saia e entre novamente uma vez antes de alterar a senha.', 'warning');
-        } else {
-          UI.toast('Não foi possível salvar a senha. Tente novamente.', 'warning');
-        }
-        console.error(err);
-      } finally {
-        saveBtn.disabled = false;
-        saveBtn.textContent = 'Salvar senha';
-      }
-    });
-
     const toastStatusEl = document.getElementById('toast-pref-status');
     document.querySelectorAll('#toast-pref-tabs [data-toast-pref]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1887,90 +1911,6 @@
           return;
         }
         UI.toast('Exemplo de notificação do Finora.', 'success');
-      });
-    }
-
-    const phoneEl = document.getElementById('set-phone');
-    let isFormattingSettingsPhone = false;
-    const applySettingsPhoneMask = (e) => {
-      if (isFormattingSettingsPhone || (e && e.isComposing)) return;
-      const formatted = Store.formatPhone(phoneEl.value);
-      if (phoneEl.value !== formatted) {
-        isFormattingSettingsPhone = true;
-        phoneEl.value = formatted;
-        isFormattingSettingsPhone = false;
-      }
-    };
-    phoneEl.addEventListener('input', applySettingsPhoneMask);
-    phoneEl.addEventListener('blur', applySettingsPhoneMask);
-
-    document.getElementById('settings-profile-form').addEventListener('submit', (e) => {
-      e.preventDefault();
-      state.user.preferredName = document.getElementById('set-pref-name').value.trim();
-      state.user.phone = phoneEl.value.trim();
-      saveAndRender();
-      UI.toast('Perfil atualizado.', 'success');
-    });
-
-    const subForm = document.getElementById('settings-sub-form');
-    if (subForm) {
-      const setParentSel = document.getElementById('set-sub-parent');
-      const setTypeSel = document.getElementById('set-sub-type');
-      const setLimitHidden = document.getElementById('set-sub-counts-limit');
-      const setCardWrap = document.getElementById('set-sub-card-wrap');
-
-      const setLimitYesNo = (val) => {
-        setLimitHidden.value = val;
-        document.querySelectorAll('#set-sub-limit-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b.dataset.val === val));
-        if (setCardWrap) setCardWrap.style.display = val === 'yes' ? '' : 'none';
-      };
-
-      const syncSettingsSubModels = () => {
-        const parent = state.accounts.find((a) => a.id === setParentSel.value);
-        const models = Store.getSubaccountModelsForBank(parent ? parent.bankId || parent.bank : 'outro');
-        setTypeSel.innerHTML = models.map((m) => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
-        const lbl = subForm.querySelector('label[for="set-sub-type"]');
-        if (lbl && parent) lbl.textContent = `Tipo (${parent.bank})`;
-      };
-
-      setParentSel.addEventListener('change', syncSettingsSubModels);
-      setTypeSel.addEventListener('change', () => {
-        if (/limite|cartão/i.test(setTypeSel.value)) setLimitYesNo('yes');
-      });
-
-      document.querySelectorAll('#set-sub-limit-toggle .arc-tab').forEach((btn) => {
-        btn.addEventListener('click', () => setLimitYesNo(btn.dataset.val));
-      });
-
-      subForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const parentId = setParentSel.value;
-        const parent = state.accounts.find((a) => a.id === parentId);
-        const countsAsCardLimit = setLimitHidden.value === 'yes';
-        const cardSel = document.getElementById('set-sub-card');
-        const linkedCardId = countsAsCardLimit && cardSel ? cardSel.value : null;
-        const initBal = UI.parseMoney(document.getElementById('set-sub-bal').value) || 0;
-        state.accounts.push({
-          id: Store.uid('sub'),
-          name: document.getElementById('set-sub-name').value.trim(),
-          bank: parent ? parent.bank : 'Banco',
-          bankId: parent ? parent.bankId : 'outro',
-          type: setTypeSel.value,
-          balance: initBal,
-          investedAmount: initBal,
-          goal: UI.parseMoney(document.getElementById('set-sub-goal').value) || 0,
-          isSubaccount: true,
-          parentId,
-          countsAsCardLimit: Boolean(countsAsCardLimit && linkedCardId),
-          linkedCardId,
-        });
-        saveAndRender();
-        UI.toast(
-          countsAsCardLimit && linkedCardId
-            ? 'Subconta criada e somada ao limite do cartão.'
-            : 'Subconta criada (isolada do saldo de pagamentos).',
-          'success'
-        );
       });
     }
 

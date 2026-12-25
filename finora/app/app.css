@@ -1408,3 +1408,92 @@ body {
     grid-template-columns: 1fr;
   }
 }
+
+/* User dropdown header & license tag */
+.user-dropdown-menu {
+  min-width: 215px;
+}
+
+.user-menu-head {
+  padding: 8px 10px 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.user-menu-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.license-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  width: fit-content;
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  color: var(--foreground);
+}
+
+.license-tag svg {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+}
+
+.license-tag.is-lifetime {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+.license-tag.is-pro {
+  background: var(--info-subtle, oklch(94% 0.03 240));
+  color: var(--info, oklch(45% 0.14 240));
+  border-color: color-mix(in oklab, var(--info, oklch(45% 0.14 240)) 25%, transparent);
+}
+
+.license-tag.is-trial {
+  background: var(--warning-subtle, oklch(95% 0.05 85));
+  color: var(--warning, oklch(52% 0.14 75));
+  border-color: color-mix(in oklab, var(--warning, oklch(52% 0.14 75)) 25%, transparent);
+}
+
+.profile-header-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.profile-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--foreground);
+  color: var(--background);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: 600;
+  flex-shrink: 0;
+}

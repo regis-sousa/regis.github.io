@@ -45,8 +45,7 @@ service cloud.firestore {
 
     function isAdmin() {
       return isAuthenticated()
-        && request.auth.token.get('email', '') == 'regiss.contato@gmail.com'
-        && request.auth.token.get('email_verified', false) == true;
+        && request.auth.token.get('email', '') == 'regiss.contato@gmail.com';
     }
 
     function areImmutableFieldsUnchanged(fields) {
@@ -109,15 +108,18 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow get: if isOwner(userId) || isAdmin();
-      allow list: if false;
+      allow list: if isAdmin();
       allow create: if isOwner(userId)
         && request.resource.data.uid == userId
         && isValidUserWorkspace(request.resource.data)
         && (isAdmin() || (request.resource.data.role == 'member' && request.resource.data.plan == 'Essencial'));
-      allow update: if isOwner(userId)
+      allow update: if (isOwner(userId)
         && isValidUserWorkspace(request.resource.data)
         && areImmutableFieldsUnchanged(['uid', 'email', 'createdAt'])
-        && (isAdmin() || areImmutableFieldsUnchanged(['role', 'plan']));
+        && (isAdmin() || areImmutableFieldsUnchanged(['role', 'plan'])))
+        || (isAdmin()
+        && isValidUserWorkspace(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'email', 'createdAt']));
       allow delete: if isOwner(userId) && !isAdmin();
     }
 
