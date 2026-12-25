@@ -2802,9 +2802,13 @@
           <p style="font-size:13px;color:var(--text-secondary)">Importe seu extrato em OFX, CSV ou PDF (ou consulte via Open Finance) para conciliar com seus lançamentos.</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-open-of-drawer">
+          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-open-of-guide">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-            <span>Passo a passo &amp; Open Finance</span>
+            <span>Passo a passo</span>
+          </button>
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-of-config">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>Configurar Open Finance</span>
           </button>
         </div>
       </div>
@@ -2939,23 +2943,24 @@
         </div>
       </section>
 
-      <!-- HIDDEN RIGHT-SIDE SLIDE-OVER DRAWER: Passo a Passo & Open Finance -->
+      <!-- HIDDEN RIGHT-SIDE SLIDE-OVER DRAWER: Passo a Passo / Configuração Open Finance -->
       <div class="of-drawer-backdrop ${ofDrawerOpen ? 'is-open' : ''}" id="of-drawer-backdrop"></div>
-      <aside class="of-drawer ${ofDrawerOpen ? 'is-open' : ''}" id="of-drawer" aria-label="Passo a passo e configuração de Conciliação">
+      <aside class="of-drawer ${ofDrawerOpen ? 'is-open' : ''}" id="of-drawer" aria-label="${ofDrawerTab === 'config' ? 'Configuração Open Finance' : 'Passo a passo de Conciliação'}">
         <div class="of-drawer-head">
           <div>
-            <h3 style="font-size:1rem;font-weight:600;margin:0">Guia de Conciliação</h3>
-            <p style="font-size:12px;color:var(--text-secondary);margin-top:2px">Passo a passo OFX/CSV/PDF e Open Finance</p>
+            <h3 style="font-size:1rem;font-weight:600;margin:0">${ofDrawerTab === 'config' ? 'Configuração Open Finance' : 'Passo a passo'}</h3>
+            <p style="font-size:12px;color:var(--text-secondary);margin-top:2px">${ofDrawerTab === 'config' ? 'Credenciais Pluggy e vínculo de cada banco no Finora' : 'Como importar extratos OFX/CSV/PDF ou conectar Open Finance'}</p>
           </div>
-          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-close-of-drawer" aria-label="Fechar guia">✕</button>
+          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-close-of-drawer" aria-label="Fechar">✕</button>
         </div>
 
         <div class="of-drawer-body">
-          <div class="arc-tabs" id="of-drawer-tabs" style="width:100%">
-            <button type="button" class="arc-tab ${ofDrawerTab === 'files' ? 'is-active' : ''}" data-drawer-tab="files" style="flex:1">OFX / CSV / PDF</button>
-            <button type="button" class="arc-tab ${ofDrawerTab === 'guide' ? 'is-active' : ''}" data-drawer-tab="guide" style="flex:1">Open Finance</button>
-            <button type="button" class="arc-tab ${ofDrawerTab === 'config' ? 'is-active' : ''}" data-drawer-tab="config" style="flex:1">Chaves API</button>
-          </div>
+          ${ofDrawerTab !== 'config' ? `
+            <div class="arc-tabs" id="of-drawer-tabs" style="width:100%">
+              <button type="button" class="arc-tab ${ofDrawerTab === 'files' ? 'is-active' : ''}" data-drawer-tab="files" style="flex:1">OFX / CSV / PDF</button>
+              <button type="button" class="arc-tab ${ofDrawerTab === 'guide' ? 'is-active' : ''}" data-drawer-tab="guide" style="flex:1">Open Finance</button>
+            </div>
+          ` : ''}
 
           ${ofDrawerTab === 'files' ? `
             <div class="of-steps-list">
@@ -3093,9 +3098,18 @@
     `;
 
     // Right-side drawer open/close
-    const openDrawerBtn = document.getElementById('btn-open-of-drawer');
-    if (openDrawerBtn) {
-      openDrawerBtn.addEventListener('click', () => {
+    const openGuideBtn = document.getElementById('btn-open-of-guide');
+    if (openGuideBtn) {
+      openGuideBtn.addEventListener('click', () => {
+        if (ofDrawerTab === 'config') ofDrawerTab = 'files';
+        ofDrawerOpen = true;
+        renderReconciliation();
+      });
+    }
+    const openConfigBtn = document.getElementById('btn-open-of-config');
+    if (openConfigBtn) {
+      openConfigBtn.addEventListener('click', () => {
+        ofDrawerTab = 'config';
         ofDrawerOpen = true;
         renderReconciliation();
       });
