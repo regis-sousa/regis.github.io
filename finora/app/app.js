@@ -3480,25 +3480,40 @@
           ` : `
             <div class="grid-2">
               ${validItems.map((it) => {
+                const iid = String(it.itemId).trim();
                 const finAcc = it.finoraAccountId ? state.accounts.find((a) => a.id === it.finoraAccountId) : null;
                 const displayName = finAcc ? formatAccountOption(finAcc) : (it.label || 'Banco conectado');
                 const lastTxBr = it.lastTxDate ? fmtIsoDateBr(it.lastTxDate) : '';
                 const isBehindToday = Boolean(it.lastTxDate && it.lastTxDate < defaultTo);
-                const isThisSyncing = ofSyncing && ofSyncingItemId === String(it.itemId).trim();
+                const isThisSyncing = ofSyncing && ofSyncingItemId === iid;
+                const linkedFinoraCards = finAcc ? (state.cards || []).filter((c) => c.linkedAccountId === finAcc.id) : [];
+                const itemPluggyAccs = (ofSyncResult.accounts || []).filter((a) => String(a.itemId || '').trim() === iid);
+                const hasPluggyCredit = itemPluggyAccs.some((a) => String(a.type || '').toUpperCase() === 'CREDIT');
                 return `
                   <article class="arc-card" style="padding:14px;background:var(--surface-subtle);display:flex;flex-direction:column;gap:10px">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                       <div style="display:flex;align-items:center;gap:10px;min-width:0">
                         ${finAcc ? Store.renderBankLogo(finAcc.bankId || finAcc.bank, 32) : ''}
                         <div style="min-width:0">
                           <div style="font-size:14px;font-weight:600;color:var(--foreground)">${esc(displayName)}</div>
-                          <div class="mono" style="font-size:11px;color:var(--text-muted)">Item ${esc(String(it.itemId).slice(0, 10))}...</div>
+                          <div class="mono" style="font-size:11px;color:var(--text-muted)">Item ${esc(iid.slice(0, 10))}...</div>
                         </div>
                       </div>
-                      <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-sync-one" data-item-id="${esc(String(it.itemId).trim())}" ${ofSyncing ? 'disabled' : ''}>
-                        ${isThisSyncing ? 'Consultando...' : 'Consultar banco'}
-                      </button>
+                      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+                        <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm arc-btn-icon of-bank-cfg-btn" data-item-id="${esc(iid)}" title="Vincular conta e cartão deste banco ao Finora" aria-label="Configurar vínculos deste banco">
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        </button>
+                        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-sync-one" data-item-id="${esc(iid)}" ${ofSyncing ? 'disabled' : ''}>
+                          ${isThisSyncing ? 'Consultando...' : 'Consultar banco'}
+                        </button>
+                      </div>
                     </div>
+                    ${linkedFinoraCards.length > 0 || hasPluggyCredit ? `
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                        ${linkedFinoraCards.map((c) => `<span class="arc-badge arc-badge-info" style="height:20px;font-size:10.5px">Cartão vinculado: ${esc(c.name)} (•••• ${esc(c.last4)})</span>`).join('')}
+                        ${linkedFinoraCards.length === 0 && hasPluggyCredit ? '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Cartão detectado (clique em ⚙ para vincular)</span>' : ''}
+                      </div>
+                    ` : ''}
                     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;padding-top:8px;border-top:1px solid var(--border-subtle)">
                       <span style="color:var(--text-secondary)">
                         Última transação:
@@ -3520,12 +3535,12 @@
         </section>
       `}
 
-      ${ofSyncResult.accounts.length > 0 ? `
+      ${ofMode === 'ofx' && ofSyncResult.accounts.length > 0 ? `
         <section class="arc-card">
           <div class="card-head">
             <div>
               <h3 class="card-title">Vincular conta do extrato ao Finora</h3>
-              <p class="card-sub">Escolha qual conta do Finora corresponde a cada conta retornada</p>
+              <p class="card-sub">Escolha qual conta do Finora corresponde a este extrato</p>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px">
@@ -3543,16 +3558,14 @@
                     <div style="font-size:12px;color:var(--text-muted)">${acc.number ? `Nº ${esc(acc.number)}` : esc(acc.type)}</div>
                   </div>
                   <div>
-                    ${ofSyncResult.source === 'pluggy' ? `
-                      <div style="font-size:11px;color:var(--text-muted)">${isCredit ? 'Fatura / Saldo cartão' : 'Saldo no banco'}</div>
-                      <div class="tabular" style="font-weight:600">${fmt(acc.balance)}</div>
-                    ` : ''}
-                    ${finAcc ? `<div style="font-size:11.5px;color:var(--text-muted)">Saldo no Finora: <strong class="tabular" style="color:var(--foreground)">${fmt(finAcc.balance)}</strong></div>` : '<div style="font-size:11.5px;color:var(--text-muted)">Selecione a conta ao lado</div>'}
+                    ${finAcc ? `<div style="font-size:11.5px;color:var(--text-muted)">Saldo no Finora: <strong class="tabular" style="color:var(--foreground)">${fmt(finAcc.balance)}</strong></div>` : '<div style="font-size:11.5px;color:var(--text-muted)">Selecione ao lado</div>'}
                   </div>
                   <div>
                     <select class="arc-select of-acc-map-sel" data-pluggy-acc="${esc(acc.id)}" style="height:34px;font-size:12.5px">
-                      <option value="">Vincular à conta do Finora...</option>
-                      ${mainAndSubAccs.map((fa) => `<option value="${fa.id}" ${mappedId === fa.id ? 'selected' : ''}>${esc(formatAccountOption(fa))}${fa.isSubaccount ? ' (Subconta)' : ''}</option>`).join('')}
+                      <option value="">${isCredit ? 'Vincular ao cartão no Finora...' : 'Vincular à conta do Finora...'}</option>
+                      ${isCredit
+                        ? (state.cards || []).map((c) => `<option value="card:${c.id}" ${mappedId === `card:${c.id}` ? 'selected' : ''}>${esc(c.name)} (•••• ${esc(c.last4)})</option>`).join('')
+                        : mainAndSubAccs.map((fa) => `<option value="${fa.id}" ${mappedId === fa.id ? 'selected' : ''}>${esc(formatAccountOption(fa))}${fa.isSubaccount ? ' (Subconta)' : ''}</option>`).join('')}
                     </select>
                   </div>
                 </div>
@@ -4020,6 +4033,75 @@
         const from = document.getElementById('of-from')?.value || defaultFrom;
         const to = document.getElementById('of-to')?.value || defaultTo;
         runOpenFinanceSync(from, to, btn.dataset.itemId);
+      });
+    });
+
+    // Per-bank gear icon: Vincular conta/cartão do extrato ao Finora
+    document.querySelectorAll('.of-bank-cfg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const iid = btn.dataset.itemId;
+        const curCfg = loadOfConfig();
+        const itemObj = (curCfg.items || []).find((i) => String(i.itemId || '').trim() === iid);
+        const finAcc = itemObj && itemObj.finoraAccountId ? state.accounts.find((a) => a.id === itemObj.finoraAccountId) : null;
+        const bankTitle = finAcc ? formatAccountOption(finAcc) : (itemObj?.label || 'Banco Open Finance');
+        const itemAccs = (ofSyncResult.accounts || []).filter((a) => String(a.itemId || '').trim() === iid);
+        const linkedCards = finAcc ? (state.cards || []).filter((c) => c.linkedAccountId === finAcc.id) : [];
+
+        showModal(`
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">Vincular contas: ${esc(bankTitle)}</h3>
+              <p class="arc-dialog-desc">Associe a conta corrente e o cartão de crédito retornados pelo Open Finance ao Finora.</p>
+            </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+          </div>
+          <form id="m-of-bank-map-form" style="display:flex;flex-direction:column;gap:12px">
+            ${itemAccs.length === 0 ? `
+              <div style="font-size:13px;color:var(--text-secondary);padding:12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                Consulte este banco primeiro clicando em <strong>Consultar banco</strong> para carregar a conta corrente e o cartão de crédito dele.
+              </div>
+            ` : itemAccs.map((acc) => {
+              const isCredit = String(acc.type || '').toUpperCase() === 'CREDIT';
+              const savedVal = curCfg.accountMap[acc.id] || (isCredit && linkedCards[0] ? `card:${linkedCards[0].id}` : !isCredit && finAcc ? finAcc.id : '');
+              return `
+                <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                    <div>
+                      <strong style="font-size:13px">${esc(acc.name)}</strong>
+                      <span class="arc-badge ${isCredit ? 'arc-badge-warning' : 'arc-badge-info'}" style="height:19px;font-size:10.5px;margin-left:6px">${isCredit ? 'Cartão de Crédito' : 'Conta Corrente'}</span>
+                    </div>
+                    <span class="tabular" style="font-size:12.5px;font-weight:600">${fmt(acc.balance)}</span>
+                  </div>
+                  <select class="arc-select m-of-bm-sel" data-pluggy-acc="${esc(acc.id)}" style="height:34px;font-size:12.5px">
+                    <option value="">${isCredit ? 'Selecionar cartão de crédito no Finora...' : 'Selecionar conta no Finora...'}</option>
+                    ${isCredit
+                      ? (state.cards || []).map((c) => `<option value="card:${c.id}" ${savedVal === `card:${c.id}` ? 'selected' : ''}>${esc(c.name)} (•••• ${esc(c.last4)})${c.linkedAccountId === finAcc?.id ? ' · Vinculado' : ''}</option>`).join('')
+                      : state.accounts.map((fa) => `<option value="${fa.id}" ${savedVal === fa.id ? 'selected' : ''}>${esc(formatAccountOption(fa))}${fa.isSubaccount ? ' (Subconta)' : ''}</option>`).join('')}
+                  </select>
+                </div>
+              `;
+            }).join('')}
+            <div class="arc-dialog-foot">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Fechar</button>
+              ${itemAccs.length > 0 ? '<button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar vínculos</button>' : ''}
+            </div>
+          </form>
+        `);
+
+        const formEl = document.getElementById('m-of-bank-map-form');
+        if (formEl && itemAccs.length > 0) {
+          formEl.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            const nextCfg = loadOfConfig();
+            formEl.querySelectorAll('.m-of-bm-sel').forEach((sel) => {
+              nextCfg.accountMap[sel.dataset.pluggyAcc] = sel.value;
+            });
+            saveOfConfig(nextCfg);
+            closeModal();
+            renderReconciliation();
+            UI.toast('Vínculos do banco salvos com sucesso!', 'success');
+          });
+        }
       });
     });
 
@@ -6102,6 +6184,14 @@
               <input class="arc-input" id="m-c-due" type="number" min="1" max="31" value="${existing ? existing.dueDay : 22}" required placeholder="Venc." />
             </div>
           </div>
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Vínculo com banco no Finora</label>
+            <select class="arc-select" id="m-c-linked-acc">
+              <option value="" ${!existing?.linkedAccountId ? 'selected' : ''}>Cartão avulso (sem vínculo a banco)</option>
+              ${mainAccounts.map((a) => `<option value="${a.id}" ${existing?.linkedAccountId === a.id ? 'selected' : ''}>Vinculado a: ${esc(formatAccountOption(a))}</option>`).join('')}
+            </select>
+            <span class="arc-helper">Quando vinculado, o Open Finance reconhece este cartão automaticamente no card do banco.</span>
+          </div>
           <div class="arc-dialog-foot form-span-2">
             ${existing ? `<button type="button" class="arc-btn arc-btn-danger arc-btn-sm" id="m-card-del" style="margin-right:auto">Excluir cartão</button>` : ''}
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
@@ -6140,10 +6230,12 @@
             ? document.getElementById('m-c-bank-custom').value.trim() || 'Cartão'
             : preset.name;
         const cardNick = document.getElementById('m-c-name').value.trim();
+        const linkedAccountId = document.getElementById('m-c-linked-acc')?.value || '';
         const data = {
           name: cardNick || bankName,
           bank: bankName,
           bankId,
+          linkedAccountId: linkedAccountId || null,
           last4: document.getElementById('m-c-last4').value.trim(),
           limit: UI.parseMoney(document.getElementById('m-c-limit').value),
           closingDay: Number(document.getElementById('m-c-close').value),
