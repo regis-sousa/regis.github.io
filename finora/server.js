@@ -142,9 +142,7 @@ async function handlePluggySync(req, res) {
         const rows = [];
         let txFailed = false;
         do {
-          const txParams = new URLSearchParams({ accountId: acc.id, pageSize: '200' });
-          if (/^\d{4}-\d{2}-\d{2}$/.test(from)) txParams.set('from', from);
-          if (/^\d{4}-\d{2}-\d{2}$/.test(to)) txParams.set('to', to);
+          const txParams = new URLSearchParams({ accountId: acc.id });
           if (cursor) txParams.set('cursor', cursor);
           const txUrl = `https://api.pluggy.ai/v2/transactions?${txParams.toString()}`;
           const txRes = await fetch(txUrl, { headers });
@@ -159,6 +157,8 @@ async function handlePluggySync(req, res) {
           pageCount += 1;
         } while (cursor && pageCount < 5);
         if (txFailed) continue;
+        const validFrom = /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : '';
+        const validTo = /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : '';
         for (const t of rows) {
           // Convert UTC timestamp to America/Sao_Paulo YYYY-MM-DD
           let dateStr = '';
@@ -173,6 +173,8 @@ async function handlePluggySync(req, res) {
               }).format(d);
             }
           }
+          if (validFrom && dateStr && dateStr < validFrom) continue;
+          if (validTo && dateStr && dateStr > validTo) continue;
           const rawAmount = Number(t.amount) || 0;
           const isCredit = acc.type === 'CREDIT'
             ? rawAmount < 0
