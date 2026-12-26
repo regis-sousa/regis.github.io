@@ -1049,6 +1049,122 @@ input[type="date"].arc-input::-webkit-calendar-picker-indicator {
   background: var(--surface-subtle);
 }
 
+.finora-drp-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  font-family: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.finora-drp-trigger:hover {
+  border-color: var(--foreground);
+  background: var(--surface-subtle);
+}
+
+.finora-drp-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.finora-drp-popover {
+  position: fixed;
+  z-index: 9999;
+  display: flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.18);
+  overflow: hidden;
+  max-width: calc(100vw - 24px);
+}
+
+.finora-drp-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  min-width: 142px;
+  background: var(--surface-subtle);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.finora-drp-preset {
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.finora-drp-preset:hover {
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.finora-drp-preset.is-active {
+  background: var(--foreground);
+  color: var(--background);
+  font-weight: 600;
+}
+
+.finora-drp-cal {
+  padding: 12px;
+  width: 268px;
+}
+
+.finora-dp-day.is-in-range {
+  background: color-mix(in srgb, var(--foreground) 12%, transparent);
+  color: var(--foreground);
+  border-radius: 5px;
+}
+
+.finora-dp-day.is-range-start,
+.finora-dp-day.is-range-end {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+  font-weight: 600;
+  border-radius: 8px;
+}
+
+@media (max-width: 520px) {
+  .finora-drp-popover {
+    flex-direction: column;
+  }
+  .finora-drp-sidebar {
+    flex-direction: row;
+    flex-wrap: wrap;
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+    min-width: 0;
+    padding: 8px;
+  }
+  .finora-drp-preset {
+    width: auto;
+    padding: 5px 9px;
+    font-size: 11.5px;
+  }
+  .finora-drp-cal {
+    width: 100%;
+  }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

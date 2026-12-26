@@ -3603,26 +3603,17 @@
               <p class="card-sub">Consulte um banco específico no card abaixo ou consulte todos de uma vez.</p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <input class="arc-input" id="of-from" type="date" value="${defaultFrom}" style="width:auto;height:34px;font-size:12.5px" title="Data inicial" />
-              <span style="font-size:12px;color:var(--text-muted)">até</span>
-              <input class="arc-input" id="of-to" type="date" value="${defaultTo}" style="width:auto;height:34px;font-size:12.5px" title="Data final" />
+              <input type="hidden" id="of-from" value="${defaultFrom}" />
+              <input type="hidden" id="of-to" value="${defaultTo}" />
+              <button type="button" class="finora-drp-trigger" id="of-period-trigger" title="Selecionar período">
+                <span class="finora-drp-label">Período:</span>
+                <span class="mono" id="of-period-text" style="font-size:12.5px">${fmtIsoDateBr(defaultFrom)} até ${fmtIsoDateBr(defaultTo)}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+              </button>
               <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-sync-now" ${ofSyncing || !hasCreds ? 'disabled' : ''}>
                 ${ofSyncing && ofSyncingItemId === 'all' ? 'Consultando todos...' : 'Consultar todos'}
               </button>
             </div>
-          </div>
-
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-            <span style="font-size:11.5px;color:var(--text-muted);margin-right:2px">Atalhos:</span>
-            ${[
-              { id: 'today', label: 'Hoje' },
-              { id: 'yesterday', label: 'Ontem' },
-              { id: 'this_week', label: 'Essa semana' },
-              { id: 'last_week', label: 'Semana passada' },
-              { id: 'this_month', label: 'Mês atual' },
-              { id: 'last_month', label: 'Mês passado' },
-              { id: 'this_year', label: 'Este ano' },
-            ].map((p) => `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-date-preset" data-preset="${p.id}" style="height:26px;font-size:11.5px;padding:0 9px;border:1px solid var(--border-subtle)">${p.label}</button>`).join('')}
           </div>
 
           ${!hasCreds ? `
@@ -4184,62 +4175,246 @@
       });
     });
 
-    // Persist selected date range and immediately filter displayed transactions
-    const ofFromInput = document.getElementById('of-from');
-    const ofToInput = document.getElementById('of-to');
-    if (ofFromInput) {
-      ofFromInput.addEventListener('change', () => {
-        saveOfDates(ofFromInput.value, ofToInput ? ofToInput.value : ofToDate);
-        renderReconciliation();
-      });
-    }
-    if (ofToInput) {
-      ofToInput.addEventListener('change', () => {
-        saveOfDates(ofFromInput ? ofFromInput.value : ofFromDate, ofToInput.value);
-        renderReconciliation();
-      });
-    }
-
-    document.querySelectorAll('.of-date-preset').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const now = new Date();
-        const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-        const preset = btn.dataset.preset;
-        let f = toIso(now);
-        let t = toIso(now);
-
-        if (preset === 'yesterday') {
-          const y = new Date(now);
-          y.setDate(y.getDate() - 1);
-          f = toIso(y);
-          t = toIso(y);
-        } else if (preset === 'this_week') {
-          const start = new Date(now);
-          start.setDate(now.getDate() - now.getDay());
-          f = toIso(start);
-          t = toIso(now);
-        } else if (preset === 'last_week') {
-          const end = new Date(now);
-          end.setDate(now.getDate() - now.getDay() - 1);
-          const start = new Date(end);
-          start.setDate(end.getDate() - 6);
-          f = toIso(start);
-          t = toIso(end);
-        } else if (preset === 'this_month') {
-          f = toIso(new Date(now.getFullYear(), now.getMonth(), 1));
-          t = toIso(now);
-        } else if (preset === 'last_month') {
-          f = toIso(new Date(now.getFullYear(), now.getMonth() - 1, 1));
-          t = toIso(new Date(now.getFullYear(), now.getMonth(), 0));
-        } else if (preset === 'this_year') {
-          f = `${now.getFullYear()}-01-01`;
-          t = toIso(now);
+    // Unified Período range calendar popover with vertical shortcuts
+    const periodTrigger = document.getElementById('of-period-trigger');
+    if (periodTrigger) {
+      periodTrigger.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const existing = document.getElementById('finora-of-drp');
+        if (existing) {
+          existing.remove();
+          return;
         }
 
-        saveOfDates(f, t);
-        renderReconciliation();
+        const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const parseIso = (s) => {
+          const [y, m, d] = String(s || '').split('-').map(Number);
+          return (y && m && d) ? new Date(y, m - 1, d) : new Date();
+        };
+        const monthNames = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+        const todayIso = toIso(new Date());
+
+        const getPresetRange = (id) => {
+          const now = new Date();
+          if (id === 'today') return [toIso(now), toIso(now)];
+          if (id === 'yesterday') {
+            const y = new Date(now); y.setDate(y.getDate() - 1);
+            return [toIso(y), toIso(y)];
+          }
+          if (id === 'this_week') {
+            const s = new Date(now); s.setDate(now.getDate() - now.getDay());
+            return [toIso(s), toIso(now)];
+          }
+          if (id === 'last_week') {
+            const e = new Date(now); e.setDate(now.getDate() - now.getDay() - 1);
+            const s = new Date(e); s.setDate(e.getDate() - 6);
+            return [toIso(s), toIso(e)];
+          }
+          if (id === 'this_month') return [toIso(new Date(now.getFullYear(), now.getMonth(), 1)), toIso(now)];
+          if (id === 'last_month') return [toIso(new Date(now.getFullYear(), now.getMonth() - 1, 1)), toIso(new Date(now.getFullYear(), now.getMonth(), 0))];
+          if (id === 'this_year') return [`${now.getFullYear()}-01-01`, toIso(now)];
+          return [toIso(now), toIso(now)];
+        };
+
+        const presets = [
+          { id: 'today', label: 'Hoje' },
+          { id: 'yesterday', label: 'Ontem' },
+          { id: 'this_week', label: 'Essa semana' },
+          { id: 'last_week', label: 'Semana passada' },
+          { id: 'this_month', label: 'Mês atual' },
+          { id: 'last_month', label: 'Mês passado' },
+          { id: 'this_year', label: 'Este ano' },
+        ];
+
+        const initFrom = document.getElementById('of-from')?.value || defaultFrom;
+        const initTo = document.getElementById('of-to')?.value || defaultTo;
+        let draftFrom = initFrom;
+        let draftTo = initTo;
+        let selectingEnd = false;
+        let hoverIso = '';
+        let dirty = false;
+        const viewRef = parseIso(draftTo);
+        let viewYear = viewRef.getFullYear();
+        let viewMonth = viewRef.getMonth();
+
+        const pop = document.createElement('div');
+        pop.id = 'finora-of-drp';
+        pop.className = 'finora-drp-popover';
+
+        const syncTriggerAndSave = () => {
+          const fEl = document.getElementById('of-from');
+          const tEl = document.getElementById('of-to');
+          const txtEl = document.getElementById('of-period-text');
+          if (fEl) fEl.value = draftFrom;
+          if (tEl) tEl.value = draftTo;
+          if (txtEl) txtEl.textContent = `${fmtIsoDateBr(draftFrom)} até ${fmtIsoDateBr(draftTo)}`;
+          saveOfDates(draftFrom, draftTo);
+          dirty = true;
+        };
+
+        const closeAndApply = () => {
+          document.removeEventListener('mousedown', onOutside);
+          document.removeEventListener('keydown', onEsc);
+          pop.remove();
+          if (dirty) renderReconciliation();
+        };
+
+        const onOutside = (e) => {
+          if (!pop.contains(e.target) && !periodTrigger.contains(e.target)) closeAndApply();
+        };
+        const onEsc = (e) => {
+          if (e.key === 'Escape') closeAndApply();
+        };
+
+        const renderPop = () => {
+          const rangeA = selectingEnd && hoverIso ? (hoverIso < draftFrom ? hoverIso : draftFrom) : draftFrom;
+          const rangeB = selectingEnd && hoverIso ? (hoverIso < draftFrom ? draftFrom : hoverIso) : draftTo;
+
+          const firstDay = new Date(viewYear, viewMonth, 1);
+          const startWeekday = firstDay.getDay();
+          const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+          const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+          const cells = [];
+          for (let i = startWeekday - 1; i >= 0; i--) {
+            const d = new Date(viewYear, viewMonth - 1, prevMonthDays - i);
+            cells.push({ iso: toIso(d), day: d.getDate(), out: true });
+          }
+          for (let d = 1; d <= daysInMonth; d++) {
+            const dt = new Date(viewYear, viewMonth, d);
+            cells.push({ iso: toIso(dt), day: d, out: false });
+          }
+          while (cells.length % 7 !== 0) {
+            const nextDay = cells.length - (startWeekday + daysInMonth) + 1;
+            const d = new Date(viewYear, viewMonth + 1, nextDay);
+            cells.push({ iso: toIso(d), day: d.getDate(), out: true });
+          }
+
+          pop.innerHTML = `
+            <div class="finora-drp-sidebar">
+              ${presets.map((p) => {
+                const [pf, pt] = getPresetRange(p.id);
+                const isActive = !selectingEnd && draftFrom === pf && draftTo === pt;
+                return `<button type="button" class="finora-drp-preset ${isActive ? 'is-active' : ''}" data-preset="${p.id}">${p.label}</button>`;
+              }).join('')}
+            </div>
+            <div class="finora-drp-cal">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+                <button type="button" class="finora-dp-nav" data-nav="-1" aria-label="Mês anterior">&lsaquo;</button>
+                <span style="font-size:13px;font-weight:600;color:var(--foreground)">${monthNames[viewMonth]} ${viewYear}</span>
+                <button type="button" class="finora-dp-nav" data-nav="1" aria-label="Próximo mês">&rsaquo;</button>
+              </div>
+              <div class="finora-dp-weekdays">
+                <span>D</span><span>S</span><span>T</span><span>Q</span><span>Q</span><span>S</span><span>S</span>
+              </div>
+              <div class="finora-dp-grid">
+                ${cells.map((c) => {
+                  const isStart = c.iso === rangeA;
+                  const isEnd = c.iso === rangeB;
+                  const inRange = c.iso > rangeA && c.iso < rangeB;
+                  const cls = [
+                    'finora-dp-day',
+                    c.out ? 'is-out' : '',
+                    c.iso === todayIso ? 'is-today' : '',
+                    inRange ? 'is-in-range' : '',
+                    isStart ? 'is-range-start' : '',
+                    isEnd ? 'is-range-end' : '',
+                  ].filter(Boolean).join(' ');
+                  return `<button type="button" class="${cls}" data-iso="${c.iso}">${c.day}</button>`;
+                }).join('')}
+              </div>
+              <div class="finora-dp-foot">
+                <span style="font-size:11px;color:var(--text-muted)">${selectingEnd ? 'Selecione a data final' : `${fmtIsoDateBr(draftFrom)} até ${fmtIsoDateBr(draftTo)}`}</span>
+                <button type="button" class="finora-dp-foot-btn" id="finora-drp-apply" style="background:var(--foreground);color:var(--background);border-color:var(--foreground)">Aplicar</button>
+              </div>
+            </div>
+          `;
+
+          pop.querySelectorAll('.finora-drp-preset').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const [pf, pt] = getPresetRange(btn.dataset.preset);
+              draftFrom = pf;
+              draftTo = pt;
+              selectingEnd = false;
+              hoverIso = '';
+              const ref = parseIso(pt);
+              viewYear = ref.getFullYear();
+              viewMonth = ref.getMonth();
+              syncTriggerAndSave();
+              renderPop();
+            });
+          });
+
+          pop.querySelectorAll('.finora-dp-nav').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              viewMonth += Number(btn.dataset.nav || 0);
+              if (viewMonth < 0) { viewMonth = 11; viewYear -= 1; }
+              if (viewMonth > 11) { viewMonth = 0; viewYear += 1; }
+              renderPop();
+            });
+          });
+
+          pop.querySelectorAll('.finora-dp-day').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const iso = btn.dataset.iso;
+              if (!selectingEnd) {
+                draftFrom = iso;
+                draftTo = iso;
+                selectingEnd = true;
+                hoverIso = iso;
+                syncTriggerAndSave();
+                renderPop();
+              } else {
+                if (iso < draftFrom) {
+                  draftTo = draftFrom;
+                  draftFrom = iso;
+                } else {
+                  draftTo = iso;
+                }
+                selectingEnd = false;
+                hoverIso = '';
+                syncTriggerAndSave();
+                renderPop();
+              }
+            });
+            btn.addEventListener('mouseenter', () => {
+              if (!selectingEnd) return;
+              hoverIso = btn.dataset.iso;
+              const a = hoverIso < draftFrom ? hoverIso : draftFrom;
+              const b = hoverIso < draftFrom ? draftFrom : hoverIso;
+              pop.querySelectorAll('.finora-dp-day').forEach((dBtn) => {
+                const dIso = dBtn.dataset.iso;
+                dBtn.classList.toggle('is-range-start', dIso === a);
+                dBtn.classList.toggle('is-range-end', dIso === b);
+                dBtn.classList.toggle('is-in-range', dIso > a && dIso < b);
+              });
+            });
+          });
+
+          const applyBtn = pop.querySelector('#finora-drp-apply');
+          if (applyBtn) applyBtn.addEventListener('click', closeAndApply);
+        };
+
+        document.body.appendChild(pop);
+        renderPop();
+
+        const rect = periodTrigger.getBoundingClientRect();
+        const popW = pop.offsetWidth || 412;
+        const popH = pop.offsetHeight || 310;
+        let left = rect.right - popW;
+        if (left < 12) left = 12;
+        if (left + popW > window.innerWidth - 12) left = Math.max(12, window.innerWidth - popW - 12);
+        let top = rect.bottom + 8;
+        if (top + popH > window.innerHeight - 12) top = Math.max(12, rect.top - popH - 8);
+        pop.style.left = `${left}px`;
+        pop.style.top = `${top}px`;
+
+        setTimeout(() => {
+          document.addEventListener('mousedown', onOutside);
+          document.addEventListener('keydown', onEsc);
+        }, 0);
       });
-    });
+    }
 
     // Per-bank Open Finance sync
     document.querySelectorAll('.of-sync-one').forEach((btn) => {
