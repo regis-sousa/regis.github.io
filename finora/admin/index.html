@@ -443,6 +443,29 @@
         </div>
         <div class="admin-lic-list" id="licenses-list"></div>
       </section>
+
+      <!-- SUPPORT TICKETS CENTER -->
+      <section class="arc-card" style="margin-top:18px">
+        <div class="card-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+          <div>
+            <h3 class="card-title" style="margin:0;font-size:1.05rem;font-weight:500">Chamados &amp; Suporte (Reportes dos usuários)</h3>
+            <p class="card-sub" style="margin:2px 0 0;font-size:12.5px;color:var(--text-secondary)">Responda chamados, altere o status e acompanhe o histórico salvo de cada protocolo.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="arc-tabs" id="admin-ticket-filter-tabs">
+              <button type="button" class="arc-tab is-active" data-tfilter="all">Todos</button>
+              <button type="button" class="arc-tab" data-tfilter="Aberto">Abertos</button>
+              <button type="button" class="arc-tab" data-tfilter="Em análise">Em análise</button>
+              <button type="button" class="arc-tab" data-tfilter="Respondido">Respondidos</button>
+              <button type="button" class="arc-tab" data-tfilter="Resolvido">Resolvidos</button>
+            </div>
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-admin-refresh-tickets">Atualizar</button>
+          </div>
+        </div>
+        <div id="admin-tickets-root">
+          <div style="font-size:13px;color:var(--text-muted);padding:16px 0">Carregando chamados...</div>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -889,9 +912,187 @@
       UI.toast('Nova licença salva no Firestore.', 'success');
     });
 
+    let adminTickets = [];
+    let adminTicketFilter = 'all';
+    let selectedAdminTicketId = null;
+
+    function fmtTicketDate(iso) {
+      if (!iso) return '';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function ticketStatusCls(st) {
+      if (st === 'Resolvido') return 'arc-badge-success';
+      if (st === 'Respondido') return 'arc-badge-info';
+      if (st === 'Em análise') return 'arc-badge-warning';
+      return 'arc-badge';
+    }
+
+    async function loadAdminTickets(keepId = null) {
+      if (!Cloud || typeof Cloud.listAllSupportTickets !== 'function') return;
+      try {
+        adminTickets = await Cloud.listAllSupportTickets();
+        if (keepId) selectedAdminTicketId = keepId;
+        else if (!selectedAdminTicketId && adminTickets.length > 0) selectedAdminTicketId = adminTickets[0].id;
+        else if (selectedAdminTicketId && !adminTickets.some((t) => t.id === selectedAdminTicketId)) {
+          selectedAdminTicketId = adminTickets[0] ? adminTickets[0].id : null;
+        }
+        renderAdminTickets();
+      } catch (err) {
+        console.error(err);
+        const root = document.getElementById('admin-tickets-root');
+        if (root) root.innerHTML = '<div style="font-size:13px;color:var(--danger)">Erro ao carregar chamados do Firestore.</div>';
+      }
+    }
+
+    function renderAdminTickets() {
+      const root = document.getElementById('admin-tickets-root');
+      if (!root) return;
+      const filtered = adminTickets.filter((t) => adminTicketFilter === 'all' || t.status === adminTicketFilter);
+      if (filtered.length === 0) {
+        root.innerHTML = `<div style="font-size:13px;color:var(--text-muted);padding:18px 0">Nenhum chamado encontrado${adminTicketFilter !== 'all' ? ` com status "${esc(adminTicketFilter)}"` : ''}.</div>`;
+        return;
+      }
+      if (!filtered.some((t) => t.id === selectedAdminTicketId)) {
+        selectedAdminTicketId = filtered[0].id;
+      }
+      const active = filtered.find((t) => t.id === selectedAdminTicketId) || filtered[0];
+
+      root.innerHTML = `
+        <div style="display:grid;grid-template-columns:minmax(240px,300px) minmax(0,1fr);gap:16px;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:8px;max-height:500px;overflow-y:auto">
+            ${filtered.map((t) => `
+              <button type="button" data-adm-tkt="${t.id}" style="width:100%;text-align:left;padding:11px 12px;border-radius:12px;border:1px solid ${t.id === active.id ? 'var(--foreground)' : 'var(--border-subtle)'};background:${t.id === active.id ? 'var(--surface-subtle)' : 'var(--surface)'};cursor:pointer;display:flex;flex-direction:column;gap:5px;font-family:inherit">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                  <span class="mono" style="font-size:11px;font-weight:600;color:var(--text-secondary)">${esc(t.protocol)}</span>
+                  <span class="arc-badge ${ticketStatusCls(t.status)}" style="height:19px;font-size:10.5px">${esc(t.status)}</span>
+                </div>
+                <div style="font-size:13px;font-weight:600;color:var(--foreground)">${esc(t.subject)}</div>
+                <div style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px">
+                  <span>${esc(t.userName || t.userEmail)}</span>
+                  <span>${esc(t.category)}</span>
+                </div>
+              </button>
+            `).join('')}
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface)">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <span class="arc-badge mono" style="font-weight:600">${esc(active.protocol)}</span>
+                  <span class="arc-badge">${esc(active.category)}</span>
+                </div>
+                <h4 style="margin:6px 0 2px;font-size:1rem;font-weight:600">${esc(active.subject)}</h4>
+                <div style="font-size:12px;color:var(--text-secondary)">${esc(active.userName)} (${esc(active.userEmail)}) · Aberto em ${esc(fmtTicketDate(active.createdAt))}</div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <label style="font-size:11.5px;color:var(--text-muted)">Status:</label>
+                <select class="arc-select" id="adm-tkt-status" style="width:auto;height:30px;font-size:12px;padding:0 26px 0 8px">
+                  ${['Aberto', 'Em análise', 'Respondido', 'Resolvido'].map((st) => `<option value="${st}" ${active.status === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+
+            <div id="adm-tkt-chat" style="display:flex;flex-direction:column;gap:8px;min-height:220px;max-height:360px;overflow-y:auto;padding:12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              ${(active.messages || []).map((m) => {
+                const isAdmin = m.sender === 'admin';
+                return `
+                  <div style="max-width:82%;padding:9px 12px;border-radius:12px;align-self:${isAdmin ? 'flex-end' : 'flex-start'};background:${isAdmin ? 'var(--foreground)' : 'var(--surface)'};color:${isAdmin ? 'var(--background)' : 'var(--foreground)'};border:1px solid ${isAdmin ? 'var(--foreground)' : 'var(--border-subtle)'};display:flex;flex-direction:column;gap:3px">
+                    <div style="font-size:10.5px;opacity:0.75;display:flex;justify-content:space-between;gap:10px">
+                      <strong>${esc(isAdmin ? 'Suporte Finora (Você)' : (m.senderName || active.userName))}</strong>
+                      <span>${esc(fmtTicketDate(m.at))}</span>
+                    </div>
+                    <div style="font-size:13px;line-height:1.45;white-space:pre-wrap;word-break:break-word">${esc(m.text)}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <form id="adm-tkt-reply-form" style="display:flex;gap:8px;align-items:center">
+              <input class="arc-input" id="adm-tkt-reply-input" placeholder="Responder ao usuário neste chamado..." required autocomplete="off" />
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="adm-tkt-reply-btn">Responder</button>
+            </form>
+          </div>
+        </div>
+      `;
+
+      root.querySelectorAll('[data-adm-tkt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedAdminTicketId = btn.dataset.admTkt;
+          renderAdminTickets();
+        });
+      });
+
+      const chatEl = document.getElementById('adm-tkt-chat');
+      if (chatEl) chatEl.scrollTop = chatEl.scrollHeight;
+
+      const statusSel = document.getElementById('adm-tkt-status');
+      if (statusSel) {
+        statusSel.addEventListener('change', async () => {
+          try {
+            await Cloud.updateTicketStatus(active.id, statusSel.value, 'Suporte Finora');
+            UI.toast(`Status atualizado para ${statusSel.value}.`, 'success');
+            await loadAdminTickets(active.id);
+          } catch (err) {
+            console.error(err);
+            UI.toast('Erro ao atualizar status.', 'danger');
+          }
+        });
+      }
+
+      const replyForm = document.getElementById('adm-tkt-reply-form');
+      if (replyForm) {
+        replyForm.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('adm-tkt-reply-input');
+          const btn = document.getElementById('adm-tkt-reply-btn');
+          const text = inp.value.trim();
+          if (!text) return;
+          btn.disabled = true;
+          btn.textContent = 'Enviando...';
+          try {
+            const nextStatus = active.status === 'Resolvido' ? 'Resolvido' : 'Respondido';
+            await Cloud.addTicketMessage(active.id, {
+              sender: 'admin',
+              senderName: 'Suporte Finora',
+              text,
+              newStatus: nextStatus,
+            });
+            inp.value = '';
+            UI.toast('Resposta enviada e salva no chamado!', 'success');
+            await loadAdminTickets(active.id);
+          } catch (err) {
+            console.error(err);
+            UI.toast('Erro ao enviar resposta.', 'danger');
+            btn.disabled = false;
+            btn.textContent = 'Responder';
+          }
+        });
+      }
+    }
+
+    document.querySelectorAll('#admin-ticket-filter-tabs [data-tfilter]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        adminTicketFilter = tab.dataset.tfilter;
+        document.querySelectorAll('#admin-ticket-filter-tabs .arc-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
+        renderAdminTickets();
+      });
+    });
+
+    const refTktBtn = document.getElementById('btn-admin-refresh-tickets');
+    if (refTktBtn) refTktBtn.addEventListener('click', () => loadAdminTickets(selectedAdminTicketId));
+
     waitForCloud().then((c) => {
       Cloud = c;
-      Cloud.onAuthStateChanged((fbUser) => handleAdminAuth(fbUser));
+      Cloud.onAuthStateChanged((fbUser) => {
+        handleAdminAuth(fbUser);
+        if (fbUser && Cloud.isOwnerEmail(fbUser.email)) {
+          loadAdminTickets();
+        }
+      });
     });
   </script>
 </body>

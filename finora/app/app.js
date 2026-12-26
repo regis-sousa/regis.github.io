@@ -65,6 +65,7 @@
     debts: 'Dívidas',
     profile: 'Meu Perfil',
     settings: 'Configurações',
+    support: 'Suporte & Reportes',
   };
 
   const contentEl = document.getElementById('app-content');
@@ -205,6 +206,7 @@
       label: 'Sistema',
       views: [
         { id: 'settings', label: 'Configurações' },
+        { id: 'support', label: 'Suporte' },
         { id: 'profile', label: 'Meu perfil' },
       ],
     },
@@ -629,6 +631,7 @@
     else if (currentView === 'debts') renderDebts();
     else if (currentView === 'profile') renderProfile();
     else if (currentView === 'settings') renderSettings();
+    else if (currentView === 'support') renderSupport();
 
     UI.initDropdowns(contentEl);
     UI.initMoneyInputs(contentEl);
@@ -2671,6 +2674,250 @@
   }
 
   // 8. SETTINGS (Start Date, Notifications, Appearance & Data)
+  // 8B. SUPPORT & REPORTES (Tickets, Protocol, Status Timeline & Persistent Chat)
+  let supportTickets = [];
+  let supportTicketsLoaded = false;
+  let supportLoading = false;
+  let selectedSupportTicketId = null;
+
+  function fmtDateTimeBR(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function supportStatusBadgeCls(st) {
+    if (st === 'Resolvido') return 'arc-badge-success';
+    if (st === 'Respondido') return 'arc-badge-info';
+    if (st === 'Em análise') return 'arc-badge-warning';
+    return 'arc-badge';
+  }
+
+  async function refreshSupportTickets(selectId = null) {
+    if (!Cloud || typeof Cloud.listMySupportTickets !== 'function') return;
+    supportLoading = true;
+    try {
+      supportTickets = await Cloud.listMySupportTickets();
+      supportTicketsLoaded = true;
+      if (selectId) selectedSupportTicketId = selectId;
+      else if (!selectedSupportTicketId && supportTickets.length > 0) selectedSupportTicketId = supportTickets[0].id;
+      else if (selectedSupportTicketId && !supportTickets.some((t) => t.id === selectedSupportTicketId)) {
+        selectedSupportTicketId = supportTickets[0] ? supportTickets[0].id : null;
+      }
+    } catch (err) {
+      console.error(err);
+      UI.toast('Não foi possível carregar seus chamados.', 'warning');
+    } finally {
+      supportLoading = false;
+      if (currentView === 'support') renderSupport();
+    }
+  }
+
+  function openNewSupportTicketModal() {
+    showModal(`
+      <div class="arc-dialog-head">
+        <div>
+          <h3 class="arc-dialog-title">Abrir novo chamado</h3>
+          <p class="arc-dialog-desc">Envie um bug, sugestão, feedback ou dúvida. Um protocolo será gerado para acompanhamento em chat.</p>
+        </div>
+        <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+      </div>
+      <form id="m-sup-form" class="form-grid">
+        <div class="arc-field">
+          <label class="arc-label">Categoria</label>
+          <select class="arc-select" id="m-sup-cat">
+            <option value="Bug">Bug / Erro</option>
+            <option value="Sugestão">Sugestão de melhoria</option>
+            <option value="Feedback">Feedback geral</option>
+            <option value="Dúvida">Dúvida</option>
+          </select>
+        </div>
+        <div class="arc-field">
+          <label class="arc-label">Assunto</label>
+          <input class="arc-input" id="m-sup-subj" placeholder="Ex: Erro ao importar extrato..." required maxlength="140" />
+        </div>
+        <div class="arc-field form-span-2">
+          <label class="arc-label">Descreva o que aconteceu ou sua ideia</label>
+          <textarea class="arc-textarea" id="m-sup-msg" style="min-height:110px" placeholder="Conte com detalhes para podermos ajudar mais rápido..." required></textarea>
+        </div>
+        <div class="arc-dialog-foot form-span-2">
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+          <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="m-sup-submit">Abrir chamado</button>
+        </div>
+      </form>
+    `);
+
+    document.getElementById('m-sup-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!Cloud || typeof Cloud.createSupportTicket !== 'function') {
+        UI.toast('Serviço de chamados indisponível no momento.', 'warning');
+        return;
+      }
+      const btn = document.getElementById('m-sup-submit');
+      btn.disabled = true;
+      btn.textContent = 'Abrindo...';
+      try {
+        const created = await Cloud.createSupportTicket({
+          category: document.getElementById('m-sup-cat').value,
+          subject: document.getElementById('m-sup-subj').value.trim(),
+          message: document.getElementById('m-sup-msg').value.trim(),
+          userName: (state.user && (state.user.preferredName || state.user.name)) || 'Usuário',
+        });
+        closeModal();
+        UI.toast(`Chamado ${created.protocol} aberto com sucesso!`, 'success');
+        await refreshSupportTickets(created.id);
+      } catch (err) {
+        console.error(err);
+        UI.toast(err.message || 'Erro ao abrir chamado.', 'danger');
+        btn.disabled = false;
+        btn.textContent = 'Abrir chamado';
+      }
+    });
+  }
+
+  function renderSupport() {
+    if (!supportTicketsLoaded && !supportLoading) {
+      refreshSupportTickets();
+    }
+
+    const activeTicket = supportTickets.find((t) => t.id === selectedSupportTicketId) || null;
+    const statusOrder = ['Aberto', 'Em análise', 'Respondido', 'Resolvido'];
+    const activeIdx = activeTicket ? Math.max(0, statusOrder.indexOf(activeTicket.status || 'Aberto')) : 0;
+
+    contentEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="font-size:1.25rem;font-weight:500">Suporte &amp; Reportes</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Envie bugs, sugestões ou feedbacks e acompanhe cada chamado por protocolo, linha do tempo e chat salvo.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-sup-refresh">${supportLoading ? 'Atualizando...' : 'Atualizar'}</button>
+          <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-sup-new">+ Novo chamado</button>
+        </div>
+      </div>
+
+      ${supportTickets.length === 0 ? `
+        <div class="empty-state">
+          <h3>${supportLoading ? 'Carregando seus chamados...' : 'Nenhum chamado aberto ainda'}</h3>
+          <p>Tem uma sugestão, encontrou um bug ou quer deixar um feedback? Abra um chamado com protocolo e converse direto com o suporte Finora.</p>
+          ${!supportLoading ? '<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-sup-new-empty">+ Abrir primeiro chamado</button>' : ''}
+        </div>
+      ` : `
+        <div class="support-shell">
+          <section class="arc-card" style="padding:12px">
+            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;padding:0 4px">Seus chamados (${supportTickets.length})</div>
+            <div class="support-list">
+              ${supportTickets.map((t) => `
+                <button type="button" class="support-ticket-item ${t.id === selectedSupportTicketId ? 'is-active' : ''}" data-select-ticket="${t.id}">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                    <span class="mono" style="font-size:11px;font-weight:600;color:var(--text-secondary)">${esc(t.protocol)}</span>
+                    <span class="arc-badge ${supportStatusBadgeCls(t.status)}" style="height:19px;font-size:10.5px">${esc(t.status)}</span>
+                  </div>
+                  <div style="font-size:13px;font-weight:600;color:var(--foreground);line-height:1.3">${esc(t.subject)}</div>
+                  <div style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px">
+                    <span>${esc(t.category)}</span>
+                    <span>${esc(fmtDateTimeBR(t.updatedAt))}</span>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          </section>
+
+          ${activeTicket ? `
+            <section class="arc-card" style="display:flex;flex-direction:column;gap:12px">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                <div>
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                    <span class="arc-badge mono" style="font-weight:600">${esc(activeTicket.protocol)}</span>
+                    <span class="arc-badge">${esc(activeTicket.category)}</span>
+                    <span class="arc-badge ${supportStatusBadgeCls(activeTicket.status)}">${esc(activeTicket.status)}</span>
+                  </div>
+                  <h3 class="card-title" style="margin-top:6px">${esc(activeTicket.subject)}</h3>
+                </div>
+                <span style="font-size:11.5px;color:var(--text-muted)">Aberto em ${esc(fmtDateTimeBR(activeTicket.createdAt))}</span>
+              </div>
+
+              <div class="support-timeline" aria-label="Linha do tempo do chamado">
+                ${statusOrder.map((st, idx) => `
+                  <div class="support-step ${idx < activeIdx ? 'is-done' : idx === activeIdx ? 'is-current' : ''}">
+                    <span class="support-step-dot"></span>
+                    <span>${st}</span>
+                    ${idx < statusOrder.length - 1 ? '<span style="opacity:0.4;margin:0 2px">›</span>' : ''}
+                  </div>
+                `).join('')}
+              </div>
+
+              <div class="support-chat-box" id="sup-chat-box">
+                ${(activeTicket.messages || []).map((msg) => {
+                  const isMe = msg.sender !== 'admin';
+                  return `
+                    <div class="support-msg ${isMe ? 'is-me' : ''}">
+                      <div class="support-msg-meta">
+                        <strong>${esc(isMe ? (msg.senderName || 'Você') : 'Suporte Finora')}</strong>
+                        <span>${esc(fmtDateTimeBR(msg.at))}</span>
+                      </div>
+                      <div class="support-msg-text">${esc(msg.text)}</div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <form id="sup-reply-form" class="support-chat-form">
+                <input class="arc-input" id="sup-reply-input" placeholder="Escreva uma mensagem neste chamado..." required autocomplete="off" />
+                <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="sup-reply-btn">Enviar</button>
+              </form>
+            </section>
+          ` : ''}
+        </div>
+      `}
+    `;
+
+    const newBtn = document.getElementById('btn-sup-new');
+    if (newBtn) newBtn.addEventListener('click', openNewSupportTicketModal);
+    const newEmptyBtn = document.getElementById('btn-sup-new-empty');
+    if (newEmptyBtn) newEmptyBtn.addEventListener('click', openNewSupportTicketModal);
+    const refBtn = document.getElementById('btn-sup-refresh');
+    if (refBtn) refBtn.addEventListener('click', () => refreshSupportTickets(selectedSupportTicketId));
+
+    contentEl.querySelectorAll('[data-select-ticket]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectedSupportTicketId = btn.dataset.selectTicket;
+        renderSupport();
+      });
+    });
+
+    const chatBox = document.getElementById('sup-chat-box');
+    if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+
+    const replyForm = document.getElementById('sup-reply-form');
+    if (replyForm && activeTicket) {
+      replyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const inp = document.getElementById('sup-reply-input');
+        const btn = document.getElementById('sup-reply-btn');
+        const text = inp.value.trim();
+        if (!text) return;
+        btn.disabled = true;
+        btn.textContent = 'Enviando...';
+        try {
+          await Cloud.addTicketMessage(activeTicket.id, {
+            sender: 'user',
+            senderName: (state.user && (state.user.preferredName || state.user.name)) || 'Usuário',
+            text,
+          });
+          inp.value = '';
+          await refreshSupportTickets(activeTicket.id);
+        } catch (err) {
+          console.error(err);
+          UI.toast(err.message || 'Erro ao enviar mensagem.', 'danger');
+          btn.disabled = false;
+          btn.textContent = 'Enviar';
+        }
+      });
+    }
+  }
+
   function renderSettings() {
     contentEl.innerHTML = `
       <div class="grid-2">

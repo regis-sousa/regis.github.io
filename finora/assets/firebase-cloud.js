@@ -24,6 +24,8 @@ import {
   deleteDoc,
   collection,
   getDocs,
+  query,
+  where,
   onSnapshot,
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
@@ -451,6 +453,166 @@ function waitForAuthUser() {
   });
 }
 
+// SUPPORT TICKETS (Reportes, Sugestões, Bugs + Chat persistente)
+function generateTicketProtocol() {
+  const y = new Date().getFullYear();
+  const rnd = Math.floor(1000 + Math.random() * 9000);
+  return `FIN-${y}-${rnd}`;
+}
+
+async function createSupportTicket({ category, subject, message, userName }) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Faça login para abrir um chamado.');
+  const id = `tkt_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const now = new Date().toISOString();
+  const displayName = String(userName || user.displayName || user.email || 'Usuário').trim();
+  const payload = {
+    protocol: generateTicketProtocol(),
+    uid: user.uid,
+    userEmail: String(user.email || '').toLowerCase(),
+    userName: displayName,
+    category: String(category || 'Feedback').trim(),
+    subject: String(subject || 'Sem assunto').trim().slice(0, 140),
+    status: 'Aberto',
+    createdAt: now,
+    updatedAt: now,
+    timeline: [
+      {
+        status: 'Aberto',
+        label: 'Chamado aberto',
+        by: displayName,
+        at: now,
+      },
+    ],
+    messages: [
+      {
+        id: `msg_${Date.now().toString(36)}`,
+        sender: 'user',
+        senderName: displayName,
+        text: String(message || '').trim(),
+        at: now,
+      },
+    ],
+  };
+  const ref = doc(db, 'support_tickets', id);
+  try {
+    await setDoc(ref, payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `support_tickets/${id}`);
+  }
+  return { id, ...payload };
+}
+
+async function listMySupportTickets() {
+  const user = auth.currentUser;
+  if (!user) return [];
+  const q = query(collection(db, 'support_tickets'), where('uid', '==', user.uid));
+  let snap;
+  try {
+    snap = await getDocs(q);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'support_tickets');
+  }
+  const items = [];
+  snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+  return items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+}
+
+async function listAllSupportTickets() {
+  let snap;
+  try {
+    snap = await getDocs(collection(db, 'support_tickets'));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'support_tickets');
+  }
+  const items = [];
+  snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+  return items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+}
+
+async function addTicketMessage(ticketId, { sender, senderName, text, newStatus = null }) {
+  const cleanText = String(text || '').trim();
+  if (!cleanText) throw new Error('Digite uma mensagem.');
+  const ref = doc(db, 'support_tickets', ticketId);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `support_tickets/${ticketId}`);
+  }
+  if (!snap.exists()) throw new Error('Chamado não encontrado.');
+  const existing = snap.data();
+  const now = new Date().toISOString();
+  const nextMessages = [
+    ...(Array.isArray(existing.messages) ? existing.messages : []),
+    {
+      id: `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+      sender: sender === 'admin' ? 'admin' : 'user',
+      senderName: String(senderName || (sender === 'admin' ? 'Suporte Finora' : existing.userName || 'Usuário')).trim(),
+      text: cleanText,
+      at: now,
+    },
+  ];
+  const nextTimeline = Array.isArray(existing.timeline) ? [...existing.timeline] : [];
+  let nextStatus = existing.status || 'Aberto';
+  if (newStatus && newStatus !== nextStatus) {
+    nextStatus = newStatus;
+    nextTimeline.push({
+      status: nextStatus,
+      label: `Status alterado para ${nextStatus}`,
+      by: String(senderName || (sender === 'admin' ? 'Suporte Finora' : existing.userName || 'Usuário')).trim(),
+      at: now,
+    });
+  }
+  const updated = {
+    ...existing,
+    status: nextStatus,
+    messages: nextMessages,
+    timeline: nextTimeline,
+    updatedAt: now,
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `support_tickets/${ticketId}`);
+  }
+  return { id: ticketId, ...updated };
+}
+
+async function updateTicketStatus(ticketId, newStatus, byName = 'Suporte Finora') {
+  const ref = doc(db, 'support_tickets', ticketId);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `support_tickets/${ticketId}`);
+  }
+  if (!snap.exists()) throw new Error('Chamado não encontrado.');
+  const existing = snap.data();
+  if (existing.status === newStatus) return { id: ticketId, ...existing };
+  const now = new Date().toISOString();
+  const updated = {
+    ...existing,
+    status: newStatus,
+    timeline: [
+      ...(Array.isArray(existing.timeline) ? existing.timeline : []),
+      {
+        status: newStatus,
+        label: `Status alterado para ${newStatus}`,
+        by: byName,
+        at: now,
+      },
+    ],
+    updatedAt: now,
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `support_tickets/${ticketId}`);
+  }
+  return { id: ticketId, ...updated };
+}
+
 window.FinoraCloud = {
   auth,
   db,
@@ -474,6 +636,11 @@ window.FinoraCloud = {
   deleteAdminLicense,
   loadAdminUsers,
   updateUserPlan,
+  createSupportTicket,
+  listMySupportTickets,
+  listAllSupportTickets,
+  addTicketMessage,
+  updateTicketStatus,
 };
 
 window.dispatchEvent(new CustomEvent('finora-cloud-ready'));

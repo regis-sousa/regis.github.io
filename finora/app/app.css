@@ -1989,5 +1989,151 @@ body {
   max-width: 190px;
 }
 
+/* Support Tickets & Finora Chat */
+.support-shell {
+  display: grid;
+  grid-template-columns: 310px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.support-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.support-ticket-item {
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-family: inherit;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.support-ticket-item:hover {
+  border-color: var(--border);
+  background: var(--surface-subtle);
+}
+
+.support-ticket-item.is-active {
+  border-color: var(--foreground);
+  background: var(--surface-subtle);
+}
+
+.support-timeline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.support-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.support-step-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.support-step.is-done {
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+.support-step.is-done .support-step-dot {
+  background: var(--success);
+}
+
+.support-step.is-current {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.support-step.is-current .support-step-dot {
+  background: var(--foreground);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--foreground) 18%, transparent);
+}
+
+.support-chat-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 280px;
+  max-height: 420px;
+  overflow-y: auto;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
+}
+
+.support-msg {
+  max-width: 82%;
+  padding: 10px 13px;
+  border-radius: 14px;
+  border: 1px solid var(--border-subtle);
+  background: var(--surface);
+  color: var(--foreground);
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.support-msg.is-me {
+  align-self: flex-end;
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+
+.support-msg-meta {
+  font-size: 10.5px;
+  opacity: 0.72;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.support-msg-text {
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.support-chat-form {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+@media (max-width: 860px) {
+  .support-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+
 
 
