@@ -834,11 +834,15 @@
         </section>
       </section>
 
-      <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
-        <div class="kpi-card">
+      <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+        <div class="kpi-card" id="kpi-card-available">
           <div class="kpi-label"><span>Saldo p/ pagamentos</span><span class="arc-badge">Livre</span></div>
           <div class="kpi-value tabular">${fmt(m.availableBalance)}</div>
-          <div class="kpi-sub">${m.mainAccounts.length} conta(s) principal(is)</div>
+          <button type="button" id="btn-toggle-kpi-accs" style="display:inline-flex;align-items:center;gap:5px;padding:0;border:none;background:transparent;color:var(--text-muted);font-family:inherit;font-size:12px;cursor:pointer;text-align:left;width:fit-content" title="Clique para ver o saldo de cada conta principal">
+            <span>${m.mainAccounts.length} conta(s) principal(is)</span>
+            ${m.mainAccounts.length > 0 ? '<svg id="kpi-accs-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.18s ease"><path d="m6 9 6 6 6-6"/></svg>' : ''}
+          </button>
+          <div id="kpi-main-accs-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border-subtle)"></div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label"><span>Renda líquida prevista</span><span class="arc-badge">Mês</span></div>
@@ -850,44 +854,6 @@
           <div class="kpi-value tabular">${fmt(totalCommitments)}</div>
           <div class="kpi-sub">${state.recurringBills.length} fixa(s) · ${state.cards.length} cartão(ões)</div>
         </div>
-      </section>
-
-      <!-- Saldos das contas (apenas contas principais, sem caixinhas/subcontas) -->
-      <section class="arc-card" style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
-        <div class="card-head" style="margin-bottom:0">
-          <div>
-            <h3 class="card-title">Saldos das contas</h3>
-            <p class="card-sub">Apenas contas principais disponíveis para uso (caixinhas não exibidas)</p>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <span class="arc-badge tabular">Total: ${fmt(m.availableBalance)}</span>
-            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.navigate('accounts')">Ver contas</button>
-          </div>
-        </div>
-        ${m.mainAccounts.length > 0 ? `
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">
-            ${m.mainAccounts.map((acc) => {
-              const bal = Number(acc.balance) || 0;
-              return `
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
-                  <div style="display:flex;align-items:center;gap:10px;min-width:0">
-                    ${Store.renderBankLogo(acc.bankId || acc.bank, 30)}
-                    <div style="min-width:0">
-                      <div style="font-size:13px;font-weight:600;color:var(--foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(formatAccountOption(acc))}</div>
-                      <div style="font-size:11px;color:var(--text-muted)">Conta principal</div>
-                    </div>
-                  </div>
-                  <div class="tabular ${bal < 0 ? 'amount-neg' : ''}" style="font-size:13.5px;font-weight:600;white-space:nowrap">${fmt(bal)}</div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        ` : `
-          <div class="empty-state" style="padding:18px 12px">
-            <p>Nenhuma conta principal cadastrada.</p>
-            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('account')">+ Nova conta</button>
-          </div>
-        `}
       </section>
 
       <div class="grid-2-1">
@@ -949,6 +915,68 @@
         </section>
       </div>
     `;
+
+    // Bind expandable main accounts inside Saldo p/ pagamentos KPI card
+    const toggleAccsBtn = document.getElementById('btn-toggle-kpi-accs');
+    const accsPanel = document.getElementById('kpi-main-accs-panel');
+    const accsChevron = document.getElementById('kpi-accs-chevron');
+    if (toggleAccsBtn && accsPanel && m.mainAccounts.length > 0) {
+      let kpiAccsOpen = false;
+      let kpiAccsPage = 0;
+      const pageSize = 3;
+      const totalPages = Math.ceil(m.mainAccounts.length / pageSize);
+
+      const renderKpiAccs = () => {
+        const slice = m.mainAccounts.slice(kpiAccsPage * pageSize, (kpiAccsPage + 1) * pageSize);
+        accsPanel.innerHTML = `
+          <div style="display:flex;flex-wrap:wrap;gap:6px">
+            ${slice.map((acc) => {
+              const bal = Number(acc.balance) || 0;
+              return `
+                <div title="${esc(formatAccountOption(acc))}" style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:9px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+                  ${Store.renderBankLogo(acc.bankId || acc.bank, 20)}
+                  <span class="tabular ${bal < 0 ? 'amount-neg' : ''}" style="font-size:12px;font-weight:600;white-space:nowrap">${fmt(bal)}</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          ${totalPages > 1 ? `
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:6px">
+              <span style="font-size:11px;color:var(--text-muted)">${kpiAccsPage + 1} / ${totalPages}</span>
+              <div style="display:inline-flex;gap:4px">
+                <button type="button" class="finora-dp-nav" id="kpi-accs-prev" style="width:24px;height:24px;font-size:13px" ${kpiAccsPage <= 0 ? 'disabled' : ''} aria-label="Anterior">&lsaquo;</button>
+                <button type="button" class="finora-dp-nav" id="kpi-accs-next" style="width:24px;height:24px;font-size:13px" ${kpiAccsPage >= totalPages - 1 ? 'disabled' : ''} aria-label="Próximo">&rsaquo;</button>
+              </div>
+            </div>
+          ` : ''}
+        `;
+        const prevBtn = accsPanel.querySelector('#kpi-accs-prev');
+        const nextBtn = accsPanel.querySelector('#kpi-accs-next');
+        if (prevBtn) {
+          prevBtn.addEventListener('click', () => {
+            if (kpiAccsPage > 0) {
+              kpiAccsPage -= 1;
+              renderKpiAccs();
+            }
+          });
+        }
+        if (nextBtn) {
+          nextBtn.addEventListener('click', () => {
+            if (kpiAccsPage < totalPages - 1) {
+              kpiAccsPage += 1;
+              renderKpiAccs();
+            }
+          });
+        }
+      };
+
+      toggleAccsBtn.addEventListener('click', () => {
+        kpiAccsOpen = !kpiAccsOpen;
+        accsPanel.style.display = kpiAccsOpen ? 'block' : 'none';
+        if (accsChevron) accsChevron.style.transform = kpiAccsOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        if (kpiAccsOpen) renderKpiAccs();
+      });
+    }
 
     // Bind Leaderboard pills
     const card = document.getElementById('finora-leaderboard');

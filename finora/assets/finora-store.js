@@ -903,24 +903,40 @@
     return parsed.includes(dow);
   }
 
-  // Pre-saved Brazilian Banks Catalog with minimalist geometric brand marks
+  // Pre-saved Brazilian Banks Catalog with minimalist geometric brand marks & SVGs
   const BANK_PRESETS = [
-    { id: 'nubank', name: 'Nubank', bg: '#820AD1', fg: '#FFFFFF', mark: 'nu' },
-    { id: 'inter', name: 'Banco Inter', bg: '#FF7A00', fg: '#FFFFFF', mark: 'inter' },
-    { id: 'mercadopago', name: 'Mercado Pago', bg: '#009EE3', fg: '#FFFFFF', mark: 'MP' },
-    { id: 'itau', name: 'Itaú', bg: '#EC7000', fg: '#FFFFFF', mark: 'Itaú' },
-    { id: 'bradesco', name: 'Bradesco', bg: '#CC092F', fg: '#FFFFFF', mark: 'Br' },
-    { id: 'santander', name: 'Santander', bg: '#EC0000', fg: '#FFFFFF', mark: 'S' },
-    { id: 'bb', name: 'Banco do Brasil', bg: '#F9DD16', fg: '#003DA5', mark: 'BB' },
-    { id: 'caixa', name: 'Caixa', bg: '#005CA9', fg: '#FFFFFF', mark: 'CX' },
-    { id: 'c6', name: 'C6 Bank', bg: '#18181B', fg: '#FFFFFF', mark: 'C6' },
-    { id: 'picpay', name: 'PicPay', bg: '#21C25E', fg: '#FFFFFF', mark: 'P' },
-    { id: 'btg', name: 'BTG Pactual', bg: '#0A2240', fg: '#FFFFFF', mark: 'BTG' },
-    { id: 'xp', name: 'XP', bg: '#18181B', fg: '#F5C400', mark: 'XP' },
-    { id: 'sicoob', name: 'Sicoob', bg: '#003641', fg: '#7AB800', mark: 'SC' },
-    { id: 'sicredi', name: 'Sicredi', bg: '#3FA110', fg: '#FFFFFF', mark: 'Si' },
-    { id: 'infinitepay', name: 'InfinitePay', bg: '#111111', fg: '#00E676', mark: 'IP' },
-    { id: 'outro', name: 'Outro / Carteira', bg: '#52525B', fg: '#FFFFFF', mark: 'R$' },
+    { id: 'nubank', name: 'Nubank', aliases: ['nu pagamentos', 'nu bank', 'nu'], bg: '#820AD1', fg: '#FFFFFF', mark: 'nu' },
+    { id: 'inter', name: 'Banco Inter', aliases: ['inter', 'banco inter'], bg: '#FF7A00', fg: '#FFFFFF', mark: 'inter' },
+    { id: 'mercadopago', name: 'Mercado Pago', aliases: ['mercado pago', 'meli', 'mp'], bg: '#009EE3', fg: '#FFFFFF', mark: 'MP' },
+    { id: 'itau', name: 'Itaú', aliases: ['itau', 'itaú', 'unibanco'], bg: '#EC7000', fg: '#FFFFFF', mark: 'Itaú' },
+    {
+      id: 'bradesco',
+      name: 'Bradesco',
+      aliases: ['bradesco', 'banco bradesco', 'next'],
+      bg: '#CC092F',
+      fg: '#FFFFFF',
+      mark: 'Br',
+      svg: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 17c1.5-5.5 5-9 10-9 2.2 0 3.8 1 4 2.5"/><path d="M9.5 17c1-3.2 3.1-5.2 6.2-5.2 1.2 0 2.2.5 2.5 1.3"/><circle cx="11.5" cy="17.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="15.2" cy="17.5" r="1.4" fill="currentColor" stroke="none"/></svg>',
+    },
+    {
+      id: 'santander',
+      name: 'Santander',
+      aliases: ['santander', 'banco santander'],
+      bg: '#EC0000',
+      fg: '#FFFFFF',
+      mark: 'S',
+      svg: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12.4 4.2c-.3 1.8.8 2.9 1.9 4 1.3 1.2 2.4 2.5 2.2 4.5-.1 1.4-.9 2.5-2.1 3.1.5-1.2.3-2.5-.6-3.5-.7-.8-1.6-1.5-1.8-2.8-.9 1.1-1.3 2.3-1 3.6.2.9.8 1.6 1.5 2.3-2.1-.1-3.9-1.5-4.3-3.6-.3-1.7.4-3.3 1.6-4.5-.2 1.1.3 2 1.1 2.7-.4-1.8.2-4.1 1.5-5.8zM6.2 17.5c0-1 .8-1.7 2-2.2 1.1.9 2.4 1.4 3.8 1.4s2.7-.5 3.8-1.4c1.2.5 2 1.2 2 2.2 0 1.6-2.6 2.7-5.8 2.7s-5.8-1.1-5.8-2.7z"/></svg>',
+    },
+    { id: 'bb', name: 'Banco do Brasil', aliases: ['banco do brasil', 'bb'], bg: '#F9DD16', fg: '#003DA5', mark: 'BB' },
+    { id: 'caixa', name: 'Caixa', aliases: ['caixa economica', 'caixa econômica', 'cef'], bg: '#005CA9', fg: '#FFFFFF', mark: 'CX' },
+    { id: 'c6', name: 'C6 Bank', aliases: ['c6', 'c6 bank'], bg: '#18181B', fg: '#FFFFFF', mark: 'C6' },
+    { id: 'picpay', name: 'PicPay', aliases: ['picpay', 'pic pay'], bg: '#21C25E', fg: '#FFFFFF', mark: 'PP' },
+    { id: 'btg', name: 'BTG Pactual', aliases: ['btg', 'btg pactual'], bg: '#0A2240', fg: '#FFFFFF', mark: 'BTG' },
+    { id: 'xp', name: 'XP', aliases: ['xp investimentos', 'xp'], bg: '#18181B', fg: '#F5C400', mark: 'XP' },
+    { id: 'sicoob', name: 'Sicoob', aliases: ['sicoob'], bg: '#003641', fg: '#7AB800', mark: 'SC' },
+    { id: 'sicredi', name: 'Sicredi', aliases: ['sicredi'], bg: '#3FA110', fg: '#FFFFFF', mark: 'Si' },
+    { id: 'infinitepay', name: 'InfinitePay', aliases: ['infinitepay', 'infinite pay'], bg: '#111111', fg: '#00E676', mark: 'IP' },
+    { id: 'outro', name: 'Outro / Carteira', aliases: ['carteira', 'dinheiro', 'outro'], bg: '#52525B', fg: '#FFFFFF', mark: 'R$' },
   ];
 
   function getBankMeta(bankIdOrName) {
@@ -928,6 +944,7 @@
     if (!q) return BANK_PRESETS[BANK_PRESETS.length - 1];
     return (
       BANK_PRESETS.find((b) => b.id === q || b.name.toLowerCase() === q) ||
+      BANK_PRESETS.find((b) => (b.aliases || []).some((al) => q === al || q.includes(al))) ||
       BANK_PRESETS.find((b) => q.includes(b.id) || b.name.toLowerCase().includes(q)) ||
       { id: 'custom', name: bankIdOrName, bg: '#27272A', fg: '#FFFFFF', mark: String(bankIdOrName).slice(0, 2).toUpperCase() }
     );
@@ -936,8 +953,12 @@
   function renderBankLogo(bankIdOrName, size = 32) {
     const b = getBankMeta(bankIdOrName);
     const radius = Math.round(size * 0.3);
+    if (b.svg) {
+      const iconSize = Math.round(size * 0.64);
+      return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${b.bg};color:${b.fg};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0" aria-hidden="true"><span style="width:${iconSize}px;height:${iconSize}px;display:inline-flex;align-items:center;justify-content:center">${b.svg}</span></span>`;
+    }
     const fontSize = b.mark.length >= 4 ? Math.round(size * 0.27) : b.mark.length === 3 ? Math.round(size * 0.31) : Math.round(size * 0.38);
-    return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${b.bg};color:${b.fg};font-size:${fontSize}px" aria-hidden="true">${b.mark}</span>`;
+    return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${b.bg};color:${b.fg};font-size:${fontSize}px;flex-shrink:0" aria-hidden="true">${b.mark}</span>`;
   }
 
   const BANK_SUBACCOUNT_MODELS = {
