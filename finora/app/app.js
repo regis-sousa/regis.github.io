@@ -694,7 +694,7 @@
         displayValue: fmtCompactBRL(m.expectedNetIncome),
       });
     }
-    const fundedAccounts = state.accounts.filter((a) => (Number(a.balance) || 0) > 0);
+    const fundedAccounts = m.mainAccounts.filter((a) => (Number(a.balance) || 0) > 0);
     if (fundedAccounts.length > 0 && fundedAccounts.length <= 3) {
       fundedAccounts.forEach((a) => {
         bubbleItems.push({
@@ -703,21 +703,12 @@
           displayValue: fmtCompactBRL(a.balance),
         });
       });
-    } else {
-      if (m.availableBalance > 0) {
-        bubbleItems.push({
-          label: 'Saldo livre',
-          value: m.availableBalance,
-          displayValue: fmtCompactBRL(m.availableBalance),
-        });
-      }
-      if (m.subBalance > 0) {
-        bubbleItems.push({
-          label: 'Subcontas',
-          value: m.subBalance,
-          displayValue: fmtCompactBRL(m.subBalance),
-        });
-      }
+    } else if (m.availableBalance > 0) {
+      bubbleItems.push({
+        label: 'Saldo livre',
+        value: m.availableBalance,
+        displayValue: fmtCompactBRL(m.availableBalance),
+      });
     }
     if (m.totalFixedBills > 0) {
       bubbleItems.push({
@@ -839,16 +830,11 @@
         </section>
       </section>
 
-      <section class="kpi-grid">
+      <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
         <div class="kpi-card">
           <div class="kpi-label"><span>Saldo p/ pagamentos</span><span class="arc-badge">Livre</span></div>
           <div class="kpi-value tabular">${fmt(m.availableBalance)}</div>
           <div class="kpi-sub">${m.mainAccounts.length} conta(s) principal(is)</div>
-        </div>
-        <div class="kpi-card">
-          <div class="kpi-label"><span>Guardado em subcontas</span><span class="arc-badge arc-badge-info">Isolado</span></div>
-          <div class="kpi-value tabular">${fmt(m.subBalance)}</div>
-          <div class="kpi-sub">${m.subAccounts.length} caixinha(s) / reserva(s)</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label"><span>Renda líquida prevista</span><span class="arc-badge">Mês</span></div>
@@ -860,6 +846,44 @@
           <div class="kpi-value tabular">${fmt(totalCommitments)}</div>
           <div class="kpi-sub">${state.recurringBills.length} fixa(s) · ${state.cards.length} cartão(ões)</div>
         </div>
+      </section>
+
+      <!-- Saldos das contas (apenas contas principais, sem caixinhas/subcontas) -->
+      <section class="arc-card" style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+        <div class="card-head" style="margin-bottom:0">
+          <div>
+            <h3 class="card-title">Saldos das contas</h3>
+            <p class="card-sub">Apenas contas principais disponíveis para uso (caixinhas não exibidas)</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <span class="arc-badge tabular">Total: ${fmt(m.availableBalance)}</span>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.navigate('accounts')">Ver contas</button>
+          </div>
+        </div>
+        ${m.mainAccounts.length > 0 ? `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">
+            ${m.mainAccounts.map((acc) => {
+              const bal = Number(acc.balance) || 0;
+              return `
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+                  <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                    ${Store.renderBankLogo(acc.bankId || acc.bank, 30)}
+                    <div style="min-width:0">
+                      <div style="font-size:13px;font-weight:600;color:var(--foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(formatAccountOption(acc))}</div>
+                      <div style="font-size:11px;color:var(--text-muted)">Conta principal</div>
+                    </div>
+                  </div>
+                  <div class="tabular ${bal < 0 ? 'amount-neg' : ''}" style="font-size:13.5px;font-weight:600;white-space:nowrap">${fmt(bal)}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="empty-state" style="padding:18px 12px">
+            <p>Nenhuma conta principal cadastrada.</p>
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('account')">+ Nova conta</button>
+          </div>
+        `}
       </section>
 
       <div class="grid-2-1">
