@@ -837,12 +837,16 @@
       <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
         <div class="kpi-card" id="kpi-card-available">
           <div class="kpi-label"><span>Saldo p/ pagamentos</span><span class="arc-badge">Livre</span></div>
-          <div class="kpi-value tabular">${fmt(m.availableBalance)}</div>
-          <button type="button" id="btn-toggle-kpi-accs" style="display:inline-flex;align-items:center;gap:5px;padding:0;border:none;background:transparent;color:var(--text-muted);font-family:inherit;font-size:12px;cursor:pointer;text-align:left;width:fit-content" title="Clique para ver o saldo de cada conta principal">
-            <span>${m.mainAccounts.length} conta(s) principal(is)</span>
-            ${m.mainAccounts.length > 0 ? '<svg id="kpi-accs-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.18s ease"><path d="m6 9 6 6 6-6"/></svg>' : ''}
-          </button>
-          <div id="kpi-main-accs-panel" style="display:none;margin-top:8px;padding-top:8px;border-top:1px solid var(--border-subtle)"></div>
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
+            <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+              <div class="kpi-value tabular">${fmt(m.availableBalance)}</div>
+              <button type="button" id="btn-toggle-kpi-accs" style="display:inline-flex;align-items:center;gap:5px;padding:0;border:none;background:transparent;color:var(--text-muted);font-family:inherit;font-size:12px;cursor:pointer;text-align:left;width:fit-content" title="Clique para ver o saldo de cada conta principal">
+                <span>${m.mainAccounts.length} conta(s) principal(is)</span>
+                ${m.mainAccounts.length > 0 ? '<svg id="kpi-accs-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.18s ease"><path d="m6 9 6 6 6-6"/></svg>' : ''}
+              </button>
+            </div>
+            <div id="kpi-main-accs-panel" style="display:none;flex-direction:column;gap:5px;padding-left:12px;border-left:1px solid var(--border-subtle);flex-shrink:0"></div>
+          </div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label"><span>Renda líquida prevista</span><span class="arc-badge">Mês</span></div>
@@ -929,23 +933,23 @@
       const renderKpiAccs = () => {
         const slice = m.mainAccounts.slice(kpiAccsPage * pageSize, (kpiAccsPage + 1) * pageSize);
         accsPanel.innerHTML = `
-          <div style="display:flex;flex-wrap:wrap;gap:6px">
+          <div style="display:flex;flex-direction:column;gap:5px">
             ${slice.map((acc) => {
               const bal = Number(acc.balance) || 0;
               return `
-                <div title="${esc(formatAccountOption(acc))}" style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:9px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
-                  ${Store.renderBankLogo(acc.bankId || acc.bank, 20)}
-                  <span class="tabular ${bal < 0 ? 'amount-neg' : ''}" style="font-size:12px;font-weight:600;white-space:nowrap">${fmt(bal)}</span>
+                <div title="${esc(formatAccountOption(acc))}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 7px;border-radius:8px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+                  ${Store.renderBankLogo(acc.bankId || acc.bank, 18)}
+                  <span class="tabular ${bal < 0 ? 'amount-neg' : ''}" style="font-size:11.5px;font-weight:600;white-space:nowrap">${fmt(bal)}</span>
                 </div>
               `;
             }).join('')}
           </div>
           ${totalPages > 1 ? `
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;gap:6px">
-              <span style="font-size:11px;color:var(--text-muted)">${kpiAccsPage + 1} / ${totalPages}</span>
-              <div style="display:inline-flex;gap:4px">
-                <button type="button" class="finora-dp-nav" id="kpi-accs-prev" style="width:24px;height:24px;font-size:13px" ${kpiAccsPage <= 0 ? 'disabled' : ''} aria-label="Anterior">&lsaquo;</button>
-                <button type="button" class="finora-dp-nav" id="kpi-accs-next" style="width:24px;height:24px;font-size:13px" ${kpiAccsPage >= totalPages - 1 ? 'disabled' : ''} aria-label="Próximo">&rsaquo;</button>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:2px;gap:6px">
+              <span style="font-size:10.5px;color:var(--text-muted)">${kpiAccsPage + 1}/${totalPages}</span>
+              <div style="display:inline-flex;gap:3px">
+                <button type="button" class="finora-dp-nav" id="kpi-accs-prev" style="width:20px;height:20px;font-size:12px" ${kpiAccsPage <= 0 ? 'disabled' : ''} aria-label="Anterior">&lsaquo;</button>
+                <button type="button" class="finora-dp-nav" id="kpi-accs-next" style="width:20px;height:20px;font-size:12px" ${kpiAccsPage >= totalPages - 1 ? 'disabled' : ''} aria-label="Próximo">&rsaquo;</button>
               </div>
             </div>
           ` : ''}
@@ -972,7 +976,7 @@
 
       toggleAccsBtn.addEventListener('click', () => {
         kpiAccsOpen = !kpiAccsOpen;
-        accsPanel.style.display = kpiAccsOpen ? 'block' : 'none';
+        accsPanel.style.display = kpiAccsOpen ? 'flex' : 'none';
         if (accsChevron) accsChevron.style.transform = kpiAccsOpen ? 'rotate(180deg)' : 'rotate(0deg)';
         if (kpiAccsOpen) renderKpiAccs();
       });
