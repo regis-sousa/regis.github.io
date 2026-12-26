@@ -900,12 +900,17 @@
             ? 'arc-badge-info'
             : 'arc-badge-danger';
         const isProtected = Boolean(l.protected || Store.isOwner(l.email));
+        const matchedUser = (registeredUsers || []).find((u) => String(u.email || '').trim().toLowerCase() === String(l.email || '').trim().toLowerCase());
+        const fn = matchedUser && Number(matchedUser.founderNumber) >= 1 && Number(matchedUser.founderNumber) <= 100
+          ? Number(matchedUser.founderNumber)
+          : (isProtected ? 1 : null);
+        const pioneerBadge = fn ? `<span class="finora-pioneer-badge" style="margin-left:6px" title="Pioneiro Finora #${fn}º de 100">#${fn}º</span>` : '';
         const openUp = filtered.length > 2 && idx >= filtered.length - 2 ? 'open-up' : '';
         const validityText = isLifetimePlan(l.plan) || isLifetimePlan(l.expiresAt) ? 'Sem expiração' : esc(l.expiresAt);
         return `
           <div class="admin-lic-row" data-flip-id="${l.id}">
             <div class="mono" style="font-size:12.5px"><span class="lic-cell-label">Chave:</span>${esc(l.key)}</div>
-            <div><span class="lic-cell-label">Usuário:</span>${esc(l.user)} ${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}</div>
+            <div><span class="lic-cell-label">Usuário:</span>${esc(l.user)}${pioneerBadge}${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}</div>
             <div><span class="lic-cell-label">Plano:</span>${renderPlanTag(l.plan)}</div>
             <div><span class="lic-cell-label">Status:</span><span class="arc-badge ${badge}">${esc(l.status)}</span></div>
             <div class="tabular"><span class="lic-cell-label">Validade:</span>${validityText}</div>

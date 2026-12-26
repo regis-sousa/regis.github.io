@@ -27,6 +27,7 @@ import {
   query,
   where,
   onSnapshot,
+  runTransaction,
 } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
 const firebaseConfig = {
@@ -155,6 +156,9 @@ let pendingWrites = 0;
 let writeChain = Promise.resolve();
 
 function docToAppState(data) {
+  const fn = typeof data.founderNumber === 'number' && data.founderNumber >= 1 && data.founderNumber <= 100
+    ? Math.floor(data.founderNumber)
+    : (isOwnerEmail(data.email) ? 1 : null);
   return {
     user: {
       uid: data.uid,
@@ -163,6 +167,7 @@ function docToAppState(data) {
       phone: data.phone || '',
       plan: data.plan,
       role: data.role,
+      founderNumber: fn,
       startMonth: data.startMonth || '',
       createdAt: data.createdAt,
     },
@@ -183,6 +188,9 @@ function docToAppState(data) {
 function appStateToDoc(state, uid) {
   const u = state.user || {};
   const nowIso = new Date().toISOString();
+  const fn = typeof u.founderNumber === 'number' && u.founderNumber >= 1 && u.founderNumber <= 100
+    ? Math.floor(u.founderNumber)
+    : (isOwnerEmail(u.email) ? 1 : null);
   const payload = {
     uid: String(u.uid || uid),
     email: normalizeEmail(u.email),
@@ -190,6 +198,7 @@ function appStateToDoc(state, uid) {
     phone: String(u.phone || '').trim().slice(0, 30),
     plan: String(u.plan || (isOwnerEmail(u.email) ? 'Founder' : 'Essencial')).slice(0, 40),
     role: u.role === 'owner' && isOwnerEmail(u.email) ? 'owner' : 'member',
+    founderNumber: fn,
     startMonth: String(u.startMonth || '').trim().slice(0, 10),
     accounts: Array.isArray(state.accounts) ? sanitizeForFirestore(state.accounts.slice(0, 100)) : [],
     incomes: Array.isArray(state.incomes) ? sanitizeForFirestore(state.incomes.slice(0, 50)) : [],
@@ -208,6 +217,34 @@ function appStateToDoc(state, uid) {
   return payload;
 }
 
+async function claimFounderNumber(owner) {
+  const counterRef = doc(db, 'app_meta', 'counters');
+  if (owner) {
+    try {
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(counterRef);
+        const cur = snap.exists() ? Number(snap.data().userCount || 0) : 0;
+        if (cur < 1) {
+          tx.set(counterRef, { userCount: 1, updatedAt: new Date().toISOString() });
+        }
+      });
+    } catch (_) {}
+    return 1;
+  }
+  try {
+    const assigned = await runTransaction(db, async (tx) => {
+      const snap = await tx.get(counterRef);
+      const cur = snap.exists() ? Math.max(1, Number(snap.data().userCount || 1)) : 1;
+      const next = cur + 1;
+      tx.set(counterRef, { userCount: next, updatedAt: new Date().toISOString() });
+      return next <= 100 ? next : null;
+    });
+    return assigned;
+  } catch (_) {
+    return null;
+  }
+}
+
 async function loadOrCreateWorkspace(fbUser, overrides = {}) {
   const path = `users/${fbUser.uid}`;
   const ref = doc(db, 'users', fbUser.uid);
@@ -220,15 +257,20 @@ async function loadOrCreateWorkspace(fbUser, overrides = {}) {
 
   if (snap.exists()) {
     const existing = snap.data();
+    const owner = isOwnerEmail(existing.email || fbUser.email);
+    const needsFounderNumber = existing.founderNumber === undefined;
     const needsProfilePatch =
+      needsFounderNumber ||
       (overrides.preferredName && overrides.preferredName.trim() && overrides.preferredName.trim() !== existing.preferredName) ||
       (overrides.phone && overrides.phone.trim() && overrides.phone.trim() !== (existing.phone || ''));
 
     if (needsProfilePatch) {
+      const founderNumber = needsFounderNumber ? await claimFounderNumber(owner) : existing.founderNumber;
       const updated = {
         ...existing,
         preferredName: (overrides.preferredName || existing.preferredName || 'Usuário').trim().slice(0, 100),
         phone: (overrides.phone !== undefined ? overrides.phone : existing.phone || '').trim().slice(0, 30),
+        founderNumber: founderNumber === undefined ? null : founderNumber,
         holerites: Array.isArray(existing.holerites) ? existing.holerites : [],
         receivedSchedules: existing.receivedSchedules && typeof existing.receivedSchedules === 'object' ? existing.receivedSchedules : {},
         updatedAt: new Date().toISOString(),
@@ -251,6 +293,7 @@ async function loadOrCreateWorkspace(fbUser, overrides = {}) {
     email.split('@')[0] ||
     'Usuário';
   const nowIso = new Date().toISOString();
+  const founderNumber = await claimFounderNumber(owner);
 
   const initialDoc = {
     uid: fbUser.uid,
@@ -259,6 +302,7 @@ async function loadOrCreateWorkspace(fbUser, overrides = {}) {
     phone: String(overrides.phone || '').trim().slice(0, 30),
     plan: owner ? 'Founder' : 'Essencial',
     role: owner ? 'owner' : 'member',
+    founderNumber,
     accounts: [],
     incomes: [],
     holerites: [],
@@ -411,6 +455,9 @@ async function loadAdminUsers() {
       phone: data.phone || '',
       plan: data.plan || (isOwnerEmail(data.email) ? 'Founder Lifetime' : 'Essencial'),
       role: data.role || (isOwnerEmail(data.email) ? 'owner' : 'member'),
+      founderNumber: typeof data.founderNumber === 'number' && data.founderNumber >= 1 && data.founderNumber <= 100
+        ? Math.floor(data.founderNumber)
+        : (isOwnerEmail(data.email) ? 1 : null),
       createdAt: data.createdAt || '',
       updatedAt: data.updatedAt || '',
     });

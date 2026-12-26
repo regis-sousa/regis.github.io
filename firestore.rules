@@ -66,7 +66,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'email', 'preferredName', 'phone', 'plan', 'role', 'startMonth',
+          'uid', 'email', 'preferredName', 'phone', 'plan', 'role', 'founderNumber', 'startMonth',
           'accounts', 'incomes', 'holerites', 'absences', 'recurringBills',
           'transactions', 'confirmedPredictions', 'receivedSchedules', 'cards', 'debts',
           'openFinance', 'createdAt', 'updatedAt'
@@ -75,6 +75,7 @@ service cloud.firestore {
         && isValidEmail(data.email)
         && data.preferredName is string && data.preferredName.size() > 0 && data.preferredName.size() <= 100
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('founderNumber' in data) || data.founderNumber == null || (data.founderNumber is int && data.founderNumber >= 1 && data.founderNumber <= 100))
         && (!('startMonth' in data) || (data.startMonth is string && data.startMonth.size() <= 10))
         && data.plan is string && data.plan.size() > 0 && data.plan.size() <= 40
         && data.role is string && (data.role == 'member' || data.role == 'owner')
@@ -148,6 +149,15 @@ service cloud.firestore {
           && request.resource.data.uid == resource.data.uid
           && request.resource.data.protocol == resource.data.protocol);
       allow delete: if isAdmin();
+    }
+
+    match /app_meta/counters {
+      allow get: if isAuthenticated();
+      allow create, update: if isAuthenticated()
+        && request.resource.data.keys().hasOnly(['userCount', 'updatedAt'])
+        && request.resource.data.userCount is int
+        && request.resource.data.userCount >= 1
+        && request.resource.data.userCount <= 100000;
     }
 
     match /{document=**} {

@@ -627,7 +627,11 @@
     const menuNameEl = document.getElementById('user-menu-name');
     if (menuNameEl) menuNameEl.textContent = firstName;
     const menuLicEl = document.getElementById('user-menu-license');
-    if (menuLicEl) menuLicEl.innerHTML = renderLicenseTag(state.user.plan);
+    const fn = Number(state.user.founderNumber);
+    const pioneerPill = (fn >= 1 && fn <= 100)
+      ? `<span class="finora-pioneer-badge" title="Pioneiro Finora #${fn}º de 100">#${fn}º</span>`
+      : '';
+    if (menuLicEl) menuLicEl.innerHTML = `${pioneerPill}${renderLicenseTag(state.user.plan)}`;
 
     const predCountEl = document.getElementById('nav-pred-count');
     if (predCountEl) {
@@ -2597,14 +2601,19 @@
     const licMeta = getLicenseMeta(state.user.plan);
     const firstName = firstNameOf(state.user.preferredName || state.user.email);
     const initial = firstName.charAt(0).toUpperCase();
+    const fn = Number(state.user.founderNumber);
+    const profilePioneerHtml = (fn >= 1 && fn <= 100)
+      ? `<span class="finora-pioneer-badge is-profile">Pioneiro Finora #${fn}º de 100</span>`
+      : '';
 
     contentEl.innerHTML = `
       <section class="profile-header-box">
         <div style="display:flex;align-items:center;gap:14px">
           <div class="profile-avatar">${esc(initial)}</div>
           <div>
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <h2 style="font-size:1.15rem;margin:0">${esc(firstName)}</h2>
+              ${profilePioneerHtml}
               ${renderLicenseTag(state.user.plan)}
             </div>
             <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px">${esc(state.user.email)} · ${esc(licMeta.desc)}</p>
@@ -3635,8 +3644,28 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               </button>
               <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-sync-now" ${ofSyncing || !hasCreds ? 'disabled' : ''}>
-                ${ofSyncing && ofSyncingItemId === 'all' ? 'Consultando todos...' : 'Consultar todos'}
+                ${ofSyncing && ofSyncingItemId === 'all' ? 'Atualizando bancos...' : 'Consultar todos'}
               </button>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:8px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);font-size:12px">
+            <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:var(--foreground);font-weight:500">
+              <input type="checkbox" id="of-force-refresh" ${localStorage.getItem('finora_of_force_refresh_v1') !== 'false' ? 'checked' : ''} />
+              <span>Forçar atualização direto no banco (Pluggy)</span>
+            </label>
+            <div style="display:inline-flex;align-items:center;gap:7px">
+              <span style="color:var(--text-muted)">Auto-consulta:</span>
+              <select class="arc-select" id="of-auto-sync-min" style="height:28px;font-size:12px;padding:0 24px 0 8px;width:auto">
+                ${[
+                  { v: '0', l: 'Desativado' },
+                  { v: '30', l: 'A cada 30 min' },
+                  { v: '60', l: 'A cada 1 hora' },
+                  { v: '120', l: 'A cada 2 horas' },
+                  { v: '360', l: 'A cada 6 horas' },
+                  { v: '720', l: 'A cada 12 horas' },
+                ].map((opt) => `<option value="${opt.v}" ${(localStorage.getItem('finora_of_auto_sync_min_v1') || '0') === opt.v ? 'selected' : ''}>${opt.l}</option>`).join('')}
+              </select>
             </div>
           </div>
 
@@ -4440,6 +4469,22 @@
       });
     }
 
+    const forceRefreshEl = document.getElementById('of-force-refresh');
+    if (forceRefreshEl) {
+      forceRefreshEl.addEventListener('change', () => {
+        try { localStorage.setItem('finora_of_force_refresh_v1', forceRefreshEl.checked ? 'true' : 'false'); } catch (_) {}
+      });
+    }
+
+    const autoSyncEl = document.getElementById('of-auto-sync-min');
+    if (autoSyncEl) {
+      autoSyncEl.addEventListener('change', () => {
+        try { localStorage.setItem('finora_of_auto_sync_min_v1', autoSyncEl.value); } catch (_) {}
+        const mins = Number(autoSyncEl.value) || 0;
+        UI.toast(mins > 0 ? `Auto-consulta configurada para cada ${mins >= 60 ? `${mins / 60}h` : `${mins} min`}.` : 'Auto-consulta desativada.', 'info');
+      });
+    }
+
     // Per-bank Open Finance sync
     document.querySelectorAll('.of-sync-one').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -4941,6 +4986,7 @@
     renderReconciliation();
 
     try {
+      const forceRefresh = localStorage.getItem('finora_of_force_refresh_v1') !== 'false';
       const resp = await fetch(getOpenFinanceEndpoint(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -4950,6 +4996,7 @@
           itemIds,
           from,
           to,
+          forceRefresh,
         }),
       });
       const data = await resp.json().catch(() => ({}));
@@ -8285,6 +8332,26 @@
         isBooted = true;
         render();
         startSupportTicketsListener();
+        const checkOfAutoSync = () => {
+          try {
+            const mins = Number(localStorage.getItem('finora_of_auto_sync_min_v1') || '0');
+            if (!mins || mins < 30 || ofSyncing) return;
+            const cfg = loadOfConfig();
+            const hasItems = (cfg.items || []).some((i) => i && String(i.itemId || '').trim());
+            if (!cfg.clientId || !cfg.clientSecret || !hasItems) return;
+            const lastMs = ofSyncResult && ofSyncResult.syncedAt ? new Date(ofSyncResult.syncedAt).getTime() : 0;
+            if (!lastMs || (Date.now() - lastMs) >= mins * 60000) {
+              const now = new Date();
+              const pad = (n) => String(n).padStart(2, '0');
+              const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+              const fromStr = ofFromDate || `${now.getFullYear()}-${pad(now.getMonth() + 1)}-01`;
+              const toStr = ofToDate || todayStr;
+              runOpenFinanceSync(fromStr, toStr);
+            }
+          } catch (_) {}
+        };
+        setTimeout(checkOfAutoSync, 4000);
+        setInterval(checkOfAutoSync, 60000);
         unsubWorkspace = Cloud.subscribeWorkspace(fbUser.uid, (nextState) => {
           state = nextState;
           if (!modalBackdrop.classList.contains('is-open')) {

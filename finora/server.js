@@ -84,6 +84,7 @@ async function handlePluggySync(req, res) {
   const itemIds = rawItems.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 10);
   const from = String(body.from || '').trim();
   const to = String(body.to || '').trim();
+  const forceRefresh = Boolean(body.forceRefresh);
 
   if (!clientId || !clientSecret) {
     sendJson(res, 400, { error: 'Informe seu Client ID e Client Secret do Pluggy Passport.' });
@@ -114,8 +115,42 @@ async function handlePluggySync(req, res) {
     const accounts = [];
     const transactions = [];
     const warnings = [];
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-    // 2. Fetch accounts and transactions for each Item ID
+    // 2. Optionally trigger fresh bank sync (PATCH /items/{id}) and wait for Pluggy to finish
+    if (forceRefresh) {
+      await Promise.all(itemIds.map(async (itemId) => {
+        try {
+          const patchRes = await fetch(`https://api.pluggy.ai/items/${encodeURIComponent(itemId)}`, {
+            method: 'PATCH',
+            headers: { ...headers, 'Content-Type': 'application/json' },
+            body: JSON.stringify({}),
+          });
+          if (!patchRes.ok) {
+            const pErr = await patchRes.json().catch(() => ({}));
+            warnings.push(`Atualização no banco (${itemId.slice(0, 8)}...): ${pErr.message || 'usando último cache disponível'}`);
+            return;
+          }
+          for (let attempt = 0; attempt < 10; attempt += 1) {
+            await sleep(2500);
+            const stRes = await fetch(`https://api.pluggy.ai/items/${encodeURIComponent(itemId)}`, { headers });
+            if (!stRes.ok) break;
+            const stJson = await stRes.json().catch(() => ({}));
+            const st = String(stJson.status || '').toUpperCase();
+            if (st === 'UPDATED' || st === 'OUTDATED' || st === 'LOGIN_ERROR' || st === 'WAITING_USER_INPUT') {
+              if (st === 'LOGIN_ERROR' || st === 'WAITING_USER_INPUT') {
+                warnings.push(`Item ${itemId.slice(0, 8)}...: banco solicitou reautenticação (${st}).`);
+              }
+              break;
+            }
+          }
+        } catch (_) {
+          warnings.push(`Atualização no banco (${itemId.slice(0, 8)}...): tempo excedido, exibindo último cache.`);
+        }
+      }));
+    }
+
+    // 3. Fetch accounts and transactions for each Item ID
     for (const itemId of itemIds) {
       const accUrl = `https://api.pluggy.ai/accounts?itemId=${encodeURIComponent(itemId)}`;
       const accRes = await fetch(accUrl, { headers });
