@@ -3612,6 +3612,19 @@
             </div>
           </div>
 
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            <span style="font-size:11.5px;color:var(--text-muted);margin-right:2px">Atalhos:</span>
+            ${[
+              { id: 'today', label: 'Hoje' },
+              { id: 'yesterday', label: 'Ontem' },
+              { id: 'this_week', label: 'Essa semana' },
+              { id: 'last_week', label: 'Semana passada' },
+              { id: 'this_month', label: 'Mês atual' },
+              { id: 'last_month', label: 'Mês passado' },
+              { id: 'this_year', label: 'Este ano' },
+            ].map((p) => `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-date-preset" data-preset="${p.id}" style="height:26px;font-size:11.5px;padding:0 9px;border:1px solid var(--border-subtle)">${p.label}</button>`).join('')}
+          </div>
+
           ${!hasCreds ? `
             <div class="empty-state" style="padding:24px 14px">
               <h3>Nenhum banco configurado no Open Finance</h3>
@@ -4186,6 +4199,47 @@
         renderReconciliation();
       });
     }
+
+    document.querySelectorAll('.of-date-preset').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const now = new Date();
+        const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+        const preset = btn.dataset.preset;
+        let f = toIso(now);
+        let t = toIso(now);
+
+        if (preset === 'yesterday') {
+          const y = new Date(now);
+          y.setDate(y.getDate() - 1);
+          f = toIso(y);
+          t = toIso(y);
+        } else if (preset === 'this_week') {
+          const start = new Date(now);
+          start.setDate(now.getDate() - now.getDay());
+          f = toIso(start);
+          t = toIso(now);
+        } else if (preset === 'last_week') {
+          const end = new Date(now);
+          end.setDate(now.getDate() - now.getDay() - 1);
+          const start = new Date(end);
+          start.setDate(end.getDate() - 6);
+          f = toIso(start);
+          t = toIso(end);
+        } else if (preset === 'this_month') {
+          f = toIso(new Date(now.getFullYear(), now.getMonth(), 1));
+          t = toIso(now);
+        } else if (preset === 'last_month') {
+          f = toIso(new Date(now.getFullYear(), now.getMonth() - 1, 1));
+          t = toIso(new Date(now.getFullYear(), now.getMonth(), 0));
+        } else if (preset === 'this_year') {
+          f = `${now.getFullYear()}-01-01`;
+          t = toIso(now);
+        }
+
+        saveOfDates(f, t);
+        renderReconciliation();
+      });
+    });
 
     // Per-bank Open Finance sync
     document.querySelectorAll('.of-sync-one').forEach((btn) => {
