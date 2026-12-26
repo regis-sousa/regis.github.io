@@ -1,0 +1,133 @@
+/* ==========================================================================
+   Finora Version Control & Changelog Catalog
+   Single source of truth for current version badge and Admin Portal changelog
+   ========================================================================== */
+
+(function () {
+  const RELEASES = [
+    {
+      version: 'v1.9.0',
+      date: '26/12/2026',
+      title: 'Controle de Versões, Pronome no Perfil, Saldos Verticais e Logos SVG',
+      tag: 'Atual',
+      items: [
+        'Novo Controle de Versões exclusivo no Portal Admin com histórico completo de todas as entregas.',
+        'Campo de Pronome (ele/dele ou ela/dela) em Meu Perfil para adaptar automaticamente tags como Pioneiro / Pioneira.',
+        'Saldos das contas principais integrados ao card Saldo p/ pagamentos em coluna vertical expansível com paginação adaptativa.',
+        'Revisão das logos dos bancos com ícones SVG para Santander e Bradesco e aliases de reconhecimento.',
+        'Ajuste da tela de acesso restrito do Portal Admin (removido botão de login Google) e alinhamento do topo no grid de 1320px.',
+      ],
+    },
+    {
+      version: 'v1.8.0',
+      date: '26/12/2026',
+      title: 'Tag Pioneiro(a) #1º a #100º, Calendário de Período e Fluxo de Chamados',
+      tag: 'Destaque',
+      items: [
+        'Selo exclusivo para os primeiros 100 usuários (#1º a #100º) com contador atômico no Firestore, exibido no menu do perfil, em Meu Perfil e no Portal Admin.',
+        'Seletor unificado de Período no Open Finance com calendário de intervalo (1º clique início, 2º clique fim) e atalhos verticais (Hoje, Ontem, Essa semana, Semana passada, Mês atual, Mês passado, Este ano).',
+        'Visão Geral focada apenas em contas principais, ocultando valores de caixinhas e subcontas.',
+        'Nova linha do tempo de chamados em 4 etapas: Aberto -> Com a equipe -> Aguardando você -> Finalizado.',
+        'Opções de auto-consulta e atualização Pluggy organizadas dentro do painel Configurar Open Finance, com tratamento da restrição do MeuPluggy.',
+      ],
+    },
+    {
+      version: 'v1.7.0',
+      date: '26/12/2026',
+      title: 'Open Finance Avançado, Vínculo de Cartões e Persistência de Tela',
+      tag: 'Open Finance',
+      items: [
+        'Separação entre Importar Extrato (OFX/CSV/PDF) e Open Finance, com cards individuais por banco mostrando data da última transação e botão de consulta por banco.',
+        'Vínculo de cartões de crédito a bancos específicos do Finora (ou cartão avulso) e engrenagem por banco para vincular conta corrente e cartão do extrato.',
+        'Filtro Conta vs Cartão, seleção múltipla para importar ou ignorar em lote, modal de Transferência com detecção automática e popup Lançar (manual ou conciliar existente).',
+        'Persistência da última seção visitada, do cache da consulta Open Finance, das datas selecionadas e ocultação permanente de itens ignorados.',
+        'Migração completa para Pluggy GET /v2/transactions com paginação por cursor e filtragem de período no servidor.',
+      ],
+    },
+    {
+      version: 'v1.6.0',
+      date: '26/12/2026',
+      title: 'Suporte & Reportes em Tempo Real e Menu Lateral no Admin',
+      tag: 'Suporte',
+      items: [
+        'Nova aba Suporte & Reportes para abrir chamados de bugs, sugestões e feedbacks com protocolo (FIN-YYYY-XXXX), linha do tempo e chat salvo.',
+        'Sincronização em tempo real via Firestore (onSnapshot) entre usuário e Portal Admin, com notificação automática quando houver atualização em outra aba.',
+        'Menu lateral no Portal Admin separando Gestão de Licenças e Assinaturas e Suporte com contador de chamados abertos.',
+      ],
+    },
+    {
+      version: 'v1.5.0',
+      date: '25/12/2026',
+      title: 'Parcelamento Editável (1/N), Visão Por Dia, Calendário Finora e Mobile',
+      tag: 'Experiência',
+      items: [
+        'Detalhamento editável de parcelas com prefixo (1/N) em lançamentos e compras no cartão, permitindo ajustar valor e data de cada parcela antes de confirmar.',
+        'Modo Por dia em tela cheia nos Lançamentos com previsão de saldo diário e escolha da origem de pagamento (conta corrente ou caixinha).',
+        'Calendário minimalista no estilo Finora aplicado globalmente em todos os campos de data do sistema.',
+        'Navegação mobile com barra inferior de 4 seções (ícones com legenda na aba ativa) e sub-abas no topo.',
+        'Suporte a até 5 bancos na Pluggy e badges duplos de conciliação (Open Finance + Extrato OFX/CSV/PDF).',
+      ],
+    },
+    {
+      version: 'v1.4.0',
+      date: '25/12/2026',
+      title: 'Consignado CLT com Linha do Tempo e Dívidas Externas',
+      tag: 'Dívidas',
+      items: [
+        'Linha do tempo interativa de parcelas para empréstimos consignados CLT com cálculo automático de Total, Pago e Restante.',
+        'Reconhecimento automático da parcela do consignado ao enviar o holerite em PDF, com prévia de confirmação antes da baixa.',
+        'Painel de totais pendentes em Dívidas, filtros por status/categoria, status Em dia e geração de transferência prevista entre contas para dívidas externas.',
+      ],
+    },
+    {
+      version: 'v1.3.0',
+      date: '25/12/2026',
+      title: 'Conciliação Bancária, Holerite em PDF e Modo Privacidade',
+      tag: 'Conciliação',
+      items: [
+        'Nova aba Conciliação com importação de extratos OFX/CSV/PDF, painel lateral de passo a passo e integração pessoal com Open Finance (Pluggy Passport) salva na nuvem.',
+        'Upload de holerite em PDF (PDF.js) com interpretação automática, ajuste de previsão salarial e tela de Detalhamento mensal por trabalho.',
+        'Ícone de olhinho no topo para ocultar/exibir todos os valores monetários com privacidade.',
+        'Limites de cartão descontando todas as faturas atuais e futuras em aberto (permitindo limite negativo) e liberando ao pagar a fatura.',
+      ],
+    },
+    {
+      version: 'v1.2.0',
+      date: '24/12/2026',
+      title: 'Faturas de Cartão, Subcontas com Rendimento e Regras de Pagamento',
+      tag: 'Carteira',
+      items: [
+        'Faturas mensais dedicadas por cartão de crédito com roteamento automático pelo dia de fechamento e navegação entre meses.',
+        'Subcontas (Caixinha, Porquinho, Cofrinho, CDB) com separação entre valor aplicado e juros, botão Resgatar para a conta original, modo minimizado e vínculo com limite garantido.',
+        'Antecipação automática para dia útil anterior em contas fixas, cadeia de pagamento (resgate -> transferência -> saque em espécie) e cadastro do banco InfinitePay.',
+        'Card de Hoje na Visão Geral ordenado por horário de expediente e data exata de início das previsões automáticas.',
+      ],
+    },
+    {
+      version: 'v1.1.0',
+      date: '24/12/2026',
+      title: 'Nuvem Firebase, Login Híbrido e Portal Admin Confidencial',
+      tag: 'Plataforma',
+      items: [
+        'Migração completa de autenticação e persistência para Firebase Auth (Google + E-mail/Senha) e Firestore na nuvem.',
+        'Portal Admin confidencial exclusivo para gestão de perfis, licenças vitalícias e planos, com proteção contra exclusão da conta principal.',
+        'Bolhas proporcionais interativas na Visão Geral, máscara de telefone (85) 9 9999-9999 e posição configurável de notificações.',
+      ],
+    },
+    {
+      version: 'v0.1.0',
+      date: '23/12/2026',
+      title: 'Lançamento Inicial do Finora',
+      tag: 'Início',
+      items: [
+        'Estrutura inicial do Finora com design minimalista, menu lateral por seções, tema claro/escuro e máscara monetária em R$.',
+        'Cadastro de Fontes de Renda (CLT com adiantamento, INSS, DSR e faltas), Escala de Trabalho (fixa e alternada), Contas, Cartões, Dívidas e Lançamentos interligados.',
+      ],
+    },
+  ];
+
+  window.FinoraChangelog = {
+    currentVersion: RELEASES[0].version,
+    releases: RELEASES,
+  };
+})();

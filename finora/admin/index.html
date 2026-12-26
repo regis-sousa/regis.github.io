@@ -491,6 +491,10 @@
           <span>Suporte</span>
           <span class="admin-nav-badge is-hidden" id="admin-open-tickets-badge">0</span>
         </button>
+        <button type="button" class="admin-nav-btn" data-admin-section="versions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+          <span>Controle de Versões</span>
+        </button>
       </aside>
 
       <main class="admin-shell">
@@ -591,6 +595,17 @@
             </div>
           </section>
         </div>
+
+        <div id="admin-sec-versions" class="is-hidden" style="display:flex;flex-direction:column;gap:20px">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+              <h1 style="font-size:1.5rem">Controle de Versões</h1>
+              <p style="font-size:13px;color:var(--text-secondary)">Histórico completo de todas as entregas e atualizações do Finora.</p>
+            </div>
+            <span class="arc-badge arc-badge-info" id="admin-current-ver-badge">v1.9.0</span>
+          </div>
+          <div id="admin-versions-list" style="display:flex;flex-direction:column;gap:14px"></div>
+        </div>
       </main>
     </div>
   </div>
@@ -644,6 +659,7 @@
 
   <script src="../assets/arc-ui.js"></script>
   <script src="../assets/finora-store.js"></script>
+  <script src="../assets/finora-changelog.js"></script>
   <script type="module" src="../assets/firebase-cloud.js"></script>
   <script>
     const Store = window.FinoraStore;
@@ -1220,15 +1236,41 @@
       badge.classList.toggle('is-hidden', openCount === 0);
     }
 
+    function renderAdminVersions() {
+      const listEl = document.getElementById('admin-versions-list');
+      const curBadge = document.getElementById('admin-current-ver-badge');
+      const catalog = window.FinoraChangelog;
+      if (!listEl || !catalog) return;
+      if (curBadge) curBadge.textContent = `Versão atual: ${catalog.currentVersion}`;
+      listEl.innerHTML = (catalog.releases || []).map((rel, idx) => `
+        <section class="arc-card" style="padding:18px 20px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="mono" style="font-size:13.5px;font-weight:700;padding:3px 9px;border-radius:8px;background:${idx === 0 ? 'var(--foreground)' : 'var(--surface-subtle)'};color:${idx === 0 ? 'var(--background)' : 'var(--foreground)'};border:1px solid var(--border-subtle)">${esc(rel.version)}</span>
+              <strong style="font-size:14.5px;color:var(--foreground)">${esc(rel.title)}</strong>
+              <span class="arc-badge" style="height:20px;font-size:10.5px">${esc(rel.tag || 'Release')}</span>
+            </div>
+            <span class="mono" style="font-size:12px;color:var(--text-muted)">${esc(rel.date)}</span>
+          </div>
+          <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--text-secondary);line-height:1.5">
+            ${(rel.items || []).map((it) => `<li>${esc(it)}</li>`).join('')}
+          </ul>
+        </section>
+      `).join('');
+    }
+
     function switchAdminSection(sec) {
       const licEl = document.getElementById('admin-sec-licenses');
       const supEl = document.getElementById('admin-sec-support');
+      const verEl = document.getElementById('admin-sec-versions');
       if (licEl) licEl.classList.toggle('is-hidden', sec !== 'licenses');
       if (supEl) supEl.classList.toggle('is-hidden', sec !== 'support');
+      if (verEl) verEl.classList.toggle('is-hidden', sec !== 'versions');
       document.querySelectorAll('[data-admin-section]').forEach((btn) => {
         btn.classList.toggle('is-active', btn.dataset.adminSection === sec);
       });
       if (sec === 'support') loadAdminTickets(selectedAdminTicketId);
+      if (sec === 'versions') renderAdminVersions();
     }
 
     document.querySelectorAll('[data-admin-section]').forEach((btn) => {
