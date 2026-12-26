@@ -317,6 +317,111 @@
         grid-template-columns: 1fr;
       }
     }
+
+    .admin-body-layout {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+
+    .admin-sidebar {
+      position: sticky;
+      top: 76px;
+      background: var(--surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .admin-nav-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      padding: 6px 10px 4px;
+    }
+
+    .admin-nav-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+    }
+
+    .admin-nav-btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .admin-nav-btn:hover {
+      background: var(--surface-subtle);
+      color: var(--foreground);
+    }
+
+    .admin-nav-btn.is-active {
+      background: var(--foreground);
+      color: var(--background);
+    }
+
+    .admin-nav-badge {
+      margin-left: auto;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      background: var(--danger);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .admin-body-layout .admin-shell {
+      max-width: none;
+      margin: 0;
+      padding: 0;
+    }
+
+    @media (max-width: 900px) {
+      .admin-body-layout {
+        grid-template-columns: 1fr;
+        padding: 16px;
+      }
+      .admin-sidebar {
+        position: static;
+        flex-direction: row;
+        flex-wrap: wrap;
+      }
+      .admin-nav-label {
+        display: none;
+      }
+      .admin-nav-btn {
+        width: auto;
+        flex: 1;
+      }
+    }
   </style>
 </head>
 <body>
@@ -373,100 +478,120 @@
       </div>
     </header>
 
-    <main class="admin-shell">
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-        <div>
-          <h1 style="font-size:1.55rem">Gestão de Licenças &amp; Assinaturas</h1>
-          <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Acesso exclusivo de <span class="mono" id="owner-email-label"></span></p>
-        </div>
-        <button class="arc-btn arc-btn-primary arc-btn-sm" id="btn-new-license" type="button">+ Emitir nova licença</button>
-      </div>
+    <div class="admin-body-layout">
+      <aside class="admin-sidebar" aria-label="Menu do Portal Admin">
+        <div class="admin-nav-label">Administração</div>
+        <button type="button" class="admin-nav-btn is-active" data-admin-section="licenses">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+          <span>Gestão de Licenças e Assinaturas</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-section="support">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          <span>Suporte</span>
+          <span class="admin-nav-badge is-hidden" id="admin-open-tickets-badge">0</span>
+        </button>
+      </aside>
 
-      <section class="admin-kpi-grid" id="admin-kpis"></section>
-
-      <section class="arc-card" style="padding:18px 20px">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:8px">
-          <div>
-            <h2 style="font-size:1.05rem">Distribuição por plano</h2>
-            <p style="font-size:12.5px;color:var(--text-secondary)">Bolhas proporcionais interativas das licenças emitidas</p>
-          </div>
-          <span class="arc-badge" id="admin-plan-count">0 plano(s)</span>
-        </div>
-        <div class="bubble-stage" id="admin-plan-bubbles"></div>
-      </section>
-
-      <section class="arc-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
-          <div>
-            <h2 style="font-size:1.05rem">Perfis cadastrados</h2>
-            <p style="font-size:12.5px;color:var(--text-secondary)">Contas criadas no Finora e tipo de licença vinculada ao perfil</p>
-          </div>
-          <span class="arc-badge" id="admin-users-count">0 perfil(is)</span>
-        </div>
-        <div class="admin-lic-list" id="users-list"></div>
-      </section>
-
-      <section class="arc-card">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
-          <div>
-            <h2 style="font-size:1.05rem">Licenças cadastradas</h2>
-            <p style="font-size:12.5px;color:var(--text-secondary)">Ative, suspenda ou revogue acessos em tempo real</p>
-          </div>
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-            <div class="arc-tabs" id="admin-filter-tabs">
-              <button class="arc-tab is-active" data-filter="all" type="button">Todas</button>
-              <button class="arc-tab" data-filter="Ativa" type="button">Ativas</button>
-              <button class="arc-tab" data-filter="Trial" type="button">Trial</button>
-              <button class="arc-tab" data-filter="Suspensa" type="button">Suspensas</button>
+      <main class="admin-shell">
+        <div id="admin-sec-licenses" style="display:flex;flex-direction:column;gap:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+              <h1 style="font-size:1.55rem">Gestão de Licenças &amp; Assinaturas</h1>
+              <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Acesso exclusivo de <span class="mono" id="owner-email-label"></span></p>
             </div>
-            <div class="morph-toolbar">
-              <button class="arc-btn arc-btn-secondary arc-btn-sm" id="admin-density-btn" type="button" title="Alternar espaçamento">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-                <span>Compacto</span>
-              </button>
-              <div class="arc-tabs" id="admin-view-tabs" role="tablist" aria-label="Modo de visualização">
-                <button class="arc-tab is-active" data-admin-mode="table" type="button">Tabela</button>
-                <button class="arc-tab" data-admin-mode="cards" type="button">Cards</button>
+            <button class="arc-btn arc-btn-primary arc-btn-sm" id="btn-new-license" type="button">+ Emitir nova licença</button>
+          </div>
+
+          <section class="admin-kpi-grid" id="admin-kpis"></section>
+
+          <section class="arc-card" style="padding:18px 20px">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:8px">
+              <div>
+                <h2 style="font-size:1.05rem">Distribuição por plano</h2>
+                <p style="font-size:12.5px;color:var(--text-secondary)">Bolhas proporcionais interativas das licenças emitidas</p>
+              </div>
+              <span class="arc-badge" id="admin-plan-count">0 plano(s)</span>
+            </div>
+            <div class="bubble-stage" id="admin-plan-bubbles"></div>
+          </section>
+
+          <section class="arc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+              <div>
+                <h2 style="font-size:1.05rem">Perfis cadastrados</h2>
+                <p style="font-size:12.5px;color:var(--text-secondary)">Contas criadas no Finora e tipo de licença vinculada ao perfil</p>
+              </div>
+              <span class="arc-badge" id="admin-users-count">0 perfil(is)</span>
+            </div>
+            <div class="admin-lic-list" id="users-list"></div>
+          </section>
+
+          <section class="arc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
+              <div>
+                <h2 style="font-size:1.05rem">Licenças cadastradas</h2>
+                <p style="font-size:12.5px;color:var(--text-secondary)">Ative, suspenda ou revogue acessos em tempo real</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <div class="arc-tabs" id="admin-filter-tabs">
+                  <button class="arc-tab is-active" data-filter="all" type="button">Todas</button>
+                  <button class="arc-tab" data-filter="Ativa" type="button">Ativas</button>
+                  <button class="arc-tab" data-filter="Trial" type="button">Trial</button>
+                  <button class="arc-tab" data-filter="Suspensa" type="button">Suspensas</button>
+                </div>
+                <div class="morph-toolbar">
+                  <button class="arc-btn arc-btn-secondary arc-btn-sm" id="admin-density-btn" type="button" title="Alternar espaçamento">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+                    <span>Compacto</span>
+                  </button>
+                  <div class="arc-tabs" id="admin-view-tabs" role="tablist" aria-label="Modo de visualização">
+                    <button class="arc-tab is-active" data-admin-mode="table" type="button">Tabela</button>
+                    <button class="arc-tab" data-admin-mode="cards" type="button">Cards</button>
+                  </div>
+                </div>
               </div>
             </div>
-          </div>
-        </div>
 
-        <div class="admin-lic-head" id="admin-lic-head">
-          <span>Chave</span>
-          <span>Usuário</span>
-          <span>Plano</span>
-          <span>Status</span>
-          <span>Validade</span>
-          <span>Valor/mês</span>
-          <span style="text-align:right">Ações</span>
-        </div>
-        <div class="admin-lic-list" id="licenses-list"></div>
-      </section>
-
-      <!-- SUPPORT TICKETS CENTER -->
-      <section class="arc-card" style="margin-top:18px">
-        <div class="card-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
-          <div>
-            <h3 class="card-title" style="margin:0;font-size:1.05rem;font-weight:500">Chamados &amp; Suporte (Reportes dos usuários)</h3>
-            <p class="card-sub" style="margin:2px 0 0;font-size:12.5px;color:var(--text-secondary)">Responda chamados, altere o status e acompanhe o histórico salvo de cada protocolo.</p>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-            <div class="arc-tabs" id="admin-ticket-filter-tabs">
-              <button type="button" class="arc-tab is-active" data-tfilter="all">Todos</button>
-              <button type="button" class="arc-tab" data-tfilter="Aberto">Abertos</button>
-              <button type="button" class="arc-tab" data-tfilter="Em análise">Em análise</button>
-              <button type="button" class="arc-tab" data-tfilter="Respondido">Respondidos</button>
-              <button type="button" class="arc-tab" data-tfilter="Resolvido">Resolvidos</button>
+            <div class="admin-lic-head" id="admin-lic-head">
+              <span>Chave</span>
+              <span>Usuário</span>
+              <span>Plano</span>
+              <span>Status</span>
+              <span>Validade</span>
+              <span>Valor/mês</span>
+              <span style="text-align:right">Ações</span>
             </div>
-            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-admin-refresh-tickets">Atualizar</button>
+            <div class="admin-lic-list" id="licenses-list"></div>
+          </section>
+        </div>
+
+        <!-- SUPPORT TICKETS CENTER (Separate Sidebar Section) -->
+        <div id="admin-sec-support" class="is-hidden" style="display:flex;flex-direction:column;gap:16px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+              <h1 style="font-size:1.55rem">Suporte &amp; Chamados</h1>
+              <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Responda reportes, sugestões e bugs dos usuários com histórico salvo.</p>
+            </div>
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-admin-refresh-tickets">Atualizar chamados</button>
           </div>
+
+          <section class="arc-card">
+            <div class="card-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+              <div class="arc-tabs" id="admin-ticket-filter-tabs">
+                <button type="button" class="arc-tab is-active" data-tfilter="all">Todos</button>
+                <button type="button" class="arc-tab" data-tfilter="Aberto">Abertos</button>
+                <button type="button" class="arc-tab" data-tfilter="Em análise">Em análise</button>
+                <button type="button" class="arc-tab" data-tfilter="Respondido">Respondidos</button>
+                <button type="button" class="arc-tab" data-tfilter="Resolvido">Resolvidos</button>
+              </div>
+            </div>
+            <div id="admin-tickets-root">
+              <div style="font-size:13px;color:var(--text-muted);padding:16px 0">Carregando chamados...</div>
+            </div>
+          </section>
         </div>
-        <div id="admin-tickets-root">
-          <div style="font-size:13px;color:var(--text-muted);padding:16px 0">Carregando chamados...</div>
-        </div>
-      </section>
-    </main>
+      </main>
+    </div>
   </div>
 
   <!-- MODAL -->
@@ -1081,6 +1206,35 @@
         renderAdminTickets();
       });
     });
+
+    function updateOpenTicketsBadge() {
+      const badge = document.getElementById('admin-open-tickets-badge');
+      if (!badge) return;
+      const openCount = adminTickets.filter((t) => t.status === 'Aberto').length;
+      badge.textContent = String(openCount);
+      badge.classList.toggle('is-hidden', openCount === 0);
+    }
+
+    function switchAdminSection(sec) {
+      const licEl = document.getElementById('admin-sec-licenses');
+      const supEl = document.getElementById('admin-sec-support');
+      if (licEl) licEl.classList.toggle('is-hidden', sec !== 'licenses');
+      if (supEl) supEl.classList.toggle('is-hidden', sec !== 'support');
+      document.querySelectorAll('[data-admin-section]').forEach((btn) => {
+        btn.classList.toggle('is-active', btn.dataset.adminSection === sec);
+      });
+      if (sec === 'support') loadAdminTickets(selectedAdminTicketId);
+    }
+
+    document.querySelectorAll('[data-admin-section]').forEach((btn) => {
+      btn.addEventListener('click', () => switchAdminSection(btn.dataset.adminSection));
+    });
+
+    const origRenderAdminTickets = renderAdminTickets;
+    renderAdminTickets = function wrappedRenderAdminTickets() {
+      updateOpenTicketsBadge();
+      return origRenderAdminTickets();
+    };
 
     const refTktBtn = document.getElementById('btn-admin-refresh-tickets');
     if (refTktBtn) refTktBtn.addEventListener('click', () => loadAdminTickets(selectedAdminTicketId));
