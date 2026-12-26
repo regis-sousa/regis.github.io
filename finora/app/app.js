@@ -3649,26 +3649,6 @@
             </div>
           </div>
 
-          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:8px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);font-size:12px">
-            <label style="display:inline-flex;align-items:center;gap:7px;cursor:pointer;color:var(--foreground);font-weight:500">
-              <input type="checkbox" id="of-force-refresh" ${localStorage.getItem('finora_of_force_refresh_v1') !== 'false' ? 'checked' : ''} />
-              <span>Forçar atualização direto no banco (Pluggy)</span>
-            </label>
-            <div style="display:inline-flex;align-items:center;gap:7px">
-              <span style="color:var(--text-muted)">Auto-consulta:</span>
-              <select class="arc-select" id="of-auto-sync-min" style="height:28px;font-size:12px;padding:0 24px 0 8px;width:auto">
-                ${[
-                  { v: '0', l: 'Desativado' },
-                  { v: '30', l: 'A cada 30 min' },
-                  { v: '60', l: 'A cada 1 hora' },
-                  { v: '120', l: 'A cada 2 horas' },
-                  { v: '360', l: 'A cada 6 horas' },
-                  { v: '720', l: 'A cada 12 horas' },
-                ].map((opt) => `<option value="${opt.v}" ${(localStorage.getItem('finora_of_auto_sync_min_v1') || '0') === opt.v ? 'selected' : ''}>${opt.l}</option>`).join('')}
-              </select>
-            </div>
-          </div>
-
           ${!hasCreds ? `
             <div class="empty-state" style="padding:24px 14px">
               <h3>Nenhum banco configurado no Open Finance</h3>
@@ -4023,6 +4003,25 @@
                       </div>
                     `;
                   }).join('')}
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;color:var(--foreground);font-weight:500">
+                  <input type="checkbox" id="of-force-refresh" ${localStorage.getItem('finora_of_force_refresh_v1') !== 'false' ? 'checked' : ''} />
+                  <span>Forçar atualização direto no banco (Pluggy)</span>
+                </label>
+                <div class="arc-field" style="gap:4px">
+                  <label class="arc-label" for="of-auto-sync-min" style="margin:0">Auto-consulta automática</label>
+                  <select class="arc-select" id="of-auto-sync-min" style="height:32px;font-size:12.5px">
+                    ${[
+                      { v: '0', l: 'Desativado' },
+                      { v: '30', l: 'A cada 30 min' },
+                      { v: '60', l: 'A cada 1 hora' },
+                      { v: '120', l: 'A cada 2 horas' },
+                      { v: '360', l: 'A cada 6 horas' },
+                      { v: '720', l: 'A cada 12 horas' },
+                    ].map((opt) => `<option value="${opt.v}" ${(localStorage.getItem('finora_of_auto_sync_min_v1') || '0') === opt.v ? 'selected' : ''}>${opt.l}</option>`).join('')}
+                  </select>
                 </div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px">
