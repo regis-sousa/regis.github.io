@@ -1169,17 +1169,20 @@ input[type="date"].arc-input::-webkit-calendar-picker-indicator {
 .finora-pioneer-badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 4px;
-  height: 20px;
-  padding: 0 7px;
+  height: 22px;
+  padding: 0 8px;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #b8892f 38%, var(--border));
   background: color-mix(in srgb, #b8892f 12%, var(--surface));
   color: #8f6518;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1;
   letter-spacing: -0.01em;
   white-space: nowrap;
+  vertical-align: middle;
 }
 
 .finora-pioneer-badge.is-profile {
