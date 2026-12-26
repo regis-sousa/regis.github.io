@@ -2735,10 +2735,18 @@
     return d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 
+  function normalizeSupportStatus(st) {
+    if (st === 'Em análise' || st === 'Em andamento') return 'Com a equipe';
+    if (st === 'Respondido') return 'Aguardando você';
+    if (st === 'Resolvido') return 'Finalizado';
+    return st || 'Aberto';
+  }
+
   function supportStatusBadgeCls(st) {
-    if (st === 'Resolvido') return 'arc-badge-success';
-    if (st === 'Respondido') return 'arc-badge-info';
-    if (st === 'Em análise') return 'arc-badge-warning';
+    const s = normalizeSupportStatus(st);
+    if (s === 'Finalizado') return 'arc-badge-success';
+    if (s === 'Aguardando você') return 'arc-badge-info';
+    if (s === 'Com a equipe') return 'arc-badge-warning';
     return 'arc-badge';
   }
 
@@ -2874,8 +2882,9 @@
     }
 
     const activeTicket = supportTickets.find((t) => t.id === selectedSupportTicketId) || null;
-    const statusOrder = ['Aberto', 'Em análise', 'Respondido', 'Resolvido'];
-    const activeIdx = activeTicket ? Math.max(0, statusOrder.indexOf(activeTicket.status || 'Aberto')) : 0;
+    const statusOrder = ['Aberto', 'Com a equipe', 'Aguardando você', 'Finalizado'];
+    const activeStatus = activeTicket ? normalizeSupportStatus(activeTicket.status) : 'Aberto';
+    const activeIdx = Math.max(0, statusOrder.indexOf(activeStatus));
 
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
