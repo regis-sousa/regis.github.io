@@ -1021,8 +1021,8 @@
             };
 
             if (txViewMode === 'daily') {
-              const m = computeMetrics();
-              let runningBal = Number(m.liquidBalance) || 0;
+              const m = getMetrics();
+              let runningBal = Number(m.availableBalance) || 0;
               const byDay = {};
               const ensureDay = (iso) => {
                 if (!byDay[iso]) byDay[iso] = { iso, items: [] };
