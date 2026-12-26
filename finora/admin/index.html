@@ -443,11 +443,11 @@
       </div>
       <div>
         <h1 style="font-size:1.3rem;margin-bottom:4px">Acesso restrito</h1>
-        <p style="font-size:13px;color:var(--text-secondary)">Área exclusiva do administrador principal.</p>
+        <p style="font-size:13px;color:var(--text-secondary)">Área exclusiva do administrador principal. Acesse fazendo login na sua conta pelo Finora.</p>
       </div>
       <div class="gate-error" id="gate-error"></div>
       <div style="display:flex;flex-direction:column;gap:10px">
-        <button type="button" class="arc-btn arc-btn-primary" id="btn-admin-google" style="width:100%">Entrar com Google</button>
+        <a href="../login/" class="arc-btn arc-btn-primary" style="width:100%">Ir para o login do Finora</a>
         <a href="../" class="arc-btn arc-btn-ghost arc-btn-sm" style="width:100%">Voltar ao Finora</a>
       </div>
     </section>
@@ -780,17 +780,6 @@
         }
       }
     }
-
-    document.getElementById('btn-admin-google').addEventListener('click', async () => {
-      gateError.classList.remove('is-visible');
-      try {
-        const c = Cloud || (await waitForCloud());
-        await c.signInWithGoogle();
-      } catch (err) {
-        gateError.textContent = 'Não foi possível autenticar com Google. Tente novamente.';
-        gateError.classList.add('is-visible');
-      }
-    });
 
     document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
 
