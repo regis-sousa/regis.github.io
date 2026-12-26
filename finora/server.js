@@ -128,7 +128,14 @@ async function handlePluggySync(req, res) {
           });
           if (!patchRes.ok) {
             const pErr = await patchRes.json().catch(() => ({}));
-            warnings.push(`Atualização no banco (${itemId.slice(0, 8)}...): ${pErr.message || 'usando último cache disponível'}`);
+            const msg = String(pErr.message || '');
+            if (/meupluggy/i.test(msg)) {
+              if (!warnings.some((w) => w.includes('MeuPluggy'))) {
+                warnings.push('Contas do MeuPluggy (Passport) não permitem atualização forçada via API. Os dados exibidos são os últimos sincronizados no MeuPluggy.');
+              }
+            } else {
+              warnings.push(`Atualização no banco (${itemId.slice(0, 8)}...): ${msg || 'usando último cache disponível'}`);
+            }
             return;
           }
           for (let attempt = 0; attempt < 10; attempt += 1) {

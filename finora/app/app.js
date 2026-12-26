@@ -4016,9 +4016,12 @@
               </div>
               <div style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;color:var(--foreground);font-weight:500">
-                  <input type="checkbox" id="of-force-refresh" ${localStorage.getItem('finora_of_force_refresh_v1') !== 'false' ? 'checked' : ''} />
-                  <span>Forçar atualização direto no banco (Pluggy)</span>
+                  <input type="checkbox" id="of-force-refresh" ${localStorage.getItem('finora_of_force_refresh_v1') === 'true' ? 'checked' : ''} />
+                  <span>Forçar atualização direto no banco (API paga Pluggy)</span>
                 </label>
+                <div style="font-size:11px;color:var(--text-muted);line-height:1.4">
+                  No MeuPluggy gratuito (Passport), a Pluggy bloqueia atualização forçada via API. Deixe desmarcado para evitar avisos e sincronize pelo portal MeuPluggy quando precisar de saldo na hora.
+                </div>
                 <div class="arc-field" style="gap:4px">
                   <label class="arc-label" for="of-auto-sync-min" style="margin:0">Auto-consulta automática</label>
                   <select class="arc-select" id="of-auto-sync-min" style="height:32px;font-size:12.5px">
@@ -4994,7 +4997,7 @@
     renderReconciliation();
 
     try {
-      const forceRefresh = localStorage.getItem('finora_of_force_refresh_v1') !== 'false';
+      const forceRefresh = localStorage.getItem('finora_of_force_refresh_v1') === 'true';
       const resp = await fetch(getOpenFinanceEndpoint(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
