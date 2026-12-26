@@ -23,7 +23,7 @@
     }
 
     .admin-header-inner {
-      max-width: 1120px;
+      max-width: 1320px;
       margin: 0 auto;
       padding: 14px 24px;
       display: flex;
@@ -33,9 +33,10 @@
     }
 
     .admin-shell {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 28px 24px 72px;
+      width: 100%;
+      min-width: 0;
+      margin: 0;
+      padding: 0 0 72px;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -900,7 +901,7 @@
             ? 'arc-badge-info'
             : 'arc-badge-danger';
         const isProtected = Boolean(l.protected || Store.isOwner(l.email));
-        const matchedUser = (registeredUsers || []).find((u) => String(u.email || '').trim().toLowerCase() === String(l.email || '').trim().toLowerCase());
+        const matchedUser = (usersList || []).find((u) => String(u.email || '').trim().toLowerCase() === String(l.email || '').trim().toLowerCase());
         const fn = matchedUser && Number(matchedUser.founderNumber) >= 1 && Number(matchedUser.founderNumber) <= 100
           ? Number(matchedUser.founderNumber)
           : (isProtected ? 1 : null);
