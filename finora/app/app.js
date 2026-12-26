@@ -21,7 +21,14 @@
   let isBooted = false;
   let state = null;
 
-  let currentView = 'overview';
+  const LAST_VIEW_KEY = 'finora_last_view_v1';
+  let currentView = (() => {
+    try {
+      return localStorage.getItem(LAST_VIEW_KEY) || 'overview';
+    } catch (e) {
+      return 'overview';
+    }
+  })();
   let txFilter = 'all';
   let debtStatusFilter = 'all';
   let txViewMode = 'list'; // 'list' | 'cards'
@@ -244,12 +251,15 @@
 
   // Navigation
   function navigate(view) {
-    currentView = view;
-    titleEl.textContent = VIEW_TITLES[view] || 'Finora';
+    currentView = VIEW_TITLES[view] ? view : 'overview';
+    try {
+      localStorage.setItem(LAST_VIEW_KEY, currentView);
+    } catch (e) {}
+    titleEl.textContent = VIEW_TITLES[currentView] || 'Finora';
     document.querySelectorAll('#sidebar-nav .nav-item').forEach((btn) => {
-      btn.classList.toggle('is-active', btn.dataset.view === view);
+      btn.classList.toggle('is-active', btn.dataset.view === currentView);
     });
-    syncMobileNav(view);
+    syncMobileNav(currentView);
     sidebarEl.classList.remove('is-open');
     backdropEl.classList.remove('is-open');
     render();
@@ -268,6 +278,11 @@
     });
   });
 
+  if (!VIEW_TITLES[currentView]) currentView = 'overview';
+  titleEl.textContent = VIEW_TITLES[currentView] || 'Finora';
+  document.querySelectorAll('#sidebar-nav .nav-item').forEach((btn) => {
+    btn.classList.toggle('is-active', btn.dataset.view === currentView);
+  });
   syncMobileNav(currentView);
 
   document.querySelectorAll('#sidebar-nav .nav-item').forEach((btn) => {
@@ -3102,16 +3117,87 @@
   }
 
   // 9. RECONCILIATION (OFX / CSV / PDF + Optional Open Finance in hidden right drawer)
+  const OF_SYNC_CACHE_KEY = 'finora_of_last_sync_v1';
+  const OF_MODE_KEY = 'finora_of_mode_v1';
+  const OF_DATES_KEY = 'finora_of_dates_v1';
   let ofDrawerOpen = false;
   let ofDrawerTab = 'files'; // 'files' | 'guide' | 'config'
   let ofFilter = 'pending'; // 'pending' | 'reconciled' | 'ignored' | 'all'
-  let ofMode = 'ofx'; // 'ofx' | 'openfinance'
+  let ofMode = (() => {
+    try {
+      return localStorage.getItem(OF_MODE_KEY) === 'openfinance' ? 'openfinance' : 'ofx';
+    } catch (e) {
+      return 'ofx';
+    }
+  })();
   let ofTypeFilter = 'all'; // 'all' | 'bank' | 'credit'
   let ofSelectedIds = new Set();
   let ofSyncingItemId = null;
   let ofSyncing = false;
   let ofParsingFile = false;
-  let ofSyncResult = { accounts: [], transactions: [], warnings: [], syncedAt: null, source: '' };
+  let ofFromDate = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(OF_DATES_KEY) || '{}');
+      if (saved.from && /^\d{4}-\d{2}-\d{2}$/.test(saved.from)) return saved.from;
+    } catch (e) {}
+    const d = new Date();
+    d.setDate(d.getDate() - 30);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
+  let ofToDate = (() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(OF_DATES_KEY) || '{}');
+      if (saved.to && /^\d{4}-\d{2}-\d{2}$/.test(saved.to)) return saved.to;
+    } catch (e) {}
+    return todayISO();
+  })();
+  let ofSyncResult = (() => {
+    try {
+      const cached = JSON.parse(localStorage.getItem(OF_SYNC_CACHE_KEY) || 'null');
+      if (cached && Array.isArray(cached.transactions)) return cached;
+    } catch (e) {}
+    return { accounts: [], transactions: [], warnings: [], syncedAt: null, source: '' };
+  })();
+
+  function saveOfSyncCache(result) {
+    ofSyncResult = result;
+    try {
+      localStorage.setItem(OF_SYNC_CACHE_KEY, JSON.stringify(result));
+    } catch (e) {}
+  }
+
+  function saveOfDates(from, to) {
+    if (from) ofFromDate = from;
+    if (to) ofToDate = to;
+    try {
+      localStorage.setItem(OF_DATES_KEY, JSON.stringify({ from: ofFromDate, to: ofToDate }));
+    } catch (e) {}
+  }
+
+  function getOfTxFingerprint(t) {
+    const desc = String(t?.description || '').trim().toLowerCase().replace(/\s+/g, ' ');
+    const amt = Store.round2(Number(t?.amount) || 0).toFixed(2);
+    return `fp:${t?.date || ''}|${t?.type || ''}|${amt}|${desc}`;
+  }
+
+  function isOfTxIgnored(t, cfg) {
+    if (!t || !cfg || !cfg.ignoredIds) return false;
+    return Boolean(cfg.ignoredIds[t.id] || cfg.ignoredIds[getOfTxFingerprint(t)]);
+  }
+
+  function markOfTxIgnored(t, cfg) {
+    cfg.ignoredIds = cfg.ignoredIds || {};
+    cfg.ignoredIds[t.id] = true;
+    cfg.ignoredIds[getOfTxFingerprint(t)] = true;
+    if (cfg.reconciledIds) delete cfg.reconciledIds[t.id];
+  }
+
+  function unmarkOfTxIgnored(t, cfg) {
+    if (cfg.ignoredIds) {
+      delete cfg.ignoredIds[t.id];
+      if (t) delete cfg.ignoredIds[getOfTxFingerprint(t)];
+    }
+  }
 
   function loadPdfJsGlobal() {
     if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
@@ -3422,12 +3508,22 @@
     const cfg = loadOfConfig();
     const hasCreds = Boolean(cfg.clientId && cfg.clientSecret && cfg.items.some((i) => i.itemId && i.itemId.trim()));
 
-    const defaultTo = todayISO();
-    const fromD = new Date();
-    fromD.setDate(fromD.getDate() - 30);
-    const defaultFrom = `${fromD.getFullYear()}-${String(fromD.getMonth() + 1).padStart(2, '0')}-${String(fromD.getDate()).padStart(2, '0')}`;
+    const defaultTo = ofToDate || todayISO();
+    const defaultFrom = ofFromDate || (() => {
+      const fromD = new Date();
+      fromD.setDate(fromD.getDate() - 30);
+      return `${fromD.getFullYear()}-${String(fromD.getMonth() + 1).padStart(2, '0')}-${String(fromD.getDate()).padStart(2, '0')}`;
+    })();
 
-    const allRows = ofSyncResult.transactions || [];
+    const rawRows = ofSyncResult.transactions || [];
+    const allRows = ofSyncResult.source === 'pluggy'
+      ? rawRows.filter((t) => {
+          if (!t.date) return true;
+          if (defaultFrom && t.date < defaultFrom) return false;
+          if (defaultTo && t.date > defaultTo) return false;
+          return true;
+        })
+      : rawRows;
     const typeFilteredRows = allRows.filter((t) => {
       const isCredit = String(t.accountType || '').toUpperCase() === 'CREDIT';
       if (ofTypeFilter === 'bank') return !isCredit;
@@ -3436,13 +3532,13 @@
     });
     const bankCount = allRows.filter((t) => String(t.accountType || '').toUpperCase() !== 'CREDIT').length;
     const creditCount = allRows.filter((t) => String(t.accountType || '').toUpperCase() === 'CREDIT').length;
-    const pendingCount = typeFilteredRows.filter((t) => !cfg.reconciledIds[t.id] && !cfg.ignoredIds[t.id]).length;
+    const pendingCount = typeFilteredRows.filter((t) => !cfg.reconciledIds[t.id] && !isOfTxIgnored(t, cfg)).length;
     const reconciledCount = typeFilteredRows.filter((t) => Boolean(cfg.reconciledIds[t.id])).length;
-    const ignoredCount = typeFilteredRows.filter((t) => Boolean(cfg.ignoredIds[t.id])).length;
+    const ignoredCount = typeFilteredRows.filter((t) => isOfTxIgnored(t, cfg)).length;
 
     const visibleRows = typeFilteredRows.filter((t) => {
       const isRec = Boolean(cfg.reconciledIds[t.id]);
-      const isIgn = Boolean(cfg.ignoredIds[t.id]);
+      const isIgn = isOfTxIgnored(t, cfg);
       if (ofFilter === 'pending') return !isRec && !isIgn;
       if (ofFilter === 'reconciled') return isRec;
       if (ofFilter === 'ignored') return isIgn;
@@ -3450,7 +3546,7 @@
     });
 
     const selectableVisibleIds = visibleRows
-      .filter((t) => !cfg.reconciledIds[t.id] && !cfg.ignoredIds[t.id])
+      .filter((t) => !cfg.reconciledIds[t.id] && !isOfTxIgnored(t, cfg))
       .map((t) => t.id);
     const selectedVisibleCount = selectableVisibleIds.filter((id) => ofSelectedIds.has(id)).length;
     const allVisibleSelected = selectableVisibleIds.length > 0 && selectedVisibleCount === selectableVisibleIds.length;
@@ -3657,7 +3753,7 @@
           ${visibleRows.map((t) => {
             const recVal = cfg.reconciledIds[t.id];
             const isRec = Boolean(recVal);
-            const isIgn = Boolean(cfg.ignoredIds[t.id]);
+            const isIgn = isOfTxIgnored(t, cfg);
             const match = !isIgn ? findReconciliationMatch(t, cfg) : null;
             const isInc = t.type === 'income';
             const isCredit = String(t.accountType || '').toUpperCase() === 'CREDIT';
@@ -3685,22 +3781,22 @@
               })
               .join('');
             return `
-              <div class="data-row">
+              <div class="data-row" style="justify-content:flex-start;text-align:left">
                 ${!isRec && !isIgn ? `
                   <input type="checkbox" class="of-row-chk" data-tx-id="${esc(t.id)}" ${ofSelectedIds.has(t.id) ? 'checked' : ''} style="margin-right:4px;cursor:pointer;flex-shrink:0" aria-label="Selecionar transação" />
                 ` : ''}
-                <div class="data-row-main">
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <span class="data-row-title">${esc(t.description)}</span>
+                <div class="data-row-main" style="text-align:left;align-items:flex-start;flex:1;min-width:0">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-start">
+                    <span class="data-row-title" style="text-align:left">${esc(t.description)}</span>
                     <span class="arc-badge ${isCredit ? 'arc-badge-warning' : ''}" style="height:19px;font-size:10.5px">${isCredit ? 'Cartão de Crédito' : 'Conta'}</span>
                     ${recBadgesHtml}
                     ${isIgn ? '<span class="arc-badge">Ignorado</span>' : ''}
                     ${!isRec && match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
                     ${!isRec && match && match.kind === 'pred' ? `<span class="arc-badge arc-badge-warning">Previsto: ${esc(match.item.description)}</span>` : ''}
                   </div>
-                  <span class="data-row-meta">${esc(fmtIsoDateBr(t.date) || t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
+                  <span class="data-row-meta" style="text-align:left">${esc(fmtIsoDateBr(t.date) || t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
                 </div>
-                <div class="data-row-right" style="flex-wrap:wrap;justify-content:flex-end">
+                <div class="data-row-right" style="flex-wrap:wrap;justify-content:flex-end;margin-left:auto">
                   <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}" style="font-weight:600">${isInc ? '+' : '-'} ${fmt(t.amount)}</span>
                   ${!isRec && !isIgn ? `
                     ${match && match.kind === 'tx' ? `
@@ -3710,6 +3806,7 @@
                     ` : `
                       <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}">Importar</button>
                     `}
+                    <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-launch" data-tx-id="${esc(t.id)}" title="Abrir popup para lançar manualmente ou conciliar com existente">Lançar</button>
                     <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-transfer" data-tx-id="${esc(t.id)}" title="Lançar como transferência entre bancos">⇄ Transf.</button>
                     <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-ignore" data-tx-id="${esc(t.id)}" title="Ignorar">Ignorar</button>
                   ` : `
@@ -4067,9 +4164,28 @@
     document.querySelectorAll('[data-of-mode]').forEach((btn) => {
       btn.addEventListener('click', () => {
         ofMode = btn.dataset.ofMode;
+        try {
+          localStorage.setItem(OF_MODE_KEY, ofMode);
+        } catch (e) {}
         renderReconciliation();
       });
     });
+
+    // Persist selected date range and immediately filter displayed transactions
+    const ofFromInput = document.getElementById('of-from');
+    const ofToInput = document.getElementById('of-to');
+    if (ofFromInput) {
+      ofFromInput.addEventListener('change', () => {
+        saveOfDates(ofFromInput.value, ofToInput ? ofToInput.value : ofToDate);
+        renderReconciliation();
+      });
+    }
+    if (ofToInput) {
+      ofToInput.addEventListener('change', () => {
+        saveOfDates(ofFromInput ? ofFromInput.value : ofFromDate, ofToInput.value);
+        renderReconciliation();
+      });
+    }
 
     // Per-bank Open Finance sync
     document.querySelectorAll('.of-sync-one').forEach((btn) => {
@@ -4235,15 +4351,159 @@
         if (ids.length === 0) return;
         const nextCfg = loadOfConfig();
         ids.forEach((id) => {
-          nextCfg.ignoredIds[id] = true;
-          delete nextCfg.reconciledIds[id];
+          const row = (ofSyncResult.transactions || []).find((x) => x.id === id);
+          if (row) markOfTxIgnored(row, nextCfg);
+          else {
+            nextCfg.ignoredIds[id] = true;
+            delete nextCfg.reconciledIds[id];
+          }
           ofSelectedIds.delete(id);
         });
         saveOfConfig(nextCfg);
         renderReconciliation();
-        UI.toast(`${ids.length} transação(ões) ignorada(s).`, 'info');
+        UI.toast(`${ids.length} transação(ões) ignorada(s) permanentemente.`, 'info');
       });
     }
+
+    // Launch popup: Lançar manualmente OR Conciliar com lançamento existente
+    document.querySelectorAll('.of-act-launch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = (ofSyncResult.transactions || []).find((x) => x.id === btn.dataset.txId);
+        if (!row) return;
+        const nextCfg = loadOfConfig();
+        const rawMapped = nextCfg.accountMap[row.accountId] || '';
+        const mappedAccId = rawMapped && !rawMapped.startsWith('card:') ? rawMapped : (state.accounts.find((a) => !a.isSubaccount)?.id || '');
+        const existingCandidates = (state.transactions || [])
+          .filter((t) => t.type !== 'transfer')
+          .slice()
+          .sort((a, b) => {
+            const diffA = Math.abs((Number(a.amount) || 0) - row.amount);
+            const diffB = Math.abs((Number(b.amount) || 0) - row.amount);
+            return diffA - diffB;
+          })
+          .slice(0, 40);
+
+        showModal(`
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">Lançar ou conciliar transação</h3>
+              <p class="arc-dialog-desc">${esc(row.description)} · ${fmt(row.amount)} (${esc(fmtIsoDateBr(row.date) || row.date)})</p>
+            </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+          </div>
+          <div class="arc-tabs" id="m-of-l-tabs" style="width:100%;margin-bottom:12px">
+            <button type="button" class="arc-tab is-active" data-lmode="manual" style="flex:1">Lançar manualmente</button>
+            <button type="button" class="arc-tab" data-lmode="match" style="flex:1">Conciliar com existente</button>
+          </div>
+
+          <form id="m-of-l-manual" class="form-grid">
+            <div class="arc-field">
+              <label class="arc-label">Tipo</label>
+              <select class="arc-select" id="m-of-l-type">
+                <option value="expense" ${row.type !== 'income' ? 'selected' : ''}>Saída</option>
+                <option value="income" ${row.type === 'income' ? 'selected' : ''}>Entrada</option>
+              </select>
+            </div>
+            <div class="arc-field">
+              <label class="arc-label">Valor (R$)</label>
+              <input class="arc-input mono arc-money" id="m-of-l-val" type="text" inputmode="numeric" value="${row.amount}" required />
+            </div>
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Descrição</label>
+              <input class="arc-input" id="m-of-l-desc" value="${esc(row.description)}" required />
+            </div>
+            <div class="arc-field">
+              <label class="arc-label">Categoria</label>
+              <input class="arc-input" id="m-of-l-cat" value="${esc(row.category || 'Geral')}" required />
+            </div>
+            <div class="arc-field">
+              <label class="arc-label">Data</label>
+              <input class="arc-input" id="m-of-l-date" type="date" value="${esc(row.date || todayISO())}" required />
+            </div>
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Conta / Caixinha no Finora</label>
+              <select class="arc-select" id="m-of-l-acc">
+                ${state.accounts.map((a) => `<option value="${a.id}" ${a.id === mappedAccId ? 'selected' : ''}>${esc(formatAccountOption(a))}${a.isSubaccount ? ' (Subconta)' : ''}</option>`).join('') || '<option value="">Sem conta cadastrada</option>'}
+              </select>
+            </div>
+            <div class="arc-dialog-foot form-span-2">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Lançar e conciliar</button>
+            </div>
+          </form>
+
+          <form id="m-of-l-match" style="display:none;flex-direction:column;gap:12px">
+            <div class="arc-field">
+              <label class="arc-label">Escolha o lançamento já registrado no Finora</label>
+              <select class="arc-select" id="m-of-l-existing" required>
+                ${existingCandidates.length === 0
+                  ? '<option value="">Nenhum lançamento cadastrado no Finora</option>'
+                  : existingCandidates.map((t) => `<option value="${t.id}">${esc(fmtIsoDateBr(t.date) || t.date)} · ${esc(t.description)} (${t.type === 'income' ? '+' : '-'} ${fmt(t.amount)})</option>`).join('')}
+              </select>
+            </div>
+            <div class="arc-dialog-foot">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" ${existingCandidates.length === 0 ? 'disabled' : ''}>Conciliar com selecionado</button>
+            </div>
+          </form>
+        `);
+
+        const manualForm = document.getElementById('m-of-l-manual');
+        const matchForm = document.getElementById('m-of-l-match');
+        document.querySelectorAll('#m-of-l-tabs [data-lmode]').forEach((tab) => {
+          tab.addEventListener('click', () => {
+            const isManual = tab.dataset.lmode === 'manual';
+            document.querySelectorAll('#m-of-l-tabs [data-lmode]').forEach((t) => t.classList.toggle('is-active', t === tab));
+            manualForm.style.display = isManual ? '' : 'none';
+            matchForm.style.display = isManual ? 'none' : 'flex';
+          });
+        });
+
+        manualForm.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const txType = document.getElementById('m-of-l-type').value;
+          const val = UI.parseMoney(document.getElementById('m-of-l-val').value) || 0;
+          const desc = document.getElementById('m-of-l-desc').value.trim();
+          const cat = document.getElementById('m-of-l-cat').value.trim() || 'Geral';
+          const dt = document.getElementById('m-of-l-date').value || todayISO();
+          const accId = document.getElementById('m-of-l-acc').value || null;
+          if (accId) {
+            const acc = state.accounts.find((a) => a.id === accId);
+            if (acc) acc.balance = Store.round2((Number(acc.balance) || 0) + (txType === 'income' ? val : -val));
+          }
+          state.transactions.unshift({
+            id: Store.uid('tx'),
+            type: txType,
+            description: desc,
+            category: cat,
+            amount: val,
+            date: dt,
+            accountId: accId,
+            reconciledSources: [currentRecSource],
+          });
+          nextCfg.reconciledIds[row.id] = currentRecSource;
+          ofSelectedIds.delete(row.id);
+          saveOfConfig(nextCfg);
+          closeModal();
+          saveAndRender();
+          UI.toast(`Lançado manualmente e conciliado via ${currentRecLabel}.`, 'success');
+        });
+
+        matchForm.addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const targetId = document.getElementById('m-of-l-existing').value;
+          const targetTx = state.transactions.find((x) => x.id === targetId);
+          if (!targetTx) return;
+          targetTx.reconciledSources = Array.from(new Set([...(targetTx.reconciledSources || []), currentRecSource]));
+          nextCfg.reconciledIds[row.id] = currentRecSource;
+          ofSelectedIds.delete(row.id);
+          saveOfConfig(nextCfg);
+          closeModal();
+          saveAndRender();
+          UI.toast(`Conciliado com "${targetTx.description}" via ${currentRecLabel}.`, 'success');
+        });
+      });
+    });
 
     // Launch as Transfer modal (auto-detects source/destination bank)
     document.querySelectorAll('.of-act-transfer').forEach((btn) => {
@@ -4386,8 +4646,13 @@
     document.querySelectorAll('.of-act-ignore').forEach((btn) => {
       btn.addEventListener('click', () => {
         const next = loadOfConfig();
-        next.ignoredIds[btn.dataset.txId] = true;
-        delete next.reconciledIds[btn.dataset.txId];
+        const row = (ofSyncResult.transactions || []).find((x) => x.id === btn.dataset.txId);
+        if (row) markOfTxIgnored(row, next);
+        else {
+          next.ignoredIds[btn.dataset.txId] = true;
+          delete next.reconciledIds[btn.dataset.txId];
+        }
+        ofSelectedIds.delete(btn.dataset.txId);
         saveOfConfig(next);
         renderReconciliation();
       });
@@ -4396,8 +4661,10 @@
     document.querySelectorAll('.of-act-undo').forEach((btn) => {
       btn.addEventListener('click', () => {
         const next = loadOfConfig();
+        const row = (ofSyncResult.transactions || []).find((x) => x.id === btn.dataset.txId);
         delete next.reconciledIds[btn.dataset.txId];
-        delete next.ignoredIds[btn.dataset.txId];
+        if (row) unmarkOfTxIgnored(row, next);
+        else delete next.ignoredIds[btn.dataset.txId];
         saveOfConfig(next);
         renderReconciliation();
       });
@@ -4472,13 +4739,14 @@
         });
         saveOfConfig(cfg);
 
-        ofSyncResult = {
+        saveOfDates(from, to);
+        saveOfSyncCache({
           accounts: returnedAccs,
           transactions: returnedTxs,
           warnings: Array.isArray(data.warnings) ? data.warnings : [],
           syncedAt: nowIso,
           source: 'pluggy',
-        };
+        });
         ofSelectedIds.clear();
         ofFilter = 'pending';
         UI.toast(
