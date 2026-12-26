@@ -137,17 +137,28 @@ async function handlePluggySync(req, res) {
           currencyCode: acc.currencyCode || 'BRL',
         });
 
-        const txParams = new URLSearchParams({ accountId: acc.id, pageSize: '200' });
-        if (/^\d{4}-\d{2}-\d{2}$/.test(from)) txParams.set('from', from);
-        if (/^\d{4}-\d{2}-\d{2}$/.test(to)) txParams.set('to', to);
-        const txUrl = `https://api.pluggy.ai/transactions?${txParams.toString()}`;
-        const txRes = await fetch(txUrl, { headers });
-        const txJson = await txRes.json().catch(() => ({}));
-        if (!txRes.ok) {
-          warnings.push(`Conta ${acc.name || acc.id}: ${txJson.message || 'Erro ao buscar extrato'}`);
-          continue;
-        }
-        const rows = Array.isArray(txJson.results) ? txJson.results : [];
+        let cursor = null;
+        let pageCount = 0;
+        const rows = [];
+        let txFailed = false;
+        do {
+          const txParams = new URLSearchParams({ accountId: acc.id, pageSize: '200' });
+          if (/^\d{4}-\d{2}-\d{2}$/.test(from)) txParams.set('from', from);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(to)) txParams.set('to', to);
+          if (cursor) txParams.set('cursor', cursor);
+          const txUrl = `https://api.pluggy.ai/v2/transactions?${txParams.toString()}`;
+          const txRes = await fetch(txUrl, { headers });
+          const txJson = await txRes.json().catch(() => ({}));
+          if (!txRes.ok) {
+            warnings.push(`Conta ${acc.name || acc.id}: ${txJson.message || 'Erro ao buscar extrato'}`);
+            txFailed = true;
+            break;
+          }
+          if (Array.isArray(txJson.results)) rows.push(...txJson.results);
+          cursor = txJson.nextCursor || txJson.next || null;
+          pageCount += 1;
+        } while (cursor && pageCount < 5);
+        if (txFailed) continue;
         for (const t of rows) {
           // Convert UTC timestamp to America/Sao_Paulo YYYY-MM-DD
           let dateStr = '';
