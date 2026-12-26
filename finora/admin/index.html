@@ -1239,12 +1239,28 @@
     const refTktBtn = document.getElementById('btn-admin-refresh-tickets');
     if (refTktBtn) refTktBtn.addEventListener('click', () => loadAdminTickets(selectedAdminTicketId));
 
+    let unsubAdminTickets = null;
     waitForCloud().then((c) => {
       Cloud = c;
       Cloud.onAuthStateChanged((fbUser) => {
         handleAdminAuth(fbUser);
+        if (unsubAdminTickets) {
+          unsubAdminTickets();
+          unsubAdminTickets = null;
+        }
         if (fbUser && Cloud.isOwnerEmail(fbUser.email)) {
-          loadAdminTickets();
+          if (typeof Cloud.subscribeAllSupportTickets === 'function') {
+            unsubAdminTickets = Cloud.subscribeAllSupportTickets((items) => {
+              adminTickets = items;
+              if (!selectedAdminTicketId && items.length > 0) selectedAdminTicketId = items[0].id;
+              else if (selectedAdminTicketId && !items.some((t) => t.id === selectedAdminTicketId)) {
+                selectedAdminTicketId = items[0] ? items[0].id : null;
+              }
+              renderAdminTickets();
+            });
+          } else {
+            loadAdminTickets();
+          }
         }
       });
     });

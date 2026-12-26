@@ -613,6 +613,35 @@ async function updateTicketStatus(ticketId, newStatus, byName = 'Suporte Finora'
   return { id: ticketId, ...updated };
 }
 
+function subscribeMySupportTickets(onUpdate) {
+  const user = auth.currentUser;
+  if (!user) return () => {};
+  const q = query(collection(db, 'support_tickets'), where('uid', '==', user.uid));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = [];
+      snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+      items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      onUpdate(items);
+    },
+    (err) => console.warn('Erro no listener de chamados do usuário:', err)
+  );
+}
+
+function subscribeAllSupportTickets(onUpdate) {
+  return onSnapshot(
+    collection(db, 'support_tickets'),
+    (snap) => {
+      const items = [];
+      snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+      items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      onUpdate(items);
+    },
+    (err) => console.warn('Erro no listener de chamados do admin:', err)
+  );
+}
+
 window.FinoraCloud = {
   auth,
   db,
@@ -639,6 +668,8 @@ window.FinoraCloud = {
   createSupportTicket,
   listMySupportTickets,
   listAllSupportTickets,
+  subscribeMySupportTickets,
+  subscribeAllSupportTickets,
   addTicketMessage,
   updateTicketStatus,
 };

@@ -2714,6 +2714,50 @@
     }
   }
 
+  let unsubSupportTickets = null;
+  function startSupportTicketsListener() {
+    if (unsubSupportTickets) {
+      unsubSupportTickets();
+      unsubSupportTickets = null;
+    }
+    if (!Cloud || typeof Cloud.subscribeMySupportTickets !== 'function') return;
+    let initialized = false;
+    let prevMap = new Map();
+    unsubSupportTickets = Cloud.subscribeMySupportTickets((items) => {
+      if (initialized) {
+        items.forEach((t) => {
+          const prev = prevMap.get(t.id);
+          if (!prev) return;
+          const prevMsgs = Array.isArray(prev.messages) ? prev.messages.length : 0;
+          const nextMsgs = Array.isArray(t.messages) ? t.messages.length : 0;
+          const statusChanged = prev.status !== t.status;
+          const hasNewAdminMsg =
+            nextMsgs > prevMsgs &&
+            t.messages[nextMsgs - 1] &&
+            t.messages[nextMsgs - 1].sender === 'admin';
+
+          if (currentView !== 'support') {
+            if (hasNewAdminMsg) {
+              UI.toast(`Nova resposta do Suporte Finora no chamado ${t.protocol}.`, 'info');
+            } else if (statusChanged) {
+              UI.toast(`Chamado ${t.protocol} atualizado para "${t.status}".`, 'info');
+            }
+          }
+        });
+      }
+      prevMap = new Map(items.map((t) => [t.id, t]));
+      initialized = true;
+
+      supportTickets = items;
+      supportTicketsLoaded = true;
+      if (!selectedSupportTicketId && items.length > 0) selectedSupportTicketId = items[0].id;
+      else if (selectedSupportTicketId && !items.some((t) => t.id === selectedSupportTicketId)) {
+        selectedSupportTicketId = items[0] ? items[0].id : null;
+      }
+      if (currentView === 'support') renderSupport();
+    });
+  }
+
   function openNewSupportTicketModal() {
     showModal(`
       <div class="arc-dialog-head">
@@ -7719,6 +7763,7 @@
         syncOwnerAdminButton(fbUser.email);
         isBooted = true;
         render();
+        startSupportTicketsListener();
         unsubWorkspace = Cloud.subscribeWorkspace(fbUser.uid, (nextState) => {
           state = nextState;
           if (!modalBackdrop.classList.contains('is-open')) {
