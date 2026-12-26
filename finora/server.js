@@ -137,25 +137,35 @@ async function handlePluggySync(req, res) {
           currencyCode: acc.currencyCode || 'BRL',
         });
 
-        let cursor = null;
+        let nextUrl = `https://api.pluggy.ai/v2/transactions?${new URLSearchParams({ accountId: acc.id }).toString()}`;
         let pageCount = 0;
         const rows = [];
         let txFailed = false;
-        do {
-          const txParams = new URLSearchParams({ accountId: acc.id });
-          if (cursor) txParams.set('cursor', cursor);
-          const txUrl = `https://api.pluggy.ai/v2/transactions?${txParams.toString()}`;
-          const txRes = await fetch(txUrl, { headers });
+        while (nextUrl && pageCount < 5) {
+          const txRes = await fetch(nextUrl, { headers });
           const txJson = await txRes.json().catch(() => ({}));
           if (!txRes.ok) {
-            warnings.push(`Conta ${acc.name || acc.id}: ${txJson.message || 'Erro ao buscar extrato'}`);
-            txFailed = true;
+            if (rows.length === 0) {
+              warnings.push(`Conta ${acc.name || acc.id}: ${txJson.message || 'Erro ao buscar extrato'}`);
+              txFailed = true;
+            }
             break;
           }
           if (Array.isArray(txJson.results)) rows.push(...txJson.results);
-          cursor = txJson.nextCursor || txJson.next || null;
+          if (typeof txJson.next === 'string' && txJson.next) {
+            nextUrl = txJson.next.startsWith('http')
+              ? txJson.next
+              : `https://api.pluggy.ai${txJson.next.startsWith('/') ? '' : '/'}${txJson.next}`;
+          } else if (typeof txJson.nextCursor === 'string' && txJson.nextCursor) {
+            nextUrl = `https://api.pluggy.ai/v2/transactions?${new URLSearchParams({
+              accountId: acc.id,
+              after: txJson.nextCursor,
+            }).toString()}`;
+          } else {
+            nextUrl = null;
+          }
           pageCount += 1;
-        } while (cursor && pageCount < 5);
+        }
         if (txFailed) continue;
         const validFrom = /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : '';
         const validTo = /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : '';
