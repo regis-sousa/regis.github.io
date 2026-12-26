@@ -165,6 +165,7 @@ function docToAppState(data) {
       email: data.email,
       preferredName: data.preferredName,
       phone: data.phone || '',
+      pronoun: data.pronoun || '',
       plan: data.plan,
       role: data.role,
       founderNumber: fn,
@@ -196,6 +197,7 @@ function appStateToDoc(state, uid) {
     email: normalizeEmail(u.email),
     preferredName: String(u.preferredName || 'Usuário').trim().slice(0, 100) || 'Usuário',
     phone: String(u.phone || '').trim().slice(0, 30),
+    pronoun: String(u.pronoun || '').trim().slice(0, 20),
     plan: String(u.plan || (isOwnerEmail(u.email) ? 'Founder' : 'Essencial')).slice(0, 40),
     role: u.role === 'owner' && isOwnerEmail(u.email) ? 'owner' : 'member',
     founderNumber: fn,
@@ -453,6 +455,7 @@ async function loadAdminUsers() {
       email: data.email || '',
       preferredName: data.preferredName || 'Usuário',
       phone: data.phone || '',
+      pronoun: data.pronoun || '',
       plan: data.plan || (isOwnerEmail(data.email) ? 'Founder Lifetime' : 'Essencial'),
       role: data.role || (isOwnerEmail(data.email) ? 'owner' : 'member'),
       founderNumber: typeof data.founderNumber === 'number' && data.founderNumber >= 1 && data.founderNumber <= 100

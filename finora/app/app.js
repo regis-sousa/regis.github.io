@@ -628,8 +628,9 @@
     if (menuNameEl) menuNameEl.textContent = firstName;
     const menuLicEl = document.getElementById('user-menu-license');
     const fn = Number(state.user.founderNumber);
+    const pioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
     const pioneerPill = (fn >= 1 && fn <= 100)
-      ? `<span class="finora-pioneer-badge" title="Pioneiro Finora #${fn}º de 100">#${fn}º</span>`
+      ? `<span class="finora-pioneer-badge" title="${pioneerLabel} Finora #${fn}º de 100">#${fn}º</span>`
       : '';
     if (menuLicEl) menuLicEl.innerHTML = `${pioneerPill}${renderLicenseTag(state.user.plan)}`;
 
@@ -2634,8 +2635,9 @@
     const firstName = firstNameOf(state.user.preferredName || state.user.email);
     const initial = firstName.charAt(0).toUpperCase();
     const fn = Number(state.user.founderNumber);
+    const pioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
     const profilePioneerHtml = (fn >= 1 && fn <= 100)
-      ? `<span class="finora-pioneer-badge is-profile">Pioneiro Finora #${fn}º de 100</span>`
+      ? `<span class="finora-pioneer-badge is-profile">${pioneerLabel} Finora #${fn}º de 100</span>`
       : '';
 
     contentEl.innerHTML = `
@@ -2659,13 +2661,20 @@
           <div class="card-head">
             <div>
               <h3 class="card-title">Dados do perfil</h3>
-              <p class="card-sub">E-mail, telefone e como você prefere ser chamado</p>
+              <p class="card-sub">E-mail, telefone, pronome e como você prefere ser chamado(a)</p>
             </div>
           </div>
           <form id="profile-edit-form" style="display:flex;flex-direction:column;gap:14px">
             <div class="arc-field">
-              <label class="arc-label" for="prof-pref-name">Como prefere ser chamado</label>
+              <label class="arc-label" for="prof-pref-name">Como prefere ser chamado(a)</label>
               <input class="arc-input" id="prof-pref-name" value="${esc(state.user.preferredName)}" required />
+            </div>
+            <div class="arc-field">
+              <label class="arc-label" for="prof-pronoun">Pronome (ajusta tags como Pioneiro / Pioneira)</label>
+              <select class="arc-select" id="prof-pronoun">
+                <option value="ele/dele" ${(state.user.pronoun || 'ele/dele') === 'ele/dele' ? 'selected' : ''}>ele/dele</option>
+                <option value="ela/dela" ${state.user.pronoun === 'ela/dela' ? 'selected' : ''}>ela/dela</option>
+              </select>
             </div>
             <div class="arc-field">
               <label class="arc-label" for="prof-email">E-mail</label>
@@ -2718,6 +2727,7 @@
     document.getElementById('profile-edit-form').addEventListener('submit', (e) => {
       e.preventDefault();
       state.user.preferredName = document.getElementById('prof-pref-name').value.trim();
+      state.user.pronoun = document.getElementById('prof-pronoun').value || 'ele/dele';
       state.user.phone = phoneEl.value.trim();
       saveAndRender();
       UI.toast('Perfil atualizado.', 'success');
