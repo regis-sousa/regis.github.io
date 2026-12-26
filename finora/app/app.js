@@ -3061,6 +3061,10 @@
   let ofDrawerOpen = false;
   let ofDrawerTab = 'files'; // 'files' | 'guide' | 'config'
   let ofFilter = 'pending'; // 'pending' | 'reconciled' | 'ignored' | 'all'
+  let ofMode = 'ofx'; // 'ofx' | 'openfinance'
+  let ofTypeFilter = 'all'; // 'all' | 'bank' | 'credit'
+  let ofSelectedIds = new Set();
+  let ofSyncingItemId = null;
   let ofSyncing = false;
   let ofParsingFile = false;
   let ofSyncResult = { accounts: [], transactions: [], warnings: [], syncedAt: null, source: '' };
@@ -3380,11 +3384,19 @@
     const defaultFrom = `${fromD.getFullYear()}-${String(fromD.getMonth() + 1).padStart(2, '0')}-${String(fromD.getDate()).padStart(2, '0')}`;
 
     const allRows = ofSyncResult.transactions || [];
-    const pendingCount = allRows.filter((t) => !cfg.reconciledIds[t.id] && !cfg.ignoredIds[t.id]).length;
-    const reconciledCount = allRows.filter((t) => Boolean(cfg.reconciledIds[t.id])).length;
-    const ignoredCount = allRows.filter((t) => Boolean(cfg.ignoredIds[t.id])).length;
+    const typeFilteredRows = allRows.filter((t) => {
+      const isCredit = String(t.accountType || '').toUpperCase() === 'CREDIT';
+      if (ofTypeFilter === 'bank') return !isCredit;
+      if (ofTypeFilter === 'credit') return isCredit;
+      return true;
+    });
+    const bankCount = allRows.filter((t) => String(t.accountType || '').toUpperCase() !== 'CREDIT').length;
+    const creditCount = allRows.filter((t) => String(t.accountType || '').toUpperCase() === 'CREDIT').length;
+    const pendingCount = typeFilteredRows.filter((t) => !cfg.reconciledIds[t.id] && !cfg.ignoredIds[t.id]).length;
+    const reconciledCount = typeFilteredRows.filter((t) => Boolean(cfg.reconciledIds[t.id])).length;
+    const ignoredCount = typeFilteredRows.filter((t) => Boolean(cfg.ignoredIds[t.id])).length;
 
-    const visibleRows = allRows.filter((t) => {
+    const visibleRows = typeFilteredRows.filter((t) => {
       const isRec = Boolean(cfg.reconciledIds[t.id]);
       const isIgn = Boolean(cfg.ignoredIds[t.id]);
       if (ofFilter === 'pending') return !isRec && !isIgn;
@@ -3393,13 +3405,20 @@
       return true;
     });
 
+    const selectableVisibleIds = visibleRows
+      .filter((t) => !cfg.reconciledIds[t.id] && !cfg.ignoredIds[t.id])
+      .map((t) => t.id);
+    const selectedVisibleCount = selectableVisibleIds.filter((id) => ofSelectedIds.has(id)).length;
+    const allVisibleSelected = selectableVisibleIds.length > 0 && selectedVisibleCount === selectableVisibleIds.length;
+
     const mainAndSubAccs = state.accounts;
+    const validItems = (cfg.items || []).filter((i) => i.itemId && i.itemId.trim());
 
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
         <div>
           <h2 style="font-size:1.25rem;font-weight:500">Conciliação bancária</h2>
-          <p style="font-size:13px;color:var(--text-secondary)">Importe seu extrato em OFX, CSV ou PDF (ou consulte via Open Finance) para conciliar com seus lançamentos.</p>
+          <p style="font-size:13px;color:var(--text-secondary)">Alterne entre importação de extrato (OFX/CSV/PDF) e consulta exclusiva via Open Finance.</p>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-open-of-guide">
@@ -3413,60 +3432,119 @@
         </div>
       </div>
 
-      <section class="arc-card" style="display:flex;flex-direction:column;gap:14px">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-          <div>
-            <h3 class="card-title">Importar extrato (OFX, CSV ou PDF)</h3>
-            <p class="card-sub">
-              ${ofSyncResult.syncedAt
-                ? `Última importação: ${new Date(ofSyncResult.syncedAt).toLocaleString('pt-BR')} (${ofSyncResult.source === 'pluggy' ? 'Open Finance' : 'Arquivo ' + ofSyncResult.source.toUpperCase()})`
-                : 'Baixe o extrato no app do seu banco e importe aqui para conciliar em segundos.'}
-            </p>
-          </div>
-          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <!-- MODE SWITCH: Extrato OFX/CSV/PDF vs Open Finance -->
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button type="button" class="arc-btn ${ofMode === 'ofx' ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" data-of-mode="ofx">Importar Extrato (OFX / CSV / PDF)</button>
+        <button type="button" class="arc-btn ${ofMode === 'openfinance' ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" data-of-mode="openfinance">Open Finance (${validItems.length} banco${validItems.length === 1 ? '' : 's'})</button>
+      </div>
+
+      ${ofMode === 'ofx' ? `
+        <section class="arc-card" style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+              <h3 class="card-title">Importar extrato (OFX, CSV ou PDF)</h3>
+              <p class="card-sub">
+                ${ofSyncResult.syncedAt && ofSyncResult.source !== 'pluggy'
+                  ? `Última importação: ${new Date(ofSyncResult.syncedAt).toLocaleString('pt-BR')} (Arquivo ${ofSyncResult.source.toUpperCase()})`
+                  : 'Baixe o extrato no app do seu banco e importe aqui para conciliar em segundos.'}
+              </p>
+            </div>
             <label class="arc-btn arc-btn-primary arc-btn-sm" style="cursor:pointer;margin:0">
               <span>${ofParsingFile ? 'Lendo arquivo...' : '+ Importar OFX / CSV / PDF'}</span>
               <input type="file" id="of-file-input" accept=".ofx,.qfx,.csv,.pdf,.txt,application/pdf" style="display:none" ${ofParsingFile ? 'disabled' : ''} />
             </label>
-            ${hasCreds ? `
+          </div>
+        </section>
+      ` : `
+        <section class="arc-card" style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+              <h3 class="card-title">Bancos conectados no Open Finance</h3>
+              <p class="card-sub">Consulte um banco específico no card abaixo ou consulte todos de uma vez.</p>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <input class="arc-input" id="of-from" type="date" value="${defaultFrom}" style="width:auto;height:34px;font-size:12.5px" title="Data inicial" />
               <span style="font-size:12px;color:var(--text-muted)">até</span>
               <input class="arc-input" id="of-to" type="date" value="${defaultTo}" style="width:auto;height:34px;font-size:12.5px" title="Data final" />
-              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-sync-now" ${ofSyncing ? 'disabled' : ''}>
-                ${ofSyncing ? 'Consultando...' : 'Consultar Open Finance'}
+              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-sync-now" ${ofSyncing || !hasCreds ? 'disabled' : ''}>
+                ${ofSyncing && ofSyncingItemId === 'all' ? 'Consultando todos...' : 'Consultar todos'}
               </button>
-            ` : ''}
+            </div>
           </div>
-        </div>
 
-        ${ofSyncResult.warnings && ofSyncResult.warnings.length > 0 ? `
-          <div style="padding:10px 12px;border-radius:10px;background:var(--warning-subtle, oklch(95% 0.05 85));color:var(--warning, oklch(45% 0.14 75));font-size:12.5px">
-            ${ofSyncResult.warnings.map((w) => `<div>${esc(w)}</div>`).join('')}
-          </div>
-        ` : ''}
-      </section>
+          ${!hasCreds ? `
+            <div class="empty-state" style="padding:24px 14px">
+              <h3>Nenhum banco configurado no Open Finance</h3>
+              <p>Clique em <strong>Configurar Open Finance</strong> no topo para inserir suas chaves da Pluggy e vincular até 5 bancos.</p>
+            </div>
+          ` : `
+            <div class="grid-2">
+              ${validItems.map((it) => {
+                const finAcc = it.finoraAccountId ? state.accounts.find((a) => a.id === it.finoraAccountId) : null;
+                const displayName = finAcc ? formatAccountOption(finAcc) : (it.label || 'Banco conectado');
+                const lastTxBr = it.lastTxDate ? fmtIsoDateBr(it.lastTxDate) : '';
+                const isBehindToday = Boolean(it.lastTxDate && it.lastTxDate < defaultTo);
+                const isThisSyncing = ofSyncing && ofSyncingItemId === String(it.itemId).trim();
+                return `
+                  <article class="arc-card" style="padding:14px;background:var(--surface-subtle);display:flex;flex-direction:column;gap:10px">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+                      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                        ${finAcc ? Store.renderBankLogo(finAcc.bankId || finAcc.bank, 32) : ''}
+                        <div style="min-width:0">
+                          <div style="font-size:14px;font-weight:600;color:var(--foreground)">${esc(displayName)}</div>
+                          <div class="mono" style="font-size:11px;color:var(--text-muted)">Item ${esc(String(it.itemId).slice(0, 10))}...</div>
+                        </div>
+                      </div>
+                      <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-sync-one" data-item-id="${esc(String(it.itemId).trim())}" ${ofSyncing ? 'disabled' : ''}>
+                        ${isThisSyncing ? 'Consultando...' : 'Consultar banco'}
+                      </button>
+                    </div>
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;padding-top:8px;border-top:1px solid var(--border-subtle)">
+                      <span style="color:var(--text-secondary)">
+                        Última transação:
+                        <strong class="tabular" style="color:${isBehindToday ? 'var(--warning)' : 'var(--foreground)'}">${lastTxBr || 'Ainda não consultado'}</strong>
+                      </span>
+                      ${it.lastSyncedAt ? `<span style="font-size:11px;color:var(--text-muted)">Consultado em ${esc(fmtDateTimeBR(it.lastSyncedAt))}</span>` : ''}
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+            </div>
+          `}
+
+          ${ofSyncResult.warnings && ofSyncResult.warnings.length > 0 ? `
+            <div style="padding:10px 12px;border-radius:10px;background:var(--warning-subtle, oklch(95% 0.05 85));color:var(--warning, oklch(45% 0.14 75));font-size:12.5px">
+              ${ofSyncResult.warnings.map((w) => `<div>${esc(w)}</div>`).join('')}
+            </div>
+          ` : ''}
+        </section>
+      `}
 
       ${ofSyncResult.accounts.length > 0 ? `
         <section class="arc-card">
           <div class="card-head">
             <div>
               <h3 class="card-title">Vincular conta do extrato ao Finora</h3>
-              <p class="card-sub">Escolha qual conta do Finora corresponde a este extrato para comparar e importar lançamentos</p>
+              <p class="card-sub">Escolha qual conta do Finora corresponde a cada conta retornada</p>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px">
             ${ofSyncResult.accounts.map((acc) => {
               const mappedId = cfg.accountMap[acc.id] || '';
               const finAcc = mainAndSubAccs.find((a) => a.id === mappedId);
+              const isCredit = String(acc.type || '').toUpperCase() === 'CREDIT';
               return `
                 <div class="of-map-row">
                   <div>
-                    <strong style="font-size:13.5px">${esc(acc.name)}</strong>
-                    <div style="font-size:12px;color:var(--text-muted)">${esc(acc.type)}${acc.number ? ` · ${esc(acc.number)}` : ''}</div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <strong style="font-size:13.5px">${esc(acc.name)}</strong>
+                      <span class="arc-badge ${isCredit ? 'arc-badge-warning' : 'arc-badge-info'}" style="height:19px;font-size:10.5px">${isCredit ? 'Cartão de Crédito' : 'Conta Corrente'}</span>
+                    </div>
+                    <div style="font-size:12px;color:var(--text-muted)">${acc.number ? `Nº ${esc(acc.number)}` : esc(acc.type)}</div>
                   </div>
                   <div>
                     ${ofSyncResult.source === 'pluggy' ? `
-                      <div style="font-size:11px;color:var(--text-muted)">Saldo no banco</div>
+                      <div style="font-size:11px;color:var(--text-muted)">${isCredit ? 'Fatura / Saldo cartão' : 'Saldo no banco'}</div>
                       <div class="tabular" style="font-weight:600">${fmt(acc.balance)}</div>
                     ` : ''}
                     ${finAcc ? `<div style="font-size:11.5px;color:var(--text-muted)">Saldo no Finora: <strong class="tabular" style="color:var(--foreground)">${fmt(finAcc.balance)}</strong></div>` : '<div style="font-size:11.5px;color:var(--text-muted)">Selecione a conta ao lado</div>'}
@@ -3488,15 +3566,35 @@
         <div class="card-head" style="flex-wrap:wrap;gap:10px">
           <div>
             <h3 class="card-title">Lançamentos para conciliação</h3>
-            <p class="card-sub">O Finora cruza automaticamente cada linha do extrato com seus lançamentos, transferências, saques e previsões</p>
+            <p class="card-sub">Selecione várias transações para importar ou ignorar em lote, ou lance como transferência entre bancos</p>
           </div>
-          <div class="arc-tabs" id="of-filter-tabs">
-            <button type="button" class="arc-tab ${ofFilter === 'pending' ? 'is-active' : ''}" data-of-filter="pending">Pendentes (${pendingCount})</button>
-            <button type="button" class="arc-tab ${ofFilter === 'reconciled' ? 'is-active' : ''}" data-of-filter="reconciled">Conciliados (${reconciledCount})</button>
-            <button type="button" class="arc-tab ${ofFilter === 'ignored' ? 'is-active' : ''}" data-of-filter="ignored">Ignorados (${ignoredCount})</button>
-            <button type="button" class="arc-tab ${ofFilter === 'all' ? 'is-active' : ''}" data-of-filter="all">Todos (${allRows.length})</button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <div class="arc-tabs" id="of-type-tabs">
+              <button type="button" class="arc-tab ${ofTypeFilter === 'all' ? 'is-active' : ''}" data-of-type="all">Tudo (${allRows.length})</button>
+              <button type="button" class="arc-tab ${ofTypeFilter === 'bank' ? 'is-active' : ''}" data-of-type="bank">Conta (${bankCount})</button>
+              <button type="button" class="arc-tab ${ofTypeFilter === 'credit' ? 'is-active' : ''}" data-of-type="credit">Cartão (${creditCount})</button>
+            </div>
+            <div class="arc-tabs" id="of-filter-tabs">
+              <button type="button" class="arc-tab ${ofFilter === 'pending' ? 'is-active' : ''}" data-of-filter="pending">Pendentes (${pendingCount})</button>
+              <button type="button" class="arc-tab ${ofFilter === 'reconciled' ? 'is-active' : ''}" data-of-filter="reconciled">Conciliados (${reconciledCount})</button>
+              <button type="button" class="arc-tab ${ofFilter === 'ignored' ? 'is-active' : ''}" data-of-filter="ignored">Ignorados (${ignoredCount})</button>
+              <button type="button" class="arc-tab ${ofFilter === 'all' ? 'is-active' : ''}" data-of-filter="all">Todos (${typeFilteredRows.length})</button>
+            </div>
           </div>
         </div>
+
+        ${selectableVisibleIds.length > 0 ? `
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);margin-bottom:10px">
+            <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:500;cursor:pointer">
+              <input type="checkbox" id="of-select-all" ${allVisibleSelected ? 'checked' : ''} />
+              <span>Selecionar todas (${selectedVisibleCount}/${selectableVisibleIds.length})</span>
+            </label>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-bulk-import" ${selectedVisibleCount === 0 ? 'disabled' : ''}>Importar selecionadas (${selectedVisibleCount})</button>
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-bulk-ignore" ${selectedVisibleCount === 0 ? 'disabled' : ''}>Ignorar selecionadas (${selectedVisibleCount})</button>
+            </div>
+          </div>
+        ` : ''}
 
         <div class="data-list">
           ${visibleRows.map((t) => {
@@ -3505,6 +3603,7 @@
             const isIgn = Boolean(cfg.ignoredIds[t.id]);
             const match = !isIgn ? findReconciliationMatch(t, cfg) : null;
             const isInc = t.type === 'income';
+            const isCredit = String(t.accountType || '').toUpperCase() === 'CREDIT';
             const activeSrcKind = ofSyncResult.source === 'pluggy' ? 'openfinance' : (ofSyncResult.source || 'ofx');
             const recSrcList = [];
             if (isRec) {
@@ -3530,18 +3629,21 @@
               .join('');
             return `
               <div class="data-row">
+                ${!isRec && !isIgn ? `
+                  <input type="checkbox" class="of-row-chk" data-tx-id="${esc(t.id)}" ${ofSelectedIds.has(t.id) ? 'checked' : ''} style="margin-right:4px;cursor:pointer;flex-shrink:0" aria-label="Selecionar transação" />
+                ` : ''}
                 <div class="data-row-main">
-                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                     <span class="data-row-title">${esc(t.description)}</span>
+                    <span class="arc-badge ${isCredit ? 'arc-badge-warning' : ''}" style="height:19px;font-size:10.5px">${isCredit ? 'Cartão de Crédito' : 'Conta'}</span>
                     ${recBadgesHtml}
                     ${isIgn ? '<span class="arc-badge">Ignorado</span>' : ''}
                     ${!isRec && match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
                     ${!isRec && match && match.kind === 'pred' ? `<span class="arc-badge arc-badge-warning">Previsto: ${esc(match.item.description)}</span>` : ''}
-                    ${!isRec && !isIgn && !match ? '<span class="arc-badge">Novo no extrato</span>' : ''}
                   </div>
-                  <span class="data-row-meta">${esc(t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
+                  <span class="data-row-meta">${esc(fmtIsoDateBr(t.date) || t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
                 </div>
-                <div class="data-row-right">
+                <div class="data-row-right" style="flex-wrap:wrap;justify-content:flex-end">
                   <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}" style="font-weight:600">${isInc ? '+' : '-'} ${fmt(t.amount)}</span>
                   ${!isRec && !isIgn ? `
                     ${match && match.kind === 'tx' ? `
@@ -3551,6 +3653,7 @@
                     ` : `
                       <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}">Importar</button>
                     `}
+                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-transfer" data-tx-id="${esc(t.id)}" title="Lançar como transferência entre bancos">⇄ Transf.</button>
                     <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-ignore" data-tx-id="${esc(t.id)}" title="Ignorar">Ignorar</button>
                   ` : `
                     <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-undo" data-tx-id="${esc(t.id)}">Desfazer</button>
@@ -3903,9 +4006,55 @@
       });
     });
 
+    // Mode switch (OFX vs Open Finance)
+    document.querySelectorAll('[data-of-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ofMode = btn.dataset.ofMode;
+        renderReconciliation();
+      });
+    });
+
+    // Per-bank Open Finance sync
+    document.querySelectorAll('.of-sync-one').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const from = document.getElementById('of-from')?.value || defaultFrom;
+        const to = document.getElementById('of-to')?.value || defaultTo;
+        runOpenFinanceSync(from, to, btn.dataset.itemId);
+      });
+    });
+
+    // Bank vs Credit type filter
+    document.querySelectorAll('#of-type-tabs [data-of-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ofTypeFilter = btn.dataset.ofType;
+        renderReconciliation();
+      });
+    });
+
     document.querySelectorAll('#of-filter-tabs [data-of-filter]').forEach((btn) => {
       btn.addEventListener('click', () => {
         ofFilter = btn.dataset.ofFilter;
+        renderReconciliation();
+      });
+    });
+
+    // Multi-select checkboxes & bulk actions
+    const selectAllChk = document.getElementById('of-select-all');
+    if (selectAllChk) {
+      selectAllChk.addEventListener('change', () => {
+        if (selectAllChk.checked) {
+          selectableVisibleIds.forEach((id) => ofSelectedIds.add(id));
+        } else {
+          selectableVisibleIds.forEach((id) => ofSelectedIds.delete(id));
+        }
+        renderReconciliation();
+      });
+    }
+
+    document.querySelectorAll('.of-row-chk').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        if (chk.checked) ofSelectedIds.add(chk.dataset.txId);
+        else ofSelectedIds.delete(chk.dataset.txId);
         renderReconciliation();
       });
     });
@@ -3915,6 +4064,140 @@
       currentRecSource === 'openfinance'
         ? 'Open Finance'
         : `Extrato ${currentRecSource.toUpperCase()}`;
+
+    const bulkImportBtn = document.getElementById('btn-of-bulk-import');
+    if (bulkImportBtn) {
+      bulkImportBtn.addEventListener('click', () => {
+        const ids = selectableVisibleIds.filter((id) => ofSelectedIds.has(id));
+        if (ids.length === 0) return;
+        const nextCfg = loadOfConfig();
+        let count = 0;
+        ids.forEach((id) => {
+          const row = (ofSyncResult.transactions || []).find((x) => x.id === id);
+          if (!row) return;
+          const mappedAccId = nextCfg.accountMap[row.accountId] || (state.accounts.find((a) => !a.isSubaccount)?.id || null);
+          if (mappedAccId) {
+            const acc = state.accounts.find((a) => a.id === mappedAccId);
+            if (acc) {
+              acc.balance = Store.round2((Number(acc.balance) || 0) + (row.type === 'income' ? row.amount : -row.amount));
+            }
+          }
+          state.transactions.unshift({
+            id: Store.uid('tx'),
+            type: row.type,
+            description: row.description,
+            category: row.category || 'Extrato Bancário',
+            amount: row.amount,
+            date: row.date,
+            accountId: mappedAccId,
+            reconciledSources: [currentRecSource],
+          });
+          nextCfg.reconciledIds[row.id] = currentRecSource;
+          ofSelectedIds.delete(id);
+          count += 1;
+        });
+        saveOfConfig(nextCfg);
+        saveAndRender();
+        UI.toast(`${count} transação(ões) importada(s) e conciliada(s) via ${currentRecLabel}.`, 'success');
+      });
+    }
+
+    const bulkIgnoreBtn = document.getElementById('btn-of-bulk-ignore');
+    if (bulkIgnoreBtn) {
+      bulkIgnoreBtn.addEventListener('click', () => {
+        const ids = selectableVisibleIds.filter((id) => ofSelectedIds.has(id));
+        if (ids.length === 0) return;
+        const nextCfg = loadOfConfig();
+        ids.forEach((id) => {
+          nextCfg.ignoredIds[id] = true;
+          delete nextCfg.reconciledIds[id];
+          ofSelectedIds.delete(id);
+        });
+        saveOfConfig(nextCfg);
+        renderReconciliation();
+        UI.toast(`${ids.length} transação(ões) ignorada(s).`, 'info');
+      });
+    }
+
+    // Launch as Transfer modal (auto-detects source/destination bank)
+    document.querySelectorAll('.of-act-transfer').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const row = (ofSyncResult.transactions || []).find((x) => x.id === btn.dataset.txId);
+        if (!row) return;
+        const nextCfg = loadOfConfig();
+        const currentAccId = nextCfg.accountMap[row.accountId] || (state.accounts.find((a) => !a.isSubaccount)?.id || '');
+        const descLower = String(row.description || '').toLowerCase();
+        const otherAcc = state.accounts.find((a) => {
+          if (a.id === currentAccId) return false;
+          const nm = String(a.name || '').toLowerCase();
+          const bk = String(a.bank || '').toLowerCase();
+          return (nm && nm.length >= 3 && descLower.includes(nm)) || (bk && bk.length >= 3 && descLower.includes(bk));
+        }) || state.accounts.find((a) => a.id !== currentAccId) || null;
+
+        const isOut = row.type !== 'income';
+        const defaultFromId = isOut ? currentAccId : (otherAcc ? otherAcc.id : '');
+        const defaultToId = isOut ? (otherAcc ? otherAcc.id : '') : currentAccId;
+
+        showModal(`
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">Lançar como transferência</h3>
+              <p class="arc-dialog-desc">${esc(row.description)} · ${fmt(row.amount)} (${esc(fmtIsoDateBr(row.date) || row.date)})</p>
+            </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+          </div>
+          <form id="m-of-tr-form" class="form-grid">
+            <div class="arc-field">
+              <label class="arc-label">Banco de origem (De)</label>
+              <select class="arc-select" id="m-of-tr-from" required>
+                ${state.accounts.map((a) => `<option value="${a.id}" ${a.id === defaultFromId ? 'selected' : ''}>${esc(formatAccountOption(a))}${a.isSubaccount ? ' (Subconta)' : ''}</option>`).join('')}
+              </select>
+            </div>
+            <div class="arc-field">
+              <label class="arc-label">Banco de destino (Para)</label>
+              <select class="arc-select" id="m-of-tr-to" required>
+                ${state.accounts.map((a) => `<option value="${a.id}" ${a.id === defaultToId ? 'selected' : ''}>${esc(formatAccountOption(a))}${a.isSubaccount ? ' (Subconta)' : ''}</option>`).join('')}
+              </select>
+            </div>
+            <div class="arc-dialog-foot form-span-2">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Confirmar transferência</button>
+            </div>
+          </form>
+        `);
+
+        document.getElementById('m-of-tr-form').addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const fromId = document.getElementById('m-of-tr-from').value;
+          const toId = document.getElementById('m-of-tr-to').value;
+          if (!fromId || !toId || fromId === toId) {
+            UI.toast('Escolha contas diferentes para origem e destino.', 'warning');
+            return;
+          }
+          const fromAcc = state.accounts.find((a) => a.id === fromId);
+          const toAcc = state.accounts.find((a) => a.id === toId);
+          if (fromAcc) fromAcc.balance = Store.round2((Number(fromAcc.balance) || 0) - row.amount);
+          if (toAcc) toAcc.balance = Store.round2((Number(toAcc.balance) || 0) + row.amount);
+          state.transactions.unshift({
+            id: Store.uid('tx'),
+            type: 'transfer',
+            description: row.description,
+            category: 'Transferência',
+            amount: row.amount,
+            date: row.date,
+            accountId: fromId,
+            toAccountId: toId,
+            reconciledSources: [currentRecSource],
+          });
+          nextCfg.reconciledIds[row.id] = currentRecSource;
+          ofSelectedIds.delete(row.id);
+          saveOfConfig(nextCfg);
+          closeModal();
+          saveAndRender();
+          UI.toast(`Transferência lançada e conciliada via ${currentRecLabel}.`, 'success');
+        });
+      });
+    });
 
     document.querySelectorAll('.of-act-reconcile').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -3995,9 +4278,10 @@
     });
   }
 
-  async function runOpenFinanceSync(from, to) {
+  async function runOpenFinanceSync(from, to, targetItemId = null) {
     const cfg = loadOfConfig();
-    const itemIds = (cfg.items || []).map((i) => String(i.itemId || '').trim()).filter(Boolean);
+    const allItemIds = (cfg.items || []).map((i) => String(i.itemId || '').trim()).filter(Boolean);
+    const itemIds = targetItemId ? [String(targetItemId).trim()] : allItemIds;
     if (!cfg.clientId || !cfg.clientSecret || itemIds.length === 0) {
       ofDrawerOpen = true;
       ofDrawerTab = 'config';
@@ -4007,6 +4291,7 @@
     }
 
     ofSyncing = true;
+    ofSyncingItemId = targetItemId || 'all';
     renderReconciliation();
 
     try {
@@ -4026,7 +4311,9 @@
         UI.toast(data.error || 'Erro ao consultar o Open Finance.', 'warning');
       } else {
         const returnedAccs = Array.isArray(data.accounts) ? data.accounts : [];
-        let mapChanged = false;
+        const returnedTxs = Array.isArray(data.transactions) ? data.transactions : [];
+        const nowIso = data.syncedAt || new Date().toISOString();
+
         returnedAccs.forEach((acc) => {
           if (!cfg.accountMap[acc.id]) {
             const linkedItem = (cfg.items || []).find(
@@ -4034,19 +4321,39 @@
             );
             if (linkedItem) {
               cfg.accountMap[acc.id] = linkedItem.finoraAccountId;
-              mapChanged = true;
             }
           }
         });
-        if (mapChanged) saveOfConfig(cfg);
+
+        // Update per-bank lastSyncedAt & latest transaction date
+        const accByItem = {};
+        returnedAccs.forEach((acc) => {
+          const key = String(acc.itemId || '').trim();
+          if (!accByItem[key]) accByItem[key] = [];
+          accByItem[key].push(acc.id);
+        });
+        (cfg.items || []).forEach((it) => {
+          const iid = String(it.itemId || '').trim();
+          if (!iid || !itemIds.includes(iid)) return;
+          it.lastSyncedAt = nowIso;
+          const accIds = accByItem[iid] || [];
+          const itemTxs = returnedTxs.filter((tx) => accIds.includes(tx.accountId) && tx.date);
+          if (itemTxs.length > 0) {
+            const latest = itemTxs.map((tx) => tx.date).sort().slice(-1)[0];
+            it.lastTxDate = latest;
+          }
+          it.lastTxCount = itemTxs.length;
+        });
+        saveOfConfig(cfg);
 
         ofSyncResult = {
           accounts: returnedAccs,
-          transactions: Array.isArray(data.transactions) ? data.transactions : [],
+          transactions: returnedTxs,
           warnings: Array.isArray(data.warnings) ? data.warnings : [],
-          syncedAt: data.syncedAt || new Date().toISOString(),
+          syncedAt: nowIso,
           source: 'pluggy',
         };
+        ofSelectedIds.clear();
         ofFilter = 'pending';
         UI.toast(
           `${ofSyncResult.accounts.length} conta(s) e ${ofSyncResult.transactions.length} movimentação(ões) carregadas do Open Finance.`,
@@ -4058,6 +4365,7 @@
       UI.toast('Não foi possível conectar ao servidor Open Finance. Tente novamente.', 'warning');
     } finally {
       ofSyncing = false;
+      ofSyncingItemId = null;
       renderReconciliation();
     }
   }
