@@ -48,6 +48,20 @@ service cloud.firestore {
         && request.auth.token.get('email', '') == 'regiss.contato@gmail.com';
     }
 
+    function hasAdminTag(tag) {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('adminTags', []).hasAny([tag]);
+    }
+
+    function isSocio() {
+      return hasAdminTag('socio');
+    }
+
+    function isSuporte() {
+      return hasAdminTag('suporte');
+    }
+
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
@@ -66,7 +80,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'email', 'preferredName', 'phone', 'pronoun', 'plan', 'role', 'founderNumber', 'startMonth',
+          'uid', 'email', 'preferredName', 'phone', 'pronoun', 'plan', 'role', 'adminTags', 'tagPrefs', 'btnLoadingEffect', 'founderNumber', 'startMonth',
           'accounts', 'incomes', 'holerites', 'absences', 'recurringBills',
           'transactions', 'confirmedPredictions', 'receivedSchedules', 'cards', 'debts',
           'categories', 'openFinance', 'createdAt', 'updatedAt'
@@ -76,6 +90,9 @@ service cloud.firestore {
         && data.preferredName is string && data.preferredName.size() > 0 && data.preferredName.size() <= 100
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
         && (!('pronoun' in data) || (data.pronoun is string && data.pronoun.size() <= 20))
+        && (!('adminTags' in data) || (data.adminTags is list && data.adminTags.size() <= 10))
+        && (!('tagPrefs' in data) || data.tagPrefs is map)
+        && (!('btnLoadingEffect' in data) || data.btnLoadingEffect is bool)
         && (!('founderNumber' in data) || data.founderNumber == null || (data.founderNumber is int && data.founderNumber >= 1 && data.founderNumber <= 100))
         && (!('startMonth' in data) || (data.startMonth is string && data.startMonth.size() <= 10))
         && data.plan is string && data.plan.size() > 0 && data.plan.size() <= 40
@@ -111,16 +128,16 @@ service cloud.firestore {
     }
 
     match /users/{userId} {
-      allow get: if isOwner(userId) || isAdmin();
-      allow list: if isAdmin();
+      allow get: if isOwner(userId) || isAdmin() || isSocio();
+      allow list: if isAdmin() || isSocio();
       allow create: if isOwner(userId)
         && request.resource.data.uid == userId
         && isValidUserWorkspace(request.resource.data)
-        && (isAdmin() || (request.resource.data.role == 'member' && request.resource.data.plan == 'Essencial'));
+        && (isAdmin() || (request.resource.data.role == 'member' && request.resource.data.plan == 'Essencial' && !('adminTags' in request.resource.data)));
       allow update: if (isOwner(userId)
         && isValidUserWorkspace(request.resource.data)
         && areImmutableFieldsUnchanged(['uid', 'email', 'createdAt'])
-        && (isAdmin() || areImmutableFieldsUnchanged(['role', 'plan'])))
+        && (isAdmin() || areImmutableFieldsUnchanged(['role', 'plan', 'adminTags'])))
         || (isAdmin()
         && isValidUserWorkspace(request.resource.data)
         && areImmutableFieldsUnchanged(['uid', 'email', 'createdAt']));
@@ -128,7 +145,7 @@ service cloud.firestore {
     }
 
     match /admin_licenses/{licenseId} {
-      allow get, list: if isAdmin();
+      allow get, list: if isAdmin() || isSocio();
       allow create: if isAdmin() && isValidAdminLicense(request.resource.data);
       allow update: if isAdmin()
         && isValidAdminLicense(request.resource.data)
@@ -139,13 +156,14 @@ service cloud.firestore {
     }
 
     match /support_tickets/{ticketId} {
-      allow get, list: if isAdmin() || (isAuthenticated() && resource.data.uid == request.auth.uid);
+      allow get, list: if isAdmin() || isSocio() || isSuporte() || (isAuthenticated() && resource.data.uid == request.auth.uid);
       allow create: if isAuthenticated()
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.protocol is string
         && request.resource.data.subject is string
         && request.resource.data.messages is list;
       allow update: if isAdmin()
+        || isSuporte()
         || (isAuthenticated()
           && resource.data.uid == request.auth.uid
           && request.resource.data.uid == resource.data.uid

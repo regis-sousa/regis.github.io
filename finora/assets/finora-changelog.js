@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.17.0',
+      date: '27/12/2026',
+      title: 'Tags Administrativas (Sócio/a e Suporte) e Painel Executivo Finora',
+      tag: 'Atual',
+      items: [
+        'Separação entre Tags de Plano (Vitalício, Pro + Nora, Essencial, Trial) e Tags Administrativas múltiplas por usuário (★ Sócio(a) e 🛡 Suporte) em Perfis cadastrados.',
+        'Novo Painel Executivo no Portal Admin com estatísticas consolidadas de usuários, ocupação dos 100 Pioneiros, distribuição por plano, equipe e qualidade do suporte (Nota do Suporte e Nota do Finora).',
+        'Controle de acesso por função: usuários com tag Sócio(a) acessam o Painel Executivo e usuários com tag Suporte acessam o atendimento de chamados pelo mesmo botão no topo do Finora.',
+      ],
+    },
+    {
       version: 'v1.16.2',
       date: '27/12/2026',
       title: 'Atalho Shift+Espaço no Chat e Notificação Clicável do Suporte',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Novo atalho Shift+Espaço no chat de Suporte (usuário e Portal Admin) para focar imediatamente na caixa de digitação.',
         'Badge numérico de mensagens não lidas no menu Suporte & Reportes do usuário e notificação clicável na tela que redireciona direto para o chamado.',

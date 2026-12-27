@@ -168,6 +168,9 @@ function docToAppState(data) {
       pronoun: data.pronoun || '',
       plan: data.plan,
       role: data.role,
+      adminTags: Array.isArray(data.adminTags) ? data.adminTags : [],
+      tagPrefs: data.tagPrefs && typeof data.tagPrefs === 'object' ? data.tagPrefs : null,
+      btnLoadingEffect: typeof data.btnLoadingEffect === 'boolean' ? data.btnLoadingEffect : true,
       founderNumber: fn,
       startMonth: data.startMonth || '',
       createdAt: data.createdAt,
@@ -201,6 +204,9 @@ function appStateToDoc(state, uid) {
     pronoun: String(u.pronoun || '').trim().slice(0, 20),
     plan: String(u.plan || (isOwnerEmail(u.email) ? 'Founder' : 'Essencial')).slice(0, 40),
     role: u.role === 'owner' && isOwnerEmail(u.email) ? 'owner' : 'member',
+    ...(Array.isArray(u.adminTags) && u.adminTags.length > 0 ? { adminTags: u.adminTags.slice(0, 10) } : {}),
+    ...(u.tagPrefs && typeof u.tagPrefs === 'object' ? { tagPrefs: sanitizeForFirestore(u.tagPrefs) } : {}),
+    ...(typeof u.btnLoadingEffect === 'boolean' ? { btnLoadingEffect: u.btnLoadingEffect } : {}),
     founderNumber: fn,
     startMonth: String(u.startMonth || '').trim().slice(0, 10),
     accounts: Array.isArray(state.accounts) ? sanitizeForFirestore(state.accounts.slice(0, 100)) : [],
@@ -460,6 +466,7 @@ async function loadAdminUsers() {
       pronoun: data.pronoun || '',
       plan: data.plan || (isOwnerEmail(data.email) ? 'Founder Lifetime' : 'Essencial'),
       role: data.role || (isOwnerEmail(data.email) ? 'owner' : 'member'),
+      adminTags: Array.isArray(data.adminTags) ? data.adminTags : [],
       founderNumber: typeof data.founderNumber === 'number' && data.founderNumber >= 1 && data.founderNumber <= 100
         ? Math.floor(data.founderNumber)
         : (isOwnerEmail(data.email) ? 1 : null),
@@ -494,6 +501,53 @@ async function updateUserPlan(uid, newPlan) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
   return updated;
+}
+
+async function updateUserAdminTags(uid, adminTags) {
+  const path = `users/${uid}`;
+  const ref = doc(db, 'users', uid);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+  if (!snap.exists()) throw new Error('Perfil não encontrado.');
+  const existing = snap.data();
+  const allowed = new Set(['socio', 'suporte']);
+  const cleanTags = Array.from(new Set((Array.isArray(adminTags) ? adminTags : []).map((t) => String(t).trim().toLowerCase()).filter((t) => allowed.has(t))));
+  const updated = {
+    ...existing,
+    adminTags: cleanTags,
+    holerites: Array.isArray(existing.holerites) ? existing.holerites : [],
+    receivedSchedules: existing.receivedSchedules && typeof existing.receivedSchedules === 'object' ? existing.receivedSchedules : {},
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+  return updated;
+}
+
+async function getMyAccessRoles(fbUser) {
+  if (!fbUser) return { isOwner: false, isSocio: false, isSuporte: false, adminTags: [] };
+  const isOwner = isOwnerEmail(fbUser.email);
+  let adminTags = [];
+  try {
+    const snap = await getDoc(doc(db, 'users', fbUser.uid));
+    if (snap.exists()) {
+      const data = snap.data() || {};
+      adminTags = Array.isArray(data.adminTags) ? data.adminTags : [];
+    }
+  } catch (_) {}
+  return {
+    isOwner,
+    isSocio: isOwner || adminTags.includes('socio'),
+    isSuporte: isOwner || adminTags.includes('suporte'),
+    adminTags,
+  };
 }
 
 function waitForAuthUser() {
@@ -836,6 +890,8 @@ window.FinoraCloud = {
   deleteAdminLicense,
   loadAdminUsers,
   updateUserPlan,
+  updateUserAdminTags,
+  getMyAccessRoles,
   createSupportTicket,
   listMySupportTickets,
   listAllSupportTickets,

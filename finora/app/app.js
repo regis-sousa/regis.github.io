@@ -329,18 +329,29 @@
 
   function syncOwnerAdminButton(email) {
     const existing = document.getElementById('btn-owner-admin');
-    if (Cloud && Cloud.isOwnerEmail(email)) {
+    const isOwner = Boolean(Cloud && Cloud.isOwnerEmail(email));
+    const adminTags = Array.isArray(state && state.user && state.user.adminTags) ? state.user.adminTags : [];
+    const isSocio = adminTags.includes('socio');
+    const isSuporte = adminTags.includes('suporte');
+    const hasPortalAccess = isOwner || isSocio || isSuporte;
+    if (hasPortalAccess) {
+      const label = isOwner
+        ? 'Admin'
+        : (isSocio && isSuporte ? 'Painel' : isSocio ? 'Executivo' : 'Suporte');
+      const title = isOwner
+        ? 'Portal Admin'
+        : (isSocio && isSuporte ? 'Painel Executivo & Suporte' : isSocio ? 'Painel Executivo Finora' : 'Portal de Suporte');
       const topbarRight = document.querySelector('.topbar-right');
       const userMenu = document.getElementById('user-menu-dd');
-      if (topbarRight && userMenu && !existing) {
-        const adminLink = document.createElement('a');
+      if (topbarRight && userMenu) {
+        const adminLink = existing || document.createElement('a');
         adminLink.id = 'btn-owner-admin';
         adminLink.href = '../admin/';
         adminLink.className = 'arc-btn arc-btn-ghost arc-btn-sm';
-        adminLink.title = 'Portal Admin';
+        adminLink.title = title;
         adminLink.innerHTML =
-          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>Admin</span>';
-        topbarRight.insertBefore(adminLink, userMenu);
+          `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><span>${label}</span>`;
+        if (!existing) topbarRight.insertBefore(adminLink, userMenu);
       }
     } else if (existing) {
       existing.remove();
@@ -632,11 +643,25 @@
     };
   }
 
+  function renderAdminRoleBadges(adminTags, pronoun) {
+    const tags = Array.isArray(adminTags) ? adminTags : [];
+    const socioLabel = pronoun === 'ela/dela' ? 'Sócia' : 'Sócio';
+    const out = [];
+    if (tags.includes('socio')) {
+      out.push(`<span class="arc-badge" style="height:20px;font-size:10.5px;background:rgba(217,119,6,0.14);color:#b45309;border:1px solid rgba(217,119,6,0.3)" title="Acesso ao Painel Executivo Finora">★ ${socioLabel}</span>`);
+    }
+    if (tags.includes('suporte')) {
+      out.push(`<span class="arc-badge arc-badge-info" style="height:20px;font-size:10.5px" title="Equipe de Suporte Finora">🛡 Suporte</span>`);
+    }
+    return out.join('');
+  }
+
   // =========================================================================
   // RENDER VIEWS
   // =========================================================================
   function render() {
     if (!state) return;
+    syncOwnerAdminButton(state.user.email);
     const displayName = state.user.preferredName || 'Usuário';
     const firstName = firstNameOf(displayName);
     userNameEl.textContent = firstName;
@@ -650,9 +675,10 @@
       ? `<span class="finora-pioneer-badge" title="${pioneerLabel} Finora #${fn}º de 100">#${fn}º</span>`
       : '';
     const licensePill = tagPrefs.menu.license ? renderLicenseTag(state.user.plan) : '';
+    const adminRolePills = renderAdminRoleBadges(state.user.adminTags, state.user.pronoun);
     if (menuLicEl) {
-      menuLicEl.innerHTML = `${pioneerPill}${licensePill}`;
-      menuLicEl.style.display = (pioneerPill || licensePill) ? '' : 'none';
+      menuLicEl.innerHTML = `${pioneerPill}${licensePill}${adminRolePills}`;
+      menuLicEl.style.display = (pioneerPill || licensePill || adminRolePills) ? '' : 'none';
     }
 
     const predCountEl = document.getElementById('nav-pred-count');
