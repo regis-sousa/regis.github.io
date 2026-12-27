@@ -3501,7 +3501,7 @@
     let tab = initialTab === 'income' ? 'income' : 'expense';
     const renderCatModal = () => {
       const list = getCategoriesForType(tab);
-      openModalHtml(`
+      showModal(`
         <div class="arc-dialog-head">
           <div>
             <h3 class="arc-dialog-title">Categorias de Lançamentos</h3>

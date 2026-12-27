@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.14.1',
+      date: '27/12/2026',
+      title: 'Correção na Abertura do Modal de Categorias em Configurações',
+      tag: 'Atual',
+      items: [
+        'Corrigida a chamada interna do botão Gerenciar categorias (showModal) para abrir o modal de gestão de categorias de Entrada e Saída imediatamente.',
+      ],
+    },
+    {
       version: 'v1.14.0',
       date: '27/12/2026',
       title: 'Gestão de Categorias (Entradas e Saídas) e Seletor Inteligente nos Lançamentos',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Nova seção Categorias dentro de Configurações para visualizar, criar, editar e remover categorias padrão de Saída e Entrada, sincronizadas na nuvem (Firestore).',
         'Campo Categoria nos lançamentos atualizado para seletor inteligente com busca em tempo real conforme o tipo (Entrada ou Saída).',
