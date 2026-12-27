@@ -1259,7 +1259,7 @@
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
             <div>
               <h3 style="font-size:1.05rem;font-weight:600;margin:0">Métricas do Suporte</h3>
-              <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">KPIs de atendimento, CSAT, NPS e ranking.</p>
+              <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">KPIs de atendimento, Nota do Suporte, Nota do Finora e ranking.</p>
             </div>
             <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="adm-metrics-close">✕</button>
           </div>
@@ -1276,12 +1276,12 @@
               </div>
             </div>
             <div class="kpi-card" style="padding:12px 14px">
-              <div class="kpi-label"><span>CSAT Atendimento</span></div>
+              <div class="kpi-label"><span>Nota do Suporte</span></div>
               <div class="kpi-value tabular" style="font-size:1.25rem">${avgCsat}${avgCsat !== '-' ? '/5' : ''}</div>
               <div style="font-size:11px;color:var(--text-muted)">${surveyed.length} avaliação(ões)</div>
             </div>
             <div class="kpi-card" style="padding:12px 14px">
-              <div class="kpi-label"><span>NPS Finora</span></div>
+              <div class="kpi-label"><span>Nota do Finora</span></div>
               <div class="kpi-value tabular" style="font-size:1.25rem">${avgNps}${avgNps !== '-' ? '/10' : ''}</div>
               <div style="font-size:11px;color:var(--text-muted)">Recomendação</div>
             </div>
@@ -1403,8 +1403,8 @@
                 <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;flex-direction:column;gap:4px">
                   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px">
                     <strong style="color:var(--foreground)">Avaliação do usuário${sv.version ? ` (v${sv.version})` : ''}:</strong>
-                    <span class="arc-badge arc-badge-success">CSAT Atendimento: ${sv.csat}/5</span>
-                    <span class="arc-badge arc-badge-info">NPS Finora: ${sv.nps}/10</span>
+                    <span class="arc-badge arc-badge-success">Nota do Suporte: ${sv.csat}/5</span>
+                    <span class="arc-badge arc-badge-info">Nota do Finora: ${sv.nps}/10</span>
                   </div>
                   ${sv.comment ? `<div style="font-size:12px;color:var(--text-secondary)">"${esc(sv.comment)}"</div>` : ''}
                 </div>

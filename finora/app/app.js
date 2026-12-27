@@ -3484,11 +3484,11 @@
       surveyForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!chosenCsat) {
-          UI.toast('Selecione uma nota de 1 a 5 para o atendimento (CSAT).', 'warning');
+          UI.toast('Selecione uma Nota do Suporte de 1 a 5.', 'warning');
           return;
         }
         if (chosenNps < 0) {
-          UI.toast('Selecione uma nota de 0 a 10 para a recomendação do Finora (NPS).', 'warning');
+          UI.toast('Selecione uma Nota do Finora de 0 a 10.', 'warning');
           return;
         }
         const subBtn = document.getElementById('sup-survey-submit');

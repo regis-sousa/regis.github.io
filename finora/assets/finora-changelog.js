@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.16.1',
+      date: '27/12/2026',
+      title: 'Renomeação de CSAT e NPS para Nota do Suporte e Nota do Finora',
+      tag: 'Atual',
+      items: [
+        'Substituídas as siglas CSAT e NPS por Nota do Suporte (1 a 5) e Nota do Finora (0 a 10) nos badges de avaliação, no painel de Métricas do Portal Admin e nos avisos do portal do usuário.',
+      ],
+    },
+    {
       version: 'v1.16.0',
       date: '27/12/2026',
       title: 'Controle de Rechamados por Versão, Pesquisa por Versão e Status na Resposta (Admin)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Controle de rechamados (versões do protocolo): ao reabrir um chamado finalizado, o mesmo protocolo avança de versão (v2, v3...) com selo Reaberto e registro na linha do tempo.',
         'Pesquisa de satisfação por versão: cada nova finalização gera uma nova pesquisa de satisfação independente, preservando o histórico de avaliações das versões anteriores no Admin.',
