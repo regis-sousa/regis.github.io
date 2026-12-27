@@ -2412,6 +2412,8 @@
   }
 
   // 6. DEBTS & CLT LOANS
+  const expandedCltDebts = new Set();
+
   function renderDebts() {
     const allDebts = state.debts || [];
     const allClt = allDebts.filter((d) => d.isCltLoan);
@@ -2596,9 +2598,17 @@
                     <div class="arc-progress-bar" style="width:${pct}%"></div>
                   </div>
 
-                  <div class="clt-timeline-grid">
-                    ${timelineChips.join('')}
+                  <div>
+                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="padding:4px 8px;font-size:12px;color:var(--text-secondary)" onclick="window.FinoraApp.toggleCltTimeline('${d.id}')">
+                      ${expandedCltDebts.has(d.id) ? `▴ Ocultar parcelas (${totalInst}x)` : `▾ Mostrar parcelas (${totalInst}x)`}
+                    </button>
                   </div>
+
+                  ${expandedCltDebts.has(d.id) ? `
+                    <div class="clt-timeline-grid">
+                      ${timelineChips.join('')}
+                    </div>
+                  ` : ''}
 
                   ${payments.length > 0 ? `
                     <div style="display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;border-top:1px solid var(--border-subtle)">
@@ -9284,6 +9294,11 @@
     confirmPredicted,
     setDebtStatusFilter(status) {
       debtStatusFilter = status || 'all';
+      renderDebts();
+    },
+    toggleCltTimeline(debtId) {
+      if (expandedCltDebts.has(debtId)) expandedCltDebts.delete(debtId);
+      else expandedCltDebts.add(debtId);
       renderDebts();
     },
     toggleCltInstallment(debtId, instNum) {

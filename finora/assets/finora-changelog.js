@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.17.7',
+      date: '27/12/2026',
+      title: 'Parcelas Minimizadas por Padrão em Dívidas',
+      tag: 'Atual',
+      items: [
+        'Na aba Dívidas (Empréstimos CLT), a grade de parcelas agora inicia minimizada por padrão para economizar espaço, com botão Mostrar/Ocultar parcelas para expandir apenas quando necessário.',
+      ],
+    },
+    {
       version: 'v1.17.6',
       date: '27/12/2026',
       title: 'Retorno do Estilo Anterior da Tag Pioneiro e Alinhamento do Menu do Perfil',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Restaurado o visual anterior da tag de Pioneiro(a) (removido o dourado metálico).',
         'Alinhadas todas as tags do menu suspenso do perfil (#1º, Vitalício, ★ Sócio, 🛡 Suporte) em linha reta com altura uniforme (22px) e espaçamento consistente.',
