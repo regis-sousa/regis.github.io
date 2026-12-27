@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.6',
+      date: '27/12/2026',
+      title: 'Correção do Botão Ativar/Desativar Efeito de Carregamento',
+      tag: 'Atual',
+      items: [
+        'Corrigido erro ao alternar entre Ativado e Desativado na opção Efeito de carregamento nos botões em Configurações.',
+      ],
+    },
+    {
       version: 'v1.15.5',
       date: '27/12/2026',
       title: 'Efeito de Carregamento nos Botões (Bottom Sweep + Progresso)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Novo efeito CSS puro (.btn-loading) com barra de progresso indeterminada na base e preenchimento suave de fundo aplicado nos botões de Entrar/Criar conta/Google, Consultar Open Finance (todos e por banco), Salvar senha e Atualizar chamados no Portal Admin.',
         'Nova opção em Configurações para ativar ou desativar o efeito de carregamento nos botões, com botão "Testar efeito" para visualizar a animação na hora.',

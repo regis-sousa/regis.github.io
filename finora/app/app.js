@@ -3862,13 +3862,7 @@
           const enabled = tab.dataset.btnLoadingPref === 'on';
           UI.setBtnLoadingPref(enabled);
           state.user.btnLoadingEffect = enabled;
-          saveState();
-          loadingPrefTabs.querySelectorAll('[data-btn-loading-pref]').forEach((t) => t.classList.toggle('is-active', t === tab));
-          if (loadingPrefStatus) {
-            loadingPrefStatus.textContent = enabled
-              ? 'Ativado: os botões exibem a barra de progresso animada durante ações assíncronas.'
-              : 'Desativado: os botões ficam sem a animação de barra de progresso.';
-          }
+          saveAndRender();
           UI.toast(enabled ? 'Efeito de carregamento ativado.' : 'Efeito de carregamento desativado.', 'success');
         });
       });
