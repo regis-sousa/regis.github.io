@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.14.0',
+      date: '27/12/2026',
+      title: 'Gestão de Categorias (Entradas e Saídas) e Seletor Inteligente nos Lançamentos',
+      tag: 'Atual',
+      items: [
+        'Nova seção Categorias dentro de Configurações para visualizar, criar, editar e remover categorias padrão de Saída e Entrada, sincronizadas na nuvem (Firestore).',
+        'Campo Categoria nos lançamentos atualizado para seletor inteligente com busca em tempo real conforme o tipo (Entrada ou Saída).',
+        'Ao digitar uma categoria que ainda não existe, o sistema sugere imediatamente "+ Criar categoria" e já salva na sua lista padrão.',
+      ],
+    },
+    {
       version: 'v1.13.0',
       date: '27/12/2026',
       title: 'Botão Liquid Glass Arrastável (Recorrente + Pago/Agendado) e Correção do Card Hoje',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Novo botão Liquid Glass no estilo Finora (clicável e arrastável entre Não e Sim) no modal de Novo Lançamento para escolher se é recorrente.',
         'Quando não for recorrente (tanto Entrada quanto Saída), oculta data e parcelas e exibe o botão Já pago / Já recebido vs Agendado (abrindo data agendada apenas se marcar Agendado).',

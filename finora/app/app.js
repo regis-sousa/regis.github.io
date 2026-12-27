@@ -3459,6 +3459,148 @@
     }
   }
 
+  const DEFAULT_CATEGORIES = {
+    expense: [
+      'Alimentação', 'Mercado', 'Transporte', 'Moradia', 'Contas & Serviços',
+      'Saúde', 'Educação', 'Lazer', 'Assinaturas', 'Compras',
+      'Cartão de Crédito', 'Dívidas', 'Transferência', 'Geral',
+    ],
+    income: [
+      'Salário', 'Adiantamento', 'Freelance', 'Estágio',
+      'Rendimentos', 'Reembolso', 'Presente', 'Outros',
+    ],
+  };
+
+  function getCategoriesForType(type) {
+    const key = type === 'income' ? 'income' : 'expense';
+    const custom = state && state.categories && Array.isArray(state.categories[key]) ? state.categories[key] : null;
+    if (custom && custom.length > 0) return custom;
+    return DEFAULT_CATEGORIES[key].slice();
+  }
+
+  function ensureCategoryExists(type, rawName) {
+    const clean = String(rawName || '').trim();
+    if (!clean) return;
+    const key = type === 'income' ? 'income' : 'expense';
+    if (!state.categories || typeof state.categories !== 'object') {
+      state.categories = {
+        expense: DEFAULT_CATEGORIES.expense.slice(),
+        income: DEFAULT_CATEGORIES.income.slice(),
+      };
+    }
+    if (!Array.isArray(state.categories[key]) || state.categories[key].length === 0) {
+      state.categories[key] = DEFAULT_CATEGORIES[key].slice();
+    }
+    const exists = state.categories[key].some((c) => c.toLowerCase() === clean.toLowerCase());
+    if (!exists) {
+      state.categories[key].push(clean);
+    }
+  }
+
+  function openCategoriesManagerModal(initialTab = 'expense') {
+    let tab = initialTab === 'income' ? 'income' : 'expense';
+    const renderCatModal = () => {
+      const list = getCategoriesForType(tab);
+      openModalHtml(`
+        <div class="arc-dialog-head">
+          <div>
+            <h3 class="arc-dialog-title">Categorias de Lançamentos</h3>
+            <p class="arc-dialog-desc">Padronize suas categorias de Saída e Entrada. Crie, edite ou remova quando quiser.</p>
+          </div>
+          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+        </div>
+
+        <div class="arc-tabs" id="cat-mgr-tabs" style="width:fit-content;margin-bottom:12px">
+          <button type="button" class="arc-tab ${tab === 'expense' ? 'is-active' : ''}" data-ctab="expense">Saídas (${getCategoriesForType('expense').length})</button>
+          <button type="button" class="arc-tab ${tab === 'income' ? 'is-active' : ''}" data-ctab="income">Entradas (${getCategoriesForType('income').length})</button>
+        </div>
+
+        <form id="cat-mgr-add-form" style="display:flex;gap:8px;margin-bottom:12px">
+          <input class="arc-input" id="cat-mgr-new-name" placeholder="Nova categoria de ${tab === 'income' ? 'Entrada' : 'Saída'}..." required style="flex:1" />
+          <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">+ Adicionar</button>
+        </form>
+
+        <div style="display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto">
+          ${list.map((name, idx) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+              <span style="font-size:13px;font-weight:500;color:var(--foreground)">${esc(name)}</span>
+              <div style="display:inline-flex;gap:4px">
+                <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" data-cat-edit="${idx}" style="height:26px;font-size:11.5px">Editar</button>
+                <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" data-cat-del="${idx}" style="height:26px;font-size:11.5px;color:var(--danger)" title="Remover">×</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `);
+
+      modalBox.querySelectorAll('#cat-mgr-tabs [data-ctab]').forEach((b) => {
+        b.addEventListener('click', () => {
+          tab = b.dataset.ctab;
+          renderCatModal();
+        });
+      });
+
+      const addForm = document.getElementById('cat-mgr-add-form');
+      if (addForm) {
+        addForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('cat-mgr-new-name');
+          const val = inp.value.trim();
+          if (!val) return;
+          ensureCategoryExists(tab, val);
+          saveAndRender();
+          UI.toast(`Categoria "${val}" adicionada.`, 'success');
+          renderCatModal();
+        });
+      }
+
+      modalBox.querySelectorAll('[data-cat-edit]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const idx = Number(b.dataset.catEdit);
+          const cur = getCategoriesForType(tab)[idx];
+          if (!cur) return;
+          const next = prompt(`Renomear categoria "${cur}":`, cur);
+          if (!next || !next.trim() || next.trim() === cur) return;
+          if (!state.categories || typeof state.categories !== 'object') {
+            state.categories = {
+              expense: DEFAULT_CATEGORIES.expense.slice(),
+              income: DEFAULT_CATEGORIES.income.slice(),
+            };
+          }
+          if (!Array.isArray(state.categories[tab]) || state.categories[tab].length === 0) {
+            state.categories[tab] = DEFAULT_CATEGORIES[tab].slice();
+          }
+          state.categories[tab][idx] = next.trim();
+          saveAndRender();
+          UI.toast(`Categoria atualizada para "${next.trim()}".`, 'success');
+          renderCatModal();
+        });
+      });
+
+      modalBox.querySelectorAll('[data-cat-del]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const idx = Number(b.dataset.catDel);
+          const cur = getCategoriesForType(tab)[idx];
+          if (!cur) return;
+          if (!state.categories || typeof state.categories !== 'object') {
+            state.categories = {
+              expense: DEFAULT_CATEGORIES.expense.slice(),
+              income: DEFAULT_CATEGORIES.income.slice(),
+            };
+          }
+          if (!Array.isArray(state.categories[tab]) || state.categories[tab].length === 0) {
+            state.categories[tab] = DEFAULT_CATEGORIES[tab].slice();
+          }
+          state.categories[tab].splice(idx, 1);
+          saveAndRender();
+          UI.toast(`Categoria "${cur}" removida.`, 'info');
+          renderCatModal();
+        });
+      });
+    };
+    renderCatModal();
+  }
+
   function renderSettings() {
     contentEl.innerHTML = `
       <div class="grid-2">
@@ -3507,6 +3649,16 @@
       <section class="arc-card">
         <div class="card-head">
           <div>
+            <h3 class="card-title">Categorias</h3>
+            <p class="card-sub">Gerencie todas as categorias padrão de Saída (${getCategoriesForType('expense').length}) e Entrada (${getCategoriesForType('income').length}) usadas nos lançamentos</p>
+          </div>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" id="btn-manage-categories">Gerenciar categorias</button>
+        </div>
+      </section>
+
+      <section class="arc-card">
+        <div class="card-head">
+          <div>
             <h3 class="card-title">Aparência &amp; Dados</h3>
             <p class="card-sub">Alternar tema ou zerar os dados da sua conta</p>
           </div>
@@ -3518,6 +3670,11 @@
         </div>
       </section>
     `;
+
+    const manageCatsBtn = document.getElementById('btn-manage-categories');
+    if (manageCatsBtn) {
+      manageCatsBtn.addEventListener('click', () => openCategoriesManagerModal('expense'));
+    }
 
     const startForm = document.getElementById('settings-start-form');
     const startInput = document.getElementById('set-start-month');
@@ -5557,9 +5714,10 @@
             </div>
             <div id="m-tx-desc-suggestions" style="display:none;margin-top:6px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface-subtle);flex-direction:column;gap:4px"></div>
           </div>
-          <div class="arc-field">
+          <div class="arc-field" style="position:relative">
             <label class="arc-label">Categoria</label>
-            <input class="arc-input" id="m-tx-cat" value="${esc(existing?.category || 'Geral')}" required />
+            <input class="arc-input" id="m-tx-cat" value="${esc(existing?.category || 'Geral')}" placeholder="Selecione ou digite..." autocomplete="off" required />
+            <div id="m-tx-cat-menu" style="display:none;position:absolute;top:100%;left:0;right:0;margin-top:4px;z-index:40;max-height:200px;overflow-y:auto;padding:6px;border-radius:10px;border:1px solid var(--border);background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,0.16);flex-direction:column;gap:2px"></div>
           </div>
           <div class="arc-field">
             <label class="arc-label">Conta / Caixinha de origem</label>
@@ -5855,12 +6013,60 @@
         if (txDateEl) txDateEl.addEventListener('change', renderTxInstallments);
       }
 
+      const txCatEl = document.getElementById('m-tx-cat');
+      const txCatMenu = document.getElementById('m-tx-cat-menu');
+      if (txCatEl && txCatMenu) {
+        const renderCatMenu = () => {
+          const curType = document.getElementById('m-tx-type')?.value === 'income' ? 'income' : 'expense';
+          const allCats = getCategoriesForType(curType);
+          const q = txCatEl.value.trim();
+          const ql = q.toLowerCase();
+          const matches = q ? allCats.filter((c) => c.toLowerCase().includes(ql)) : allCats;
+          const exactMatch = allCats.some((c) => c.toLowerCase() === ql);
+
+          txCatMenu.innerHTML = `
+            ${matches.map((c) => `
+              <button type="button" data-pick-cat="${esc(c)}" style="width:100%;text-align:left;padding:6px 8px;border-radius:7px;border:none;background:transparent;color:var(--foreground);font-family:inherit;font-size:12.5px;cursor:pointer">${esc(c)}</button>
+            `).join('')}
+            ${q && !exactMatch ? `
+              <button type="button" data-create-cat="${esc(q)}" style="width:100%;text-align:left;padding:6px 8px;border-radius:7px;border:none;background:var(--surface-subtle);color:var(--foreground);font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;margin-top:2px">+ Criar categoria "${esc(q)}"</button>
+            ` : ''}
+          `;
+          txCatMenu.style.display = (matches.length > 0 || (q && !exactMatch)) ? 'flex' : 'none';
+
+          txCatMenu.querySelectorAll('[data-pick-cat]').forEach((b) => {
+            b.addEventListener('mousedown', (ev) => {
+              ev.preventDefault();
+              txCatEl.value = b.dataset.pickCat;
+              txCatMenu.style.display = 'none';
+            });
+          });
+          txCatMenu.querySelectorAll('[data-create-cat]').forEach((b) => {
+            b.addEventListener('mousedown', (ev) => {
+              ev.preventDefault();
+              const newName = b.dataset.createCat;
+              ensureCategoryExists(curType, newName);
+              txCatEl.value = newName;
+              txCatMenu.style.display = 'none';
+              UI.toast(`Categoria "${newName}" criada!`, 'success');
+            });
+          });
+        };
+
+        txCatEl.addEventListener('focus', renderCatMenu);
+        txCatEl.addEventListener('input', renderCatMenu);
+        txCatEl.addEventListener('blur', () => {
+          setTimeout(() => { txCatMenu.style.display = 'none'; }, 140);
+        });
+      }
+
       document.getElementById('m-tx-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const txType = document.getElementById('m-tx-type').value;
         const amount = UI.parseMoney(txAmountEl.value);
         const accId = document.getElementById('m-tx-acc').value || null;
         const cat = document.getElementById('m-tx-cat').value.trim() || 'Geral';
+        ensureCategoryExists(txType === 'income' ? 'income' : 'expense', cat);
         const count = !existing && txIsRecurring && txInstCountEl
           ? Math.max(1, Math.min(60, parseInt(txInstCountEl.value, 10) || 1))
           : 1;

@@ -182,6 +182,7 @@ function docToAppState(data) {
     receivedSchedules: data.receivedSchedules && typeof data.receivedSchedules === 'object' ? data.receivedSchedules : {},
     cards: Array.isArray(data.cards) ? data.cards : [],
     debts: Array.isArray(data.debts) ? data.debts : [],
+    categories: data.categories && typeof data.categories === 'object' ? data.categories : null,
     openFinance: data.openFinance && typeof data.openFinance === 'object' ? data.openFinance : null,
   };
 }
@@ -212,6 +213,7 @@ function appStateToDoc(state, uid) {
     receivedSchedules: state.receivedSchedules && typeof state.receivedSchedules === 'object' ? sanitizeForFirestore(state.receivedSchedules) : {},
     cards: Array.isArray(state.cards) ? sanitizeForFirestore(state.cards.slice(0, 50)) : [],
     debts: Array.isArray(state.debts) ? sanitizeForFirestore(state.debts.slice(0, 100)) : [],
+    categories: state.categories && typeof state.categories === 'object' ? sanitizeForFirestore(state.categories) : {},
     openFinance: state.openFinance && typeof state.openFinance === 'object' ? sanitizeForFirestore(state.openFinance) : {},
     createdAt: String(u.createdAt || nowIso).slice(0, 40),
     updatedAt: nowIso,
