@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.4',
+      date: '27/12/2026',
+      title: 'Personalização de Tags no Meu Perfil',
+      tag: 'Atual',
+      items: [
+        'Nova seção Minhas Tags e Exibição em Meu Perfil para visualizar todas as tags do usuário (Pioneiro(a) e Licença) e escolher individualmente onde cada uma aparece (Menu do perfil e/ou Tela Meu Perfil).',
+        'Botões rápidos Ocultar todas (deixar sem nenhuma tag) e Mostrar todas, com atualização imediata e sincronização automática na nuvem.',
+      ],
+    },
+    {
       version: 'v1.15.3',
       date: '27/12/2026',
       title: 'Refinamento do Filtro de Tags em Perfis Cadastrados (Admin)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Filtro de tags movido para acima da lista de Perfis cadastrados, exibindo apenas as tags puras (sem números ao lado).',
         'Ao filtrar por uma tag, o total de perfis encontrados passa a ser exibido discretamente abaixo da lista.',

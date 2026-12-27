@@ -616,6 +616,22 @@
     return Number(m[1]) * 60 + Number(m[2]);
   }
 
+  function getUserTagPrefs() {
+    const raw = (state && state.user && state.user.tagPrefs) || {};
+    const menu = raw.menu || {};
+    const profile = raw.profile || {};
+    return {
+      menu: {
+        pioneer: menu.pioneer !== false,
+        license: menu.license !== false
+      },
+      profile: {
+        pioneer: profile.pioneer !== false,
+        license: profile.license !== false
+      }
+    };
+  }
+
   // =========================================================================
   // RENDER VIEWS
   // =========================================================================
@@ -629,10 +645,15 @@
     const menuLicEl = document.getElementById('user-menu-license');
     const fn = Number(state.user.founderNumber);
     const pioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
-    const pioneerPill = (fn >= 1 && fn <= 100)
+    const tagPrefs = getUserTagPrefs();
+    const pioneerPill = (fn >= 1 && fn <= 100 && tagPrefs.menu.pioneer)
       ? `<span class="finora-pioneer-badge" title="${pioneerLabel} Finora #${fn}º de 100">#${fn}º</span>`
       : '';
-    if (menuLicEl) menuLicEl.innerHTML = `${pioneerPill}${renderLicenseTag(state.user.plan)}`;
+    const licensePill = tagPrefs.menu.license ? renderLicenseTag(state.user.plan) : '';
+    if (menuLicEl) {
+      menuLicEl.innerHTML = `${pioneerPill}${licensePill}`;
+      menuLicEl.style.display = (pioneerPill || licensePill) ? '' : 'none';
+    }
 
     const predCountEl = document.getElementById('nav-pred-count');
     if (predCountEl) {
@@ -2666,10 +2687,31 @@
     const firstName = firstNameOf(state.user.preferredName || state.user.email);
     const initial = firstName.charAt(0).toUpperCase();
     const fn = Number(state.user.founderNumber);
+    const hasPioneer = fn >= 1 && fn <= 100;
     const pioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
-    const profilePioneerHtml = (fn >= 1 && fn <= 100)
+    const tagPrefs = getUserTagPrefs();
+    const profilePioneerHtml = (hasPioneer && tagPrefs.profile.pioneer)
       ? `<span class="finora-pioneer-badge is-profile">${pioneerLabel} Finora #${fn}º de 100</span>`
       : '';
+    const profileLicenseHtml = tagPrefs.profile.license ? renderLicenseTag(state.user.plan) : '';
+
+    const availableTags = [];
+    if (hasPioneer) {
+      availableTags.push({
+        key: 'pioneer',
+        title: `${pioneerLabel} Finora #${fn}º de 100`,
+        desc: 'Selo exclusivo dos 100 primeiros usuários do Finora.',
+        preview: `<span class="finora-pioneer-badge is-profile">${pioneerLabel} Finora #${fn}º de 100</span>`
+      });
+    }
+    availableTags.push({
+      key: 'license',
+      title: `Licença ${licMeta.label}`,
+      desc: licMeta.desc,
+      preview: renderLicenseTag(state.user.plan)
+    });
+
+    const anyTagVisible = availableTags.some((t) => tagPrefs.menu[t.key] || tagPrefs.profile[t.key]);
 
     contentEl.innerHTML = `
       <section class="profile-header-box">
@@ -2679,12 +2721,45 @@
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <h2 style="font-size:1.15rem;margin:0">${esc(firstName)}</h2>
               ${profilePioneerHtml}
-              ${renderLicenseTag(state.user.plan)}
+              ${profileLicenseHtml}
             </div>
             <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px">${esc(state.user.email)} · ${esc(licMeta.desc)}</p>
           </div>
         </div>
         <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.navigate('settings')">Ir para Configurações</button>
+      </section>
+
+      <section class="arc-card" style="margin-bottom:18px">
+        <div class="card-head" style="flex-wrap:wrap;gap:10px">
+          <div>
+            <h3 class="card-title">Minhas Tags e Exibição</h3>
+            <p class="card-sub">Escolha quais tags você quer exibir, onde elas aparecem ou desative todas para deixar sem nenhuma tag</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-tags-hide-all" ${!anyTagVisible ? 'disabled style="opacity:0.55"' : ''}>Ocultar todas</button>
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-tags-show-all">Mostrar todas</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${availableTags.map((t) => `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-subtle)">
+              <div style="display:flex;flex-direction:column;gap:4px;min-width:200px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${t.preview}</div>
+                <span style="font-size:12px;color:var(--text-secondary)">${esc(t.desc)}</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+                <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-primary);cursor:pointer;user-select:none">
+                  <input type="checkbox" class="js-tag-pref" data-place="menu" data-tag="${t.key}" ${tagPrefs.menu[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:15px;height:15px;cursor:pointer" />
+                  Menu do perfil
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-primary);cursor:pointer;user-select:none">
+                  <input type="checkbox" class="js-tag-pref" data-place="profile" data-tag="${t.key}" ${tagPrefs.profile[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:15px;height:15px;cursor:pointer" />
+                  Tela Meu Perfil
+                </label>
+              </div>
+            </div>
+          `).join('')}
+        </div>
       </section>
 
       <div class="grid-2">
@@ -2740,6 +2815,41 @@
         </section>
       </div>
     `;
+
+    contentEl.querySelectorAll('.js-tag-pref').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const place = chk.dataset.place;
+        const tag = chk.dataset.tag;
+        const next = getUserTagPrefs();
+        if (next[place]) next[place][tag] = chk.checked;
+        state.user.tagPrefs = next;
+        saveAndRender();
+      });
+    });
+
+    const btnHideAll = document.getElementById('btn-tags-hide-all');
+    if (btnHideAll) {
+      btnHideAll.addEventListener('click', () => {
+        state.user.tagPrefs = {
+          menu: { pioneer: false, license: false },
+          profile: { pioneer: false, license: false }
+        };
+        saveAndRender();
+        UI.toast('Todas as tags foram ocultadas.', 'success');
+      });
+    }
+
+    const btnShowAll = document.getElementById('btn-tags-show-all');
+    if (btnShowAll) {
+      btnShowAll.addEventListener('click', () => {
+        state.user.tagPrefs = {
+          menu: { pioneer: true, license: true },
+          profile: { pioneer: true, license: true }
+        };
+        saveAndRender();
+        UI.toast('Todas as tags foram ativadas.', 'success');
+      });
+    }
 
     const phoneEl = document.getElementById('prof-phone');
     let isFormattingPhone = false;
