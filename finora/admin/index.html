@@ -1364,7 +1364,8 @@
 
             <div>
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                <span class="sup-id-pill mono">${esc(active.protocol)}</span>
+                <span class="sup-id-pill mono">${esc(active.protocol)}${Number(active.version) > 1 ? ` · v${Number(active.version)}` : ''}</span>
+                ${Number(active.version) > 1 ? `<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Reaberto (${Number(active.version) - 1}x)</span>` : ''}
                 <span class="sup-cat-pill ${admCatCls(active.category)}">${esc(active.category)}</span>
                 <span class="arc-badge ${ticketStatusCls(active.status)}">${esc(adminStatusLabel(active.status))}</span>
                 ${active.isTest ? '<span class="arc-badge" style="background:var(--surface-subtle);color:var(--text-secondary)">Teste (fora das KPIs)</span>' : ''}
@@ -1393,16 +1394,22 @@
               }).join('')}
             </div>
 
-            ${active.survey ? `
-              <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;flex-direction:column;gap:4px">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px">
-                  <strong style="color:var(--foreground)">Avaliação do usuário:</strong>
-                  <span class="arc-badge arc-badge-success">CSAT Atendimento: ${active.survey.csat}/5</span>
-                  <span class="arc-badge arc-badge-info">NPS Finora: ${active.survey.nps}/10</span>
+            ${(() => {
+              const allSurveys = Array.isArray(active.surveys) && active.surveys.length > 0
+                ? active.surveys
+                : (active.survey ? [{ version: Number(active.version) || 1, ...active.survey }] : []);
+              if (allSurveys.length === 0) return '';
+              return allSurveys.map((sv) => `
+                <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;flex-direction:column;gap:4px">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px">
+                    <strong style="color:var(--foreground)">Avaliação do usuário${sv.version ? ` (v${sv.version})` : ''}:</strong>
+                    <span class="arc-badge arc-badge-success">CSAT Atendimento: ${sv.csat}/5</span>
+                    <span class="arc-badge arc-badge-info">NPS Finora: ${sv.nps}/10</span>
+                  </div>
+                  ${sv.comment ? `<div style="font-size:12px;color:var(--text-secondary)">"${esc(sv.comment)}"</div>` : ''}
                 </div>
-                ${active.survey.comment ? `<div style="font-size:12px;color:var(--text-secondary)">"${esc(active.survey.comment)}"</div>` : ''}
-              </div>
-            ` : ''}
+              `).join('');
+            })()}
 
             <form id="adm-tkt-reply-form" style="display:flex;flex-direction:column;gap:8px">
               <div id="adm-pending-attachments" class="sup-attach-strip"></div>
@@ -1412,7 +1419,15 @@
                   <input type="file" id="adm-attach-input" accept="image/*,.pdf,.txt,.csv" multiple style="display:none" />
                   <span>📎 Anexar imagem/arquivo</span>
                 </label>
-                <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="adm-tkt-reply-btn">Responder chamado</button>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                  <select class="arc-select" id="adm-tkt-reply-status" title="Status após enviar resposta" style="height:34px;font-size:12.5px;min-width:170px">
+                    <option value="Aguardando você" ${activeNormStatus !== 'Finalizado' ? 'selected' : ''}>Aguardando usuário</option>
+                    <option value="Com a equipe">Com a equipe</option>
+                    <option value="Aberto">Aberto</option>
+                    <option value="Finalizado" ${activeNormStatus === 'Finalizado' ? 'selected' : ''}>Finalizado</option>
+                  </select>
+                  <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="adm-tkt-reply-btn">Responder chamado</button>
+                </div>
               </div>
             </form>
           </div>
@@ -1596,7 +1611,10 @@
           btn.textContent = 'Enviando...';
           try {
             const curNorm = normalizeTicketStatus(active.status);
-            const nextStatus = curNorm === 'Finalizado' ? 'Finalizado' : 'Aguardando você';
+            const replyStatusEl = document.getElementById('adm-tkt-reply-status');
+            const nextStatus = (replyStatusEl && replyStatusEl.value)
+              ? replyStatusEl.value
+              : (curNorm === 'Finalizado' ? 'Finalizado' : 'Aguardando você');
             await Cloud.addTicketMessage(active.id, {
               sender: 'admin',
               senderName: 'Suporte Finora',

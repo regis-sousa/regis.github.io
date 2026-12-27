@@ -677,11 +677,7 @@ async function updateTicketStatus(ticketId, newStatus, byName = 'Suporte Finora'
   return { id: ticketId, ...updated };
 }
 
-async function submitTicketSurvey(ticketId, { csat, nps, comment = '' }) {
-  const csatNum = Number(csat);
-  const npsNum = Number(nps);
-  if (!(csatNum >= 1 && csatNum <= 5)) throw new Error('Selecione uma nota de 1 a 5 para o atendimento (CSAT).');
-  if (!(npsNum >= 0 && npsNum <= 10)) throw new Error('Selecione uma nota de 0 a 10 para o Finora (NPS).');
+async function reopenTicket(ticketId, byName = 'Usuário') {
   const ref = doc(db, 'support_tickets', ticketId);
   let snap;
   try {
@@ -691,15 +687,70 @@ async function submitTicketSurvey(ticketId, { csat, nps, comment = '' }) {
   }
   if (!snap.exists()) throw new Error('Chamado não encontrado.');
   const existing = snap.data();
+  const prevVersion = Number(existing.version) || 1;
+  const nextVersion = prevVersion + 1;
   const now = new Date().toISOString();
+  const prevSurveys = Array.isArray(existing.surveys) ? [...existing.surveys] : [];
+  if (existing.survey && !prevSurveys.some((s) => Number(s.version) === prevVersion)) {
+    prevSurveys.push({ version: prevVersion, ...existing.survey });
+  }
   const updated = {
     ...existing,
-    survey: {
-      csat: Math.round(csatNum),
-      nps: Math.round(npsNum),
-      comment: String(comment || '').trim().slice(0, 400),
-      answeredAt: now,
-    },
+    status: 'Aberto',
+    version: nextVersion,
+    reopenCount: nextVersion - 1,
+    survey: null,
+    surveys: prevSurveys,
+    timeline: [
+      ...(Array.isArray(existing.timeline) ? existing.timeline : []),
+      {
+        status: 'Aberto',
+        label: `Chamado reaberto (v${nextVersion})`,
+        by: byName,
+        at: now,
+      },
+    ],
+    updatedAt: now,
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `support_tickets/${ticketId}`);
+  }
+  return { id: ticketId, ...updated };
+}
+
+async function submitTicketSurvey(ticketId, { csat, nps, comment = '' }) {
+  const csatNum = Number(csat);
+  const npsNum = Number(nps);
+  if (!(csatNum >= 1 && csatNum <= 5)) throw new Error('Selecione uma nota de 1 a 5 para o atendimento.');
+  if (!(npsNum >= 0 && npsNum <= 10)) throw new Error('Selecione uma nota de 0 a 10 para o Finora.');
+  const ref = doc(db, 'support_tickets', ticketId);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `support_tickets/${ticketId}`);
+  }
+  if (!snap.exists()) throw new Error('Chamado não encontrado.');
+  const existing = snap.data();
+  const currentVersion = Number(existing.version) || 1;
+  const now = new Date().toISOString();
+  const entry = {
+    version: currentVersion,
+    csat: Math.round(csatNum),
+    nps: Math.round(npsNum),
+    comment: String(comment || '').trim().slice(0, 400),
+    answeredAt: now,
+  };
+  const prevSurveys = Array.isArray(existing.surveys)
+    ? existing.surveys.filter((s) => Number(s.version) !== currentVersion)
+    : [];
+  const updated = {
+    ...existing,
+    version: currentVersion,
+    survey: entry,
+    surveys: [...prevSurveys, entry],
     updatedAt: now,
   };
   try {
@@ -792,6 +843,7 @@ window.FinoraCloud = {
   subscribeAllSupportTickets,
   addTicketMessage,
   updateTicketStatus,
+  reopenTicket,
   submitTicketSurvey,
   toggleTicketTestFlag,
 };

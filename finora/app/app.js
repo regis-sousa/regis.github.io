@@ -3256,7 +3256,8 @@
 
           <div>
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-              <span class="sup-id-pill mono">${esc(activeTicket.protocol)}</span>
+              <span class="sup-id-pill mono">${esc(activeTicket.protocol)}${Number(activeTicket.version) > 1 ? ` · v${Number(activeTicket.version)}` : ''}</span>
+              ${Number(activeTicket.version) > 1 ? `<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Reaberto (${Number(activeTicket.version) - 1}x)</span>` : ''}
               <span class="sup-cat-pill ${supCatCls(activeTicket.category)}">${esc(activeTicket.category)}</span>
               <span class="arc-badge ${supportStatusBadgeCls(activeStatus)}">${esc(activeStatus)}</span>
             </div>
@@ -3562,10 +3563,10 @@
         await UI.withBtnLoading(reopenBtn, 'Reabrindo...', async () => {
           try {
             const byName = (state.user && (state.user.preferredName || state.user.name)) || 'Usuário';
-            await Cloud.updateTicketStatus(activeTicket.id, 'Aberto', byName);
+            const updatedTkt = await Cloud.reopenTicket(activeTicket.id, byName);
             supportFilterStatus = 'Aberto';
             await refreshSupportTickets(activeTicket.id);
-            UI.toast('Chamado reaberto! Você já pode enviar novas mensagens.', 'success');
+            UI.toast(`Chamado reaberto (v${updatedTkt.version || 2})! Você já pode enviar novas mensagens.`, 'success');
           } catch (err) {
             console.error(err);
             UI.toast('Não foi possível reabrir o chamado. Tente novamente.', 'warning');

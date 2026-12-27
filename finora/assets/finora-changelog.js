@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.16.0',
+      date: '27/12/2026',
+      title: 'Controle de Rechamados por Versão, Pesquisa por Versão e Status na Resposta (Admin)',
+      tag: 'Atual',
+      items: [
+        'Controle de rechamados (versões do protocolo): ao reabrir um chamado finalizado, o mesmo protocolo avança de versão (v2, v3...) com selo Reaberto e registro na linha do tempo.',
+        'Pesquisa de satisfação por versão: cada nova finalização gera uma nova pesquisa de satisfação independente, preservando o histórico de avaliações das versões anteriores no Admin.',
+        'Seletor de status ao lado do botão Responder chamado no Portal Admin para definir o próximo status diretamente no envio da resposta.',
+      ],
+    },
+    {
       version: 'v1.15.9',
       date: '27/12/2026',
       title: 'Opção de Reabrir Chamado pelo Usuário',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Chamados finalizados agora exibem o botão Reabrir chamado no portal do usuário, retornando o status para Aberto, registrando na linha do tempo e liberando o chat novamente.',
       ],
