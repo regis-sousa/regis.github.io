@@ -933,7 +933,7 @@
           const adminTags = Array.isArray(u.adminTags) ? u.adminTags : [];
           const hasSocio = adminTags.includes('socio');
           const hasSuporte = adminTags.includes('suporte');
-          const roleBadgesHtml = `${isOwner ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Principal</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}`;
+          const roleBadgesHtml = `${isOwner ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Founder</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}`;
           const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString('pt-BR') : 'Sem data';
           const openUp = filteredUsers.length > 2 && idx >= filteredUsers.length - 2 ? 'open-up' : '';
           return `
@@ -995,7 +995,7 @@
           { id: 'trial', html: renderPlanTag('Trial') },
           { id: 'socio', html: `<span class="arc-badge" style="height:22px;font-size:11px;background:rgba(217,119,6,0.14);color:#b45309;border:1px solid rgba(217,119,6,0.3)">★ Sócio(a)</span>` },
           { id: 'suporte', html: `<span class="arc-badge arc-badge-info" style="height:22px;font-size:11px">🛡 Suporte</span>` },
-          { id: 'principal', html: `<span class="arc-badge" style="height:22px;font-size:11px">Principal</span>` },
+          { id: 'principal', html: `<span class="arc-badge" style="height:22px;font-size:11px">Founder</span>` },
         ];
         tagsEl.innerHTML = `
           ${tagDefs.map((t) => {
@@ -1103,7 +1103,7 @@
         return `
           <div class="admin-lic-row" data-flip-id="${l.id}">
             <div class="mono" style="font-size:12.5px"><span class="lic-cell-label">Chave:</span>${esc(l.key)}</div>
-            <div><span class="lic-cell-label">Usuário:</span>${esc(l.user)}${pioneerBadge}${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}</div>
+            <div><span class="lic-cell-label">Usuário:</span>${esc(l.user)}${pioneerBadge}${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Founder</span>' : ''}</div>
             <div><span class="lic-cell-label">Plano:</span>${renderPlanTag(l.plan)}</div>
             <div><span class="lic-cell-label">Status:</span><span class="arc-badge ${badge}">${esc(l.status)}</span></div>
             <div class="tabular"><span class="lic-cell-label">Validade:</span>${validityText}</div>

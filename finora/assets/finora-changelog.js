@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.17.4',
+      date: '27/12/2026',
+      title: 'Tag Founder no Portal Admin',
+      tag: 'Atual',
+      items: [
+        'Renomeada a tag Principal para Founder em Perfis cadastrados, no filtro de tags e na lista de Licenças cadastradas.',
+      ],
+    },
+    {
       version: 'v1.17.3',
       date: '27/12/2026',
       title: 'Seção de Receita & Assinaturas (Fase de Testes) no Painel Executivo',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Adicionada a seção Receita & Assinaturas do Finora ao Painel Executivo com prévia dos KPIs financeiros (MRR, Receita acumulada, Assinaturas pagas e Ticket médio) e aviso informando que o painel será liberado quando o módulo de planos e assinaturas entrar no ar.',
       ],
