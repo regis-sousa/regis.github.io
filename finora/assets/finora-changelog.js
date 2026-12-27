@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.17.1',
+      date: '27/12/2026',
+      title: 'Alinhamento das Tags em Perfis Cadastrados (Admin)',
+      tag: 'Atual',
+      items: [
+        'Organizado o layout das tags em Perfis cadastrados em duas linhas alinhadas (Nome + Pioneiro acima; Principal, Sócio(a) e Suporte alinhados à esquerda logo abaixo).',
+      ],
+    },
+    {
       version: 'v1.17.0',
       date: '27/12/2026',
       title: 'Tags Administrativas (Sócio/a e Suporte) e Painel Executivo Finora',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Separação entre Tags de Plano (Vitalício, Pro + Nora, Essencial, Trial) e Tags Administrativas múltiplas por usuário (★ Sócio(a) e 🛡 Suporte) em Perfis cadastrados.',
         'Novo Painel Executivo no Portal Admin com estatísticas consolidadas de usuários, ocupação dos 100 Pioneiros, distribuição por plano, equipe e qualidade do suporte (Nota do Suporte e Nota do Finora).',

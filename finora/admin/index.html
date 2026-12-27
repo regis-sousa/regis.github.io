@@ -863,10 +863,10 @@
       const socioLabel = pronoun === 'ela/dela' ? 'Sócia' : 'Sócio';
       const out = [];
       if (tags.includes('socio')) {
-        out.push(`<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px;background:rgba(217,119,6,0.14);color:#b45309;border:1px solid rgba(217,119,6,0.3)" title="Acesso ao Painel Executivo">★ ${socioLabel}</span>`);
+        out.push(`<span class="arc-badge" style="height:20px;font-size:10.5px;background:rgba(217,119,6,0.14);color:#b45309;border:1px solid rgba(217,119,6,0.3)" title="Acesso ao Painel Executivo">★ ${socioLabel}</span>`);
       }
       if (tags.includes('suporte')) {
-        out.push(`<span class="arc-badge arc-badge-info" style="margin-left:6px;height:19px;font-size:10.5px" title="Atua no atendimento de Suporte">🛡 Suporte</span>`);
+        out.push(`<span class="arc-badge arc-badge-info" style="height:20px;font-size:10.5px" title="Atua no atendimento de Suporte">🛡 Suporte</span>`);
       }
       return out.join('');
     }
@@ -929,19 +929,21 @@
           const fn = Number(u.founderNumber) >= 1 && Number(u.founderNumber) <= 100 ? Number(u.founderNumber) : (isOwner ? 1 : null);
           const pLabel = u.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
           const socioLabel = u.pronoun === 'ela/dela' ? 'Sócia' : 'Sócio';
-          const pioneerBadge = fn ? `<span class="finora-pioneer-badge" style="margin-left:6px" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
+          const pioneerBadge = fn ? `<span class="finora-pioneer-badge" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
           const adminTags = Array.isArray(u.adminTags) ? u.adminTags : [];
           const hasSocio = adminTags.includes('socio');
           const hasSuporte = adminTags.includes('suporte');
+          const roleBadgesHtml = `${isOwner ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Principal</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}`;
           const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString('pt-BR') : 'Sem data';
           const openUp = filteredUsers.length > 2 && idx >= filteredUsers.length - 2 ? 'open-up' : '';
           return `
             <div class="admin-lic-row" style="grid-template-columns:1.35fr 1.5fr 0.95fr 0.9fr 0.75fr 145px">
-              <div>
-                <strong>${esc(u.preferredName)}</strong>
-                ${pioneerBadge}
-                ${isOwner ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}
-                ${renderAdminRoleBadges(adminTags, u.pronoun)}
+              <div style="display:flex;flex-direction:column;gap:5px;min-width:0">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <strong>${esc(u.preferredName)}</strong>
+                  ${pioneerBadge}
+                </div>
+                ${roleBadgesHtml ? `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">${roleBadgesHtml}</div>` : ''}
               </div>
               <div style="font-size:12.5px;color:var(--text-secondary)">${esc(u.email)}</div>
               <div class="mono" style="font-size:12px;color:var(--text-secondary)">${esc(u.phone || 'Sem telefone')}</div>
