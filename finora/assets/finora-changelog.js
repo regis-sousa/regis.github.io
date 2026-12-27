@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.17.2',
+      date: '27/12/2026',
+      title: 'Correção ao Abrir Chamado no Portal Admin',
+      tag: 'Atual',
+      items: [
+        'Corrigido erro de referência (activeNormStatus) que impedia abrir o chat do chamado ao clicar nele no Portal Admin.',
+      ],
+    },
+    {
       version: 'v1.17.1',
       date: '27/12/2026',
       title: 'Alinhamento das Tags em Perfis Cadastrados (Admin)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Organizado o layout das tags em Perfis cadastrados em duas linhas alinhadas (Nome + Pioneiro acima; Principal, Sócio(a) e Suporte alinhados à esquerda logo abaixo).',
       ],
