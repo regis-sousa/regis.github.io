@@ -787,7 +787,7 @@
       if (currentAccessRoles.isOwner) allowed.push('licenses');
       if (currentAccessRoles.isOwner || currentAccessRoles.isSocio) allowed.push('executive');
       if (currentAccessRoles.isOwner || currentAccessRoles.isSuporte) allowed.push('support');
-      if (currentAccessRoles.isOwner) allowed.push('versions');
+      if (currentAccessRoles.isOwner || currentAccessRoles.isSocio || currentAccessRoles.isSuporte) allowed.push('versions');
       return allowed;
     }
 

@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.17.8',
+      date: '27/12/2026',
+      title: 'Controle de Versões Liberado para Sócios e Suporte',
+      tag: 'Atual',
+      items: [
+        'A aba Controle de Versões no Portal Admin agora também fica acessível para usuários com tag administrativa Sócio(a) e Suporte.',
+      ],
+    },
+    {
       version: 'v1.17.7',
       date: '27/12/2026',
       title: 'Parcelas Minimizadas por Padrão em Dívidas',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Na aba Dívidas (Empréstimos CLT), a grade de parcelas agora inicia minimizada por padrão para economizar espaço, com botão Mostrar/Ocultar parcelas para expandir apenas quando necessário.',
       ],
