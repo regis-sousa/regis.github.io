@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.17.3',
+      date: '27/12/2026',
+      title: 'Seção de Receita & Assinaturas (Fase de Testes) no Painel Executivo',
+      tag: 'Atual',
+      items: [
+        'Adicionada a seção Receita & Assinaturas do Finora ao Painel Executivo com prévia dos KPIs financeiros (MRR, Receita acumulada, Assinaturas pagas e Ticket médio) e aviso informando que o painel será liberado quando o módulo de planos e assinaturas entrar no ar.',
+      ],
+    },
+    {
       version: 'v1.17.2',
       date: '27/12/2026',
       title: 'Correção ao Abrir Chamado no Portal Admin',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Corrigido erro de referência (activeNormStatus) que impedia abrir o chat do chamado ao clicar nele no Portal Admin.',
       ],
