@@ -1435,6 +1435,22 @@ body {
   flex-shrink: 0;
 }
 
+#user-menu-license {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+
+#user-menu-license > * {
+  height: 22px !important;
+  line-height: 1 !important;
+  margin: 0 !important;
+  display: inline-flex;
+  align-items: center;
+}
+
 .license-tag {
   display: inline-flex;
   align-items: center;
