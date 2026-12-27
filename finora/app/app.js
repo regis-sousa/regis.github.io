@@ -3499,6 +3499,7 @@
 
   function openCategoriesManagerModal(initialTab = 'expense') {
     let tab = initialTab === 'income' ? 'income' : 'expense';
+    let editingIdx = -1;
     const renderCatModal = () => {
       const list = getCategoriesForType(tab);
       showModal(`
@@ -3521,7 +3522,13 @@
         </form>
 
         <div style="display:flex;flex-direction:column;gap:6px;max-height:320px;overflow-y:auto">
-          ${list.map((name, idx) => `
+          ${list.map((name, idx) => editingIdx === idx ? `
+            <form class="cat-inline-edit-form" data-cat-save-idx="${idx}" style="display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;border:1px solid var(--foreground);background:var(--surface)">
+              <input class="arc-input cat-inline-input" value="${esc(name)}" required style="height:30px;font-size:12.5px;flex:1" />
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" style="height:28px;font-size:11.5px">Salvar</button>
+              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" data-cat-cancel-edit style="height:28px;font-size:11.5px">Cancelar</button>
+            </form>
+          ` : `
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
               <span style="font-size:13px;font-weight:500;color:var(--foreground)">${esc(name)}</span>
               <div style="display:inline-flex;gap:4px">
@@ -3536,6 +3543,7 @@
       modalBox.querySelectorAll('#cat-mgr-tabs [data-ctab]').forEach((b) => {
         b.addEventListener('click', () => {
           tab = b.dataset.ctab;
+          editingIdx = -1;
           renderCatModal();
         });
       });
@@ -3556,11 +3564,29 @@
 
       modalBox.querySelectorAll('[data-cat-edit]').forEach((b) => {
         b.addEventListener('click', () => {
-          const idx = Number(b.dataset.catEdit);
-          const cur = getCategoriesForType(tab)[idx];
-          if (!cur) return;
-          const next = prompt(`Renomear categoria "${cur}":`, cur);
-          if (!next || !next.trim() || next.trim() === cur) return;
+          editingIdx = Number(b.dataset.catEdit);
+          renderCatModal();
+          const inlineInp = modalBox.querySelector('.cat-inline-input');
+          if (inlineInp) {
+            inlineInp.focus();
+            inlineInp.select();
+          }
+        });
+      });
+
+      modalBox.querySelectorAll('[data-cat-cancel-edit]').forEach((b) => {
+        b.addEventListener('click', () => {
+          editingIdx = -1;
+          renderCatModal();
+        });
+      });
+
+      modalBox.querySelectorAll('.cat-inline-edit-form').forEach((f) => {
+        f.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const idx = Number(f.dataset.catSaveIdx);
+          const next = f.querySelector('.cat-inline-input')?.value.trim() || '';
+          if (!next) return;
           if (!state.categories || typeof state.categories !== 'object') {
             state.categories = {
               expense: DEFAULT_CATEGORIES.expense.slice(),
@@ -3570,9 +3596,10 @@
           if (!Array.isArray(state.categories[tab]) || state.categories[tab].length === 0) {
             state.categories[tab] = DEFAULT_CATEGORIES[tab].slice();
           }
-          state.categories[tab][idx] = next.trim();
+          state.categories[tab][idx] = next;
+          editingIdx = -1;
           saveAndRender();
-          UI.toast(`Categoria atualizada para "${next.trim()}".`, 'success');
+          UI.toast(`Categoria atualizada para "${next}".`, 'success');
           renderCatModal();
         });
       });
@@ -3592,6 +3619,7 @@
             state.categories[tab] = DEFAULT_CATEGORIES[tab].slice();
           }
           state.categories[tab].splice(idx, 1);
+          editingIdx = -1;
           saveAndRender();
           UI.toast(`Categoria "${cur}" removida.`, 'info');
           renderCatModal();

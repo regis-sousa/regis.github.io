@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.14.2',
+      date: '27/12/2026',
+      title: 'Edição Inline de Categorias no Próprio Finora',
+      tag: 'Atual',
+      items: [
+        'Substituído o prompt nativo do navegador por edição inline diretamente dentro do modal de Categorias no Finora (com campo editável, Salvar e Cancelar).',
+      ],
+    },
+    {
       version: 'v1.14.1',
       date: '27/12/2026',
       title: 'Correção na Abertura do Modal de Categorias em Configurações',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Corrigida a chamada interna do botão Gerenciar categorias (showModal) para abrir o modal de gestão de categorias de Entrada e Saída imediatamente.',
       ],
