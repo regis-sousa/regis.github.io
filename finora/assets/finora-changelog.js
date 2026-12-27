@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.12.0',
+      date: '27/12/2026',
+      title: 'Edição de Transferências e Sugestões de Padronização de Nomes nos Lançamentos',
+      tag: 'Atual',
+      items: [
+        'Botão Editar habilitado em todos os lançamentos já realizados (inclusive transferências entre contas), preservando a integridade dos saldos.',
+        'Botão Sugestões ao lado do campo Descrição (ao criar ou editar lançamentos) com modelos prontos de padronização: Transferência (Nome - Banco A) > Nome (Banco B), Transferência Nome : Fulano, Pix recebido, Pagamento, Fatura e Resgate de Caixinha.',
+        'Reconhecimento automático de nomes vindos do Open Finance (ex.: após "|") para preencher a sugestão automaticamente.',
+      ],
+    },
+    {
       version: 'v1.11.4',
       date: '27/12/2026',
       title: 'Texto Simplificado na Pesquisa de Satisfação do Usuário',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Removidos os termos técnicos CSAT e NPS da interface de avaliação do usuário, mantendo a linguagem direta e amigável (Pesquisa sobre o atendimento de 1 a 5 e Pesquisa sobre o Finora de 0 a 10).',
       ],

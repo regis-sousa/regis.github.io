@@ -1202,7 +1202,7 @@
                                 </div>
                                 <div class="data-row-right">
                                   <span class="${cls} tabular">${sign} ${fmt(t.amount)}</span>
-                                  ${t.type !== 'transfer' ? `<button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>` : ''}
+                                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>
                                   <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
                                 </div>
                               </div>
@@ -1256,7 +1256,7 @@
                       </div>
                       <div class="data-row-right">
                         <span class="${cls} tabular">${sign} ${fmt(t.amount)}</span>
-                        ${t.type !== 'transfer' ? `<button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>` : ''}
+                        <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>
                         <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
                       </div>
                     </div>
@@ -5505,9 +5505,13 @@
         <form id="m-tx-form" class="form-grid">
           <div class="arc-field">
             <label class="arc-label">Tipo</label>
-            <select class="arc-select" id="m-tx-type">
-              <option value="expense" ${existing?.type === 'expense' ? 'selected' : ''}>Saída</option>
-              <option value="income" ${existing?.type === 'income' ? 'selected' : ''}>Entrada</option>
+            <select class="arc-select" id="m-tx-type" ${existing?.type === 'transfer' ? 'disabled' : ''}>
+              ${existing?.type === 'transfer'
+                ? '<option value="transfer" selected>Transferência</option>'
+                : `
+                  <option value="expense" ${existing?.type === 'expense' ? 'selected' : ''}>Saída</option>
+                  <option value="income" ${existing?.type === 'income' ? 'selected' : ''}>Entrada</option>
+                `}
             </select>
           </div>
           <div class="arc-field">
@@ -5516,7 +5520,11 @@
           </div>
           <div class="arc-field form-span-2">
             <label class="arc-label">Descrição</label>
-            <input class="arc-input" id="m-tx-desc" value="${esc(existing?.description || '')}" placeholder="Ex: Mercado, Aluguel, Curso..." required />
+            <div style="display:flex;gap:6px;align-items:center">
+              <input class="arc-input" id="m-tx-desc" value="${esc(existing?.description || '')}" placeholder="Ex: Mercado, Aluguel, Curso..." required style="flex:1" />
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-tx-desc-suggest" title="Ver modelos de padronização" style="flex-shrink:0;height:36px">Sugestões</button>
+            </div>
+            <div id="m-tx-desc-suggestions" style="display:none;margin-top:6px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface-subtle);flex-direction:column;gap:4px"></div>
           </div>
           <div class="arc-field">
             <label class="arc-label">Categoria</label>
@@ -5568,6 +5576,98 @@
       const txAmountEl = document.getElementById('m-tx-amount');
       const txDateEl = document.getElementById('m-tx-date');
 
+      // Standardized description suggestions popover
+      const suggestBtn = document.getElementById('btn-tx-desc-suggest');
+      const suggestBox = document.getElementById('m-tx-desc-suggestions');
+      if (suggestBtn && suggestBox && txDescEl) {
+        const titleCaseName = (raw) => String(raw || '')
+          .trim()
+          .toLowerCase()
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(' ');
+
+        const buildSuggestions = () => {
+          const userFirst = firstNameOf((state.user && state.user.preferredName) || 'Eu');
+          const accSelId = document.getElementById('m-tx-acc')?.value || existing?.accountId || '';
+          const origAcc = state.accounts.find((a) => a.id === accSelId);
+          const origBank = origAcc ? (origAcc.bank || origAcc.name) : 'Conta';
+          const destAcc = existing?.toAccountId ? state.accounts.find((a) => a.id === existing.toAccountId) : null;
+          const otherBanks = mainAccounts.filter((a) => a.id !== accSelId).map((a) => a.bank || a.name);
+
+          // Try to extract counterparty name from raw Open Finance string (e.g. "...|FULANO DE TAL")
+          const rawDesc = String(txDescEl.value || '').trim();
+          let extracted = '';
+          if (rawDesc.includes('|')) {
+            extracted = titleCaseName(rawDesc.split('|').slice(1).join(' '));
+          }
+          const isSelfName = extracted && extracted.toLowerCase().includes(userFirst.toLowerCase());
+          const otherPerson = (!isSelfName && extracted) ? extracted : 'Fulano';
+
+          const list = [];
+          if (destAcc) {
+            const dbank = destAcc.bank || destAcc.name;
+            list.push({
+              tag: 'Entre suas contas',
+              text: `Transferência (${userFirst} - ${origBank}) > ${userFirst} (${dbank})`,
+            });
+          } else if (otherBanks.length > 0) {
+            otherBanks.slice(0, 3).forEach((ob) => {
+              list.push({
+                tag: 'Entre suas contas',
+                text: `Transferência (${userFirst} - ${origBank}) > ${userFirst} (${ob})`,
+              });
+            });
+          } else {
+            list.push({
+              tag: 'Entre suas contas',
+              text: `Transferência (${userFirst} - ${origBank}) > ${userFirst} (Outro banco)`,
+            });
+          }
+
+          list.push(
+            { tag: 'Outra pessoa', text: `Transferência ${userFirst} : ${otherPerson}` },
+            { tag: 'Recebido', text: `Pix recebido : ${otherPerson}` },
+            { tag: 'Pagamento', text: `Pagamento · ${otherPerson}` },
+            { tag: 'Cartão', text: `Fatura Cartão · ${origBank}` },
+            { tag: 'Subconta', text: `Resgate Caixinha · ${origBank}` },
+          );
+          return list;
+        };
+
+        suggestBtn.addEventListener('click', () => {
+          const isOpen = suggestBox.style.display === 'flex';
+          if (isOpen) {
+            suggestBox.style.display = 'none';
+            return;
+          }
+          const items = buildSuggestions();
+          suggestBox.innerHTML = `
+            <div style="font-size:11px;font-weight:600;color:var(--text-muted);padding:2px 4px">Modelos de padronização (clique para aplicar):</div>
+            ${items.map((it, idx) => `
+              <button type="button" data-sug-idx="${idx}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:6px 8px;border-radius:8px;border:1px solid transparent;background:var(--surface);color:var(--foreground);font-family:inherit;font-size:12px;cursor:pointer">
+                <span style="font-weight:500">${esc(it.text)}</span>
+                <span class="arc-badge" style="height:18px;font-size:10px;flex-shrink:0">${esc(it.tag)}</span>
+              </button>
+            `).join('')}
+          `;
+          suggestBox.style.display = 'flex';
+          suggestBox.querySelectorAll('[data-sug-idx]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const chosen = items[Number(b.dataset.sugIdx)];
+              if (chosen) {
+                txDescEl.value = chosen.text;
+                txDescEl.focus();
+                txDescEl.dispatchEvent(new Event('input'));
+              }
+              suggestBox.style.display = 'none';
+            });
+          });
+        });
+      }
+
       const renderTxInstallments = () => {
         if (!txInstCountEl || !txInstWrap || !txInstList) return;
         const count = Math.max(1, Math.min(60, parseInt(txInstCountEl.value, 10) || 1));
@@ -5610,16 +5710,31 @@
         const count = !existing && txInstCountEl ? Math.max(1, Math.min(60, parseInt(txInstCountEl.value, 10) || 1)) : 1;
 
         if (existing) {
-          const oldAcc = state.accounts.find((a) => a.id === existing.accountId);
-          if (oldAcc) oldAcc.balance = Store.round2(oldAcc.balance - (existing.type === 'income' ? existing.amount : -existing.amount));
-          existing.type = txType;
-          existing.amount = amount;
-          existing.description = txDescEl.value.trim();
-          existing.category = cat;
-          existing.accountId = accId;
-          existing.date = txDateEl.value;
-          const newAcc = state.accounts.find((a) => a.id === accId);
-          if (newAcc) newAcc.balance = Store.round2(newAcc.balance + (txType === 'income' ? amount : -amount));
+          if (existing.type === 'transfer') {
+            const oldFrom = state.accounts.find((a) => a.id === existing.accountId);
+            const oldTo = state.accounts.find((a) => a.id === existing.toAccountId);
+            if (oldFrom) oldFrom.balance = Store.round2(oldFrom.balance + existing.amount);
+            if (oldTo) oldTo.balance = Store.round2(oldTo.balance - existing.amount);
+            existing.amount = amount;
+            existing.description = txDescEl.value.trim();
+            existing.category = cat;
+            existing.accountId = accId;
+            existing.date = txDateEl.value;
+            const newFrom = state.accounts.find((a) => a.id === accId);
+            if (newFrom) newFrom.balance = Store.round2(newFrom.balance - amount);
+            if (oldTo) oldTo.balance = Store.round2(oldTo.balance + amount);
+          } else {
+            const oldAcc = state.accounts.find((a) => a.id === existing.accountId);
+            if (oldAcc) oldAcc.balance = Store.round2(oldAcc.balance - (existing.type === 'income' ? existing.amount : -existing.amount));
+            existing.type = txType;
+            existing.amount = amount;
+            existing.description = txDescEl.value.trim();
+            existing.category = cat;
+            existing.accountId = accId;
+            existing.date = txDateEl.value;
+            const newAcc = state.accounts.find((a) => a.id === accId);
+            if (newAcc) newAcc.balance = Store.round2(newAcc.balance + (txType === 'income' ? amount : -amount));
+          }
         } else if (count > 1 && txInstList) {
           const today = todayISO();
           let realizedCount = 0;
