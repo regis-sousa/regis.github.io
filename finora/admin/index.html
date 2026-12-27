@@ -1609,9 +1609,8 @@
           if (typeof Cloud.subscribeAllSupportTickets === 'function') {
             unsubAdminTickets = Cloud.subscribeAllSupportTickets((items) => {
               adminTickets = items;
-              if (!selectedAdminTicketId && items.length > 0) selectedAdminTicketId = items[0].id;
-              else if (selectedAdminTicketId && !items.some((t) => t.id === selectedAdminTicketId)) {
-                selectedAdminTicketId = items[0] ? items[0].id : null;
+              if (selectedAdminTicketId && !items.some((t) => t.id === selectedAdminTicketId)) {
+                selectedAdminTicketId = null;
               }
               renderAdminTickets();
             });

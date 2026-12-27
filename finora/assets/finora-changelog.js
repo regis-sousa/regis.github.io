@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.11.3',
+      date: '27/12/2026',
+      title: 'Correção na Abertura Inicial do Suporte (Sempre na Lista de Abertos)',
+      tag: 'Atual',
+      items: [
+        'Corrigido o listener em tempo real (Firestore onSnapshot) no portal do usuário e no Portal Admin para nunca abrir um chat automaticamente ao recarregar a página ou entrar no Suporte.',
+        'Tanto o portal do usuário quanto o Portal Admin agora sempre iniciam na lista de chamados em Aberto.',
+      ],
+    },
+    {
       version: 'v1.11.2',
       date: '27/12/2026',
       title: 'Persistência de Aba no Portal Admin',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'O Portal Admin agora salva a última aba acessada (Gestão de Licenças, Suporte ou Controle de Versões) e permanece nela ao recarregar a página.',
         'Chamados marcados como Teste também são desconsiderados do contador de chamados abertos no menu lateral do Admin.',

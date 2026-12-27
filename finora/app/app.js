@@ -2848,9 +2848,8 @@
 
       supportTickets = items;
       supportTicketsLoaded = true;
-      if (!selectedSupportTicketId && items.length > 0) selectedSupportTicketId = items[0].id;
-      else if (selectedSupportTicketId && !items.some((t) => t.id === selectedSupportTicketId)) {
-        selectedSupportTicketId = items[0] ? items[0].id : null;
+      if (selectedSupportTicketId && !items.some((t) => t.id === selectedSupportTicketId)) {
+        selectedSupportTicketId = null;
       }
       if (currentView === 'support') renderSupport();
     });
