@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.7',
+      date: '27/12/2026',
+      title: 'Limpeza dos Botões de Acesso na Tela Inicial',
+      tag: 'Atual',
+      items: [
+        'Removidos os botões Acessar minha conta e Criar conta do card principal da tela inicial do site, mantendo o acesso concentrado exclusivamente na barra superior.',
+      ],
+    },
+    {
       version: 'v1.15.6',
       date: '27/12/2026',
       title: 'Correção do Botão Ativar/Desativar Efeito de Carregamento',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Corrigido erro ao alternar entre Ativado e Desativado na opção Efeito de carregamento nos botões em Configurações.',
       ],
