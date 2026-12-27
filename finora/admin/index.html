@@ -929,7 +929,7 @@
           const fn = Number(u.founderNumber) >= 1 && Number(u.founderNumber) <= 100 ? Number(u.founderNumber) : (isOwner ? 1 : null);
           const pLabel = u.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
           const socioLabel = u.pronoun === 'ela/dela' ? 'Sócia' : 'Sócio';
-          const pioneerBadge = fn ? `<span class="finora-pioneer-badge" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
+          const pioneerBadge = fn ? `<span class="finora-pioneer-badge${fn <= 5 ? ' is-gold' : ''}" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
           const adminTags = Array.isArray(u.adminTags) ? u.adminTags : [];
           const hasSocio = adminTags.includes('socio');
           const hasSuporte = adminTags.includes('suporte');
@@ -1097,7 +1097,7 @@
           ? Number(matchedUser.founderNumber)
           : (isProtected ? 1 : null);
         const pLabel = matchedUser && matchedUser.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
-        const pioneerBadge = fn ? `<span class="finora-pioneer-badge" style="margin-left:6px" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
+        const pioneerBadge = fn ? `<span class="finora-pioneer-badge${fn <= 5 ? ' is-gold' : ''}" style="margin-left:6px" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
         const openUp = filtered.length > 2 && idx >= filtered.length - 2 ? 'open-up' : '';
         const validityText = isLifetimePlan(l.plan) || isLifetimePlan(l.expiresAt) ? 'Sem expiração' : esc(l.expiresAt);
         return `

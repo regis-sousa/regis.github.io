@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.17.5',
+      date: '27/12/2026',
+      title: 'Selo Pioneiro Dourado Exclusivo (#1º ao #5º)',
+      tag: 'Atual',
+      items: [
+        'As tags de Pioneiro(a) do #1º ao #5º usuário agora exibem acabamento dourado metálico exclusivo no menu do perfil, em Meu Perfil e no Portal Admin, diferenciando-se dos pioneiros #6º ao #100º.',
+      ],
+    },
+    {
       version: 'v1.17.4',
       date: '27/12/2026',
       title: 'Tag Founder no Portal Admin',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Renomeada a tag Principal para Founder em Perfis cadastrados, no filtro de tags e na lista de Licenças cadastradas.',
       ],

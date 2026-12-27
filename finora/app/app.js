@@ -672,7 +672,7 @@
     const pioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
     const tagPrefs = getUserTagPrefs();
     const pioneerPill = (fn >= 1 && fn <= 100 && tagPrefs.menu.pioneer)
-      ? `<span class="finora-pioneer-badge" title="${pioneerLabel} Finora #${fn}º de 100">#${fn}º</span>`
+      ? `<span class="finora-pioneer-badge${fn <= 5 ? ' is-gold' : ''}" title="${pioneerLabel} Finora #${fn}º de 100">#${fn}º</span>`
       : '';
     const licensePill = tagPrefs.menu.license ? renderLicenseTag(state.user.plan) : '';
     const adminRolePills = renderAdminRoleBadges(state.user.adminTags, state.user.pronoun);
@@ -2716,8 +2716,9 @@
     const hasPioneer = fn >= 1 && fn <= 100;
     const pioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
     const tagPrefs = getUserTagPrefs();
+    const pioneerGoldCls = fn <= 5 ? ' is-gold' : '';
     const profilePioneerHtml = (hasPioneer && tagPrefs.profile.pioneer)
-      ? `<span class="finora-pioneer-badge is-profile">${pioneerLabel} Finora #${fn}º de 100</span>`
+      ? `<span class="finora-pioneer-badge is-profile${pioneerGoldCls}">${pioneerLabel} Finora #${fn}º de 100</span>`
       : '';
     const profileLicenseHtml = tagPrefs.profile.license ? renderLicenseTag(state.user.plan) : '';
 
@@ -2727,7 +2728,7 @@
         key: 'pioneer',
         title: `${pioneerLabel} Finora #${fn}º de 100`,
         desc: 'Selo exclusivo dos 100 primeiros usuários do Finora.',
-        preview: `<span class="finora-pioneer-badge is-profile">${pioneerLabel} Finora #${fn}º de 100</span>`
+        preview: `<span class="finora-pioneer-badge is-profile${pioneerGoldCls}">${pioneerLabel} Finora #${fn}º de 100</span>`
       });
     }
     availableTags.push({
