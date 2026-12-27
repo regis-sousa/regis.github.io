@@ -708,6 +708,29 @@ async function submitTicketSurvey(ticketId, { csat, nps, comment = '' }) {
   return { id: ticketId, ...updated };
 }
 
+async function toggleTicketTestFlag(ticketId, isTest) {
+  const ref = doc(db, 'support_tickets', ticketId);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `support_tickets/${ticketId}`);
+  }
+  if (!snap.exists()) throw new Error('Chamado não encontrado.');
+  const existing = snap.data();
+  const updated = {
+    ...existing,
+    isTest: Boolean(isTest),
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `support_tickets/${ticketId}`);
+  }
+  return { id: ticketId, ...updated };
+}
+
 function subscribeMySupportTickets(onUpdate) {
   const user = auth.currentUser;
   if (!user) return () => {};
@@ -768,6 +791,7 @@ window.FinoraCloud = {
   addTicketMessage,
   updateTicketStatus,
   submitTicketSurvey,
+  toggleTicketTestFlag,
 };
 
 window.dispatchEvent(new CustomEvent('finora-cloud-ready'));

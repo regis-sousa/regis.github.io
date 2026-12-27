@@ -1150,8 +1150,10 @@
     function openAdminMetricsPopup() {
       const existing = document.getElementById('adm-metrics-backdrop');
       if (existing) existing.remove();
-      const total = adminTickets.length;
-      const norm = adminTickets.map((t) => ({ ...t, _st: normalizeTicketStatus(t.status) }));
+      const testCount = adminTickets.filter((t) => Boolean(t.isTest)).length;
+      const realTickets = adminTickets.filter((t) => !t.isTest);
+      const total = realTickets.length;
+      const norm = realTickets.map((t) => ({ ...t, _st: normalizeTicketStatus(t.status) }));
       const openCnt = norm.filter((t) => t._st === 'Aberto').length;
       const teamCnt = norm.filter((t) => t._st === 'Com a equipe').length;
       const waitCnt = norm.filter((t) => t._st === 'Aguardando você').length;
@@ -1232,6 +1234,7 @@
               `;
             }).join('')}
           </div>
+          ${testCount > 0 ? `<div style="font-size:11.5px;color:var(--text-muted);padding-top:6px;border-top:1px solid var(--border-subtle)">${testCount} chamado(s) marcado(s) como <strong>Teste</strong> foram desconsiderados das KPIs.</div>` : ''}
         </aside>
       `;
       document.body.appendChild(bd);
@@ -1264,11 +1267,16 @@
           <div style="display:flex;flex-direction:column;gap:12px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--border-subtle)">
               <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-adm-tkt-back" style="padding-left:4px">&larr; Voltar aos chamados</button>
-              <div style="display:flex;align-items:center;gap:6px">
-                <label style="font-size:11.5px;color:var(--text-muted)">Status:</label>
-                <select class="arc-select" id="adm-tkt-status" style="width:auto;height:30px;font-size:12px;padding:0 26px 0 8px">
-                  ${['Aberto', 'Com a equipe', 'Aguardando você', 'Finalizado'].map((st) => `<option value="${st}" ${normalizeTicketStatus(active.status) === st ? 'selected' : ''}>${adminStatusLabel(st)}</option>`).join('')}
-                </select>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <button type="button" class="arc-btn ${active.isTest ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" id="btn-adm-toggle-test" style="height:30px;font-size:11.5px" title="Chamados de teste não entram nas KPIs padrão">
+                  ${active.isTest ? '✓ Chamado de teste' : 'Marcar como teste'}
+                </button>
+                <div style="display:flex;align-items:center;gap:6px">
+                  <label style="font-size:11.5px;color:var(--text-muted)">Status:</label>
+                  <select class="arc-select" id="adm-tkt-status" style="width:auto;height:30px;font-size:12px;padding:0 26px 0 8px">
+                    ${['Aberto', 'Com a equipe', 'Aguardando você', 'Finalizado'].map((st) => `<option value="${st}" ${normalizeTicketStatus(active.status) === st ? 'selected' : ''}>${adminStatusLabel(st)}</option>`).join('')}
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -1277,6 +1285,7 @@
                 <span class="sup-id-pill mono">${esc(active.protocol)}</span>
                 <span class="sup-cat-pill ${admCatCls(active.category)}">${esc(active.category)}</span>
                 <span class="arc-badge ${ticketStatusCls(active.status)}">${esc(adminStatusLabel(active.status))}</span>
+                ${active.isTest ? '<span class="arc-badge" style="background:var(--surface-subtle);color:var(--text-secondary)">Teste (fora das KPIs)</span>' : ''}
               </div>
               <h4 style="margin:6px 0 2px;font-size:1.05rem;font-weight:600">${esc(active.subject)}</h4>
               <div style="font-size:12px;color:var(--text-secondary)">${esc(active.userName)} (${esc(active.userEmail)}) · Aberto em ${esc(fmtTicketDate(active.createdAt))}</div>
@@ -1364,6 +1373,7 @@
                       <div class="sup-card-pills">
                         <span class="sup-id-pill mono">${esc(t.protocol)}</span>
                         <span class="sup-cat-pill ${admCatCls(t.category)}">${esc(t.category)}</span>
+                        ${t.isTest ? '<span class="arc-badge" style="height:20px;font-size:10px">Teste</span>' : ''}
                       </div>
                       <div style="font-size:13.5px;font-weight:600;color:var(--foreground);line-height:1.35">${esc(t.subject)}</div>
                       <div class="sup-activity">
@@ -1440,6 +1450,23 @@
           }
           admAttachInput.value = '';
           renderAdmAtts();
+        });
+      }
+
+      const testToggleBtn = document.getElementById('btn-adm-toggle-test');
+      if (testToggleBtn && active) {
+        testToggleBtn.addEventListener('click', async () => {
+          testToggleBtn.disabled = true;
+          try {
+            const nextVal = !active.isTest;
+            await Cloud.toggleTicketTestFlag(active.id, nextVal);
+            UI.toast(nextVal ? 'Chamado marcado como teste (fora das KPIs).' : 'Tag de teste removida.', 'success');
+            await loadAdminTickets(active.id);
+          } catch (err) {
+            console.error(err);
+            UI.toast('Erro ao atualizar tag de teste.', 'danger');
+            testToggleBtn.disabled = false;
+          }
         });
       }
 

@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.11.1',
+      date: '27/12/2026',
+      title: 'Tag de Chamado de Teste no Admin (Excluído das KPIs Padrão)',
+      tag: 'Atual',
+      items: [
+        'Botão Marcar como teste disponível em qualquer chamado no Portal Admin (inclusive em chamados já finalizados).',
+        'Chamados marcados como Teste recebem badge identificador e são automaticamente desconsiderados das KPIs padrão (Total, Taxa de resolução, CSAT, NPS e Ranking por categoria), com aviso discreto no painel de Métricas.',
+      ],
+    },
+    {
       version: 'v1.11.0',
       date: '27/12/2026',
       title: 'Pesquisa de Satisfação (CSAT Atendimento + NPS Finora) ao Finalizar Chamado',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Ao finalizar um chamado, o usuário recebe duas pesquisas explícitas: 1) CSAT do atendimento (1 a 5) e 2) NPS do Finora (0 a 10: recomendação para um amigo ou amiga), com comentário opcional.',
         'Botão de Métricas mantido exclusivamente no Portal Admin, agora exibindo também as médias de CSAT e NPS e a avaliação individual dentro de cada chamado finalizado.',
