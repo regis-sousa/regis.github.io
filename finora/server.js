@@ -260,6 +260,85 @@ async function handlePluggySync(req, res) {
   }
 }
 
+async function handleTicketNotify(req, res) {
+  const apiKey = String(process.env.BREVO_API_KEY || '').trim();
+  if (!apiKey) {
+    sendJson(res, 503, { error: 'BREVO_API_KEY não configurada no servidor.' });
+    return;
+  }
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    sendJson(res, 400, { error: err.message || 'Corpo inválido.' });
+    return;
+  }
+
+  const escHtml = (s) => String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+
+  const protocol = String(body.protocol || 'FIN-NOVO').trim().slice(0, 40);
+  const category = String(body.category || 'Suporte').trim().slice(0, 60);
+  const subject = String(body.subject || 'Novo chamado aberto').trim().slice(0, 160);
+  const message = String(body.message || '').trim().slice(0, 2000);
+  const userName = String(body.userName || 'Usuário Finora').trim().slice(0, 100);
+  const userEmail = String(body.userEmail || '').trim().slice(0, 160);
+
+  const senderEmail = String(process.env.BREVO_SENDER_EMAIL || 'contato@regiss.me').trim();
+  const senderName = String(process.env.BREVO_SENDER_NAME || 'Finora Suporte').trim();
+  const notifyTo = String(process.env.BREVO_NOTIFY_TO || 'contato@regiss.me').trim();
+
+  const htmlContent = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#f8f8f9;color:#111114;border-radius:16px">
+      <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:14px;padding:22px 24px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <span style="font-size:15px;font-weight:700;color:#111114">Finora</span>
+          <span style="font-size:12px;font-weight:600;padding:3px 8px;border-radius:6px;background:#f1f2f4;color:#3f3f46">${escHtml(protocol)}</span>
+        </div>
+        <h2 style="margin:0 0 8px;font-size:18px;font-weight:600;color:#111114">Novo chamado aberto: ${escHtml(subject)}</h2>
+        <p style="margin:0 0 16px;font-size:13px;color:#52525b">
+          <strong>Categoria:</strong> ${escHtml(category)}<br/>
+          <strong>Usuário:</strong> ${escHtml(userName)}${userEmail ? ` (${escHtml(userEmail)})` : ''}
+        </p>
+        <div style="padding:14px;border-radius:10px;background:#f8f8f9;border:1px solid #e5e7eb;font-size:13.5px;line-height:1.5;color:#18181b;white-space:pre-wrap">${escHtml(message || '(Sem mensagem adicional)')}</div>
+        <div style="margin-top:20px">
+          <a href="https://regiss.me/finora/admin/" style="display:inline-block;padding:10px 16px;border-radius:9px;background:#111114;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600">Abrir no Portal Admin</a>
+        </div>
+      </div>
+    </div>
+  `;
+
+  try {
+    const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'api-key': apiKey,
+      },
+      body: JSON.stringify({
+        sender: { name: senderName, email: senderEmail },
+        to: [{ email: notifyTo, name: 'Admin Finora' }],
+        subject: `[Finora ${protocol}] ${category}: ${subject}`,
+        htmlContent,
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      console.error('Brevo API error:', resp.status, data);
+      sendJson(res, 502, { error: data.message || `Erro Brevo HTTP ${resp.status}` });
+      return;
+    }
+    sendJson(res, 200, { ok: true, messageId: data.messageId || null });
+  } catch (err) {
+    console.error('Brevo request failed:', err.message);
+    sendJson(res, 502, { error: 'Falha ao conectar com a API do Brevo.' });
+  }
+}
+
 const server = http.createServer((req, res) => {
   setCorsHeaders(req, res);
   const urlObj = new URL(req.url || '/', 'http://localhost');
@@ -277,6 +356,11 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && reqPath === '/api/openfinance/sync') {
     handlePluggySync(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && reqPath === '/api/notify/ticket') {
+    handleTicketNotify(req, res);
     return;
   }
 

@@ -2936,6 +2936,21 @@
           message: document.getElementById('m-sup-msg').value.trim(),
           userName: (state.user && (state.user.preferredName || state.user.name)) || 'Usuário',
         });
+        try {
+          const notifyUrl = getOpenFinanceEndpoint().replace('/api/openfinance/sync', '/api/notify/ticket');
+          fetch(notifyUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              protocol: created.protocol,
+              category: created.category,
+              subject: created.subject,
+              message: document.getElementById('m-sup-msg').value.trim(),
+              userName: (state.user && (state.user.preferredName || state.user.name)) || 'Usuário',
+              userEmail: (state.user && state.user.email) || '',
+            }),
+          }).catch(() => {});
+        } catch (_) {}
         closeModal();
         UI.toast(`Chamado ${created.protocol} aberto com sucesso!`, 'success');
         await refreshSupportTickets(created.id);

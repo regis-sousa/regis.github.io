@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.0',
+      date: '27/12/2026',
+      title: 'Integração Brevo: Notificação por E-mail ao Abrir Chamado',
+      tag: 'Atual',
+      items: [
+        'Integração com a API v3 do Brevo no backend (/api/notify/ticket) usando BREVO_API_KEY segura via variável de ambiente no Cloud Run.',
+        'Disparo automático de e-mail para contato@regiss.me sempre que um novo chamado de suporte for aberto, com protocolo, categoria, usuário, assunto, mensagem e link direto para o Portal Admin.',
+      ],
+    },
+    {
       version: 'v1.14.2',
       date: '27/12/2026',
       title: 'Edição Inline de Categorias no Próprio Finora',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Substituído o prompt nativo do navegador por edição inline diretamente dentro do modal de Categorias no Finora (com campo editável, Salvar e Cancelar).',
       ],
