@@ -3144,8 +3144,8 @@
             <div style="padding:14px 16px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;flex-direction:column;gap:6px">
               <div style="font-size:13px;font-weight:600;color:var(--foreground)">Obrigado pela sua avaliação!</div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px">
-                <span class="arc-badge arc-badge-success">Atendimento (CSAT): ${activeTicket.survey.csat}/5</span>
-                <span class="arc-badge arc-badge-info">Recomendação Finora (NPS): ${activeTicket.survey.nps}/10</span>
+                <span class="arc-badge arc-badge-success">Atendimento: ${activeTicket.survey.csat}/5</span>
+                <span class="arc-badge arc-badge-info">Recomendação do Finora: ${activeTicket.survey.nps}/10</span>
               </div>
               ${activeTicket.survey.comment ? `<div style="font-size:12px;color:var(--text-secondary);margin-top:2px">"${esc(activeTicket.survey.comment)}"</div>` : ''}
             </div>
@@ -3153,11 +3153,11 @@
             <form id="sup-survey-form" style="padding:16px;border-radius:14px;border:1px solid var(--border);background:var(--surface-subtle);display:flex;flex-direction:column;gap:14px">
               <div>
                 <div style="font-size:14px;font-weight:600;color:var(--foreground)">Chamado finalizado! Avalie em 2 etapas rápidas</div>
-                <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">São duas pesquisas separadas: a 1ª é sobre o atendimento deste chamado (CSAT de 1 a 5) e a 2ª é sobre o Finora (NPS de 0 a 10).</p>
+                <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">São duas pesquisas separadas: a 1ª é sobre o atendimento deste chamado e a 2ª é sobre o Finora.</p>
               </div>
 
               <div style="display:flex;flex-direction:column;gap:6px">
-                <div style="font-size:12.5px;font-weight:600;color:var(--foreground)">1. Pesquisa de Atendimento (CSAT · 1 a 5)</div>
+                <div style="font-size:12.5px;font-weight:600;color:var(--foreground)">1. Pesquisa sobre o atendimento (1 a 5)</div>
                 <div style="font-size:12px;color:var(--text-secondary)">Como você avalia o atendimento recebido neste chamado?</div>
                 <div style="display:flex;gap:6px;flex-wrap:wrap" id="sup-csat-group">
                   ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm sup-csat-btn" data-csat="${n}" style="min-width:40px">${n}</button>`).join('')}
@@ -3169,7 +3169,7 @@
               </div>
 
               <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--border-subtle)">
-                <div style="font-size:12.5px;font-weight:600;color:var(--foreground)">2. Pesquisa sobre o Finora (NPS · 0 a 10)</div>
+                <div style="font-size:12.5px;font-weight:600;color:var(--foreground)">2. Pesquisa sobre o Finora (0 a 10)</div>
                 <div style="font-size:12px;color:var(--text-secondary)">O quanto você recomendaria o Finora para um(a) amigo(a)?</div>
                 <div style="display:flex;gap:5px;flex-wrap:wrap" id="sup-nps-group">
                   ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm sup-nps-btn" data-nps="${n}" style="min-width:34px;padding:0 8px">${n}</button>`).join('')}

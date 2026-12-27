@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.11.4',
+      date: '27/12/2026',
+      title: 'Texto Simplificado na Pesquisa de Satisfação do Usuário',
+      tag: 'Atual',
+      items: [
+        'Removidos os termos técnicos CSAT e NPS da interface de avaliação do usuário, mantendo a linguagem direta e amigável (Pesquisa sobre o atendimento de 1 a 5 e Pesquisa sobre o Finora de 0 a 10).',
+      ],
+    },
+    {
       version: 'v1.11.3',
       date: '27/12/2026',
       title: 'Correção na Abertura Inicial do Suporte (Sempre na Lista de Abertos)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Corrigido o listener em tempo real (Firestore onSnapshot) no portal do usuário e no Portal Admin para nunca abrir um chat automaticamente ao recarregar a página ou entrar no Suporte.',
         'Tanto o portal do usuário quanto o Portal Admin agora sempre iniciam na lista de chamados em Aberto.',
