@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.11.0',
+      date: '27/12/2026',
+      title: 'Pesquisa de Satisfação (CSAT Atendimento + NPS Finora) ao Finalizar Chamado',
+      tag: 'Atual',
+      items: [
+        'Ao finalizar um chamado, o usuário recebe duas pesquisas explícitas: 1) CSAT do atendimento (1 a 5) e 2) NPS do Finora (0 a 10: recomendação para um amigo ou amiga), com comentário opcional.',
+        'Botão de Métricas mantido exclusivamente no Portal Admin, agora exibindo também as médias de CSAT e NPS e a avaliação individual dentro de cada chamado finalizado.',
+        'No portal do usuário, as abas de status permanecem fixas acima da área do chat; o chat só abre ao clicar em um chamado e ocupa o espaço logo abaixo das abas.',
+      ],
+    },
+    {
       version: 'v1.10.1',
       date: '27/12/2026',
       title: 'Refinamento do Suporte: Navegação Lista -> Chat, Métricas na Lateral Direita e Filtro Aberto Padrão',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Popup de Métricas reposicionado como painel fixo na lateral direita da tela (sem precisar rolar a página).',
         'Navegação focada Lista -> Chat: ao abrir o Suporte exibe apenas a bandeja de chamados; ao clicar em um chamado, abre o chat em tela cheia com botão Voltar aos chamados.',

@@ -675,6 +675,39 @@ async function updateTicketStatus(ticketId, newStatus, byName = 'Suporte Finora'
   return { id: ticketId, ...updated };
 }
 
+async function submitTicketSurvey(ticketId, { csat, nps, comment = '' }) {
+  const csatNum = Number(csat);
+  const npsNum = Number(nps);
+  if (!(csatNum >= 1 && csatNum <= 5)) throw new Error('Selecione uma nota de 1 a 5 para o atendimento (CSAT).');
+  if (!(npsNum >= 0 && npsNum <= 10)) throw new Error('Selecione uma nota de 0 a 10 para o Finora (NPS).');
+  const ref = doc(db, 'support_tickets', ticketId);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `support_tickets/${ticketId}`);
+  }
+  if (!snap.exists()) throw new Error('Chamado não encontrado.');
+  const existing = snap.data();
+  const now = new Date().toISOString();
+  const updated = {
+    ...existing,
+    survey: {
+      csat: Math.round(csatNum),
+      nps: Math.round(npsNum),
+      comment: String(comment || '').trim().slice(0, 400),
+      answeredAt: now,
+    },
+    updatedAt: now,
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `support_tickets/${ticketId}`);
+  }
+  return { id: ticketId, ...updated };
+}
+
 function subscribeMySupportTickets(onUpdate) {
   const user = auth.currentUser;
   if (!user) return () => {};
@@ -734,6 +767,7 @@ window.FinoraCloud = {
   subscribeAllSupportTickets,
   addTicketMessage,
   updateTicketStatus,
+  submitTicketSurvey,
 };
 
 window.dispatchEvent(new CustomEvent('finora-cloud-ready'));

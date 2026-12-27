@@ -3082,10 +3082,17 @@
           <p style="font-size:13px;color:var(--text-secondary)">Envie bugs, sugestões ou feedbacks e acompanhe cada chamado em tempo real.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-sup-metrics">Métricas</button>
           <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-sup-refresh">${supportLoading ? 'Atualizando...' : 'Atualizar'}</button>
           <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-sup-new">+ Novo chamado</button>
         </div>
+      </div>
+
+      <div class="arc-tabs" id="sup-filter-tabs" style="width:fit-content">
+        <button type="button" class="arc-tab ${supportFilterStatus === 'Aberto' ? 'is-active' : ''}" data-sfilter="Aberto">Aberto</button>
+        <button type="button" class="arc-tab ${supportFilterStatus === 'Com a equipe' ? 'is-active' : ''}" data-sfilter="Com a equipe">Com a equipe</button>
+        <button type="button" class="arc-tab ${supportFilterStatus === 'Aguardando você' ? 'is-active' : ''}" data-sfilter="Aguardando você">Aguardando você</button>
+        <button type="button" class="arc-tab ${supportFilterStatus === 'Finalizado' ? 'is-active' : ''}" data-sfilter="Finalizado">Finalizado</button>
+        <button type="button" class="arc-tab ${supportFilterStatus === 'all' ? 'is-active' : ''}" data-sfilter="all">Tudo</button>
       </div>
 
       ${activeTicket ? `
@@ -3134,27 +3141,70 @@
             }).join('')}
           </div>
 
-          <form id="sup-reply-form" style="display:flex;flex-direction:column;gap:8px">
-            <div id="sup-pending-attachments" class="sup-attach-strip"></div>
-            <textarea class="arc-textarea" id="sup-reply-input" rows="2" placeholder="Escreva sua resposta ou anexe uma imagem..." style="min-height:58px;resize:vertical"></textarea>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-              <label class="arc-btn arc-btn-secondary arc-btn-sm" style="cursor:pointer">
-                <input type="file" id="sup-attach-input" accept="image/*,.pdf,.txt,.csv" multiple style="display:none" />
-                <span>📎 Anexar imagem/arquivo</span>
-              </label>
-              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="sup-reply-btn">Enviar resposta</button>
+          ${activeStatus === 'Finalizado' ? (activeTicket.survey ? `
+            <div style="padding:14px 16px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;flex-direction:column;gap:6px">
+              <div style="font-size:13px;font-weight:600;color:var(--foreground)">Obrigado pela sua avaliação!</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;font-size:12px">
+                <span class="arc-badge arc-badge-success">Atendimento (CSAT): ${activeTicket.survey.csat}/5</span>
+                <span class="arc-badge arc-badge-info">Recomendação Finora (NPS): ${activeTicket.survey.nps}/10</span>
+              </div>
+              ${activeTicket.survey.comment ? `<div style="font-size:12px;color:var(--text-secondary);margin-top:2px">"${esc(activeTicket.survey.comment)}"</div>` : ''}
             </div>
-          </form>
+          ` : `
+            <form id="sup-survey-form" style="padding:16px;border-radius:14px;border:1px solid var(--border);background:var(--surface-subtle);display:flex;flex-direction:column;gap:14px">
+              <div>
+                <div style="font-size:14px;font-weight:600;color:var(--foreground)">Chamado finalizado! Avalie em 2 etapas rápidas</div>
+                <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">São duas pesquisas separadas: a 1ª é sobre o atendimento deste chamado (CSAT de 1 a 5) e a 2ª é sobre o Finora (NPS de 0 a 10).</p>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:6px">
+                <div style="font-size:12.5px;font-weight:600;color:var(--foreground)">1. Pesquisa de Atendimento (CSAT · 1 a 5)</div>
+                <div style="font-size:12px;color:var(--text-secondary)">Como você avalia o atendimento recebido neste chamado?</div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap" id="sup-csat-group">
+                  ${[1, 2, 3, 4, 5].map((n) => `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm sup-csat-btn" data-csat="${n}" style="min-width:40px">${n}</button>`).join('')}
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-muted);max-width:236px">
+                  <span>1 Muito insatisfeito</span>
+                  <span>5 Muito satisfeito</span>
+                </div>
+              </div>
+
+              <div style="display:flex;flex-direction:column;gap:6px;padding-top:8px;border-top:1px solid var(--border-subtle)">
+                <div style="font-size:12.5px;font-weight:600;color:var(--foreground)">2. Pesquisa sobre o Finora (NPS · 0 a 10)</div>
+                <div style="font-size:12px;color:var(--text-secondary)">O quanto você recomendaria o Finora para um(a) amigo(a)?</div>
+                <div style="display:flex;gap:5px;flex-wrap:wrap" id="sup-nps-group">
+                  ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm sup-nps-btn" data-nps="${n}" style="min-width:34px;padding:0 8px">${n}</button>`).join('')}
+                </div>
+                <div style="display:flex;justify-content:space-between;font-size:10.5px;color:var(--text-muted);max-width:420px">
+                  <span>0 Nada provável</span>
+                  <span>10 Muito provável</span>
+                </div>
+              </div>
+
+              <div class="arc-field">
+                <label class="arc-label" for="sup-survey-comment">Comentário opcional</label>
+                <input class="arc-input" id="sup-survey-comment" placeholder="Quer deixar alguma observação?" maxlength="400" />
+              </div>
+
+              <div style="display:flex;justify-content:flex-end">
+                <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="sup-survey-submit">Enviar avaliação</button>
+              </div>
+            </form>
+          `) : `
+            <form id="sup-reply-form" style="display:flex;flex-direction:column;gap:8px">
+              <div id="sup-pending-attachments" class="sup-attach-strip"></div>
+              <textarea class="arc-textarea" id="sup-reply-input" rows="2" placeholder="Escreva sua resposta ou anexe uma imagem..." style="min-height:58px;resize:vertical"></textarea>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <label class="arc-btn arc-btn-secondary arc-btn-sm" style="cursor:pointer">
+                  <input type="file" id="sup-attach-input" accept="image/*,.pdf,.txt,.csv" multiple style="display:none" />
+                  <span>📎 Anexar imagem/arquivo</span>
+                </label>
+                <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="sup-reply-btn">Enviar resposta</button>
+              </div>
+            </form>
+          `}
         </section>
       ` : `
-        <div class="arc-tabs" id="sup-filter-tabs" style="width:fit-content">
-          <button type="button" class="arc-tab ${supportFilterStatus === 'Aberto' ? 'is-active' : ''}" data-sfilter="Aberto">Aberto</button>
-          <button type="button" class="arc-tab ${supportFilterStatus === 'Com a equipe' ? 'is-active' : ''}" data-sfilter="Com a equipe">Com a equipe</button>
-          <button type="button" class="arc-tab ${supportFilterStatus === 'Aguardando você' ? 'is-active' : ''}" data-sfilter="Aguardando você">Aguardando você</button>
-          <button type="button" class="arc-tab ${supportFilterStatus === 'Finalizado' ? 'is-active' : ''}" data-sfilter="Finalizado">Finalizado</button>
-          <button type="button" class="arc-tab ${supportFilterStatus === 'all' ? 'is-active' : ''}" data-sfilter="all">Tudo</button>
-        </div>
-
         ${supportTickets.length === 0 ? `
           <div class="empty-state">
             <h3>${supportLoading ? 'Carregando seus chamados...' : 'Nenhum chamado aberto ainda'}</h3>
@@ -3187,6 +3237,7 @@
                     <div class="sup-card-pills">
                       <span class="sup-id-pill mono">${esc(t.protocol)}</span>
                       <span class="sup-cat-pill ${supCatCls(t.category)}">${esc(t.category)}</span>
+                      ${normSt === 'Finalizado' && !t.survey ? '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10px">Avaliar atendimento</span>' : ''}
                     </div>
                     <div style="font-size:14px;font-weight:600;color:var(--foreground);line-height:1.35">${esc(t.subject)}</div>
                     <div class="sup-activity">
@@ -3230,8 +3281,6 @@
     if (newEmptyBtn) newEmptyBtn.addEventListener('click', openNewSupportTicketModal);
     const refBtn = document.getElementById('btn-sup-refresh');
     if (refBtn) refBtn.addEventListener('click', () => refreshSupportTickets(selectedSupportTicketId));
-    const metBtn = document.getElementById('btn-sup-metrics');
-    if (metBtn) metBtn.addEventListener('click', () => openSupportMetricsModal(supportTickets));
 
     const trayToggle = document.getElementById('sup-tray-toggle');
     if (trayToggle) {
@@ -3244,9 +3293,65 @@
     contentEl.querySelectorAll('#sup-filter-tabs [data-sfilter]').forEach((tab) => {
       tab.addEventListener('click', () => {
         supportFilterStatus = tab.dataset.sfilter;
+        selectedSupportTicketId = null;
+        pendingSupAttachments = [];
         renderSupport();
       });
     });
+
+    const surveyForm = document.getElementById('sup-survey-form');
+    if (surveyForm && activeTicket) {
+      let chosenCsat = 0;
+      let chosenNps = -1;
+      surveyForm.querySelectorAll('.sup-csat-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          chosenCsat = Number(b.dataset.csat);
+          surveyForm.querySelectorAll('.sup-csat-btn').forEach((x) => {
+            const on = Number(x.dataset.csat) === chosenCsat;
+            x.classList.toggle('arc-btn-primary', on);
+            x.classList.toggle('arc-btn-secondary', !on);
+          });
+        });
+      });
+      surveyForm.querySelectorAll('.sup-nps-btn').forEach((b) => {
+        b.addEventListener('click', () => {
+          chosenNps = Number(b.dataset.nps);
+          surveyForm.querySelectorAll('.sup-nps-btn').forEach((x) => {
+            const on = Number(x.dataset.nps) === chosenNps;
+            x.classList.toggle('arc-btn-primary', on);
+            x.classList.toggle('arc-btn-secondary', !on);
+          });
+        });
+      });
+      surveyForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!chosenCsat) {
+          UI.toast('Selecione uma nota de 1 a 5 para o atendimento (CSAT).', 'warning');
+          return;
+        }
+        if (chosenNps < 0) {
+          UI.toast('Selecione uma nota de 0 a 10 para a recomendação do Finora (NPS).', 'warning');
+          return;
+        }
+        const subBtn = document.getElementById('sup-survey-submit');
+        subBtn.disabled = true;
+        subBtn.textContent = 'Enviando...';
+        try {
+          await Cloud.submitTicketSurvey(activeTicket.id, {
+            csat: chosenCsat,
+            nps: chosenNps,
+            comment: document.getElementById('sup-survey-comment')?.value || '',
+          });
+          UI.toast('Avaliação enviada! Muito obrigado pelo retorno.', 'success');
+          await refreshSupportTickets(activeTicket.id);
+        } catch (err) {
+          console.error(err);
+          UI.toast(err.message || 'Erro ao enviar avaliação.', 'danger');
+          subBtn.disabled = false;
+          subBtn.textContent = 'Enviar avaliação';
+        }
+      });
+    }
 
     contentEl.querySelectorAll('[data-select-ticket]').forEach((btn) => {
       btn.addEventListener('click', () => {

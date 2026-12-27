@@ -1157,6 +1157,9 @@
       const waitCnt = norm.filter((t) => t._st === 'Aguardando você').length;
       const doneCnt = norm.filter((t) => t._st === 'Finalizado').length;
       const rate = total > 0 ? Math.round((doneCnt / total) * 100) : 0;
+      const surveyed = norm.filter((t) => t.survey && typeof t.survey.csat === 'number');
+      const avgCsat = surveyed.length > 0 ? (surveyed.reduce((s, t) => s + Number(t.survey.csat || 0), 0) / surveyed.length).toFixed(1) : '-';
+      const avgNps = surveyed.length > 0 ? (surveyed.reduce((s, t) => s + Number(t.survey.nps || 0), 0) / surveyed.length).toFixed(1) : '-';
       const cats = [
         { label: 'Bug / Erro', count: norm.filter((t) => admCatCls(t.category) === 'is-bug').length, cls: 'is-bug' },
         { label: 'Sugestão', count: norm.filter((t) => admCatCls(t.category) === 'is-sug').length, cls: 'is-sug' },
@@ -1172,7 +1175,7 @@
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
             <div>
               <h3 style="font-size:1.05rem;font-weight:600;margin:0">Métricas do Suporte</h3>
-              <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">KPIs de atendimento, taxa de resolução e ranking.</p>
+              <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">KPIs de atendimento, CSAT, NPS e ranking.</p>
             </div>
             <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="adm-metrics-close">✕</button>
           </div>
@@ -1187,6 +1190,16 @@
               <div style="height:5px;border-radius:99px;background:var(--surface-subtle);overflow:hidden;margin-top:4px">
                 <div style="width:${rate}%;height:100%;background:#16a34a"></div>
               </div>
+            </div>
+            <div class="kpi-card" style="padding:12px 14px">
+              <div class="kpi-label"><span>CSAT Atendimento</span></div>
+              <div class="kpi-value tabular" style="font-size:1.25rem">${avgCsat}${avgCsat !== '-' ? '/5' : ''}</div>
+              <div style="font-size:11px;color:var(--text-muted)">${surveyed.length} avaliação(ões)</div>
+            </div>
+            <div class="kpi-card" style="padding:12px 14px">
+              <div class="kpi-label"><span>NPS Finora</span></div>
+              <div class="kpi-value tabular" style="font-size:1.25rem">${avgNps}${avgNps !== '-' ? '/10' : ''}</div>
+              <div style="font-size:11px;color:var(--text-muted)">Recomendação</div>
             </div>
           </div>
           <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
@@ -1288,6 +1301,17 @@
                 `;
               }).join('')}
             </div>
+
+            ${active.survey ? `
+              <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;flex-direction:column;gap:4px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px">
+                  <strong style="color:var(--foreground)">Avaliação do usuário:</strong>
+                  <span class="arc-badge arc-badge-success">CSAT Atendimento: ${active.survey.csat}/5</span>
+                  <span class="arc-badge arc-badge-info">NPS Finora: ${active.survey.nps}/10</span>
+                </div>
+                ${active.survey.comment ? `<div style="font-size:12px;color:var(--text-secondary)">"${esc(active.survey.comment)}"</div>` : ''}
+              </div>
+            ` : ''}
 
             <form id="adm-tkt-reply-form" style="display:flex;flex-direction:column;gap:8px">
               <div id="adm-pending-attachments" class="sup-attach-strip"></div>
@@ -1470,6 +1494,8 @@
     document.querySelectorAll('#admin-ticket-filter-tabs [data-tfilter]').forEach((tab) => {
       tab.addEventListener('click', () => {
         adminTicketFilter = tab.dataset.tfilter;
+        selectedAdminTicketId = null;
+        pendingAdminAttachments = [];
         document.querySelectorAll('#admin-ticket-filter-tabs .arc-tab').forEach((t) => t.classList.toggle('is-active', t === tab));
         renderAdminTickets();
       });
