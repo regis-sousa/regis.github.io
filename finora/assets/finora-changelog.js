@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.9',
+      date: '27/12/2026',
+      title: 'Opção de Reabrir Chamado pelo Usuário',
+      tag: 'Atual',
+      items: [
+        'Chamados finalizados agora exibem o botão Reabrir chamado no portal do usuário, retornando o status para Aberto, registrando na linha do tempo e liberando o chat novamente.',
+      ],
+    },
+    {
       version: 'v1.15.8',
       date: '27/12/2026',
       title: 'Envio de Mensagens com Enter no Chat de Suporte',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'No chat de Suporte (portal do usuário e Portal Admin), pressionar Enter envia a mensagem imediatamente, enquanto Shift+Enter ou Ctrl+Enter quebram a linha.',
       ],

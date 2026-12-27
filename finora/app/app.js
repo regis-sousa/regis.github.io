@@ -3342,7 +3342,12 @@
                 <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="sup-survey-submit">Enviar avaliação</button>
               </div>
             </form>
-          `) : `
+          `) + `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+              <span style="font-size:12.5px;color:var(--text-secondary)">Precisa continuar este assunto ou o problema voltou?</span>
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-sup-reopen-ticket">Reabrir chamado</button>
+            </div>
+          ` : `
             <form id="sup-reply-form" style="display:flex;flex-direction:column;gap:8px">
               <div id="sup-pending-attachments" class="sup-attach-strip"></div>
               <textarea class="arc-textarea" id="sup-reply-input" rows="2" placeholder="Escreva sua resposta ou anexe uma imagem..." style="min-height:58px;resize:vertical"></textarea>
@@ -3548,6 +3553,24 @@
         }
         attachInput.value = '';
         renderPendingAtts();
+      });
+    }
+
+    const reopenBtn = document.getElementById('btn-sup-reopen-ticket');
+    if (reopenBtn && activeTicket) {
+      reopenBtn.addEventListener('click', async () => {
+        await UI.withBtnLoading(reopenBtn, 'Reabrindo...', async () => {
+          try {
+            const byName = (state.user && (state.user.preferredName || state.user.name)) || 'Usuário';
+            await Cloud.updateTicketStatus(activeTicket.id, 'Aberto', byName);
+            supportFilterStatus = 'Aberto';
+            await refreshSupportTickets(activeTicket.id);
+            UI.toast('Chamado reaberto! Você já pode enviar novas mensagens.', 'success');
+          } catch (err) {
+            console.error(err);
+            UI.toast('Não foi possível reabrir o chamado. Tente novamente.', 'warning');
+          }
+        });
       });
     }
 
