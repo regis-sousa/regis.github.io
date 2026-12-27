@@ -1531,7 +1531,7 @@
     function updateOpenTicketsBadge() {
       const badge = document.getElementById('admin-open-tickets-badge');
       if (!badge) return;
-      const openCount = adminTickets.filter((t) => t.status === 'Aberto').length;
+      const openCount = adminTickets.filter((t) => !t.isTest && normalizeTicketStatus(t.status) === 'Aberto').length;
       badge.textContent = String(openCount);
       badge.classList.toggle('is-hidden', openCount === 0);
     }
@@ -1559,23 +1559,33 @@
       `).join('');
     }
 
+    const ADMIN_SEC_KEY = 'finora_admin_section_v1';
     function switchAdminSection(sec) {
+      const valid = ['licenses', 'support', 'versions'].includes(sec) ? sec : 'licenses';
+      try { localStorage.setItem(ADMIN_SEC_KEY, valid); } catch (_) {}
       const licEl = document.getElementById('admin-sec-licenses');
       const supEl = document.getElementById('admin-sec-support');
       const verEl = document.getElementById('admin-sec-versions');
-      if (licEl) licEl.classList.toggle('is-hidden', sec !== 'licenses');
-      if (supEl) supEl.classList.toggle('is-hidden', sec !== 'support');
-      if (verEl) verEl.classList.toggle('is-hidden', sec !== 'versions');
+      if (licEl) licEl.classList.toggle('is-hidden', valid !== 'licenses');
+      if (supEl) supEl.classList.toggle('is-hidden', valid !== 'support');
+      if (verEl) verEl.classList.toggle('is-hidden', valid !== 'versions');
       document.querySelectorAll('[data-admin-section]').forEach((btn) => {
-        btn.classList.toggle('is-active', btn.dataset.adminSection === sec);
+        btn.classList.toggle('is-active', btn.dataset.adminSection === valid);
       });
-      if (sec === 'support') loadAdminTickets(selectedAdminTicketId);
-      if (sec === 'versions') renderAdminVersions();
+      if (valid === 'support') loadAdminTickets(selectedAdminTicketId);
+      if (valid === 'versions') renderAdminVersions();
     }
 
     document.querySelectorAll('[data-admin-section]').forEach((btn) => {
       btn.addEventListener('click', () => switchAdminSection(btn.dataset.adminSection));
     });
+
+    try {
+      const savedAdminSec = localStorage.getItem(ADMIN_SEC_KEY);
+      if (savedAdminSec && ['licenses', 'support', 'versions'].includes(savedAdminSec)) {
+        switchAdminSection(savedAdminSec);
+      }
+    } catch (_) {}
 
     const origRenderAdminTickets = renderAdminTickets;
     renderAdminTickets = function wrappedRenderAdminTickets() {

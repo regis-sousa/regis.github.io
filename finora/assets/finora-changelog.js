@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.11.2',
+      date: '27/12/2026',
+      title: 'Persistência de Aba no Portal Admin',
+      tag: 'Atual',
+      items: [
+        'O Portal Admin agora salva a última aba acessada (Gestão de Licenças, Suporte ou Controle de Versões) e permanece nela ao recarregar a página.',
+        'Chamados marcados como Teste também são desconsiderados do contador de chamados abertos no menu lateral do Admin.',
+      ],
+    },
+    {
       version: 'v1.11.1',
       date: '27/12/2026',
       title: 'Tag de Chamado de Teste no Admin (Excluído das KPIs Padrão)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Botão Marcar como teste disponível em qualquer chamado no Portal Admin (inclusive em chamados já finalizados).',
         'Chamados marcados como Teste recebem badge identificador e são automaticamente desconsiderados das KPIs padrão (Total, Taxa de resolução, CSAT, NPS e Ranking por categoria), com aviso discreto no painel de Métricas.',
