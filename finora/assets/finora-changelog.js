@@ -6,10 +6,22 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.10.0',
+      date: '27/12/2026',
+      title: 'Novo Suporte estilo Task Log Finora, Popup de Métricas e Anexos',
+      tag: 'Atual',
+      items: [
+        'Novo visual do Suporte (no Finora e no Portal Admin) inspirado em bandeja de tarefas minimalista, com cabeçalho expansível/recolhível, anel de status, prévia da última atividade (↳) e pílula de Chat com contador.',
+        'Filtros reorganizados com a opção Tudo por último (Aberto, Com a equipe, Aguardando você, Finalizado, Tudo).',
+        'Botão Métricas que abre um popup com KPIs de chamados, taxa de resolução com barra de progresso e ranking por categoria (Bugs, Sugestões, Feedbacks e Dúvidas).',
+        'Espaço ampliado para responder chamados com suporte a anexar imagens (com compressão automática e visualização inline) e arquivos.',
+      ],
+    },
+    {
       version: 'v1.9.0',
       date: '26/12/2026',
       title: 'Controle de Versões, Pronome no Perfil, Saldos Verticais e Logos SVG',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Novo Controle de Versões exclusivo no Portal Admin com histórico completo de todas as entregas.',
         'Campo de Pronome (ele/dele ou ela/dela) em Meu Perfil para adaptar automaticamente tags como Pioneiro / Pioneira.',

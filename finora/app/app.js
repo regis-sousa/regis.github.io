@@ -2918,26 +2918,171 @@
     });
   }
 
+  let supportFilterStatus = 'all';
+  let supportTrayCollapsed = false;
+  let pendingSupAttachments = [];
+
+  function supCatCls(cat) {
+    const c = String(cat || '').toLowerCase();
+    if (c.includes('bug') || c.includes('erro')) return 'is-bug';
+    if (c.includes('sugest')) return 'is-sug';
+    if (c.includes('feed')) return 'is-feed';
+    return 'is-other';
+  }
+
+  function readAttachmentFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file) return reject(new Error('Arquivo inválido.'));
+      if (file.type && file.type.startsWith('image/')) {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Erro ao ler imagem.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Imagem inválida.'));
+          img.onload = () => {
+            const maxDim = 960;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            const dataUrl = canvas.toDataURL('image/jpeg', 0.72);
+            resolve({ name: file.name, type: 'image/jpeg', dataUrl });
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      } else {
+        if (file.size > 180000) return reject(new Error('Arquivo não-imagem deve ter no máximo 180 KB.'));
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Erro ao ler arquivo.'));
+        reader.onload = () => resolve({ name: file.name, type: file.type || 'application/octet-stream', dataUrl: reader.result });
+        reader.readAsDataURL(file);
+      }
+    });
+  }
+
+  function openSupportMetricsModal(ticketsList) {
+    const total = ticketsList.length;
+    const norm = ticketsList.map((t) => ({ ...t, _st: normalizeSupportStatus(t.status) }));
+    const openCnt = norm.filter((t) => t._st === 'Aberto').length;
+    const teamCnt = norm.filter((t) => t._st === 'Com a equipe').length;
+    const waitCnt = norm.filter((t) => t._st === 'Aguardando você').length;
+    const doneCnt = norm.filter((t) => t._st === 'Finalizado').length;
+    const rate = total > 0 ? Math.round((doneCnt / total) * 100) : 0;
+
+    const cats = [
+      { label: 'Bug / Erro', count: norm.filter((t) => supCatCls(t.category) === 'is-bug').length, cls: 'is-bug' },
+      { label: 'Sugestão', count: norm.filter((t) => supCatCls(t.category) === 'is-sug').length, cls: 'is-sug' },
+      { label: 'Feedback', count: norm.filter((t) => supCatCls(t.category) === 'is-feed').length, cls: 'is-feed' },
+      { label: 'Dúvida / Outros', count: norm.filter((t) => supCatCls(t.category) === 'is-other').length, cls: 'is-other' },
+    ].sort((a, b) => b.count - a.count);
+
+    openModalHtml(`
+      <div class="arc-dialog-head">
+        <div>
+          <h3 class="arc-dialog-title">Métricas do Suporte</h3>
+          <p class="arc-dialog-desc">Resumo de chamados, taxa de resolução e ranking por categoria.</p>
+        </div>
+        <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="m-sup-metrics-close">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px">
+        <div class="kpi-card" style="padding:12px 14px">
+          <div class="kpi-label"><span>Total de chamados</span></div>
+          <div class="kpi-value tabular" style="font-size:1.35rem">${total}</div>
+        </div>
+        <div class="kpi-card" style="padding:12px 14px">
+          <div class="kpi-label"><span>Taxa de resolução</span></div>
+          <div class="kpi-value tabular" style="font-size:1.35rem">${rate}%</div>
+          <div style="height:5px;border-radius:99px;background:var(--surface-subtle);overflow:hidden;margin-top:4px">
+            <div style="width:${rate}%;height:100%;background:#16a34a"></div>
+          </div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px">
+        <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
+          <div style="font-size:11px;color:var(--text-muted)">Abertos</div>
+          <div class="tabular" style="font-size:1.1rem;font-weight:700">${openCnt}</div>
+        </div>
+        <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
+          <div style="font-size:11px;color:var(--text-muted)">Com a equipe</div>
+          <div class="tabular" style="font-size:1.1rem;font-weight:700">${teamCnt}</div>
+        </div>
+        <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
+          <div style="font-size:11px;color:var(--text-muted)">Aguardando</div>
+          <div class="tabular" style="font-size:1.1rem;font-weight:700">${waitCnt}</div>
+        </div>
+        <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
+          <div style="font-size:11px;color:var(--text-muted)">Finalizados</div>
+          <div class="tabular" style="font-size:1.1rem;font-weight:700;color:#16a34a">${doneCnt}</div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Ranking por categoria</div>
+        ${cats.map((c) => {
+          const pct = total > 0 ? Math.round((c.count / total) * 100) : 0;
+          return `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+              <span class="sup-cat-pill ${c.cls}">${c.label}</span>
+              <span class="tabular" style="font-size:12.5px;font-weight:600">${c.count} <span style="font-weight:400;color:var(--text-muted)">(${pct}%)</span></span>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `);
+    const closeBtn = document.getElementById('m-sup-metrics-close');
+    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  }
+
   function renderSupport() {
     if (!supportTicketsLoaded && !supportLoading) {
       refreshSupportTickets();
     }
 
-    const activeTicket = supportTickets.find((t) => t.id === selectedSupportTicketId) || null;
     const statusOrder = ['Aberto', 'Com a equipe', 'Aguardando você', 'Finalizado'];
+    const filteredTickets = supportTickets.filter((t) => {
+      if (supportFilterStatus === 'all') return true;
+      return normalizeSupportStatus(t.status) === supportFilterStatus;
+    });
+    const activeTicket =
+      filteredTickets.find((t) => t.id === selectedSupportTicketId) ||
+      supportTickets.find((t) => t.id === selectedSupportTicketId) ||
+      filteredTickets[0] ||
+      null;
+    if (activeTicket && selectedSupportTicketId !== activeTicket.id) {
+      selectedSupportTicketId = activeTicket.id;
+    }
     const activeStatus = activeTicket ? normalizeSupportStatus(activeTicket.status) : 'Aberto';
     const activeIdx = Math.max(0, statusOrder.indexOf(activeStatus));
+    const hasOpen = filteredTickets.some((t) => normalizeSupportStatus(t.status) !== 'Finalizado');
+    const trayLabel = supportFilterStatus === 'all' ? 'Todos os chamados' : supportFilterStatus;
 
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
         <div>
           <h2 style="font-size:1.25rem;font-weight:500">Suporte &amp; Reportes</h2>
-          <p style="font-size:13px;color:var(--text-secondary)">Envie bugs, sugestões ou feedbacks e acompanhe cada chamado por protocolo, linha do tempo e chat salvo.</p>
+          <p style="font-size:13px;color:var(--text-secondary)">Envie bugs, sugestões ou feedbacks e acompanhe cada chamado em tempo real.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-sup-metrics">Métricas</button>
           <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-sup-refresh">${supportLoading ? 'Atualizando...' : 'Atualizar'}</button>
           <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-sup-new">+ Novo chamado</button>
         </div>
+      </div>
+
+      <div class="arc-tabs" id="sup-filter-tabs" style="width:fit-content">
+        <button type="button" class="arc-tab ${supportFilterStatus === 'Aberto' ? 'is-active' : ''}" data-sfilter="Aberto">Aberto</button>
+        <button type="button" class="arc-tab ${supportFilterStatus === 'Com a equipe' ? 'is-active' : ''}" data-sfilter="Com a equipe">Com a equipe</button>
+        <button type="button" class="arc-tab ${supportFilterStatus === 'Aguardando você' ? 'is-active' : ''}" data-sfilter="Aguardando você">Aguardando você</button>
+        <button type="button" class="arc-tab ${supportFilterStatus === 'Finalizado' ? 'is-active' : ''}" data-sfilter="Finalizado">Finalizado</button>
+        <button type="button" class="arc-tab ${supportFilterStatus === 'all' ? 'is-active' : ''}" data-sfilter="all">Tudo</button>
       </div>
 
       ${supportTickets.length === 0 ? `
@@ -2947,34 +3092,63 @@
           ${!supportLoading ? '<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-sup-new-empty">+ Abrir primeiro chamado</button>' : ''}
         </div>
       ` : `
-        <div class="support-shell">
-          <section class="arc-card" style="padding:12px">
-            <div style="font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:8px;padding:0 4px">Seus chamados (${supportTickets.length})</div>
-            <div class="support-list">
-              ${supportTickets.map((t) => `
-                <button type="button" class="support-ticket-item ${t.id === selectedSupportTicketId ? 'is-active' : ''}" data-select-ticket="${t.id}">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                    <span class="mono" style="font-size:11px;font-weight:600;color:var(--text-secondary)">${esc(t.protocol)}</span>
-                    <span class="arc-badge ${supportStatusBadgeCls(t.status)}" style="height:19px;font-size:10.5px">${esc(t.status)}</span>
-                  </div>
-                  <div style="font-size:13px;font-weight:600;color:var(--foreground);line-height:1.3">${esc(t.subject)}</div>
-                  <div style="font-size:11px;color:var(--text-muted);display:flex;justify-content:space-between;gap:6px">
-                    <span>${esc(t.category)}</span>
-                    <span>${esc(fmtDateTimeBR(t.updatedAt))}</span>
-                  </div>
-                </button>
-              `).join('')}
+        <div class="sup-layout">
+          <section class="sup-tray">
+            <div class="sup-tray-head" id="sup-tray-toggle">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="sup-ring ${filteredTickets.length === 0 ? 'is-idle' : hasOpen ? '' : 'is-done'}"></span>
+                <span style="font-size:13px;font-weight:600;color:var(--foreground)">${esc(trayLabel)}</span>
+                <span class="tabular" style="font-size:12px;color:var(--text-muted)">${filteredTickets.length}</span>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-muted);transform:rotate(${supportTrayCollapsed ? '-90deg' : '0deg'});transition:transform 0.16s ease"><path d="m6 9 6 6 6-6"/></svg>
             </div>
+
+            ${!supportTrayCollapsed ? `
+              ${filteredTickets.length === 0 ? `
+                <div style="padding:18px 12px;text-align:center;font-size:12.5px;color:var(--text-muted)">Nenhum chamado neste filtro.</div>
+              ` : filteredTickets.map((t) => {
+                const normSt = normalizeSupportStatus(t.status);
+                const msgs = Array.isArray(t.messages) ? t.messages : [];
+                const lastMsg = msgs[msgs.length - 1];
+                const lastPreview = lastMsg
+                  ? `${lastMsg.sender === 'admin' ? 'Suporte Finora' : 'Você'}: ${lastMsg.text || (lastMsg.attachments && lastMsg.attachments.length ? 'Anexo enviado' : '')}`
+                  : `Status: ${normSt}`;
+                return `
+                  <article class="sup-card ${activeTicket && t.id === activeTicket.id ? 'is-active' : ''}" data-select-ticket="${t.id}">
+                    <div class="sup-card-pills">
+                      <span class="sup-id-pill mono">${esc(t.protocol)}</span>
+                      <span class="sup-cat-pill ${supCatCls(t.category)}">${esc(t.category)}</span>
+                    </div>
+                    <div style="font-size:14px;font-weight:600;color:var(--foreground);line-height:1.35">${esc(t.subject)}</div>
+                    <div class="sup-activity">
+                      <span style="opacity:0.6">&#8627;</span>
+                      <span style="overflow:hidden;text-overflow:ellipsis">${esc(lastPreview)}</span>
+                    </div>
+                    <div class="sup-card-foot">
+                      <span class="arc-badge ${supportStatusBadgeCls(normSt)}" style="height:20px;font-size:10.5px">${esc(normSt)}</span>
+                      <div style="display:inline-flex;align-items:center;gap:8px">
+                        <span>${esc(fmtDateTimeBR(t.updatedAt))}</span>
+                        <span class="sup-chat-btn">
+                          <span>Chat</span>
+                          ${msgs.length > 0 ? `<span class="sup-chat-count">${msgs.length}</span>` : ''}
+                        </span>
+                      </div>
+                    </div>
+                  </article>
+                `;
+              }).join('')}
+              <button type="button" class="sup-tray-add" id="btn-sup-new-tray">+ Novo chamado</button>
+            ` : ''}
           </section>
 
           ${activeTicket ? `
             <section class="arc-card" style="display:flex;flex-direction:column;gap:12px">
               <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
                 <div>
-                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                    <span class="arc-badge mono" style="font-weight:600">${esc(activeTicket.protocol)}</span>
-                    <span class="arc-badge">${esc(activeTicket.category)}</span>
-                    <span class="arc-badge ${supportStatusBadgeCls(activeTicket.status)}">${esc(activeTicket.status)}</span>
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <span class="sup-id-pill mono">${esc(activeTicket.protocol)}</span>
+                    <span class="sup-cat-pill ${supCatCls(activeTicket.category)}">${esc(activeTicket.category)}</span>
+                    <span class="arc-badge ${supportStatusBadgeCls(activeStatus)}">${esc(activeStatus)}</span>
                   </div>
                   <h3 class="card-title" style="margin-top:6px">${esc(activeTicket.subject)}</h3>
                 </div>
@@ -2994,21 +3168,33 @@
               <div class="support-chat-box" id="sup-chat-box">
                 ${(activeTicket.messages || []).map((msg) => {
                   const isMe = msg.sender !== 'admin';
+                  const atts = Array.isArray(msg.attachments) ? msg.attachments : [];
                   return `
                     <div class="support-msg ${isMe ? 'is-me' : ''}">
                       <div class="support-msg-meta">
                         <strong>${esc(isMe ? (msg.senderName || 'Você') : 'Suporte Finora')}</strong>
                         <span>${esc(fmtDateTimeBR(msg.at))}</span>
                       </div>
-                      <div class="support-msg-text">${esc(msg.text)}</div>
+                      ${msg.text ? `<div class="support-msg-text">${esc(msg.text)}</div>` : ''}
+                      ${atts.map((a) => a.type && a.type.startsWith('image/')
+                        ? `<a href="${a.dataUrl}" target="_blank" rel="noopener"><img class="sup-msg-img" src="${a.dataUrl}" alt="${esc(a.name)}" /></a>`
+                        : `<a href="${a.dataUrl}" download="${esc(a.name)}" class="sup-attach-chip" style="margin-top:6px;text-decoration:none">📎 ${esc(a.name)}</a>`
+                      ).join('')}
                     </div>
                   `;
                 }).join('')}
               </div>
 
-              <form id="sup-reply-form" class="support-chat-form">
-                <input class="arc-input" id="sup-reply-input" placeholder="Escreva uma mensagem neste chamado..." required autocomplete="off" />
-                <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="sup-reply-btn">Enviar</button>
+              <form id="sup-reply-form" style="display:flex;flex-direction:column;gap:8px">
+                <div id="sup-pending-attachments" class="sup-attach-strip"></div>
+                <textarea class="arc-textarea" id="sup-reply-input" rows="2" placeholder="Escreva sua resposta ou anexe uma imagem..." style="min-height:58px;resize:vertical"></textarea>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                  <label class="arc-btn arc-btn-secondary arc-btn-sm" style="cursor:pointer">
+                    <input type="file" id="sup-attach-input" accept="image/*,.pdf,.txt,.csv" multiple style="display:none" />
+                    <span>📎 Anexar imagem/arquivo</span>
+                  </label>
+                  <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="sup-reply-btn">Enviar resposta</button>
+                </div>
               </form>
             </section>
           ` : ''}
@@ -3018,20 +3204,75 @@
 
     const newBtn = document.getElementById('btn-sup-new');
     if (newBtn) newBtn.addEventListener('click', openNewSupportTicketModal);
+    const newTrayBtn = document.getElementById('btn-sup-new-tray');
+    if (newTrayBtn) newTrayBtn.addEventListener('click', openNewSupportTicketModal);
     const newEmptyBtn = document.getElementById('btn-sup-new-empty');
     if (newEmptyBtn) newEmptyBtn.addEventListener('click', openNewSupportTicketModal);
     const refBtn = document.getElementById('btn-sup-refresh');
     if (refBtn) refBtn.addEventListener('click', () => refreshSupportTickets(selectedSupportTicketId));
+    const metBtn = document.getElementById('btn-sup-metrics');
+    if (metBtn) metBtn.addEventListener('click', () => openSupportMetricsModal(supportTickets));
+
+    const trayToggle = document.getElementById('sup-tray-toggle');
+    if (trayToggle) {
+      trayToggle.addEventListener('click', () => {
+        supportTrayCollapsed = !supportTrayCollapsed;
+        renderSupport();
+      });
+    }
+
+    contentEl.querySelectorAll('#sup-filter-tabs [data-sfilter]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        supportFilterStatus = tab.dataset.sfilter;
+        renderSupport();
+      });
+    });
 
     contentEl.querySelectorAll('[data-select-ticket]').forEach((btn) => {
       btn.addEventListener('click', () => {
         selectedSupportTicketId = btn.dataset.selectTicket;
+        pendingSupAttachments = [];
         renderSupport();
       });
     });
 
     const chatBox = document.getElementById('sup-chat-box');
     if (chatBox) chatBox.scrollTop = chatBox.scrollHeight;
+
+    const renderPendingAtts = () => {
+      const strip = document.getElementById('sup-pending-attachments');
+      if (!strip) return;
+      strip.innerHTML = pendingSupAttachments.map((a, i) => `
+        <span class="sup-attach-chip">
+          <span>${a.type.startsWith('image/') ? '🖼️' : '📎'} ${esc(a.name)}</span>
+          <button type="button" data-rm-att="${i}" style="border:none;background:transparent;color:var(--text-muted);cursor:pointer;padding:0;font-size:12px">×</button>
+        </span>
+      `).join('');
+      strip.querySelectorAll('[data-rm-att]').forEach((b) => {
+        b.addEventListener('click', () => {
+          pendingSupAttachments.splice(Number(b.dataset.rmAtt), 1);
+          renderPendingAtts();
+        });
+      });
+    };
+    renderPendingAtts();
+
+    const attachInput = document.getElementById('sup-attach-input');
+    if (attachInput) {
+      attachInput.addEventListener('change', async () => {
+        const files = Array.from(attachInput.files || []).slice(0, 3 - pendingSupAttachments.length);
+        for (const f of files) {
+          try {
+            const parsed = await readAttachmentFile(f);
+            pendingSupAttachments.push(parsed);
+          } catch (err) {
+            UI.toast(err.message || 'Não foi possível anexar este arquivo.', 'warning');
+          }
+        }
+        attachInput.value = '';
+        renderPendingAtts();
+      });
+    }
 
     const replyForm = document.getElementById('sup-reply-form');
     if (replyForm && activeTicket) {
@@ -3040,7 +3281,7 @@
         const inp = document.getElementById('sup-reply-input');
         const btn = document.getElementById('sup-reply-btn');
         const text = inp.value.trim();
-        if (!text) return;
+        if (!text && pendingSupAttachments.length === 0) return;
         btn.disabled = true;
         btn.textContent = 'Enviando...';
         try {
@@ -3048,14 +3289,16 @@
             sender: 'user',
             senderName: (state.user && (state.user.preferredName || state.user.name)) || 'Usuário',
             text,
+            attachments: pendingSupAttachments,
           });
           inp.value = '';
+          pendingSupAttachments = [];
           await refreshSupportTickets(activeTicket.id);
         } catch (err) {
           console.error(err);
-          UI.toast(err.message || 'Erro ao enviar mensagem.', 'danger');
+          UI.toast(err.message || 'Erro ao enviar resposta.', 'danger');
           btn.disabled = false;
-          btn.textContent = 'Enviar';
+          btn.textContent = 'Enviar resposta';
         }
       });
     }

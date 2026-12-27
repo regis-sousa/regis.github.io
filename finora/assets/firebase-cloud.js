@@ -580,9 +580,19 @@ async function listAllSupportTickets() {
   return items.sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
 }
 
-async function addTicketMessage(ticketId, { sender, senderName, text, newStatus = null }) {
+async function addTicketMessage(ticketId, { sender, senderName, text, attachments = [], newStatus = null }) {
   const cleanText = String(text || '').trim();
-  if (!cleanText) throw new Error('Digite uma mensagem.');
+  const cleanAttachments = Array.isArray(attachments)
+    ? attachments
+        .filter((a) => a && typeof a.dataUrl === 'string' && a.dataUrl.length > 0 && a.dataUrl.length <= 280000)
+        .slice(0, 3)
+        .map((a) => ({
+          name: String(a.name || 'anexo').slice(0, 80),
+          type: String(a.type || 'application/octet-stream').slice(0, 60),
+          dataUrl: a.dataUrl,
+        }))
+    : [];
+  if (!cleanText && cleanAttachments.length === 0) throw new Error('Digite uma mensagem ou anexe um arquivo.');
   const ref = doc(db, 'support_tickets', ticketId);
   let snap;
   try {
@@ -593,15 +603,17 @@ async function addTicketMessage(ticketId, { sender, senderName, text, newStatus 
   if (!snap.exists()) throw new Error('Chamado não encontrado.');
   const existing = snap.data();
   const now = new Date().toISOString();
+  const msgObj = {
+    id: `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
+    sender: sender === 'admin' ? 'admin' : 'user',
+    senderName: String(senderName || (sender === 'admin' ? 'Suporte Finora' : existing.userName || 'Usuário')).trim(),
+    text: cleanText,
+    at: now,
+  };
+  if (cleanAttachments.length > 0) msgObj.attachments = cleanAttachments;
   const nextMessages = [
     ...(Array.isArray(existing.messages) ? existing.messages : []),
-    {
-      id: `msg_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`,
-      sender: sender === 'admin' ? 'admin' : 'user',
-      senderName: String(senderName || (sender === 'admin' ? 'Suporte Finora' : existing.userName || 'Usuário')).trim(),
-      text: cleanText,
-      at: now,
-    },
+    msgObj,
   ];
   const nextTimeline = Array.isArray(existing.timeline) ? [...existing.timeline] : [];
   let nextStatus = existing.status || 'Aberto';
