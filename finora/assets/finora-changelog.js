@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.8',
+      date: '27/12/2026',
+      title: 'Envio de Mensagens com Enter no Chat de Suporte',
+      tag: 'Atual',
+      items: [
+        'No chat de Suporte (portal do usuário e Portal Admin), pressionar Enter envia a mensagem imediatamente, enquanto Shift+Enter ou Ctrl+Enter quebram a linha.',
+      ],
+    },
+    {
       version: 'v1.15.7',
       date: '27/12/2026',
       title: 'Limpeza dos Botões de Acesso na Tela Inicial',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Removidos os botões Acessar minha conta e Criar conta do card principal da tela inicial do site, mantendo o acesso concentrado exclusivamente na barra superior.',
       ],

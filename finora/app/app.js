@@ -3553,6 +3553,24 @@
 
     const replyForm = document.getElementById('sup-reply-form');
     if (replyForm && activeTicket) {
+      const replyInput = document.getElementById('sup-reply-input');
+      if (replyInput) {
+        replyInput.addEventListener('keydown', (e) => {
+          if (e.key !== 'Enter' || e.isComposing) return;
+          if (e.ctrlKey || e.metaKey) {
+            e.preventDefault();
+            const start = replyInput.selectionStart;
+            const end = replyInput.selectionEnd;
+            replyInput.value = `${replyInput.value.slice(0, start)}\n${replyInput.value.slice(end)}`;
+            replyInput.selectionStart = replyInput.selectionEnd = start + 1;
+            return;
+          }
+          if (!e.shiftKey && !e.altKey) {
+            e.preventDefault();
+            replyForm.requestSubmit();
+          }
+        });
+      }
       replyForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const inp = document.getElementById('sup-reply-input');
