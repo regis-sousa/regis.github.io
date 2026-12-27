@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.16.2',
+      date: '27/12/2026',
+      title: 'Atalho Shift+Espaço no Chat e Notificação Clicável do Suporte',
+      tag: 'Atual',
+      items: [
+        'Novo atalho Shift+Espaço no chat de Suporte (usuário e Portal Admin) para focar imediatamente na caixa de digitação.',
+        'Badge numérico de mensagens não lidas no menu Suporte & Reportes do usuário e notificação clicável na tela que redireciona direto para o chamado.',
+      ],
+    },
+    {
       version: 'v1.16.1',
       date: '27/12/2026',
       title: 'Renomeação de CSAT e NPS para Nota do Suporte e Nota do Finora',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Substituídas as siglas CSAT e NPS por Nota do Suporte (1 a 5) e Nota do Finora (0 a 10) nos badges de avaliação, no painel de Métricas do Portal Admin e nos avisos do portal do usuário.',
       ],

@@ -1718,6 +1718,17 @@
       });
     }
 
+    document.addEventListener('keydown', (e) => {
+      if (!e.shiftKey || (e.code !== 'Space' && e.key !== ' ')) return;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const inp = document.getElementById('adm-tkt-reply-input');
+      if (!inp) return;
+      e.preventDefault();
+      inp.focus();
+      inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
     let unsubAdminTickets = null;
     waitForCloud().then((c) => {
       Cloud = c;

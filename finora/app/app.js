@@ -2950,6 +2950,91 @@
     }
   }
 
+  const SUP_READ_KEY = 'finora_sup_read_v1';
+  function getSupportReadMap() {
+    try {
+      return JSON.parse(localStorage.getItem(SUP_READ_KEY) || '{}') || {};
+    } catch (_) {
+      return {};
+    }
+  }
+  function getLastAdminMsgAt(ticket) {
+    const msgs = Array.isArray(ticket && ticket.messages) ? ticket.messages : [];
+    for (let i = msgs.length - 1; i >= 0; i -= 1) {
+      if (msgs[i] && msgs[i].sender === 'admin') return String(msgs[i].at || ticket.updatedAt || '');
+    }
+    return '';
+  }
+  function markSupportTicketRead(ticket) {
+    if (!ticket || !ticket.id) return;
+    const lastAt = getLastAdminMsgAt(ticket);
+    if (!lastAt) return;
+    const map = getSupportReadMap();
+    if (map[ticket.id] === lastAt) return;
+    map[ticket.id] = lastAt;
+    try { localStorage.setItem(SUP_READ_KEY, JSON.stringify(map)); } catch (_) {}
+  }
+  function getUnreadSupportCount() {
+    const map = getSupportReadMap();
+    return (supportTickets || []).filter((t) => {
+      const lastAt = getLastAdminMsgAt(t);
+      return lastAt && map[t.id] !== lastAt;
+    }).length;
+  }
+  function updateSupportNavBadge() {
+    const el = document.getElementById('nav-support-count');
+    if (!el) return;
+    const count = getUnreadSupportCount();
+    el.textContent = String(count);
+    el.style.display = count > 0 ? 'inline-flex' : 'none';
+  }
+  function showClickableSupportNotification(text, ticketId) {
+    if (UI.getToastPref && UI.getToastPref() === 'hidden') return;
+    const existing = document.getElementById('finora-sup-live-notif');
+    if (existing) existing.remove();
+    const pref = UI.getToastPref ? UI.getToastPref() : 'bottom-right';
+    const isTop = pref === 'top-right';
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.id = 'finora-sup-live-notif';
+    el.style.cssText = `
+      position:fixed;${isTop ? 'top:18px' : 'bottom:22px'};right:20px;z-index:9999;
+      display:flex;align-items:center;gap:10px;max-width:360px;padding:12px 15px;
+      border-radius:14px;border:1px solid var(--border);background:var(--surface-raised);
+      color:var(--foreground);box-shadow:var(--shadow-floating);cursor:pointer;
+      text-align:left;font-family:var(--font-body);font-size:13px;line-height:1.35;
+    `;
+    el.innerHTML = `
+      <span style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:999px;background:var(--info-subtle);color:var(--info);flex-shrink:0">💬</span>
+      <span style="display:flex;flex-direction:column;gap:2px">
+        <strong style="font-size:12.5px">${esc(text)}</strong>
+        <span style="font-size:11.5px;color:var(--text-secondary)">Clique para abrir o chat do suporte →</span>
+      </span>
+    `;
+    el.addEventListener('click', () => {
+      el.remove();
+      selectedSupportTicketId = ticketId || null;
+      navigate('support');
+    });
+    document.body.appendChild(el);
+    setTimeout(() => { if (el.parentNode) el.remove(); }, 7000);
+  }
+
+  let supShiftSpaceBound = false;
+  if (!supShiftSpaceBound) {
+    supShiftSpaceBound = true;
+    document.addEventListener('keydown', (e) => {
+      if (!e.shiftKey || (e.code !== 'Space' && e.key !== ' ')) return;
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      const inp = document.getElementById('sup-reply-input');
+      if (!inp) return;
+      e.preventDefault();
+      inp.focus();
+      inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+  }
+
   let unsubSupportTickets = null;
   function startSupportTicketsListener() {
     if (unsubSupportTickets) {
@@ -2972,12 +3057,15 @@
             t.messages[nextMsgs - 1] &&
             t.messages[nextMsgs - 1].sender === 'admin';
 
-          if (currentView !== 'support') {
+          const viewingThisTicket = currentView === 'support' && selectedSupportTicketId === t.id;
+          if (!viewingThisTicket) {
             if (hasNewAdminMsg) {
-              UI.toast(`Nova resposta do Suporte Finora no chamado ${t.protocol}.`, 'info');
+              showClickableSupportNotification(`Nova mensagem do Suporte no chamado ${t.protocol}`, t.id);
             } else if (statusChanged) {
-              UI.toast(`Chamado ${t.protocol} atualizado para "${t.status}".`, 'info');
+              showClickableSupportNotification(`Chamado ${t.protocol} atualizado para "${t.status}"`, t.id);
             }
+          } else if (hasNewAdminMsg) {
+            markSupportTicketRead(t);
           }
         });
       }
@@ -2989,6 +3077,7 @@
       if (selectedSupportTicketId && !items.some((t) => t.id === selectedSupportTicketId)) {
         selectedSupportTicketId = null;
       }
+      updateSupportNavBadge();
       if (currentView === 'support') renderSupport();
     });
   }
@@ -3222,6 +3311,10 @@
     const activeTicket = selectedSupportTicketId
       ? (supportTickets.find((t) => t.id === selectedSupportTicketId) || null)
       : null;
+    if (activeTicket) {
+      markSupportTicketRead(activeTicket);
+      updateSupportNavBadge();
+    }
     const activeStatus = activeTicket ? normalizeSupportStatus(activeTicket.status) : 'Aberto';
     const activeIdx = Math.max(0, statusOrder.indexOf(activeStatus));
     const hasOpen = filteredTickets.some((t) => normalizeSupportStatus(t.status) !== 'Finalizado');
