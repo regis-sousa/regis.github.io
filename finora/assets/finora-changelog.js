@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.3',
+      date: '27/12/2026',
+      title: 'Refinamento do Filtro de Tags em Perfis Cadastrados (Admin)',
+      tag: 'Atual',
+      items: [
+        'Filtro de tags movido para acima da lista de Perfis cadastrados, exibindo apenas as tags puras (sem números ao lado).',
+        'Ao filtrar por uma tag, o total de perfis encontrados passa a ser exibido discretamente abaixo da lista.',
+      ],
+    },
+    {
       version: 'v1.15.2',
       date: '27/12/2026',
       title: 'Ajuste Dinâmico da Largura do Menu do Perfil',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Menu suspenso do perfil ajustado com largura dinâmica (width: max-content) para se adaptar automaticamente ao tamanho do nome e de todas as tags (ex.: #2º + Pro + Nora) sem cortar o nome do usuário.',
       ],

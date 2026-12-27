@@ -528,8 +528,9 @@
               </div>
               <span class="arc-badge" id="admin-users-count">0 perfil(is)</span>
             </div>
+            <div id="admin-users-tag-filters" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-subtle)"></div>
             <div class="admin-lic-list" id="users-list"></div>
-            <div id="admin-users-tag-filters" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle)"></div>
+            <div id="admin-users-filtered-total" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary)"></div>
           </section>
 
           <section class="arc-card">
@@ -873,6 +874,19 @@
         }).join('');
       }
 
+      const filteredTotalEl = document.getElementById('admin-users-filtered-total');
+      if (filteredTotalEl) {
+        if (userTagFilter !== 'all') {
+          filteredTotalEl.style.display = 'flex';
+          filteredTotalEl.style.alignItems = 'center';
+          filteredTotalEl.style.justifyContent = 'space-between';
+          filteredTotalEl.innerHTML = `<span>Total encontrado nesta tag: <strong class="tabular" style="color:var(--foreground)">${filteredUsers.length}</strong> perfil(is)</span><span style="font-size:11.5px;color:var(--text-muted)">de ${usersList.length} cadastrado(s)</span>`;
+        } else {
+          filteredTotalEl.style.display = 'none';
+          filteredTotalEl.innerHTML = '';
+        }
+      }
+
       if (tagsEl) {
         const tagDefs = [
           { id: 'pioneer', html: `<span class="finora-pioneer-badge">#1º a #100º</span>` },
@@ -883,14 +897,11 @@
           { id: 'principal', html: `<span class="arc-badge" style="height:22px;font-size:11px">Principal</span>` },
         ];
         tagsEl.innerHTML = `
-          <span style="font-size:11.5px;color:var(--text-muted);margin-right:2px">Filtrar por tag:</span>
           ${tagDefs.map((t) => {
-            const cnt = usersList.filter((u) => userMatchesTag(u, t.id)).length;
             const active = userTagFilter === t.id;
             return `
-              <button type="button" data-user-tag="${t.id}" style="display:inline-flex;align-items:center;gap:5px;padding:3px 6px;border-radius:999px;border:1.5px solid ${active ? 'var(--foreground)' : 'transparent'};background:${active ? 'var(--surface-subtle)' : 'transparent'};cursor:pointer;opacity:${cnt === 0 && !active ? '0.45' : '1'};transition:border-color 0.15s ease, opacity 0.15s ease" title="Filtrar perfis com esta tag">
+              <button type="button" data-user-tag="${t.id}" style="display:inline-flex;align-items:center;padding:2px;border-radius:999px;border:1.5px solid ${active ? 'var(--foreground)' : 'transparent'};background:transparent;cursor:pointer;transition:border-color 0.15s ease" title="Filtrar perfis com esta tag">
                 ${t.html}
-                <span class="tabular" style="font-size:11px;color:var(--text-muted);padding-right:3px">${cnt}</span>
               </button>
             `;
           }).join('')}
