@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.2',
+      date: '27/12/2026',
+      title: 'Ajuste Dinâmico da Largura do Menu do Perfil',
+      tag: 'Atual',
+      items: [
+        'Menu suspenso do perfil ajustado com largura dinâmica (width: max-content) para se adaptar automaticamente ao tamanho do nome e de todas as tags (ex.: #2º + Pro + Nora) sem cortar o nome do usuário.',
+      ],
+    },
+    {
       version: 'v1.15.1',
       date: '27/12/2026',
       title: 'Filtro por Tags Reais em Perfis Cadastrados no Portal Admin',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Adicionada barra de tags clicáveis na base da seção Perfis cadastrados no Portal Admin usando as próprias tags visuais do Finora (#1º a #100º, Vitalício, Pro + Nora, Essencial, Trial e Principal) com contador.',
         'Ao clicar em qualquer tag, a lista filtra instantaneamente para exibir apenas os usuários que possuem aquela tag (clicar novamente ou em Mostrar todos limpa o filtro).',

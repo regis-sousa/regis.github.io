@@ -1411,7 +1411,9 @@ body {
 
 /* User dropdown header & license tag */
 .user-dropdown-menu {
-  min-width: 215px;
+  min-width: 240px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
 }
 
 .user-menu-head {
@@ -1420,7 +1422,8 @@ body {
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
+  white-space: nowrap;
 }
 
 .user-menu-name {
@@ -1429,8 +1432,7 @@ body {
   color: var(--foreground);
   line-height: 1.25;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  flex-shrink: 0;
 }
 
 .license-tag {
