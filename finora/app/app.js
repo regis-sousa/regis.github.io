@@ -2883,24 +2883,21 @@
         UI.toast('A senha precisa ter pelo menos 6 caracteres.', 'warning');
         return;
       }
-      saveBtn.disabled = true;
-      saveBtn.textContent = 'Salvando...';
-      try {
-        await Cloud.setAccountPassword(pw);
-        pwInput.value = '';
-        UI.toast('Senha salva! Agora você pode entrar com e-mail e senha.', 'success');
-      } catch (err) {
-        const code = err && err.code ? err.code : '';
-        if (code === 'auth/requires-recent-login') {
-          UI.toast('Por segurança, saia e entre novamente uma vez antes de alterar a senha.', 'warning');
-        } else {
-          UI.toast('Não foi possível salvar a senha. Tente novamente.', 'warning');
+      await UI.withBtnLoading(saveBtn, 'Salvando...', async () => {
+        try {
+          await Cloud.setAccountPassword(pw);
+          pwInput.value = '';
+          UI.toast('Senha salva! Agora você pode entrar com e-mail e senha.', 'success');
+        } catch (err) {
+          const code = err && err.code ? err.code : '';
+          if (code === 'auth/requires-recent-login') {
+            UI.toast('Por segurança, saia e entre novamente uma vez antes de alterar a senha.', 'warning');
+          } else {
+            UI.toast('Não foi possível salvar a senha. Tente novamente.', 'warning');
+          }
+          console.error(err);
         }
-        console.error(err);
-      } finally {
-        saveBtn.disabled = false;
-        saveBtn.textContent = 'Salvar senha';
-      }
+      });
     });
   }
 
@@ -3799,15 +3796,36 @@
         </section>
       </div>
 
-      <section class="arc-card">
-        <div class="card-head">
-          <div>
-            <h3 class="card-title">Categorias</h3>
-            <p class="card-sub">Gerencie todas as categorias padrão de Saída (${getCategoriesForType('expense').length}) e Entrada (${getCategoriesForType('income').length}) usadas nos lançamentos</p>
+      <div class="grid-2">
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Categorias</h3>
+              <p class="card-sub">Gerencie todas as categorias padrão de Saída (${getCategoriesForType('expense').length}) e Entrada (${getCategoriesForType('income').length}) usadas nos lançamentos</p>
+            </div>
+            <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" id="btn-manage-categories">Gerenciar categorias</button>
           </div>
-          <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" id="btn-manage-categories">Gerenciar categorias</button>
-        </div>
-      </section>
+        </section>
+
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Efeito de carregamento nos botões</h3>
+              <p class="card-sub">Animação de barra de progresso ao entrar, consultar bancos ou atualizar chamados</p>
+            </div>
+            <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" id="btn-test-loading-effect">Testar efeito</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div class="arc-tabs" id="btn-loading-pref-tabs" role="radiogroup" aria-label="Efeito de carregamento nos botões" style="width:fit-content">
+              <button class="arc-tab ${UI.getBtnLoadingPref() ? 'is-active' : ''}" data-btn-loading-pref="on" type="button">Ativado</button>
+              <button class="arc-tab ${!UI.getBtnLoadingPref() ? 'is-active' : ''}" data-btn-loading-pref="off" type="button">Desativado</button>
+            </div>
+            <span id="btn-loading-pref-status" style="font-size:12.5px;color:var(--text-muted)">
+              ${UI.getBtnLoadingPref() ? 'Ativado: os botões exibem a barra de progresso animada durante ações assíncronas.' : 'Desativado: os botões ficam sem a animação de barra de progresso.'}
+            </span>
+          </div>
+        </section>
+      </div>
 
       <section class="arc-card">
         <div class="card-head">
@@ -3827,6 +3845,33 @@
     const manageCatsBtn = document.getElementById('btn-manage-categories');
     if (manageCatsBtn) {
       manageCatsBtn.addEventListener('click', () => openCategoriesManagerModal('expense'));
+    }
+
+    const testLoadingBtn = document.getElementById('btn-test-loading-effect');
+    if (testLoadingBtn) {
+      testLoadingBtn.addEventListener('click', async () => {
+        await UI.withBtnLoading(testLoadingBtn, 'Carregando...', () => new Promise((r) => setTimeout(r, 2400)));
+      });
+    }
+
+    const loadingPrefTabs = document.getElementById('btn-loading-pref-tabs');
+    const loadingPrefStatus = document.getElementById('btn-loading-pref-status');
+    if (loadingPrefTabs) {
+      loadingPrefTabs.querySelectorAll('[data-btn-loading-pref]').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const enabled = tab.dataset.btnLoadingPref === 'on';
+          UI.setBtnLoadingPref(enabled);
+          state.user.btnLoadingEffect = enabled;
+          saveState();
+          loadingPrefTabs.querySelectorAll('[data-btn-loading-pref]').forEach((t) => t.classList.toggle('is-active', t === tab));
+          if (loadingPrefStatus) {
+            loadingPrefStatus.textContent = enabled
+              ? 'Ativado: os botões exibem a barra de progresso animada durante ações assíncronas.'
+              : 'Desativado: os botões ficam sem a animação de barra de progresso.';
+          }
+          UI.toast(enabled ? 'Efeito de carregamento ativado.' : 'Efeito de carregamento desativado.', 'success');
+        });
+      });
     }
 
     const startForm = document.getElementById('settings-start-form');
@@ -4402,8 +4447,8 @@
                 <span class="mono" id="of-period-text" style="font-size:12.5px">${fmtIsoDateBr(defaultFrom)} até ${fmtIsoDateBr(defaultTo)}</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.65;flex-shrink:0"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
               </button>
-              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-sync-now" ${ofSyncing || !hasCreds ? 'disabled' : ''}>
-                ${ofSyncing && ofSyncingItemId === 'all' ? 'Atualizando bancos...' : 'Consultar todos'}
+              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm ${ofSyncing && ofSyncingItemId === 'all' ? 'btn-loading' : ''}" id="btn-of-sync-now" ${ofSyncing || !hasCreds ? 'disabled' : ''}>
+                <span>${ofSyncing && ofSyncingItemId === 'all' ? 'Atualizando bancos...' : 'Consultar todos'}</span>
               </button>
             </div>
           </div>
@@ -4439,8 +4484,8 @@
                         <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm arc-btn-icon of-bank-cfg-btn" data-item-id="${esc(iid)}" title="Vincular conta e cartão deste banco ao Finora" aria-label="Configurar vínculos deste banco">
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         </button>
-                        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-sync-one" data-item-id="${esc(iid)}" ${ofSyncing ? 'disabled' : ''}>
-                          ${isThisSyncing ? 'Consultando...' : 'Consultar banco'}
+                        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-sync-one ${isThisSyncing ? 'btn-loading' : ''}" data-item-id="${esc(iid)}" ${ofSyncing ? 'disabled' : ''}>
+                          <span>${isThisSyncing ? 'Consultando...' : 'Consultar banco'}</span>
                         </button>
                       </div>
                     </div>

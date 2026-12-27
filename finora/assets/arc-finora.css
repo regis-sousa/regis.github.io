@@ -1514,6 +1514,83 @@ input[type="date"].arc-input::-webkit-calendar-picker-indicator {
   color: var(--background);
 }
 
+/* ==========================================================================
+   Button Loading Effect (Bottom Sweep + Smooth Progress Fill)
+   ========================================================================== */
+.btn-loading,
+.btn-loading:disabled {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  cursor: wait;
+}
+
+.btn-loading > span {
+  position: relative;
+  z-index: 2;
+}
+
+.btn-loading::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 0%;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.05), rgba(0, 0, 0, 0.13));
+  animation: btnProgressFill 4.2s cubic-bezier(.18, .62, .24, 1) forwards;
+}
+
+.arc-btn-primary.btn-loading::before {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.2));
+}
+
+[data-theme="dark"] .btn-loading::before {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.14));
+}
+
+[data-theme="dark"] .arc-btn-primary.btn-loading::before {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.08), rgba(0, 0, 0, 0.2));
+}
+
+.btn-loading::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 38%;
+  border-radius: 999px;
+  z-index: 3;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--accent), var(--info));
+  animation: btnBottomSweep 1.15s ease-in-out infinite;
+}
+
+.arc-btn-primary.btn-loading::after {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.95));
+}
+
+[data-theme="dark"] .arc-btn-primary.btn-loading::after {
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.85));
+}
+
+html.finora-no-btn-loading .btn-loading::before,
+html.finora-no-btn-loading .btn-loading::after {
+  display: none !important;
+  animation: none !important;
+}
+
+@keyframes btnProgressFill {
+  0% { width: 0%; }
+  100% { width: 92%; }
+}
+
+@keyframes btnBottomSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(360%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -1676,7 +1676,11 @@
     };
 
     const refTktBtn = document.getElementById('btn-admin-refresh-tickets');
-    if (refTktBtn) refTktBtn.addEventListener('click', () => loadAdminTickets(selectedAdminTicketId));
+    if (refTktBtn) {
+      refTktBtn.addEventListener('click', () => {
+        window.ArcUI.withBtnLoading(refTktBtn, 'Atualizando...', () => loadAdminTickets(selectedAdminTicketId));
+      });
+    }
 
     let unsubAdminTickets = null;
     waitForCloud().then((c) => {

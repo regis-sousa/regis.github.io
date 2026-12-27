@@ -357,71 +357,65 @@
       formLogin.addEventListener('submit', async (e) => {
         e.preventDefault();
         showError('');
-        loginSubmitBtn.disabled = true;
-        loginSubmitBtn.textContent = 'Entrando...';
-        try {
-          const email = document.getElementById('login-email').value.trim();
-          const password = document.getElementById('login-pass').value;
-          const fbUser = await Cloud.signInWithEmail(email, password);
-          await Cloud.loadOrCreateWorkspace(fbUser);
-          window.location.href = '../app/';
-        } catch (err) {
-          showError(translateAuthError(err && err.code));
-          loginSubmitBtn.disabled = false;
-          loginSubmitBtn.textContent = 'Entrar com e-mail';
-        }
+        await window.ArcUI.withBtnLoading(loginSubmitBtn, 'Entrando...', async () => {
+          try {
+            const email = document.getElementById('login-email').value.trim();
+            const password = document.getElementById('login-pass').value;
+            const fbUser = await Cloud.signInWithEmail(email, password);
+            await Cloud.loadOrCreateWorkspace(fbUser);
+            window.location.href = '../app/';
+          } catch (err) {
+            showError(translateAuthError(err && err.code));
+          }
+        });
       });
 
       formSignup.addEventListener('submit', async (e) => {
         e.preventDefault();
         showError('');
-        signupSubmitBtn.disabled = true;
-        signupSubmitBtn.textContent = 'Criando conta...';
-        try {
-          const email = document.getElementById('signup-email').value.trim();
-          const phone = Store.formatPhone(phoneInput.value.trim());
-          const preferredName = document.getElementById('signup-preferred').value.trim();
-          const password = document.getElementById('signup-pass').value;
-          const fbUser = await Cloud.registerWithEmail(email, password);
-          await Cloud.loadOrCreateWorkspace(fbUser, { preferredName, phone });
-          window.location.href = '../app/';
-        } catch (err) {
-          showError(translateAuthError(err && err.code));
-          signupSubmitBtn.disabled = false;
-          signupSubmitBtn.textContent = 'Criar minha conta';
-        }
+        await window.ArcUI.withBtnLoading(signupSubmitBtn, 'Criando conta...', async () => {
+          try {
+            const email = document.getElementById('signup-email').value.trim();
+            const phone = Store.formatPhone(phoneInput.value.trim());
+            const preferredName = document.getElementById('signup-preferred').value.trim();
+            const password = document.getElementById('signup-pass').value;
+            const fbUser = await Cloud.registerWithEmail(email, password);
+            await Cloud.loadOrCreateWorkspace(fbUser, { preferredName, phone });
+            window.location.href = '../app/';
+          } catch (err) {
+            showError(translateAuthError(err && err.code));
+          }
+        });
       });
 
       googleBtn.addEventListener('click', async () => {
         showError('');
-        googleBtn.disabled = true;
-        googleBtnLabel.textContent = 'Conectando ao Google...';
-        try {
-          const fbUser = await Cloud.signInWithGoogle();
-          if (!fbUser) return;
-          await Cloud.loadOrCreateWorkspace(fbUser);
-          window.location.href = '../app/';
-        } catch (err) {
-          const code = err && err.code ? err.code : '';
-          if (
-            code === 'auth/popup-blocked' ||
-            code === 'auth/popup-closed-by-user' ||
-            code === 'auth/cancelled-popup-request' ||
-            code === 'auth/unauthorized-domain'
-          ) {
-            showStandaloneFallback();
-            showError(
+        await window.ArcUI.withBtnLoading(googleBtn, 'Conectando ao Google...', async () => {
+          try {
+            const fbUser = await Cloud.signInWithGoogle();
+            if (!fbUser) return;
+            await Cloud.loadOrCreateWorkspace(fbUser);
+            window.location.href = '../app/';
+          } catch (err) {
+            const code = err && err.code ? err.code : '';
+            if (
+              code === 'auth/popup-blocked' ||
+              code === 'auth/popup-closed-by-user' ||
+              code === 'auth/cancelled-popup-request' ||
               code === 'auth/unauthorized-domain'
-                ? 'Este domínio ainda está propagando no Firebase Auth. Aguarde cerca de 1 minuto e recarregue a página.'
-                : 'A janela de login do Google foi bloqueada ou fechada. Tente novamente ou clique em "Abrir no navegador para entrar".'
-            );
-          } else {
-            showError('Não foi possível concluir o login com Google. Tente novamente.');
-            console.error(err);
+            ) {
+              showStandaloneFallback();
+              showError(
+                code === 'auth/unauthorized-domain'
+                  ? 'Este domínio ainda está propagando no Firebase Auth. Aguarde cerca de 1 minuto e recarregue a página.'
+                  : 'A janela de login do Google foi bloqueada ou fechada. Tente novamente ou clique em "Abrir no navegador para entrar".'
+              );
+            } else {
+              showError('Não foi possível concluir o login com Google. Tente novamente.');
+              console.error(err);
+            }
           }
-          googleBtn.disabled = false;
-          googleBtnLabel.innerHTML = GOOGLE_LABEL_HTML;
-        }
+        });
       });
     }
 

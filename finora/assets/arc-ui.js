@@ -693,6 +693,39 @@
     window.addEventListener('resize', closeDatePicker);
   }
 
+  const BTN_LOADING_KEY = 'finora_btn_loading_effect';
+  function getBtnLoadingPref() {
+    try {
+      const v = localStorage.getItem(BTN_LOADING_KEY);
+      return v === null ? true : v !== '0';
+    } catch (_) {
+      return true;
+    }
+  }
+  function setBtnLoadingPref(enabled) {
+    const on = enabled !== false;
+    try { localStorage.setItem(BTN_LOADING_KEY, on ? '1' : '0'); } catch (_) {}
+    document.documentElement.classList.toggle('finora-no-btn-loading', !on);
+    return on;
+  }
+  async function withBtnLoading(btn, loadingText, asyncFn) {
+    if (!btn || btn.classList.contains('btn-loading')) {
+      return typeof asyncFn === 'function' ? await asyncFn() : undefined;
+    }
+    const originalHtml = btn.innerHTML;
+    const wasDisabled = btn.disabled;
+    btn.disabled = true;
+    btn.classList.add('btn-loading');
+    btn.innerHTML = `<span>${loadingText || 'Processando...'}</span>`;
+    try {
+      return await asyncFn();
+    } finally {
+      btn.classList.remove('btn-loading');
+      btn.innerHTML = originalHtml;
+      btn.disabled = wasDisabled;
+    }
+  }
+
   window.ArcUI = {
     initTheme,
     applyTheme,
@@ -702,6 +735,9 @@
     toast,
     getToastPref,
     setToastPref,
+    getBtnLoadingPref,
+    setBtnLoadingPref,
+    withBtnLoading,
     formatMoneyInput,
     parseMoney,
     initMoneyInputs,
@@ -709,8 +745,10 @@
     mountBubbleCluster,
     flipLayout,
   };
+  window.withBtnLoading = withBtnLoading;
 
   initTheme();
+  setBtnLoadingPref(getBtnLoadingPref());
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       initDropdowns();

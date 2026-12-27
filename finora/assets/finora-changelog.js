@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.5',
+      date: '27/12/2026',
+      title: 'Efeito de Carregamento nos Botões (Bottom Sweep + Progresso)',
+      tag: 'Atual',
+      items: [
+        'Novo efeito CSS puro (.btn-loading) com barra de progresso indeterminada na base e preenchimento suave de fundo aplicado nos botões de Entrar/Criar conta/Google, Consultar Open Finance (todos e por banco), Salvar senha e Atualizar chamados no Portal Admin.',
+        'Nova opção em Configurações para ativar ou desativar o efeito de carregamento nos botões, com botão "Testar efeito" para visualizar a animação na hora.',
+      ],
+    },
+    {
       version: 'v1.15.4',
       date: '27/12/2026',
       title: 'Personalização de Tags no Meu Perfil',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Nova seção Minhas Tags e Exibição em Meu Perfil para visualizar todas as tags do usuário (Pioneiro(a) e Licença) e escolher individualmente onde cada uma aparece (Menu do perfil e/ou Tela Meu Perfil).',
         'Botões rápidos Ocultar todas (deixar sem nenhuma tag) e Mostrar todas, com atualização imediata e sincronização automática na nuvem.',
