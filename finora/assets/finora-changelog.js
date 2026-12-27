@@ -6,10 +6,22 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.13.0',
+      date: '27/12/2026',
+      title: 'Botão Liquid Glass Arrastável (Recorrente + Pago/Agendado) e Correção do Card Hoje',
+      tag: 'Atual',
+      items: [
+        'Novo botão Liquid Glass no estilo Finora (clicável e arrastável entre Não e Sim) no modal de Novo Lançamento para escolher se é recorrente.',
+        'Quando não for recorrente (tanto Entrada quanto Saída), oculta data e parcelas e exibe o botão Já pago / Já recebido vs Agendado (abrindo data agendada apenas se marcar Agendado).',
+        'Quando marcar Recorrente = Sim, exibe data da 1ª parcela, quantidade de parcelas e o detalhamento editável (1/N).',
+        'Corrigido o card Hoje na Visão Geral para exibir tanto os pagamentos/recebimentos previstos ou agendados para hoje quanto os lançamentos já realizados no dia.',
+      ],
+    },
+    {
       version: 'v1.12.0',
       date: '27/12/2026',
       title: 'Edição de Transferências e Sugestões de Padronização de Nomes nos Lançamentos',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Botão Editar habilitado em todos os lançamentos já realizados (inclusive transferências entre contas), preservando a integridade dos saldos.',
         'Botão Sugestões ao lado do campo Descrição (ao criar ou editar lançamentos) com modelos prontos de padronização: Transferência (Nome - Banco A) > Nome (Banco B), Transferência Nome : Fulano, Pix recebido, Pagamento, Fatura e Resgate de Caixinha.',

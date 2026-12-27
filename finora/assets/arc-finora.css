@@ -1449,6 +1449,71 @@ input[type="date"].arc-input::-webkit-calendar-picker-indicator {
   align-self: flex-start;
 }
 
+/* Finora Liquid Glass Draggable Switch (Não / Sim, Pago / Agendado) */
+.finora-glass-switch {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  width: 100%;
+  height: 38px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-subtle) 85%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid color-mix(in srgb, var(--foreground) 14%, var(--border));
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06), 0 1px 0 rgba(255, 255, 255, 0.25);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  overflow: hidden;
+}
+
+.finora-glass-thumb {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: calc(50% - 3px);
+  height: calc(100% - 6px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 96%, #ffffff) 0%, color-mix(in srgb, var(--surface) 88%, var(--surface-subtle)) 100%);
+  border: 1px solid color-mix(in srgb, var(--foreground) 16%, var(--border));
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12), inset 0 1px 1px rgba(255, 255, 255, 0.7);
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+  pointer-events: none;
+}
+
+.finora-glass-switch.is-on .finora-glass-thumb {
+  transform: translateX(100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--foreground) 94%, #444) 0%, var(--foreground) 100%);
+  border-color: var(--foreground);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2), inset 0 1px 1px rgba(255, 255, 255, 0.28);
+}
+
+.finora-glass-switch.is-dragging .finora-glass-thumb {
+  transition: none;
+}
+
+.finora-glass-opt {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: color 0.18s ease;
+  pointer-events: none;
+}
+
+.finora-glass-switch:not(.is-on) .finora-glass-opt[data-side="off"] {
+  color: var(--foreground);
+}
+
+.finora-glass-switch.is-on .finora-glass-opt[data-side="on"] {
+  color: var(--background);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -733,7 +733,20 @@
     const todayStr = todayISO();
     const todayDow = WEEKDAY_NAMES[nowDate.getDay()];
     const todayFormatted = `${todayDow}, ${nowDate.getDate()} de ${MONTH_NAMES[nowDate.getMonth()]} de ${nowDate.getFullYear()}`;
-    const todayPredicted = m.predictedItems.filter((p) => p.date === todayStr);
+    const todayPredictedFromMetrics = m.predictedItems.filter((p) => p.date === todayStr);
+    const todayOneTimeScheduled = (state.recurringBills || [])
+      .filter((b) => b.oneTime && b.targetDate === todayStr && !state.confirmedPredictions[`bill_${b.id}_${todayStr.slice(0, 7)}`])
+      .filter((b) => !todayPredictedFromMetrics.some((p) => p.id === `bill_${b.id}_${todayStr.slice(0, 7)}`))
+      .map((b) => ({
+        id: `bill_${b.id}_${todayStr.slice(0, 7)}`,
+        type: b.type || 'expense',
+        description: b.name,
+        category: b.category || 'Agendado',
+        amount: Number(b.amount) || 0,
+        date: todayStr,
+      }));
+    const todayPredicted = [...todayPredictedFromMetrics, ...todayOneTimeScheduled];
+    const todayRealized = (state.transactions || []).filter((t) => t.date === todayStr);
     const sortedIncomes = state.incomes.slice().sort((a, b) => {
       const diff = timeToMinutes(a.shiftStart) - timeToMinutes(b.shiftStart);
       if (diff !== 0) return diff;
@@ -767,7 +780,7 @@
         </div>
       </div>
 
-      <!-- Today Summary Card (Date + Schedule + Today's Predicted Items) -->
+      <!-- Today Summary Card (Date + Schedule + Today's Predicted & Realized Items) -->
       <section class="arc-card" style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
@@ -778,7 +791,7 @@
             ${todayScheduleTags.length > 0 ? todayScheduleTags.join('') : '<span style="font-size:12px;color:var(--text-muted)">Sem escala cadastrada</span>'}
           </div>
         </div>
-        ${todayPredicted.length > 0 ? `
+        ${(todayPredicted.length > 0 || todayRealized.length > 0) ? `
           <div class="data-list" style="border-top:1px solid var(--border-subtle);padding-top:8px">
             ${todayPredicted.map((p) => {
               const isInc = p.type === 'income';
@@ -793,6 +806,24 @@
                     <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}')">
                       ${isInc ? 'Recebido' : 'Pago'}
                     </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+            ${todayRealized.map((t) => {
+              const isInc = t.type === 'income';
+              const isTr = t.type === 'transfer';
+              const cls = isInc ? 'amount-pos' : isTr ? 'amount-neu' : 'amount-neg';
+              const sign = isInc ? '+' : isTr ? '⇄' : '-';
+              const stLabel = isInc ? 'Recebido' : isTr ? 'Transferência' : 'Pago';
+              return `
+                <div class="data-row" style="padding:8px 10px">
+                  <div class="data-row-main">
+                    <span class="data-row-title">${esc(t.description)}</span>
+                    <span class="data-row-meta"><span class="arc-badge arc-badge-success" style="height:18px;font-size:10px">${stLabel}</span> · ${esc(t.category || 'Geral')}</span>
+                  </div>
+                  <div class="data-row-right">
+                    <span class="tabular ${cls}">${sign} ${fmt(t.amount)}</span>
                   </div>
                 </div>
               `;
@@ -5543,14 +5574,39 @@
               ` : ''}
             </select>
           </div>
-          <div class="arc-field ${existing ? 'form-span-2' : ''}">
-            <label class="arc-label">${existing ? 'Data' : 'Data da 1ª parcela / pagamento'}</label>
-            <input class="arc-input" id="m-tx-date" type="date" value="${esc(existing?.date || todayISO())}" required />
-          </div>
-          ${!existing ? `
+          ${existing ? `
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Data</label>
+              <input class="arc-input" id="m-tx-date" type="date" value="${esc(existing.date || todayISO())}" required />
+            </div>
+          ` : `
             <div class="arc-field">
+              <label class="arc-label">É recorrente?</label>
+              <div class="finora-glass-switch" id="m-tx-rec-switch" role="switch" aria-checked="false" tabindex="0">
+                <span class="finora-glass-thumb"></span>
+                <span class="finora-glass-opt" data-side="off">Não</span>
+                <span class="finora-glass-opt" data-side="on">Sim</span>
+              </div>
+            </div>
+            <div class="arc-field" id="m-tx-status-wrap">
+              <label class="arc-label" id="m-tx-status-label">Situação</label>
+              <div class="finora-glass-switch" id="m-tx-sched-switch" role="switch" aria-checked="false" tabindex="0">
+                <span class="finora-glass-thumb"></span>
+                <span class="finora-glass-opt" data-side="off" id="m-tx-paid-lbl">Já pago</span>
+                <span class="finora-glass-opt" data-side="on">Agendado</span>
+              </div>
+            </div>
+            <div class="arc-field form-span-2" id="m-tx-sched-date-wrap" style="display:none">
+              <label class="arc-label">Data agendada</label>
+              <input class="arc-input" id="m-tx-sched-date" type="date" value="${todayISO()}" />
+            </div>
+            <div class="arc-field" id="m-tx-rec-date-wrap" style="display:none">
+              <label class="arc-label">Data da 1ª parcela / pagamento</label>
+              <input class="arc-input" id="m-tx-date" type="date" value="${todayISO()}" />
+            </div>
+            <div class="arc-field" id="m-tx-rec-count-wrap" style="display:none">
               <label class="arc-label">Parcelas / Repetições</label>
-              <input class="arc-input tabular" id="m-tx-inst-count" type="number" min="1" max="60" step="1" value="1" />
+              <input class="arc-input tabular" id="m-tx-inst-count" type="number" min="1" max="60" step="1" value="2" />
             </div>
             <div class="arc-field form-span-2" id="m-tx-inst-wrap" style="display:none">
               <div class="inst-breakdown-box">
@@ -5561,7 +5617,7 @@
                 <div class="inst-breakdown-list" id="m-tx-inst-list"></div>
               </div>
             </div>
-          ` : ''}
+          `}
           <div class="arc-dialog-foot form-span-2">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
             <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">${existing ? 'Salvar alterações' : 'Salvar lançamento'}</button>
@@ -5668,8 +5724,75 @@
         });
       }
 
+      let txIsRecurring = false;
+      let txIsScheduled = false;
+
+      const bindGlassSwitch = (el, onChange) => {
+        if (!el) return;
+        const thumb = el.querySelector('.finora-glass-thumb');
+        let isOn = el.classList.contains('is-on');
+        let dragging = false;
+        let moved = false;
+        let startX = 0;
+        let trackW = 1;
+
+        const setState = (val) => {
+          isOn = Boolean(val);
+          el.classList.toggle('is-on', isOn);
+          el.setAttribute('aria-checked', String(isOn));
+          if (thumb) thumb.style.transform = '';
+          onChange(isOn);
+        };
+
+        el.addEventListener('pointerdown', (e) => {
+          dragging = true;
+          moved = false;
+          startX = e.clientX;
+          trackW = Math.max(1, el.getBoundingClientRect().width / 2);
+          el.classList.add('is-dragging');
+          el.setPointerCapture(e.pointerId);
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (!dragging || !thumb) return;
+          const dx = e.clientX - startX;
+          if (Math.abs(dx) > 4) moved = true;
+          const base = isOn ? trackW : 0;
+          const clamped = Math.max(0, Math.min(trackW, base + dx));
+          thumb.style.transform = `translateX(${clamped}px)`;
+        });
+
+        el.addEventListener('pointerup', (e) => {
+          if (!dragging) return;
+          dragging = false;
+          el.classList.remove('is-dragging');
+          try { el.releasePointerCapture(e.pointerId); } catch (_) {}
+          if (moved) {
+            const dx = e.clientX - startX;
+            const base = isOn ? trackW : 0;
+            setState((base + dx) >= trackW / 2);
+          } else {
+            const rect = el.getBoundingClientRect();
+            const clickedRight = (e.clientX - rect.left) >= rect.width / 2;
+            setState(clickedRight);
+          }
+        });
+
+        el.addEventListener('keydown', (e) => {
+          if (e.key === ' ' || e.key === 'Enter') {
+            e.preventDefault();
+            setState(!isOn);
+          }
+        });
+      };
+
       const renderTxInstallments = () => {
         if (!txInstCountEl || !txInstWrap || !txInstList) return;
+        if (!txIsRecurring) {
+          txInstWrap.style.display = 'none';
+          txInstList.innerHTML = '';
+          return;
+        }
         const count = Math.max(1, Math.min(60, parseInt(txInstCountEl.value, 10) || 1));
         if (count <= 1) {
           txInstWrap.style.display = 'none';
@@ -5694,11 +5817,42 @@
         txInstList.innerHTML = rows.join('');
       };
 
+      const syncTxToggleVisibility = () => {
+        const statusWrap = document.getElementById('m-tx-status-wrap');
+        const schedDateWrap = document.getElementById('m-tx-sched-date-wrap');
+        const recDateWrap = document.getElementById('m-tx-rec-date-wrap');
+        const recCountWrap = document.getElementById('m-tx-rec-count-wrap');
+        if (statusWrap) statusWrap.style.display = txIsRecurring ? 'none' : '';
+        if (schedDateWrap) schedDateWrap.style.display = (!txIsRecurring && txIsScheduled) ? '' : 'none';
+        if (recDateWrap) recDateWrap.style.display = txIsRecurring ? '' : 'none';
+        if (recCountWrap) recCountWrap.style.display = txIsRecurring ? '' : 'none';
+        renderTxInstallments();
+      };
+
+      const txTypeSel = document.getElementById('m-tx-type');
+      const paidLblEl = document.getElementById('m-tx-paid-lbl');
+      if (txTypeSel && paidLblEl) {
+        const syncPaidLbl = () => {
+          paidLblEl.textContent = txTypeSel.value === 'income' ? 'Já recebido' : 'Já pago';
+        };
+        txTypeSel.addEventListener('change', syncPaidLbl);
+        syncPaidLbl();
+      }
+
+      bindGlassSwitch(document.getElementById('m-tx-rec-switch'), (on) => {
+        txIsRecurring = on;
+        syncTxToggleVisibility();
+      });
+      bindGlassSwitch(document.getElementById('m-tx-sched-switch'), (on) => {
+        txIsScheduled = on;
+        syncTxToggleVisibility();
+      });
+
       if (txInstCountEl) {
         txInstCountEl.addEventListener('input', renderTxInstallments);
         txDescEl.addEventListener('input', renderTxInstallments);
         txAmountEl.addEventListener('input', renderTxInstallments);
-        txDateEl.addEventListener('change', renderTxInstallments);
+        if (txDateEl) txDateEl.addEventListener('change', renderTxInstallments);
       }
 
       document.getElementById('m-tx-form').addEventListener('submit', (e) => {
@@ -5707,7 +5861,9 @@
         const amount = UI.parseMoney(txAmountEl.value);
         const accId = document.getElementById('m-tx-acc').value || null;
         const cat = document.getElementById('m-tx-cat').value.trim() || 'Geral';
-        const count = !existing && txInstCountEl ? Math.max(1, Math.min(60, parseInt(txInstCountEl.value, 10) || 1)) : 1;
+        const count = !existing && txIsRecurring && txInstCountEl
+          ? Math.max(1, Math.min(60, parseInt(txInstCountEl.value, 10) || 1))
+          : 1;
 
         if (existing) {
           if (existing.type === 'transfer') {
@@ -5735,7 +5891,21 @@
             const newAcc = state.accounts.find((a) => a.id === accId);
             if (newAcc) newAcc.balance = Store.round2(newAcc.balance + (txType === 'income' ? amount : -amount));
           }
-        } else if (count > 1 && txInstList) {
+        } else if (!txIsRecurring && txIsScheduled) {
+          const schedDate = document.getElementById('m-tx-sched-date')?.value || todayISO();
+          const dayNum = Number(schedDate.slice(8, 10)) || 1;
+          state.recurringBills.push({
+            id: Store.uid('bill'),
+            name: txDescEl.value.trim(),
+            amount,
+            dueDay: dayNum,
+            category: cat,
+            accountId: accId,
+            type: txType,
+            oneTime: true,
+            targetDate: schedDate,
+          });
+        } else if (txIsRecurring && count > 1 && txInstList) {
           const today = todayISO();
           let realizedCount = 0;
           let predictedCount = 0;
