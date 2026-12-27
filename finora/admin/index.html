@@ -586,11 +586,11 @@
           <section class="arc-card">
             <div class="card-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px">
               <div class="arc-tabs" id="admin-ticket-filter-tabs">
-                <button type="button" class="arc-tab" data-tfilter="Aberto">Aberto</button>
+                <button type="button" class="arc-tab is-active" data-tfilter="Aberto">Aberto</button>
                 <button type="button" class="arc-tab" data-tfilter="Com a equipe">Com a equipe</button>
-                <button type="button" class="arc-tab" data-tfilter="Aguardando você">Aguardando você</button>
+                <button type="button" class="arc-tab" data-tfilter="Aguardando você">Aguardando usuário</button>
                 <button type="button" class="arc-tab" data-tfilter="Finalizado">Finalizado</button>
-                <button type="button" class="arc-tab is-active" data-tfilter="all">Tudo</button>
+                <button type="button" class="arc-tab" data-tfilter="all">Tudo</button>
               </div>
             </div>
             <div id="admin-tickets-root">
@@ -1053,8 +1053,13 @@
     });
 
     let adminTickets = [];
-    let adminTicketFilter = 'all';
+    let adminTicketFilter = 'Aberto';
     let selectedAdminTicketId = null;
+
+    function adminStatusLabel(st) {
+      const n = normalizeTicketStatus(st);
+      return n === 'Aguardando você' ? 'Aguardando usuário' : n;
+    }
 
     function fmtTicketDate(iso) {
       if (!iso) return '';
@@ -1083,9 +1088,8 @@
       try {
         adminTickets = await Cloud.listAllSupportTickets();
         if (keepId) selectedAdminTicketId = keepId;
-        else if (!selectedAdminTicketId && adminTickets.length > 0) selectedAdminTicketId = adminTickets[0].id;
         else if (selectedAdminTicketId && !adminTickets.some((t) => t.id === selectedAdminTicketId)) {
-          selectedAdminTicketId = adminTickets[0] ? adminTickets[0].id : null;
+          selectedAdminTicketId = null;
         }
         renderAdminTickets();
       } catch (err) {
@@ -1162,17 +1166,17 @@
 
       const bd = document.createElement('div');
       bd.id = 'adm-metrics-backdrop';
-      bd.className = 'arc-modal-backdrop is-open';
+      bd.className = 'sup-metrics-backdrop';
       bd.innerHTML = `
-        <div class="arc-dialog" style="max-width:480px;width:calc(100vw - 32px)">
-          <div class="arc-dialog-head">
+        <aside class="sup-metrics-drawer" role="dialog" aria-label="Métricas do Suporte">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
             <div>
-              <h3 class="arc-dialog-title">Métricas do Suporte</h3>
-              <p class="arc-dialog-desc">KPIs de atendimento, taxa de resolução e ranking por categoria.</p>
+              <h3 style="font-size:1.05rem;font-weight:600;margin:0">Métricas do Suporte</h3>
+              <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">KPIs de atendimento, taxa de resolução e ranking.</p>
             </div>
             <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="adm-metrics-close">✕</button>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px">
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
             <div class="kpi-card" style="padding:12px 14px">
               <div class="kpi-label"><span>Total de chamados</span></div>
               <div class="kpi-value tabular" style="font-size:1.35rem">${total}</div>
@@ -1185,22 +1189,22 @@
               </div>
             </div>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px">
-            <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
-              <div style="font-size:11px;color:var(--text-muted)">Abertos</div>
-              <div class="tabular" style="font-size:1.1rem;font-weight:700">${openCnt}</div>
+          <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+            <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:12px;color:var(--text-muted)">Abertos</span>
+              <strong class="tabular" style="font-size:1rem">${openCnt}</strong>
             </div>
-            <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
-              <div style="font-size:11px;color:var(--text-muted)">Com a equipe</div>
-              <div class="tabular" style="font-size:1.1rem;font-weight:700">${teamCnt}</div>
+            <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:12px;color:var(--text-muted)">Com a equipe</span>
+              <strong class="tabular" style="font-size:1rem">${teamCnt}</strong>
             </div>
-            <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
-              <div style="font-size:11px;color:var(--text-muted)">Aguardando</div>
-              <div class="tabular" style="font-size:1.1rem;font-weight:700">${waitCnt}</div>
+            <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:12px;color:var(--text-muted)">Aguardando usuário</span>
+              <strong class="tabular" style="font-size:1rem">${waitCnt}</strong>
             </div>
-            <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
-              <div style="font-size:11px;color:var(--text-muted)">Finalizados</div>
-              <div class="tabular" style="font-size:1.1rem;font-weight:700;color:#16a34a">${doneCnt}</div>
+            <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;justify-content:space-between;align-items:center">
+              <span style="font-size:12px;color:var(--text-muted)">Finalizados</span>
+              <strong class="tabular" style="font-size:1rem;color:#16a34a">${doneCnt}</strong>
             </div>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px">
@@ -1215,12 +1219,18 @@
               `;
             }).join('')}
           </div>
-        </div>
+        </aside>
       `;
       document.body.appendChild(bd);
-      bd.addEventListener('click', (e) => { if (e.target === bd) bd.remove(); });
+      const closeAdmMetrics = () => {
+        document.removeEventListener('keydown', onEsc);
+        bd.remove();
+      };
+      const onEsc = (e) => { if (e.key === 'Escape') closeAdmMetrics(); };
+      document.addEventListener('keydown', onEsc);
+      bd.addEventListener('click', (e) => { if (e.target === bd) closeAdmMetrics(); });
       const closeBtn = document.getElementById('adm-metrics-close');
-      if (closeBtn) closeBtn.addEventListener('click', () => bd.remove());
+      if (closeBtn) closeBtn.addEventListener('click', closeAdmMetrics);
     }
 
     const metAdmBtn = document.getElementById('btn-admin-ticket-metrics');
@@ -1230,84 +1240,36 @@
       const root = document.getElementById('admin-tickets-root');
       if (!root) return;
       const filtered = adminTickets.filter((t) => adminTicketFilter === 'all' || normalizeTicketStatus(t.status) === adminTicketFilter);
-      if (filtered.length === 0) {
-        root.innerHTML = `<div style="font-size:13px;color:var(--text-muted);padding:18px 0">Nenhum chamado encontrado${adminTicketFilter !== 'all' ? ` com status "${esc(adminTicketFilter)}"` : ''}.</div>`;
-        return;
-      }
-      if (!filtered.some((t) => t.id === selectedAdminTicketId)) {
-        selectedAdminTicketId = filtered[0].id;
-      }
-      const active = filtered.find((t) => t.id === selectedAdminTicketId) || filtered[0];
+      const active = selectedAdminTicketId
+        ? (adminTickets.find((t) => t.id === selectedAdminTicketId) || null)
+        : null;
       const hasOpen = filtered.some((t) => normalizeTicketStatus(t.status) !== 'Finalizado');
-      const trayTitle = adminTicketFilter === 'all' ? 'Todos os chamados' : adminTicketFilter;
+      const trayTitle = adminTicketFilter === 'all' ? 'Todos os chamados' : adminStatusLabel(adminTicketFilter);
 
-      root.innerHTML = `
-        <div class="sup-layout">
-          <section class="sup-tray">
-            <div class="sup-tray-head" id="adm-tray-toggle">
-              <div style="display:flex;align-items:center;gap:8px">
-                <span class="sup-ring ${hasOpen ? '' : 'is-done'}"></span>
-                <span style="font-size:13px;font-weight:600;color:var(--foreground)">${esc(trayTitle)}</span>
-                <span class="tabular" style="font-size:12px;color:var(--text-muted)">${filtered.length}</span>
-              </div>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-muted);transform:rotate(${adminTrayCollapsed ? '-90deg' : '0deg'});transition:transform 0.16s ease"><path d="m6 9 6 6 6-6"/></svg>
-            </div>
-            ${!adminTrayCollapsed ? `
-              <div style="display:flex;flex-direction:column;gap:8px;max-height:540px;overflow-y:auto">
-                ${filtered.map((t) => {
-                  const normSt = normalizeTicketStatus(t.status);
-                  const msgs = Array.isArray(t.messages) ? t.messages : [];
-                  const lastMsg = msgs[msgs.length - 1];
-                  const lastPreview = lastMsg
-                    ? `${lastMsg.sender === 'admin' ? 'Suporte' : (t.userName || 'Usuário')}: ${lastMsg.text || (lastMsg.attachments && lastMsg.attachments.length ? 'Anexo enviado' : '')}`
-                    : `Status: ${normSt}`;
-                  return `
-                    <article class="sup-card ${t.id === active.id ? 'is-active' : ''}" data-adm-tkt="${t.id}">
-                      <div class="sup-card-pills">
-                        <span class="sup-id-pill mono">${esc(t.protocol)}</span>
-                        <span class="sup-cat-pill ${admCatCls(t.category)}">${esc(t.category)}</span>
-                      </div>
-                      <div style="font-size:13.5px;font-weight:600;color:var(--foreground);line-height:1.35">${esc(t.subject)}</div>
-                      <div class="sup-activity">
-                        <span style="opacity:0.6">&#8627;</span>
-                        <span style="overflow:hidden;text-overflow:ellipsis">${esc(lastPreview)}</span>
-                      </div>
-                      <div class="sup-card-foot">
-                        <span>${esc(t.userName || t.userEmail)}</span>
-                        <div style="display:inline-flex;align-items:center;gap:6px">
-                          <span class="arc-badge ${ticketStatusCls(normSt)}" style="height:19px;font-size:10px">${esc(normSt)}</span>
-                          <span class="sup-chat-btn">
-                            <span>Chat</span>
-                            ${msgs.length > 0 ? `<span class="sup-chat-count">${msgs.length}</span>` : ''}
-                          </span>
-                        </div>
-                      </div>
-                    </article>
-                  `;
-                }).join('')}
-              </div>
-            ` : ''}
-          </section>
-
-          <div style="display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:14px;border:1px solid var(--border-subtle);background:var(--surface)">
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
-              <div>
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                  <span class="sup-id-pill mono">${esc(active.protocol)}</span>
-                  <span class="sup-cat-pill ${admCatCls(active.category)}">${esc(active.category)}</span>
-                </div>
-                <h4 style="margin:6px 0 2px;font-size:1rem;font-weight:600">${esc(active.subject)}</h4>
-                <div style="font-size:12px;color:var(--text-secondary)">${esc(active.userName)} (${esc(active.userEmail)}) · Aberto em ${esc(fmtTicketDate(active.createdAt))}</div>
-              </div>
+      if (active) {
+        root.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--border-subtle)">
+              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-adm-tkt-back" style="padding-left:4px">&larr; Voltar aos chamados</button>
               <div style="display:flex;align-items:center;gap:6px">
                 <label style="font-size:11.5px;color:var(--text-muted)">Status:</label>
                 <select class="arc-select" id="adm-tkt-status" style="width:auto;height:30px;font-size:12px;padding:0 26px 0 8px">
-                  ${['Aberto', 'Com a equipe', 'Aguardando você', 'Finalizado'].map((st) => `<option value="${st}" ${normalizeTicketStatus(active.status) === st ? 'selected' : ''}>${st}</option>`).join('')}
+                  ${['Aberto', 'Com a equipe', 'Aguardando você', 'Finalizado'].map((st) => `<option value="${st}" ${normalizeTicketStatus(active.status) === st ? 'selected' : ''}>${adminStatusLabel(st)}</option>`).join('')}
                 </select>
               </div>
             </div>
 
-            <div id="adm-tkt-chat" style="display:flex;flex-direction:column;gap:8px;min-height:220px;max-height:360px;overflow-y:auto;padding:12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            <div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                <span class="sup-id-pill mono">${esc(active.protocol)}</span>
+                <span class="sup-cat-pill ${admCatCls(active.category)}">${esc(active.category)}</span>
+                <span class="arc-badge ${ticketStatusCls(active.status)}">${esc(adminStatusLabel(active.status))}</span>
+              </div>
+              <h4 style="margin:6px 0 2px;font-size:1.05rem;font-weight:600">${esc(active.subject)}</h4>
+              <div style="font-size:12px;color:var(--text-secondary)">${esc(active.userName)} (${esc(active.userEmail)}) · Aberto em ${esc(fmtTicketDate(active.createdAt))}</div>
+            </div>
+
+            <div id="adm-tkt-chat" style="display:flex;flex-direction:column;gap:8px;min-height:240px;max-height:400px;overflow-y:auto;padding:12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
               ${(active.messages || []).map((m) => {
                 const isAdmin = m.sender === 'admin';
                 const atts = Array.isArray(m.attachments) ? m.attachments : [];
@@ -1339,8 +1301,69 @@
               </div>
             </form>
           </div>
-        </div>
-      `;
+        `;
+
+        const backBtn = document.getElementById('btn-adm-tkt-back');
+        if (backBtn) {
+          backBtn.addEventListener('click', () => {
+            selectedAdminTicketId = null;
+            pendingAdminAttachments = [];
+            renderAdminTickets();
+          });
+        }
+      } else {
+        if (filtered.length === 0) {
+          root.innerHTML = `<div style="font-size:13px;color:var(--text-muted);padding:18px 0">Nenhum chamado encontrado em "${esc(trayTitle)}".</div>`;
+          return;
+        }
+        root.innerHTML = `
+          <section class="sup-tray">
+            <div class="sup-tray-head" id="adm-tray-toggle">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="sup-ring ${hasOpen ? '' : 'is-done'}"></span>
+                <span style="font-size:13px;font-weight:600;color:var(--foreground)">${esc(trayTitle)}</span>
+                <span class="tabular" style="font-size:12px;color:var(--text-muted)">${filtered.length}</span>
+              </div>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-muted);transform:rotate(${adminTrayCollapsed ? '-90deg' : '0deg'});transition:transform 0.16s ease"><path d="m6 9 6 6 6-6"/></svg>
+            </div>
+            ${!adminTrayCollapsed ? `
+              <div style="display:flex;flex-direction:column;gap:8px">
+                ${filtered.map((t) => {
+                  const normSt = normalizeTicketStatus(t.status);
+                  const msgs = Array.isArray(t.messages) ? t.messages : [];
+                  const lastMsg = msgs[msgs.length - 1];
+                  const lastPreview = lastMsg
+                    ? `${lastMsg.sender === 'admin' ? 'Suporte' : (t.userName || 'Usuário')}: ${lastMsg.text || (lastMsg.attachments && lastMsg.attachments.length ? 'Anexo enviado' : '')}`
+                    : `Status: ${adminStatusLabel(normSt)}`;
+                  return `
+                    <article class="sup-card" data-adm-tkt="${t.id}">
+                      <div class="sup-card-pills">
+                        <span class="sup-id-pill mono">${esc(t.protocol)}</span>
+                        <span class="sup-cat-pill ${admCatCls(t.category)}">${esc(t.category)}</span>
+                      </div>
+                      <div style="font-size:13.5px;font-weight:600;color:var(--foreground);line-height:1.35">${esc(t.subject)}</div>
+                      <div class="sup-activity">
+                        <span style="opacity:0.6">&#8627;</span>
+                        <span style="overflow:hidden;text-overflow:ellipsis">${esc(lastPreview)}</span>
+                      </div>
+                      <div class="sup-card-foot">
+                        <span>${esc(t.userName || t.userEmail)}</span>
+                        <div style="display:inline-flex;align-items:center;gap:6px">
+                          <span class="arc-badge ${ticketStatusCls(normSt)}" style="height:19px;font-size:10px">${esc(adminStatusLabel(normSt))}</span>
+                          <span class="sup-chat-btn">
+                            <span>Chat</span>
+                            ${msgs.length > 0 ? `<span class="sup-chat-count">${msgs.length}</span>` : ''}
+                          </span>
+                        </div>
+                      </div>
+                    </article>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+          </section>
+        `;
+      }
 
       const admTrayToggle = document.getElementById('adm-tray-toggle');
       if (admTrayToggle) {

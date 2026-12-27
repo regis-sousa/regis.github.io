@@ -6,10 +6,22 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.10.1',
+      date: '27/12/2026',
+      title: 'Refinamento do Suporte: Navegação Lista -> Chat, Métricas na Lateral Direita e Filtro Aberto Padrão',
+      tag: 'Atual',
+      items: [
+        'Popup de Métricas reposicionado como painel fixo na lateral direita da tela (sem precisar rolar a página).',
+        'Navegação focada Lista -> Chat: ao abrir o Suporte exibe apenas a bandeja de chamados; ao clicar em um chamado, abre o chat em tela cheia com botão Voltar aos chamados.',
+        'Aba de Suporte (no Finora e no Admin) agora inicia sempre filtrada em Aberto (com Tudo mantido por último).',
+        'No Portal Admin, o status Aguardando você é exibido como Aguardando usuário para maior clareza no atendimento.',
+      ],
+    },
+    {
       version: 'v1.10.0',
       date: '27/12/2026',
       title: 'Novo Suporte estilo Task Log Finora, Popup de Métricas e Anexos',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Novo visual do Suporte (no Finora e no Portal Admin) inspirado em bandeja de tarefas minimalista, com cabeçalho expansível/recolhível, anel de status, prévia da última atividade (↳) e pílula de Chat com contador.',
         'Filtros reorganizados com a opção Tudo por último (Aberto, Com a equipe, Aguardando você, Finalizado, Tudo).',

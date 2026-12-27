@@ -2799,7 +2799,7 @@
       supportTickets = await Cloud.listMySupportTickets();
       supportTicketsLoaded = true;
       if (selectId) selectedSupportTicketId = selectId;
-      else if (!selectedSupportTicketId && supportTickets.length > 0) selectedSupportTicketId = supportTickets[0].id;
+      else if (selectedSupportTicketId && !supportTickets.some((t) => t.id === selectedSupportTicketId)) selectedSupportTicketId = null;
       else if (selectedSupportTicketId && !supportTickets.some((t) => t.id === selectedSupportTicketId)) {
         selectedSupportTicketId = supportTickets[0] ? supportTickets[0].id : null;
       }
@@ -2918,7 +2918,7 @@
     });
   }
 
-  let supportFilterStatus = 'all';
+  let supportFilterStatus = 'Aberto';
   let supportTrayCollapsed = false;
   let pendingSupAttachments = [];
 
@@ -2970,6 +2970,9 @@
   }
 
   function openSupportMetricsModal(ticketsList) {
+    const existing = document.getElementById('sup-metrics-backdrop');
+    if (existing) existing.remove();
+
     const total = ticketsList.length;
     const norm = ticketsList.map((t) => ({ ...t, _st: normalizeSupportStatus(t.status) }));
     const openCnt = norm.filter((t) => t._st === 'Aberto').length;
@@ -2985,60 +2988,73 @@
       { label: 'Dúvida / Outros', count: norm.filter((t) => supCatCls(t.category) === 'is-other').length, cls: 'is-other' },
     ].sort((a, b) => b.count - a.count);
 
-    openModalHtml(`
-      <div class="arc-dialog-head">
-        <div>
-          <h3 class="arc-dialog-title">Métricas do Suporte</h3>
-          <p class="arc-dialog-desc">Resumo de chamados, taxa de resolução e ranking por categoria.</p>
+    const bd = document.createElement('div');
+    bd.id = 'sup-metrics-backdrop';
+    bd.className = 'sup-metrics-backdrop';
+    bd.innerHTML = `
+      <aside class="sup-metrics-drawer" role="dialog" aria-label="Métricas do Suporte">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+          <div>
+            <h3 style="font-size:1.05rem;font-weight:600;margin:0">Métricas do Suporte</h3>
+            <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">Resumo de chamados, taxa de resolução e ranking.</p>
+          </div>
+          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="m-sup-metrics-close">✕</button>
         </div>
-        <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="m-sup-metrics-close">✕</button>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px">
-        <div class="kpi-card" style="padding:12px 14px">
-          <div class="kpi-label"><span>Total de chamados</span></div>
-          <div class="kpi-value tabular" style="font-size:1.35rem">${total}</div>
-        </div>
-        <div class="kpi-card" style="padding:12px 14px">
-          <div class="kpi-label"><span>Taxa de resolução</span></div>
-          <div class="kpi-value tabular" style="font-size:1.35rem">${rate}%</div>
-          <div style="height:5px;border-radius:99px;background:var(--surface-subtle);overflow:hidden;margin-top:4px">
-            <div style="width:${rate}%;height:100%;background:#16a34a"></div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+          <div class="kpi-card" style="padding:12px 14px">
+            <div class="kpi-label"><span>Total de chamados</span></div>
+            <div class="kpi-value tabular" style="font-size:1.35rem">${total}</div>
+          </div>
+          <div class="kpi-card" style="padding:12px 14px">
+            <div class="kpi-label"><span>Taxa de resolução</span></div>
+            <div class="kpi-value tabular" style="font-size:1.35rem">${rate}%</div>
+            <div style="height:5px;border-radius:99px;background:var(--surface-subtle);overflow:hidden;margin-top:4px">
+              <div style="width:${rate}%;height:100%;background:#16a34a"></div>
+            </div>
           </div>
         </div>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px">
-        <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
-          <div style="font-size:11px;color:var(--text-muted)">Abertos</div>
-          <div class="tabular" style="font-size:1.1rem;font-weight:700">${openCnt}</div>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+          <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:12px;color:var(--text-muted)">Abertos</span>
+            <strong class="tabular" style="font-size:1rem">${openCnt}</strong>
+          </div>
+          <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:12px;color:var(--text-muted)">Com a equipe</span>
+            <strong class="tabular" style="font-size:1rem">${teamCnt}</strong>
+          </div>
+          <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:12px;color:var(--text-muted)">Aguardando você</span>
+            <strong class="tabular" style="font-size:1rem">${waitCnt}</strong>
+          </div>
+          <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:12px;color:var(--text-muted)">Finalizados</span>
+            <strong class="tabular" style="font-size:1rem;color:#16a34a">${doneCnt}</strong>
+          </div>
         </div>
-        <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
-          <div style="font-size:11px;color:var(--text-muted)">Com a equipe</div>
-          <div class="tabular" style="font-size:1.1rem;font-weight:700">${teamCnt}</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Ranking por categoria</div>
+          ${cats.map((c) => {
+            const pct = total > 0 ? Math.round((c.count / total) * 100) : 0;
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+                <span class="sup-cat-pill ${c.cls}">${c.label}</span>
+                <span class="tabular" style="font-size:12.5px;font-weight:600">${c.count} <span style="font-weight:400;color:var(--text-muted)">(${pct}%)</span></span>
+              </div>
+            `;
+          }).join('')}
         </div>
-        <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
-          <div style="font-size:11px;color:var(--text-muted)">Aguardando</div>
-          <div class="tabular" style="font-size:1.1rem;font-weight:700">${waitCnt}</div>
-        </div>
-        <div style="padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle);text-align:center">
-          <div style="font-size:11px;color:var(--text-muted)">Finalizados</div>
-          <div class="tabular" style="font-size:1.1rem;font-weight:700;color:#16a34a">${doneCnt}</div>
-        </div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px">
-        <div style="font-size:12px;font-weight:600;color:var(--text-secondary)">Ranking por categoria</div>
-        ${cats.map((c) => {
-          const pct = total > 0 ? Math.round((c.count / total) * 100) : 0;
-          return `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
-              <span class="sup-cat-pill ${c.cls}">${c.label}</span>
-              <span class="tabular" style="font-size:12.5px;font-weight:600">${c.count} <span style="font-weight:400;color:var(--text-muted)">(${pct}%)</span></span>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `);
+      </aside>
+    `;
+    document.body.appendChild(bd);
+    const closeMetrics = () => {
+      document.removeEventListener('keydown', onEsc);
+      bd.remove();
+    };
+    const onEsc = (e) => { if (e.key === 'Escape') closeMetrics(); };
+    document.addEventListener('keydown', onEsc);
+    bd.addEventListener('click', (e) => { if (e.target === bd) closeMetrics(); });
     const closeBtn = document.getElementById('m-sup-metrics-close');
-    if (closeBtn) closeBtn.addEventListener('click', closeModal);
+    if (closeBtn) closeBtn.addEventListener('click', closeMetrics);
   }
 
   function renderSupport() {
@@ -3051,14 +3067,9 @@
       if (supportFilterStatus === 'all') return true;
       return normalizeSupportStatus(t.status) === supportFilterStatus;
     });
-    const activeTicket =
-      filteredTickets.find((t) => t.id === selectedSupportTicketId) ||
-      supportTickets.find((t) => t.id === selectedSupportTicketId) ||
-      filteredTickets[0] ||
-      null;
-    if (activeTicket && selectedSupportTicketId !== activeTicket.id) {
-      selectedSupportTicketId = activeTicket.id;
-    }
+    const activeTicket = selectedSupportTicketId
+      ? (supportTickets.find((t) => t.id === selectedSupportTicketId) || null)
+      : null;
     const activeStatus = activeTicket ? normalizeSupportStatus(activeTicket.status) : 'Aberto';
     const activeIdx = Math.max(0, statusOrder.indexOf(activeStatus));
     const hasOpen = filteredTickets.some((t) => normalizeSupportStatus(t.status) !== 'Finalizado');
@@ -3077,22 +3088,80 @@
         </div>
       </div>
 
-      <div class="arc-tabs" id="sup-filter-tabs" style="width:fit-content">
-        <button type="button" class="arc-tab ${supportFilterStatus === 'Aberto' ? 'is-active' : ''}" data-sfilter="Aberto">Aberto</button>
-        <button type="button" class="arc-tab ${supportFilterStatus === 'Com a equipe' ? 'is-active' : ''}" data-sfilter="Com a equipe">Com a equipe</button>
-        <button type="button" class="arc-tab ${supportFilterStatus === 'Aguardando você' ? 'is-active' : ''}" data-sfilter="Aguardando você">Aguardando você</button>
-        <button type="button" class="arc-tab ${supportFilterStatus === 'Finalizado' ? 'is-active' : ''}" data-sfilter="Finalizado">Finalizado</button>
-        <button type="button" class="arc-tab ${supportFilterStatus === 'all' ? 'is-active' : ''}" data-sfilter="all">Tudo</button>
-      </div>
+      ${activeTicket ? `
+        <section class="arc-card" style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--border-subtle)">
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-sup-back" style="padding-left:4px">&larr; Voltar aos chamados</button>
+            <span style="font-size:11.5px;color:var(--text-muted)">Aberto em ${esc(fmtDateTimeBR(activeTicket.createdAt))}</span>
+          </div>
 
-      ${supportTickets.length === 0 ? `
-        <div class="empty-state">
-          <h3>${supportLoading ? 'Carregando seus chamados...' : 'Nenhum chamado aberto ainda'}</h3>
-          <p>Tem uma sugestão, encontrou um bug ou quer deixar um feedback? Abra um chamado com protocolo e converse direto com o suporte Finora.</p>
-          ${!supportLoading ? '<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-sup-new-empty">+ Abrir primeiro chamado</button>' : ''}
-        </div>
+          <div>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span class="sup-id-pill mono">${esc(activeTicket.protocol)}</span>
+              <span class="sup-cat-pill ${supCatCls(activeTicket.category)}">${esc(activeTicket.category)}</span>
+              <span class="arc-badge ${supportStatusBadgeCls(activeStatus)}">${esc(activeStatus)}</span>
+            </div>
+            <h3 class="card-title" style="margin-top:6px">${esc(activeTicket.subject)}</h3>
+          </div>
+
+          <div class="support-timeline" aria-label="Linha do tempo do chamado">
+            ${statusOrder.map((st, idx) => `
+              <div class="support-step ${idx < activeIdx ? 'is-done' : idx === activeIdx ? 'is-current' : ''}">
+                <span class="support-step-dot"></span>
+                <span>${st}</span>
+                ${idx < statusOrder.length - 1 ? '<span style="opacity:0.4;margin:0 2px">›</span>' : ''}
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="support-chat-box" id="sup-chat-box">
+            ${(activeTicket.messages || []).map((msg) => {
+              const isMe = msg.sender !== 'admin';
+              const atts = Array.isArray(msg.attachments) ? msg.attachments : [];
+              return `
+                <div class="support-msg ${isMe ? 'is-me' : ''}">
+                  <div class="support-msg-meta">
+                    <strong>${esc(isMe ? (msg.senderName || 'Você') : 'Suporte Finora')}</strong>
+                    <span>${esc(fmtDateTimeBR(msg.at))}</span>
+                  </div>
+                  ${msg.text ? `<div class="support-msg-text">${esc(msg.text)}</div>` : ''}
+                  ${atts.map((a) => a.type && a.type.startsWith('image/')
+                    ? `<a href="${a.dataUrl}" target="_blank" rel="noopener"><img class="sup-msg-img" src="${a.dataUrl}" alt="${esc(a.name)}" /></a>`
+                    : `<a href="${a.dataUrl}" download="${esc(a.name)}" class="sup-attach-chip" style="margin-top:6px;text-decoration:none">📎 ${esc(a.name)}</a>`
+                  ).join('')}
+                </div>
+              `;
+            }).join('')}
+          </div>
+
+          <form id="sup-reply-form" style="display:flex;flex-direction:column;gap:8px">
+            <div id="sup-pending-attachments" class="sup-attach-strip"></div>
+            <textarea class="arc-textarea" id="sup-reply-input" rows="2" placeholder="Escreva sua resposta ou anexe uma imagem..." style="min-height:58px;resize:vertical"></textarea>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <label class="arc-btn arc-btn-secondary arc-btn-sm" style="cursor:pointer">
+                <input type="file" id="sup-attach-input" accept="image/*,.pdf,.txt,.csv" multiple style="display:none" />
+                <span>📎 Anexar imagem/arquivo</span>
+              </label>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="sup-reply-btn">Enviar resposta</button>
+            </div>
+          </form>
+        </section>
       ` : `
-        <div class="sup-layout">
+        <div class="arc-tabs" id="sup-filter-tabs" style="width:fit-content">
+          <button type="button" class="arc-tab ${supportFilterStatus === 'Aberto' ? 'is-active' : ''}" data-sfilter="Aberto">Aberto</button>
+          <button type="button" class="arc-tab ${supportFilterStatus === 'Com a equipe' ? 'is-active' : ''}" data-sfilter="Com a equipe">Com a equipe</button>
+          <button type="button" class="arc-tab ${supportFilterStatus === 'Aguardando você' ? 'is-active' : ''}" data-sfilter="Aguardando você">Aguardando você</button>
+          <button type="button" class="arc-tab ${supportFilterStatus === 'Finalizado' ? 'is-active' : ''}" data-sfilter="Finalizado">Finalizado</button>
+          <button type="button" class="arc-tab ${supportFilterStatus === 'all' ? 'is-active' : ''}" data-sfilter="all">Tudo</button>
+        </div>
+
+        ${supportTickets.length === 0 ? `
+          <div class="empty-state">
+            <h3>${supportLoading ? 'Carregando seus chamados...' : 'Nenhum chamado aberto ainda'}</h3>
+            <p>Tem uma sugestão, encontrou um bug ou quer deixar um feedback? Abra um chamado com protocolo e converse direto com o suporte Finora.</p>
+            ${!supportLoading ? '<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-sup-new-empty">+ Abrir primeiro chamado</button>' : ''}
+          </div>
+        ` : `
           <section class="sup-tray">
             <div class="sup-tray-head" id="sup-tray-toggle">
               <div style="display:flex;align-items:center;gap:8px">
@@ -3105,7 +3174,7 @@
 
             ${!supportTrayCollapsed ? `
               ${filteredTickets.length === 0 ? `
-                <div style="padding:18px 12px;text-align:center;font-size:12.5px;color:var(--text-muted)">Nenhum chamado neste filtro.</div>
+                <div style="padding:18px 12px;text-align:center;font-size:12.5px;color:var(--text-muted)">Nenhum chamado em "${esc(trayLabel)}".</div>
               ` : filteredTickets.map((t) => {
                 const normSt = normalizeSupportStatus(t.status);
                 const msgs = Array.isArray(t.messages) ? t.messages : [];
@@ -3114,7 +3183,7 @@
                   ? `${lastMsg.sender === 'admin' ? 'Suporte Finora' : 'Você'}: ${lastMsg.text || (lastMsg.attachments && lastMsg.attachments.length ? 'Anexo enviado' : '')}`
                   : `Status: ${normSt}`;
                 return `
-                  <article class="sup-card ${activeTicket && t.id === activeTicket.id ? 'is-active' : ''}" data-select-ticket="${t.id}">
+                  <article class="sup-card" data-select-ticket="${t.id}">
                     <div class="sup-card-pills">
                       <span class="sup-id-pill mono">${esc(t.protocol)}</span>
                       <span class="sup-cat-pill ${supCatCls(t.category)}">${esc(t.category)}</span>
@@ -3140,67 +3209,18 @@
               <button type="button" class="sup-tray-add" id="btn-sup-new-tray">+ Novo chamado</button>
             ` : ''}
           </section>
-
-          ${activeTicket ? `
-            <section class="arc-card" style="display:flex;flex-direction:column;gap:12px">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                <div>
-                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <span class="sup-id-pill mono">${esc(activeTicket.protocol)}</span>
-                    <span class="sup-cat-pill ${supCatCls(activeTicket.category)}">${esc(activeTicket.category)}</span>
-                    <span class="arc-badge ${supportStatusBadgeCls(activeStatus)}">${esc(activeStatus)}</span>
-                  </div>
-                  <h3 class="card-title" style="margin-top:6px">${esc(activeTicket.subject)}</h3>
-                </div>
-                <span style="font-size:11.5px;color:var(--text-muted)">Aberto em ${esc(fmtDateTimeBR(activeTicket.createdAt))}</span>
-              </div>
-
-              <div class="support-timeline" aria-label="Linha do tempo do chamado">
-                ${statusOrder.map((st, idx) => `
-                  <div class="support-step ${idx < activeIdx ? 'is-done' : idx === activeIdx ? 'is-current' : ''}">
-                    <span class="support-step-dot"></span>
-                    <span>${st}</span>
-                    ${idx < statusOrder.length - 1 ? '<span style="opacity:0.4;margin:0 2px">›</span>' : ''}
-                  </div>
-                `).join('')}
-              </div>
-
-              <div class="support-chat-box" id="sup-chat-box">
-                ${(activeTicket.messages || []).map((msg) => {
-                  const isMe = msg.sender !== 'admin';
-                  const atts = Array.isArray(msg.attachments) ? msg.attachments : [];
-                  return `
-                    <div class="support-msg ${isMe ? 'is-me' : ''}">
-                      <div class="support-msg-meta">
-                        <strong>${esc(isMe ? (msg.senderName || 'Você') : 'Suporte Finora')}</strong>
-                        <span>${esc(fmtDateTimeBR(msg.at))}</span>
-                      </div>
-                      ${msg.text ? `<div class="support-msg-text">${esc(msg.text)}</div>` : ''}
-                      ${atts.map((a) => a.type && a.type.startsWith('image/')
-                        ? `<a href="${a.dataUrl}" target="_blank" rel="noopener"><img class="sup-msg-img" src="${a.dataUrl}" alt="${esc(a.name)}" /></a>`
-                        : `<a href="${a.dataUrl}" download="${esc(a.name)}" class="sup-attach-chip" style="margin-top:6px;text-decoration:none">📎 ${esc(a.name)}</a>`
-                      ).join('')}
-                    </div>
-                  `;
-                }).join('')}
-              </div>
-
-              <form id="sup-reply-form" style="display:flex;flex-direction:column;gap:8px">
-                <div id="sup-pending-attachments" class="sup-attach-strip"></div>
-                <textarea class="arc-textarea" id="sup-reply-input" rows="2" placeholder="Escreva sua resposta ou anexe uma imagem..." style="min-height:58px;resize:vertical"></textarea>
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
-                  <label class="arc-btn arc-btn-secondary arc-btn-sm" style="cursor:pointer">
-                    <input type="file" id="sup-attach-input" accept="image/*,.pdf,.txt,.csv" multiple style="display:none" />
-                    <span>📎 Anexar imagem/arquivo</span>
-                  </label>
-                  <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="sup-reply-btn">Enviar resposta</button>
-                </div>
-              </form>
-            </section>
-          ` : ''}
-        </div>
+        `}
       `}
     `;
+
+    const backBtn = document.getElementById('btn-sup-back');
+    if (backBtn) {
+      backBtn.addEventListener('click', () => {
+        selectedSupportTicketId = null;
+        pendingSupAttachments = [];
+        renderSupport();
+      });
+    }
 
     const newBtn = document.getElementById('btn-sup-new');
     if (newBtn) newBtn.addEventListener('click', openNewSupportTicketModal);
