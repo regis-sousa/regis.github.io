@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.15.1',
+      date: '27/12/2026',
+      title: 'Filtro por Tags Reais em Perfis Cadastrados no Portal Admin',
+      tag: 'Atual',
+      items: [
+        'Adicionada barra de tags clicáveis na base da seção Perfis cadastrados no Portal Admin usando as próprias tags visuais do Finora (#1º a #100º, Vitalício, Pro + Nora, Essencial, Trial e Principal) com contador.',
+        'Ao clicar em qualquer tag, a lista filtra instantaneamente para exibir apenas os usuários que possuem aquela tag (clicar novamente ou em Mostrar todos limpa o filtro).',
+      ],
+    },
+    {
       version: 'v1.15.0',
       date: '27/12/2026',
       title: 'Integração Brevo: Notificação por E-mail ao Abrir Chamado',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Integração com a API v3 do Brevo no backend (/api/notify/ticket) usando BREVO_API_KEY segura via variável de ambiente no Cloud Run.',
         'Disparo automático de e-mail para contato@regiss.me sempre que um novo chamado de suporte for aberto, com protocolo, categoria, usuário, assunto, mensagem e link direto para o Portal Admin.',

@@ -529,6 +529,7 @@
               <span class="arc-badge" id="admin-users-count">0 perfil(is)</span>
             </div>
             <div class="admin-lic-list" id="users-list"></div>
+            <div id="admin-users-tag-filters" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border-subtle)"></div>
           </section>
 
           <section class="arc-card">
@@ -802,46 +803,116 @@
 
     document.getElementById('btn-theme').addEventListener('click', () => UI.toggleTheme());
 
+    let userTagFilter = 'all';
+
+    function userMatchesTag(u, tagId) {
+      if (tagId === 'all') return true;
+      const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
+      const fn = Number(u.founderNumber);
+      const isPioneer = (fn >= 1 && fn <= 100) || isOwner;
+      const planNorm = String(u.plan || '').toLowerCase();
+      if (tagId === 'pioneer') return isPioneer;
+      if (tagId === 'principal') return Boolean(isOwner);
+      if (tagId === 'vitalicio') return isLifetimePlan(u.plan);
+      if (tagId === 'pro') return planNorm.includes('pro');
+      if (tagId === 'essencial') return planNorm.includes('essencial');
+      if (tagId === 'trial') return planNorm.includes('trial');
+      return true;
+    }
+
     function renderUsersList() {
       const countEl = document.getElementById('admin-users-count');
-      if (countEl) countEl.textContent = `${usersList.length} perfil(is)`;
       const el = document.getElementById('users-list');
+      const tagsEl = document.getElementById('admin-users-tag-filters');
       if (!el) return;
-      if (!usersList.length) {
-        el.innerHTML = '<div style="padding:18px 12px;font-size:13px;color:var(--text-muted)">Nenhum perfil cadastrado encontrado.</div>';
-        return;
+
+      const filteredUsers = usersList.filter((u) => userMatchesTag(u, userTagFilter));
+      if (countEl) {
+        countEl.textContent = userTagFilter === 'all'
+          ? `${usersList.length} perfil(is)`
+          : `${filteredUsers.length} de ${usersList.length} perfil(is)`;
       }
-      el.innerHTML = usersList.map((u, idx) => {
-        const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
-        const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString('pt-BR') : 'Sem data';
-        const openUp = usersList.length > 2 && idx >= usersList.length - 2 ? 'open-up' : '';
-        return `
-          <div class="admin-lic-row" style="grid-template-columns:1.2fr 1.6fr 1fr 0.9fr 0.8fr 130px">
-            <div>
-              <strong>${esc(u.preferredName)}</strong>
-              ${isOwner ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}
-            </div>
-            <div style="font-size:12.5px;color:var(--text-secondary)">${esc(u.email)}</div>
-            <div class="mono" style="font-size:12px;color:var(--text-secondary)">${esc(u.phone || 'Sem telefone')}</div>
-            <div>${renderPlanTag(u.plan)}</div>
-            <div class="tabular" style="font-size:12px;color:var(--text-muted)">${created}</div>
-            <div class="lic-cell-actions" style="text-align:right">
-              <div class="arc-dropdown">
-                <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
-                  <span>Alterar plano</span>
-                  <svg class="arc-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
-                </button>
-                <div class="arc-dropdown-menu ${openUp}" role="menu">
-                  <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Founder Lifetime')">Vitalício</button>
-                  <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Pro + Nora')">Pro + Nora</button>
-                  <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Essencial')">Essencial</button>
-                  <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Trial')">Trial</button>
+
+      if (!filteredUsers.length) {
+        el.innerHTML = `<div style="padding:18px 12px;font-size:13px;color:var(--text-muted)">Nenhum perfil encontrado para esta tag.</div>`;
+      } else {
+        el.innerHTML = filteredUsers.map((u, idx) => {
+          const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
+          const fn = Number(u.founderNumber) >= 1 && Number(u.founderNumber) <= 100 ? Number(u.founderNumber) : (isOwner ? 1 : null);
+          const pLabel = u.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
+          const pioneerBadge = fn ? `<span class="finora-pioneer-badge" style="margin-left:6px" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
+          const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString('pt-BR') : 'Sem data';
+          const openUp = filteredUsers.length > 2 && idx >= filteredUsers.length - 2 ? 'open-up' : '';
+          return `
+            <div class="admin-lic-row" style="grid-template-columns:1.2fr 1.6fr 1fr 0.9fr 0.8fr 130px">
+              <div>
+                <strong>${esc(u.preferredName)}</strong>
+                ${pioneerBadge}
+                ${isOwner ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Principal</span>' : ''}
+              </div>
+              <div style="font-size:12.5px;color:var(--text-secondary)">${esc(u.email)}</div>
+              <div class="mono" style="font-size:12px;color:var(--text-secondary)">${esc(u.phone || 'Sem telefone')}</div>
+              <div>${renderPlanTag(u.plan)}</div>
+              <div class="tabular" style="font-size:12px;color:var(--text-muted)">${created}</div>
+              <div class="lic-cell-actions" style="text-align:right">
+                <div class="arc-dropdown">
+                  <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
+                    <span>Alterar plano</span>
+                    <svg class="arc-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                  <div class="arc-dropdown-menu ${openUp}" role="menu">
+                    <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Founder Lifetime')">Vitalício</button>
+                    <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Pro + Nora')">Pro + Nora</button>
+                    <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Essencial')">Essencial</button>
+                    <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Trial')">Trial</button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          `;
+        }).join('');
+      }
+
+      if (tagsEl) {
+        const tagDefs = [
+          { id: 'pioneer', html: `<span class="finora-pioneer-badge">#1º a #100º</span>` },
+          { id: 'vitalicio', html: renderPlanTag('Founder Lifetime') },
+          { id: 'pro', html: renderPlanTag('Pro + Nora') },
+          { id: 'essencial', html: renderPlanTag('Essencial') },
+          { id: 'trial', html: renderPlanTag('Trial') },
+          { id: 'principal', html: `<span class="arc-badge" style="height:22px;font-size:11px">Principal</span>` },
+        ];
+        tagsEl.innerHTML = `
+          <span style="font-size:11.5px;color:var(--text-muted);margin-right:2px">Filtrar por tag:</span>
+          ${tagDefs.map((t) => {
+            const cnt = usersList.filter((u) => userMatchesTag(u, t.id)).length;
+            const active = userTagFilter === t.id;
+            return `
+              <button type="button" data-user-tag="${t.id}" style="display:inline-flex;align-items:center;gap:5px;padding:3px 6px;border-radius:999px;border:1.5px solid ${active ? 'var(--foreground)' : 'transparent'};background:${active ? 'var(--surface-subtle)' : 'transparent'};cursor:pointer;opacity:${cnt === 0 && !active ? '0.45' : '1'};transition:border-color 0.15s ease, opacity 0.15s ease" title="Filtrar perfis com esta tag">
+                ${t.html}
+                <span class="tabular" style="font-size:11px;color:var(--text-muted);padding-right:3px">${cnt}</span>
+              </button>
+            `;
+          }).join('')}
+          ${userTagFilter !== 'all' ? `<button type="button" id="btn-clear-user-tag" class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;font-size:11.5px;margin-left:auto">Mostrar todos</button>` : ''}
         `;
-      }).join('');
+        tagsEl.querySelectorAll('[data-user-tag]').forEach((b) => {
+          b.addEventListener('click', () => {
+            const clicked = b.dataset.userTag;
+            userTagFilter = userTagFilter === clicked ? 'all' : clicked;
+            renderUsersList();
+            UI.initDropdowns();
+          });
+        });
+        const clr = document.getElementById('btn-clear-user-tag');
+        if (clr) {
+          clr.addEventListener('click', () => {
+            userTagFilter = 'all';
+            renderUsersList();
+            UI.initDropdowns();
+          });
+        }
+      }
     }
 
     window.setUserPlan = async function (uid, plan) {
