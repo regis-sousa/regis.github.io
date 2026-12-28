@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.17.9',
+      date: '28/12/2026',
+      title: 'Alinhamento Lateral do Status ao Lado de Responder Chamado (Admin)',
+      tag: 'Atual',
+      items: [
+        'Corrigida a largura do seletor de status (#adm-tkt-reply-status) para ficar exatamente ao lado do botão Responder chamado na mesma linha.',
+      ],
+    },
+    {
       version: 'v1.17.8',
       date: '27/12/2026',
       title: 'Controle de Versões Liberado para Sócios e Suporte',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'A aba Controle de Versões no Portal Admin agora também fica acessível para usuários com tag administrativa Sócio(a) e Suporte.',
       ],

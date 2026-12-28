@@ -1520,14 +1520,14 @@
                   <input type="file" id="adm-attach-input" accept="image/*,.pdf,.txt,.csv" multiple style="display:none" />
                   <span>📎 Anexar imagem/arquivo</span>
                 </label>
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                  <select class="arc-select" id="adm-tkt-reply-status" title="Status após enviar resposta" style="height:34px;font-size:12.5px;min-width:170px">
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap">
+                  <select class="arc-select" id="adm-tkt-reply-status" title="Status após enviar resposta" style="width:auto;height:34px;font-size:12.5px;min-width:165px;padding:0 28px 0 12px;flex-shrink:0">
                     <option value="Aguardando você" ${normalizeTicketStatus(active.status) !== 'Finalizado' ? 'selected' : ''}>Aguardando usuário</option>
                     <option value="Com a equipe">Com a equipe</option>
                     <option value="Aberto">Aberto</option>
                     <option value="Finalizado" ${normalizeTicketStatus(active.status) === 'Finalizado' ? 'selected' : ''}>Finalizado</option>
                   </select>
-                  <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="adm-tkt-reply-btn">Responder chamado</button>
+                  <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="adm-tkt-reply-btn" style="flex-shrink:0">Responder chamado</button>
                 </div>
               </div>
             </form>
