@@ -518,6 +518,13 @@
             </div>
             <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-adm-new-roadmap">+ Novo item no Roadmap</button>
           </div>
+          <div class="arc-tabs" id="admin-roadmap-filter-tabs" style="width:fit-content;flex-wrap:wrap">
+            <button type="button" class="arc-tab is-active" data-rmfilter="all">Todos</button>
+            <button type="button" class="arc-tab" data-rmfilter="Em votação">Em votação</button>
+            <button type="button" class="arc-tab" data-rmfilter="Planejado">Planejado</button>
+            <button type="button" class="arc-tab" data-rmfilter="Em desenvolvimento">Em desenvolvimento</button>
+            <button type="button" class="arc-tab" data-rmfilter="Concluído">Concluído</button>
+          </div>
           <div id="admin-roadmap-root" style="display:flex;flex-direction:column;gap:12px"></div>
         </div>
 
@@ -2316,6 +2323,15 @@
     }
 
     let adminRoadmapItems = [];
+    let adminRoadmapFilter = 'all';
+    document.querySelectorAll('#admin-roadmap-filter-tabs [data-rmfilter]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        adminRoadmapFilter = tab.dataset.rmfilter || 'all';
+        document.querySelectorAll('#admin-roadmap-filter-tabs [data-rmfilter]').forEach((t) => t.classList.toggle('is-active', t === tab));
+        renderAdminRoadmap();
+      });
+    });
+
     function renderAdminRoadmap() {
       const root = document.getElementById('admin-roadmap-root');
       if (!root) return;
@@ -2323,12 +2339,16 @@
       const newBtn = document.getElementById('btn-adm-new-roadmap');
       if (newBtn) newBtn.style.display = canEdit ? '' : 'none';
 
-      if (adminRoadmapItems.length === 0) {
-        root.innerHTML = `<section class="arc-card" style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">Nenhum item no Roadmap ainda. Clique em <strong>+ Novo item no Roadmap</strong> ou lance uma sugestão direto de um chamado no Suporte!</section>`;
+      const filteredRm = adminRoadmapFilter === 'all'
+        ? adminRoadmapItems
+        : adminRoadmapItems.filter((it) => (it.status || 'Em votação') === adminRoadmapFilter);
+
+      if (filteredRm.length === 0) {
+        root.innerHTML = `<section class="arc-card" style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">${adminRoadmapFilter === 'all' ? 'Nenhum item no Roadmap ainda. Clique em <strong>+ Novo item no Roadmap</strong> ou lance uma sugestão direto de um chamado no Suporte!' : `Nenhum item no Roadmap com status <strong>${esc(adminRoadmapFilter)}</strong>.`}</section>`;
         return;
       }
 
-      root.innerHTML = adminRoadmapItems.map((it, idx) => {
+      root.innerHTML = filteredRm.map((it, idx) => {
         const score = Number(it.score) || 0;
         const voteCount = it.votes && typeof it.votes === 'object' ? Object.keys(it.votes).length : 0;
         const stCls = it.status === 'Concluído' ? 'arc-badge-success' : it.status === 'Em desenvolvimento' ? 'arc-badge-info' : it.status === 'Planejado' ? 'arc-badge-warning' : '';

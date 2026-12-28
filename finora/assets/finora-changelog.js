@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.20.2',
+      date: '28/12/2026',
+      title: 'Filtros por Status no Roadmap (Portal Admin)',
+      tag: 'Atual',
+      items: [
+        'Adicionadas abas de filtro por status no Roadmap do Portal Admin (Todos, Em votação, Planejado, Em desenvolvimento e Concluído).',
+      ],
+    },
+    {
       version: 'v1.20.1',
       date: '28/12/2026',
       title: 'Card Assistente Nora Mais Compacto e Minimalista',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Reduzida a largura, espaçamento e texto do card Assistente Nora no menu lateral do portal para um visual mais compacto e minimalista.',
       ],
