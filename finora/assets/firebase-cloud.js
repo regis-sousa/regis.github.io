@@ -902,6 +902,80 @@ function subscribeAllSupportTickets(onUpdate) {
   );
 }
 
+function subscribeRoadmapItems(onUpdate) {
+  return onSnapshot(
+    collection(db, 'roadmap_items'),
+    (snap) => {
+      const items = [];
+      snap.forEach((d) => items.push({ id: d.id, ...d.data() }));
+      items.sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      onUpdate(items);
+    },
+    (err) => console.warn('Erro no listener de roadmap:', err)
+  );
+}
+
+async function createRoadmapItem({ title, description = '', category = 'Sugestão', status = 'Em votação', sourceTicketId = null, sourceProtocol = null }) {
+  const id = `rm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const now = new Date().toISOString();
+  const payload = {
+    title: String(title || '').trim().slice(0, 140),
+    description: String(description || '').trim().slice(0, 600),
+    category: String(category || 'Sugestão').trim().slice(0, 40),
+    status: String(status || 'Em votação').trim().slice(0, 40),
+    sourceTicketId: sourceTicketId || null,
+    sourceProtocol: sourceProtocol || null,
+    votes: {},
+    score: 0,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await setDoc(doc(db, 'roadmap_items', id), payload);
+  return { id, ...payload };
+}
+
+async function updateRoadmapItemStatus(itemId, status) {
+  const ref = doc(db, 'roadmap_items', itemId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Item do roadmap não encontrado.');
+  const updated = {
+    ...snap.data(),
+    status: String(status || 'Em votação').trim().slice(0, 40),
+    updatedAt: new Date().toISOString(),
+  };
+  await setDoc(ref, updated);
+  return { id: itemId, ...updated };
+}
+
+async function deleteRoadmapItem(itemId) {
+  await deleteDoc(doc(db, 'roadmap_items', itemId));
+}
+
+async function voteRoadmapItem(itemId, direction) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Faça login para votar.');
+  const dir = direction === -1 ? -1 : 1;
+  const ref = doc(db, 'roadmap_items', itemId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Item não encontrado.');
+  const existing = snap.data();
+  const votes = { ...(existing.votes && typeof existing.votes === 'object' ? existing.votes : {}) };
+  if (votes[user.uid] === dir) {
+    delete votes[user.uid];
+  } else {
+    votes[user.uid] = dir;
+  }
+  const score = Object.values(votes).reduce((s, v) => s + (Number(v) === -1 ? -1 : Number(v) === 1 ? 1 : 0), 0);
+  const updated = {
+    ...existing,
+    votes,
+    score,
+    updatedAt: new Date().toISOString(),
+  };
+  await setDoc(ref, updated);
+  return { id: itemId, ...updated };
+}
+
 window.FinoraCloud = {
   auth,
   db,
@@ -938,6 +1012,11 @@ window.FinoraCloud = {
   submitTicketSurvey,
   toggleTicketTestFlag,
   toggleTicketImplemented,
+  subscribeRoadmapItems,
+  createRoadmapItem,
+  updateRoadmapItemStatus,
+  deleteRoadmapItem,
+  voteRoadmapItem,
 };
 
 window.dispatchEvent(new CustomEvent('finora-cloud-ready'));

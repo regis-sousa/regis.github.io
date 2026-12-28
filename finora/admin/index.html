@@ -499,6 +499,10 @@
           <span>Suporte</span>
           <span class="admin-nav-badge is-hidden" id="admin-open-tickets-badge">0</span>
         </button>
+        <button type="button" class="admin-nav-btn" data-admin-section="roadmap">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+          <span>Roadmap</span>
+        </button>
         <button type="button" class="admin-nav-btn" data-admin-section="versions">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
           <span>Controle de Versões</span>
@@ -506,6 +510,17 @@
       </aside>
 
       <main class="admin-shell">
+        <div id="admin-sec-roadmap" class="is-hidden" style="display:flex;flex-direction:column;gap:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+              <h1 style="font-size:1.55rem">Roadmap &amp; Prioridades</h1>
+              <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Itens visíveis para os usuários votarem (▲ / ▼) e ranquear as próximas atualizações do Finora</p>
+            </div>
+            <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-adm-new-roadmap">+ Novo item no Roadmap</button>
+          </div>
+          <div id="admin-roadmap-root" style="display:flex;flex-direction:column;gap:12px"></div>
+        </div>
+
         <div id="admin-sec-users" style="display:flex;flex-direction:column;gap:20px">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
             <div>
@@ -802,6 +817,7 @@
       if (currentAccessRoles.isOwner) allowed.push('licenses');
       if (currentAccessRoles.isOwner || currentAccessRoles.isSocio) allowed.push('executive');
       if (currentAccessRoles.isOwner || currentAccessRoles.isSuporte) allowed.push('support');
+      if (currentAccessRoles.isOwner || currentAccessRoles.isSocio || currentAccessRoles.isSuporte) allowed.push('roadmap');
       if (currentAccessRoles.isOwner || currentAccessRoles.isSocio || currentAccessRoles.isSuporte) allowed.push('versions');
       return allowed;
     }
@@ -1561,6 +1577,9 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--border-subtle)">
               <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-adm-tkt-back" style="padding-left:4px">&larr; Voltar aos chamados</button>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-adm-promote-roadmap" style="height:30px;font-size:11.5px" title="Publicar esta sugestão no Roadmap para votação dos usuários">
+                  🚀 Lançar no Roadmap
+                </button>
                 <button type="button" class="arc-btn ${active.implemented ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" id="btn-adm-toggle-implemented" style="height:30px;font-size:11.5px" title="Marcar sugestão, bug ou feedback como implementado/corrigido (soma XP no Ranking)">
                   ${active.implemented ? '✓ Implementado' : 'Marcar implementado'}
                 </button>
@@ -1761,6 +1780,29 @@
           }
           admAttachInput.value = '';
           renderAdmAtts();
+        });
+      }
+
+      const promoteRmBtn = document.getElementById('btn-adm-promote-roadmap');
+      if (promoteRmBtn) {
+        promoteRmBtn.addEventListener('click', async () => {
+          await window.ArcUI.withBtnLoading(promoteRmBtn, 'Publicando...', async () => {
+            try {
+              const firstMsg = Array.isArray(active.messages) && active.messages[0] ? active.messages[0].text : '';
+              await Cloud.createRoadmapItem({
+                title: active.subject || 'Sugestão de melhoria',
+                description: firstMsg || '',
+                category: active.category || 'Sugestão',
+                status: 'Em votação',
+                sourceTicketId: active.id,
+                sourceProtocol: active.protocol || null,
+              });
+              UI.toast(`Chamado ${active.protocol} lançado no Roadmap para votação!`, 'success');
+            } catch (err) {
+              console.error(err);
+              UI.toast('Não foi possível lançar no Roadmap.', 'warning');
+            }
+          });
         });
       }
 
@@ -2273,29 +2315,182 @@
       `;
     }
 
+    let adminRoadmapItems = [];
+    function renderAdminRoadmap() {
+      const root = document.getElementById('admin-roadmap-root');
+      if (!root) return;
+      const canEdit = currentAccessRoles.isOwner || currentAccessRoles.isSuporte;
+      const newBtn = document.getElementById('btn-adm-new-roadmap');
+      if (newBtn) newBtn.style.display = canEdit ? '' : 'none';
+
+      if (adminRoadmapItems.length === 0) {
+        root.innerHTML = `<section class="arc-card" style="padding:24px;text-align:center;color:var(--text-muted);font-size:13px">Nenhum item no Roadmap ainda. Clique em <strong>+ Novo item no Roadmap</strong> ou lance uma sugestão direto de um chamado no Suporte!</section>`;
+        return;
+      }
+
+      root.innerHTML = adminRoadmapItems.map((it, idx) => {
+        const score = Number(it.score) || 0;
+        const voteCount = it.votes && typeof it.votes === 'object' ? Object.keys(it.votes).length : 0;
+        const stCls = it.status === 'Concluído' ? 'arc-badge-success' : it.status === 'Em desenvolvimento' ? 'arc-badge-info' : it.status === 'Planejado' ? 'arc-badge-warning' : '';
+        return `
+          <section class="arc-card" style="padding:16px 18px;display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap">
+            <div style="display:flex;align-items:flex-start;gap:14px;min-width:240px;flex:1">
+              <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:52px;padding:8px 6px;border-radius:12px;border:1px solid var(--border);background:var(--surface-subtle)">
+                <span style="font-size:11px;color:var(--text-muted)">#${idx + 1}</span>
+                <strong class="tabular" style="font-size:1.1rem;color:${score > 0 ? 'var(--success)' : score < 0 ? 'var(--danger)' : 'var(--foreground)'}">${score > 0 ? `+${score}` : score}</strong>
+                <span style="font-size:10px;color:var(--text-muted)">${voteCount} voto(s)</span>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:5px;min-width:0;flex:1">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <strong style="font-size:14.5px;color:var(--foreground)">${esc(it.title)}</strong>
+                  <span class="arc-badge ${stCls}" style="height:20px;font-size:10.5px">${esc(it.status || 'Em votação')}</span>
+                  <span class="arc-badge" style="height:20px;font-size:10.5px">${esc(it.category || 'Sugestão')}</span>
+                  ${it.sourceProtocol ? `<span class="sup-id-pill mono" style="font-size:10.5px">${esc(it.sourceProtocol)}</span>` : ''}
+                </div>
+                ${it.description ? `<p style="font-size:12.5px;color:var(--text-secondary);margin:0;line-height:1.45">${esc(it.description)}</p>` : ''}
+              </div>
+            </div>
+            ${canEdit ? `
+              <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+                <select class="arc-select js-adm-rm-status" data-rm-id="${esc(it.id)}" style="width:auto;height:32px;font-size:12px;padding:0 26px 0 10px">
+                  ${['Em votação', 'Planejado', 'Em desenvolvimento', 'Concluído'].map((st) => `<option value="${st}" ${(it.status || 'Em votação') === st ? 'selected' : ''}>${st}</option>`).join('')}
+                </select>
+                <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-adm-rm-del" data-rm-id="${esc(it.id)}" style="color:var(--danger)" title="Excluir item">Excluir</button>
+              </div>
+            ` : ''}
+          </section>
+        `;
+      }).join('');
+
+      root.querySelectorAll('.js-adm-rm-status').forEach((sel) => {
+        sel.addEventListener('change', async () => {
+          try {
+            await Cloud.updateRoadmapItemStatus(sel.dataset.rmId, sel.value);
+            UI.toast(`Status atualizado para "${sel.value}".`, 'success');
+          } catch (err) {
+            console.error(err);
+            UI.toast('Não foi possível alterar o status.', 'warning');
+          }
+        });
+      });
+
+      root.querySelectorAll('.js-adm-rm-del').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          try {
+            await Cloud.deleteRoadmapItem(btn.dataset.rmId);
+            UI.toast('Item removido do Roadmap.', 'success');
+          } catch (err) {
+            console.error(err);
+            UI.toast('Não foi possível excluir o item.', 'warning');
+          }
+        });
+      });
+    }
+
+    function openNewRoadmapModal() {
+      const existing = document.getElementById('adm-rm-modal-ov');
+      if (existing) existing.remove();
+      const ov = document.createElement('div');
+      ov.id = 'adm-rm-modal-ov';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;padding:16px';
+      ov.innerHTML = `
+        <div role="dialog" style="width:min(480px,100%);background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:20px;box-shadow:var(--shadow-floating);display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <h3 style="margin:0;font-size:1.05rem">Novo item no Roadmap</h3>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="adm-rm-m-close">✕</button>
+          </div>
+          <form id="adm-rm-m-form" style="display:flex;flex-direction:column;gap:12px">
+            <div class="arc-field">
+              <label class="arc-label">Título</label>
+              <input class="arc-input" id="adm-rm-title" placeholder="Ex: Otimização da configuração do Open Finance" required maxlength="140" />
+            </div>
+            <div class="arc-field">
+              <label class="arc-label">Descrição</label>
+              <textarea class="arc-textarea" id="adm-rm-desc" rows="3" placeholder="Explique brevemente o benefício para os usuários..." maxlength="600"></textarea>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div class="arc-field">
+                <label class="arc-label">Categoria</label>
+                <select class="arc-select" id="adm-rm-cat">
+                  <option value="Sugestão">Sugestão</option>
+                  <option value="Melhoria">Melhoria</option>
+                  <option value="Integração">Integração</option>
+                  <option value="Mobile">Mobile</option>
+                  <option value="IA">IA / Nora</option>
+                </select>
+              </div>
+              <div class="arc-field">
+                <label class="arc-label">Status</label>
+                <select class="arc-select" id="adm-rm-status">
+                  <option value="Em votação">Em votação</option>
+                  <option value="Planejado">Planejado</option>
+                  <option value="Em desenvolvimento">Em desenvolvimento</option>
+                  <option value="Concluído">Concluído</option>
+                </select>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="adm-rm-m-cancel">Cancelar</button>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="adm-rm-m-submit">Publicar no Roadmap</button>
+            </div>
+          </form>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      const close = () => ov.remove();
+      ov.addEventListener('click', (e) => { if (e.target === ov) close(); });
+      document.getElementById('adm-rm-m-close').addEventListener('click', close);
+      document.getElementById('adm-rm-m-cancel').addEventListener('click', close);
+      document.getElementById('adm-rm-m-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('adm-rm-m-submit');
+        await window.ArcUI.withBtnLoading(btn, 'Publicando...', async () => {
+          try {
+            await Cloud.createRoadmapItem({
+              title: document.getElementById('adm-rm-title').value,
+              description: document.getElementById('adm-rm-desc').value,
+              category: document.getElementById('adm-rm-cat').value,
+              status: document.getElementById('adm-rm-status').value,
+            });
+            UI.toast('Item publicado no Roadmap!', 'success');
+            close();
+          } catch (err) {
+            console.error(err);
+            UI.toast('Não foi possível publicar no Roadmap.', 'warning');
+          }
+        });
+      });
+    }
+
+    const newRmBtn = document.getElementById('btn-adm-new-roadmap');
+    if (newRmBtn) newRmBtn.addEventListener('click', openNewRoadmapModal);
+
     const ADMIN_SEC_KEY = 'finora_admin_section_v1';
     function switchAdminSection(sec) {
       const allowed = getAllowedSections();
       const fallback = allowed[0] || 'users';
       const valid = allowed.length > 0
         ? (allowed.includes(sec) ? sec : fallback)
-        : (['users', 'licenses', 'executive', 'support', 'versions'].includes(sec) ? sec : 'users');
+        : (['users', 'licenses', 'executive', 'support', 'roadmap', 'versions'].includes(sec) ? sec : 'users');
       try { localStorage.setItem(ADMIN_SEC_KEY, valid); } catch (_) {}
       const usrEl = document.getElementById('admin-sec-users');
       const licEl = document.getElementById('admin-sec-licenses');
       const exeEl = document.getElementById('admin-sec-executive');
       const supEl = document.getElementById('admin-sec-support');
+      const rmEl = document.getElementById('admin-sec-roadmap');
       const verEl = document.getElementById('admin-sec-versions');
       if (usrEl) usrEl.classList.toggle('is-hidden', valid !== 'users');
       if (licEl) licEl.classList.toggle('is-hidden', valid !== 'licenses');
       if (exeEl) exeEl.classList.toggle('is-hidden', valid !== 'executive');
       if (supEl) supEl.classList.toggle('is-hidden', valid !== 'support');
+      if (rmEl) rmEl.classList.toggle('is-hidden', valid !== 'roadmap');
       if (verEl) verEl.classList.toggle('is-hidden', valid !== 'versions');
       document.querySelectorAll('[data-admin-section]').forEach((btn) => {
         btn.classList.toggle('is-active', btn.dataset.adminSection === valid);
       });
       if (valid === 'executive') renderExecutiveDashboard();
       if (valid === 'support') loadAdminTickets(selectedAdminTicketId);
+      if (valid === 'roadmap') renderAdminRoadmap();
       if (valid === 'versions') renderAdminVersions();
     }
 
@@ -2329,6 +2524,7 @@
     });
 
     let unsubAdminTickets = null;
+    let unsubAdminRoadmap = null;
     waitForCloud().then((c) => {
       Cloud = c;
       Cloud.onAuthStateChanged(async (fbUser) => {
@@ -2336,6 +2532,10 @@
         if (unsubAdminTickets) {
           unsubAdminTickets();
           unsubAdminTickets = null;
+        }
+        if (unsubAdminRoadmap) {
+          unsubAdminRoadmap();
+          unsubAdminRoadmap = null;
         }
         if (fbUser && (currentAccessRoles.isOwner || currentAccessRoles.isSocio || currentAccessRoles.isSuporte)) {
           if (typeof Cloud.subscribeAllSupportTickets === 'function') {
@@ -2348,6 +2548,12 @@
             });
           } else {
             loadAdminTickets();
+          }
+          if (typeof Cloud.subscribeRoadmapItems === 'function') {
+            unsubAdminRoadmap = Cloud.subscribeRoadmapItems((items) => {
+              adminRoadmapItems = items;
+              renderAdminRoadmap();
+            });
           }
         }
       });

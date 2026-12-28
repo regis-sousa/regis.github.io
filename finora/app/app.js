@@ -73,6 +73,7 @@
     profile: 'Meu Perfil',
     settings: 'Configurações',
     support: 'Suporte & Reportes',
+    roadmap: 'Roadmap',
   };
 
   const contentEl = document.getElementById('app-content');
@@ -699,6 +700,7 @@
     else if (currentView === 'profile') renderProfile();
     else if (currentView === 'settings') renderSettings();
     else if (currentView === 'support') renderSupport();
+    else if (currentView === 'roadmap') renderRoadmap();
 
     UI.initDropdowns(contentEl);
     UI.initMoneyInputs(contentEl);
@@ -3116,6 +3118,79 @@
       }
       updateSupportNavBadge();
       if (currentView === 'support') renderSupport();
+    });
+  }
+
+  let roadmapItems = [];
+  let unsubRoadmapItems = null;
+  function ensureRoadmapListener() {
+    if (unsubRoadmapItems || !Cloud || typeof Cloud.subscribeRoadmapItems !== 'function') return;
+    unsubRoadmapItems = Cloud.subscribeRoadmapItems((items) => {
+      roadmapItems = items;
+      if (currentView === 'roadmap') renderRoadmap();
+    });
+  }
+
+  function renderRoadmap() {
+    ensureRoadmapListener();
+    const myUid = (state && state.user && state.user.uid) || (Cloud && Cloud.auth && Cloud.auth.currentUser && Cloud.auth.currentUser.uid) || '';
+    contentEl.innerHTML = `
+      <section class="arc-card" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px">
+        <div>
+          <h2 class="card-title" style="font-size:1.15rem">Roadmap de Futuras Atualizações</h2>
+          <p class="card-sub">Vote com ▲ (priorizar) ou ▼ (menor prioridade) para ajudar a definir o que vem primeiro no Finora</p>
+        </div>
+        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-rm-suggest">+ Sugerir ideia</button>
+      </section>
+
+      ${roadmapItems.length === 0 ? `
+        <div class="empty-state">
+          <h3>Nenhum item no Roadmap ainda</h3>
+          <p>Envie uma sugestão pelo botão <strong>+ Sugerir ideia</strong>! As melhores ideias são lançadas aqui para votação da comunidade.</p>
+        </div>
+      ` : `
+        <div style="display:flex;flex-direction:column;gap:12px">
+          ${roadmapItems.map((it, idx) => {
+            const score = Number(it.score) || 0;
+            const myVote = it.votes && myUid ? Number(it.votes[myUid] || 0) : 0;
+            const stCls = it.status === 'Concluído' ? 'arc-badge-success' : it.status === 'Em desenvolvimento' ? 'arc-badge-info' : it.status === 'Planejado' ? 'arc-badge-warning' : '';
+            return `
+              <section class="arc-card" style="padding:16px 18px;display:flex;align-items:center;gap:16px">
+                <div style="display:flex;flex-direction:column;align-items:center;gap:4px;min-width:48px;padding:6px;border-radius:12px;border:1px solid var(--border);background:var(--surface-subtle)">
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-rm-vote" data-rm-id="${esc(it.id)}" data-dir="1" title="Votar para cima (priorizar)" style="height:24px;width:32px;padding:0;font-size:13px;color:${myVote === 1 ? 'var(--success)' : 'var(--text-secondary)'};background:${myVote === 1 ? 'var(--success-subtle)' : 'transparent'}">▲</button>
+                  <strong class="tabular" style="font-size:14px;color:${score > 0 ? 'var(--success)' : score < 0 ? 'var(--danger)' : 'var(--foreground)'}">${score > 0 ? `+${score}` : score}</strong>
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-rm-vote" data-rm-id="${esc(it.id)}" data-dir="-1" title="Votar para baixo" style="height:24px;width:32px;padding:0;font-size:13px;color:${myVote === -1 ? 'var(--danger)' : 'var(--text-secondary)'};background:${myVote === -1 ? 'var(--danger-subtle)' : 'transparent'}">▼</button>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:5px;min-width:0;flex:1">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <span class="mono" style="font-size:11.5px;color:var(--text-muted)">#${idx + 1}</span>
+                    <strong style="font-size:14.5px;color:var(--foreground)">${esc(it.title)}</strong>
+                    <span class="arc-badge ${stCls}" style="height:20px;font-size:10.5px">${esc(it.status || 'Em votação')}</span>
+                    <span class="arc-badge" style="height:20px;font-size:10.5px">${esc(it.category || 'Sugestão')}</span>
+                  </div>
+                  ${it.description ? `<p style="font-size:13px;color:var(--text-secondary);margin:0;line-height:1.45">${esc(it.description)}</p>` : ''}
+                </div>
+              </section>
+            `;
+          }).join('')}
+        </div>
+      `}
+    `;
+
+    const suggestBtn = document.getElementById('btn-rm-suggest');
+    if (suggestBtn) suggestBtn.addEventListener('click', () => openNewSupportTicketModal());
+
+    contentEl.querySelectorAll('.js-rm-vote').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          await Cloud.voteRoadmapItem(btn.dataset.rmId, Number(btn.dataset.dir));
+        } catch (err) {
+          console.error(err);
+          UI.toast('Não foi possível registrar seu voto.', 'warning');
+          btn.disabled = false;
+        }
+      });
     });
   }
 

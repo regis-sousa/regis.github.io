@@ -171,6 +171,15 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    match /roadmap_items/{itemId} {
+      allow get, list: if isAuthenticated();
+      allow create, delete: if isAdmin() || isSuporte();
+      allow update: if isAdmin()
+        || isSuporte()
+        || (isAuthenticated()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes', 'score', 'updatedAt']));
+    }
+
     match /app_meta/counters {
       allow get: if isAuthenticated();
       allow create, update: if isAuthenticated()

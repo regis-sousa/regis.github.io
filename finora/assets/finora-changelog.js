@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.20.0',
+      date: '28/12/2026',
+      title: 'Roadmap Interativo com Votação (▲ / ▼) no Admin e para Usuários',
+      tag: 'Atual',
+      items: [
+        'Nova aba Roadmap no Portal Admin com criação de itens, gestão de status (Em votação, Planejado, Em desenvolvimento, Concluído) e botão 🚀 Lançar no Roadmap direto dentro dos chamados de Suporte.',
+        'Nova aba Roadmap visível para todos os usuários do Finora com votação em tempo real (setas ▲ para priorizar e ▼ para menor prioridade), ranqueando automaticamente as próximas atualizações.',
+        'Roadmap interno revisado com itens concluídos marcados e adição da prioridade de Otimização da Configuração do Open Finance.',
+      ],
+    },
+    {
       version: 'v1.19.0',
       date: '28/12/2026',
       title: 'Painel Executivo 2.0 (Crescimento, Retenção, Top 3 XP, SLA e Funil)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Gráfico de Crescimento de Usuários por mês com ritmo semanal e vagas restantes dos 100 Pioneiros.',
         'Bloco de Usuários Ativos (Engajamento) medindo retenção real nos últimos 7 e 30 dias.',
