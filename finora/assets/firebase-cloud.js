@@ -838,6 +838,41 @@ async function toggleTicketTestFlag(ticketId, isTest) {
   return { id: ticketId, ...updated };
 }
 
+async function toggleTicketImplemented(ticketId, implemented) {
+  const ref = doc(db, 'support_tickets', ticketId);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `support_tickets/${ticketId}`);
+  }
+  if (!snap.exists()) throw new Error('Chamado não encontrado.');
+  const existing = snap.data();
+  const flag = Boolean(implemented);
+  const now = new Date().toISOString();
+  const updated = {
+    ...existing,
+    implemented: flag,
+    implementedAt: flag ? now : null,
+    timeline: [
+      ...(Array.isArray(existing.timeline) ? existing.timeline : []),
+      {
+        status: existing.status || 'Aberto',
+        label: flag ? 'Marcado como Implementado / Corrigido' : 'Marcação de Implementado removida',
+        by: 'Suporte Finora',
+        at: now,
+      },
+    ],
+    updatedAt: now,
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `support_tickets/${ticketId}`);
+  }
+  return { id: ticketId, ...updated };
+}
+
 function subscribeMySupportTickets(onUpdate) {
   const user = auth.currentUser;
   if (!user) return () => {};
@@ -902,6 +937,7 @@ window.FinoraCloud = {
   reopenTicket,
   submitTicketSurvey,
   toggleTicketTestFlag,
+  toggleTicketImplemented,
 };
 
 window.dispatchEvent(new CustomEvent('finora-cloud-ready'));

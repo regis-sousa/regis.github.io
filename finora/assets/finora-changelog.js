@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.18.0',
+      date: '28/12/2026',
+      title: 'Nova Aba Usuários no Admin e Sistema de Ranking XP no Suporte',
+      tag: 'Atual',
+      items: [
+        'Nova aba exclusiva Usuários no Portal Admin (com Perfis cadastrados, filtros de tags e gestão de planos/funções) e renomeação da aba para Licenças e Assinaturas.',
+        'Botão Marcar implementado dentro dos chamados de Suporte para sinalizar sugestões implementadas e bugs corrigidos.',
+        'Novo botão 🏆 Ranking no Suporte com drawer de Ranking de Contribuidores por XP (Sugestão implementada +100 XP, Bug corrigido +80 XP, Feedback implementado +50 XP, além de pontuação por abertura e avaliação).',
+      ],
+    },
+    {
       version: 'v1.17.9',
       date: '28/12/2026',
       title: 'Alinhamento Lateral do Status ao Lado de Responder Chamado (Admin)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Corrigida a largura do seletor de status (#adm-tkt-reply-status) para ficar exatamente ao lado do botão Responder chamado na mesma linha.',
       ],

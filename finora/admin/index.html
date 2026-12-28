@@ -482,9 +482,13 @@
     <div class="admin-body-layout">
       <aside class="admin-sidebar" aria-label="Menu do Portal Admin">
         <div class="admin-nav-label">Administração</div>
-        <button type="button" class="admin-nav-btn is-active" data-admin-section="licenses">
+        <button type="button" class="admin-nav-btn is-active" data-admin-section="users">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Usuários</span>
+        </button>
+        <button type="button" class="admin-nav-btn" data-admin-section="licenses">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-          <span>Gestão de Licenças e Assinaturas</span>
+          <span>Licenças e Assinaturas</span>
         </button>
         <button type="button" class="admin-nav-btn" data-admin-section="executive">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
@@ -502,6 +506,28 @@
       </aside>
 
       <main class="admin-shell">
+        <div id="admin-sec-users" style="display:flex;flex-direction:column;gap:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+              <h1 style="font-size:1.55rem">Usuários</h1>
+              <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Gerencie perfis cadastrados, planos e tags administrativas (Sócio e Suporte)</p>
+            </div>
+            <span class="arc-badge" id="admin-users-count">0 perfil(is)</span>
+          </div>
+
+          <section class="arc-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+              <div>
+                <h2 style="font-size:1.05rem">Perfis cadastrados</h2>
+                <p style="font-size:12.5px;color:var(--text-secondary)">Filtre por tag de plano, pioneiro ou função administrativa</p>
+              </div>
+            </div>
+            <div id="admin-users-tag-filters" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-subtle)"></div>
+            <div class="admin-lic-list" id="users-list"></div>
+            <div id="admin-users-filtered-total" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary)"></div>
+          </section>
+        </div>
+
         <div id="admin-sec-executive" class="is-hidden" style="display:flex;flex-direction:column;gap:20px">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
             <div>
@@ -513,10 +539,10 @@
           <div id="admin-executive-root" style="display:flex;flex-direction:column;gap:18px"></div>
         </div>
 
-        <div id="admin-sec-licenses" style="display:flex;flex-direction:column;gap:20px">
+        <div id="admin-sec-licenses" class="is-hidden" style="display:flex;flex-direction:column;gap:20px">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
             <div>
-              <h1 style="font-size:1.55rem">Gestão de Licenças &amp; Assinaturas</h1>
+              <h1 style="font-size:1.55rem">Licenças e Assinaturas</h1>
               <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Acesso exclusivo de <span class="mono" id="owner-email-label"></span></p>
             </div>
             <button class="arc-btn arc-btn-primary arc-btn-sm" id="btn-new-license" type="button">+ Emitir nova licença</button>
@@ -533,19 +559,6 @@
               <span class="arc-badge" id="admin-plan-count">0 plano(s)</span>
             </div>
             <div class="bubble-stage" id="admin-plan-bubbles"></div>
-          </section>
-
-          <section class="arc-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
-              <div>
-                <h2 style="font-size:1.05rem">Perfis cadastrados</h2>
-                <p style="font-size:12.5px;color:var(--text-secondary)">Contas criadas no Finora e tipo de licença vinculada ao perfil</p>
-              </div>
-              <span class="arc-badge" id="admin-users-count">0 perfil(is)</span>
-            </div>
-            <div id="admin-users-tag-filters" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-subtle)"></div>
-            <div class="admin-lic-list" id="users-list"></div>
-            <div id="admin-users-filtered-total" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary)"></div>
           </section>
 
           <section class="arc-card">
@@ -595,6 +608,7 @@
               <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Responda reportes, sugestões e bugs dos usuários com histórico salvo.</p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-admin-ticket-ranking">🏆 Ranking</button>
               <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-admin-ticket-metrics">Métricas</button>
               <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-admin-refresh-tickets">Atualizar chamados</button>
             </div>
@@ -784,6 +798,7 @@
 
     function getAllowedSections() {
       const allowed = [];
+      if (currentAccessRoles.isOwner) allowed.push('users');
       if (currentAccessRoles.isOwner) allowed.push('licenses');
       if (currentAccessRoles.isOwner || currentAccessRoles.isSocio) allowed.push('executive');
       if (currentAccessRoles.isOwner || currentAccessRoles.isSuporte) allowed.push('support');
@@ -1435,6 +1450,99 @@
     const metAdmBtn = document.getElementById('btn-admin-ticket-metrics');
     if (metAdmBtn) metAdmBtn.addEventListener('click', openAdminMetricsPopup);
 
+    function openAdminRankingDrawer() {
+      const existing = document.getElementById('adm-ranking-overlay');
+      if (existing) existing.remove();
+
+      const real = (adminTickets || []).filter((t) => !t.isTest);
+      const byUser = new Map();
+      real.forEach((t) => {
+        const key = String(t.uid || t.userEmail || t.userName || 'anon');
+        const cur = byUser.get(key) || {
+          name: t.userName || t.userEmail || 'Usuário',
+          email: t.userEmail || '',
+          xp: 0,
+          total: 0,
+          implemented: 0,
+          suggestions: 0,
+          bugs: 0,
+          feedbacks: 0,
+          surveys: 0,
+        };
+        const cat = String(t.category || '').toLowerCase();
+        const isImpl = Boolean(t.implemented);
+        cur.total += 1;
+        if (isImpl) cur.implemented += 1;
+        if (cat.includes('sugest')) {
+          cur.suggestions += 1;
+          cur.xp += isImpl ? 100 : 15;
+        } else if (cat.includes('bug')) {
+          cur.bugs += 1;
+          cur.xp += isImpl ? 80 : 20;
+        } else if (cat.includes('feedback')) {
+          cur.feedbacks += 1;
+          cur.xp += isImpl ? 50 : 10;
+        } else {
+          cur.xp += isImpl ? 30 : 5;
+        }
+        const svCount = Array.isArray(t.surveys) && t.surveys.length > 0 ? t.surveys.length : (t.survey ? 1 : 0);
+        cur.surveys += svCount;
+        cur.xp += svCount * 10;
+        byUser.set(key, cur);
+      });
+
+      const ranked = Array.from(byUser.values()).sort((a, b) => b.xp - a.xp || b.implemented - a.implemented || b.total - a.total);
+      const medals = ['🥇', '🥈', '🥉'];
+
+      const ov = document.createElement('div');
+      ov.id = 'adm-ranking-overlay';
+      ov.style.cssText = 'position:fixed;inset:0;z-index:9990;background:rgba(0,0,0,0.35);display:flex;justify-content:flex-end';
+      ov.innerHTML = `
+        <div role="dialog" aria-label="Ranking XP do Suporte" style="width:min(440px,100vw);height:100%;background:var(--surface);border-left:1px solid var(--border);padding:20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow-floating)">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+            <div>
+              <h3 style="font-size:1.05rem;font-weight:600;margin:0">🏆 Ranking de Contribuidores (XP)</h3>
+              <p style="font-size:12px;color:var(--text-secondary);margin:3px 0 0">Pontuação baseada em chamados reais, bugs corrigidos e sugestões implementadas.</p>
+            </div>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="adm-ranking-close">✕</button>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px">
+            ${ranked.length === 0 ? `
+              <div style="padding:20px 12px;font-size:13px;color:var(--text-muted);text-align:center">Nenhum chamado real registrado ainda para compor o ranking.</div>
+            ` : ranked.map((u, i) => `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-subtle)">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0">
+                  <span style="font-size:16px;min-width:24px;text-align:center;font-weight:700">${medals[i] || `#${i + 1}`}</span>
+                  <div style="min-width:0">
+                    <div style="font-size:13.5px;font-weight:600;color:var(--foreground)">${esc(u.name)}</div>
+                    <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px">
+                      ${u.implemented} implementado(s) · ${u.suggestions} sug. · ${u.bugs} bug(s) · ${u.feedbacks} feedb.
+                    </div>
+                  </div>
+                </div>
+                <span class="arc-badge arc-badge-success tabular" style="font-weight:700;flex-shrink:0">${u.xp} XP</span>
+              </div>
+            `).join('')}
+          </div>
+
+          <div style="padding:12px 14px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-subtle);font-size:11.5px;color:var(--text-secondary);line-height:1.55">
+            <strong style="color:var(--foreground)">Tabela de XP:</strong><br/>
+            Sugestão implementada: <strong>+100 XP</strong> (aberta: +15 XP)<br/>
+            Bug corrigido/implementado: <strong>+80 XP</strong> (reportado: +20 XP)<br/>
+            Feedback implementado: <strong>+50 XP</strong> (enviado: +10 XP)<br/>
+            Dúvida: <strong>+5 XP</strong> · Avaliação respondida: <strong>+10 XP</strong>
+          </div>
+        </div>
+      `;
+      document.body.appendChild(ov);
+      ov.addEventListener('click', (e) => { if (e.target === ov) ov.remove(); });
+      document.getElementById('adm-ranking-close').addEventListener('click', () => ov.remove());
+    }
+
+    const rankAdmBtn = document.getElementById('btn-admin-ticket-ranking');
+    if (rankAdmBtn) rankAdmBtn.addEventListener('click', openAdminRankingDrawer);
+
     function renderAdminTickets() {
       const root = document.getElementById('admin-tickets-root');
       if (!root) return;
@@ -1451,6 +1559,9 @@
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--border-subtle)">
               <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-adm-tkt-back" style="padding-left:4px">&larr; Voltar aos chamados</button>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <button type="button" class="arc-btn ${active.implemented ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" id="btn-adm-toggle-implemented" style="height:30px;font-size:11.5px" title="Marcar sugestão, bug ou feedback como implementado/corrigido (soma XP no Ranking)">
+                  ${active.implemented ? '✓ Implementado' : 'Marcar implementado'}
+                </button>
                 <button type="button" class="arc-btn ${active.isTest ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" id="btn-adm-toggle-test" style="height:30px;font-size:11.5px" title="Chamados de teste não entram nas KPIs padrão">
                   ${active.isTest ? '✓ Chamado de teste' : 'Marcar como teste'}
                 </button>
@@ -1648,6 +1759,23 @@
           }
           admAttachInput.value = '';
           renderAdmAtts();
+        });
+      }
+
+      const toggleImplBtn = document.getElementById('btn-adm-toggle-implemented');
+      if (toggleImplBtn) {
+        toggleImplBtn.addEventListener('click', async () => {
+          const nextImpl = !active.implemented;
+          toggleImplBtn.disabled = true;
+          try {
+            await Cloud.toggleTicketImplemented(active.id, nextImpl);
+            UI.toast(nextImpl ? 'Chamado marcado como Implementado (+XP no Ranking)!' : 'Marcação de Implementado removida.', 'success');
+            await loadAdminTickets(active.id);
+          } catch (err) {
+            console.error(err);
+            UI.toast('Não foi possível atualizar a marcação.', 'warning');
+            toggleImplBtn.disabled = false;
+          }
         });
       }
 
@@ -1935,15 +2063,17 @@
     const ADMIN_SEC_KEY = 'finora_admin_section_v1';
     function switchAdminSection(sec) {
       const allowed = getAllowedSections();
-      const fallback = allowed[0] || 'licenses';
+      const fallback = allowed[0] || 'users';
       const valid = allowed.length > 0
         ? (allowed.includes(sec) ? sec : fallback)
-        : (['licenses', 'executive', 'support', 'versions'].includes(sec) ? sec : 'licenses');
+        : (['users', 'licenses', 'executive', 'support', 'versions'].includes(sec) ? sec : 'users');
       try { localStorage.setItem(ADMIN_SEC_KEY, valid); } catch (_) {}
+      const usrEl = document.getElementById('admin-sec-users');
       const licEl = document.getElementById('admin-sec-licenses');
       const exeEl = document.getElementById('admin-sec-executive');
       const supEl = document.getElementById('admin-sec-support');
       const verEl = document.getElementById('admin-sec-versions');
+      if (usrEl) usrEl.classList.toggle('is-hidden', valid !== 'users');
       if (licEl) licEl.classList.toggle('is-hidden', valid !== 'licenses');
       if (exeEl) exeEl.classList.toggle('is-hidden', valid !== 'executive');
       if (supEl) supEl.classList.toggle('is-hidden', valid !== 'support');
