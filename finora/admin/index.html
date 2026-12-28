@@ -1908,17 +1908,100 @@
       `).join('');
     }
 
+    function computeSupportXpRanking() {
+      const real = (adminTickets || []).filter((t) => !t.isTest);
+      const byUser = new Map();
+      real.forEach((t) => {
+        const key = String(t.uid || t.userEmail || t.userName || 'anon');
+        const cur = byUser.get(key) || {
+          name: t.userName || t.userEmail || 'Usuário',
+          email: t.userEmail || '',
+          xp: 0,
+          total: 0,
+          implemented: 0,
+          suggestions: 0,
+          bugs: 0,
+          feedbacks: 0,
+        };
+        const cat = String(t.category || '').toLowerCase();
+        const isImpl = Boolean(t.implemented);
+        cur.total += 1;
+        if (isImpl) cur.implemented += 1;
+        if (cat.includes('sugest')) {
+          cur.suggestions += 1;
+          cur.xp += isImpl ? 100 : 15;
+        } else if (cat.includes('bug')) {
+          cur.bugs += 1;
+          cur.xp += isImpl ? 80 : 20;
+        } else if (cat.includes('feedback')) {
+          cur.feedbacks += 1;
+          cur.xp += isImpl ? 50 : 10;
+        } else {
+          cur.xp += isImpl ? 30 : 5;
+        }
+        const svCount = Array.isArray(t.surveys) && t.surveys.length > 0 ? t.surveys.length : (t.survey ? 1 : 0);
+        cur.xp += svCount * 10;
+        byUser.set(key, cur);
+      });
+      return Array.from(byUser.values()).sort((a, b) => b.xp - a.xp || b.implemented - a.implemented || b.total - a.total);
+    }
+
+    function fmtDurationShort(ms) {
+      if (!Number.isFinite(ms) || ms < 0) return '-';
+      const mins = Math.round(ms / 60000);
+      if (mins < 60) return `${Math.max(1, mins)} min`;
+      const hrs = Math.floor(mins / 60);
+      const remM = mins % 60;
+      if (hrs < 24) return remM > 0 ? `${hrs}h ${remM}m` : `${hrs}h`;
+      const days = Math.floor(hrs / 24);
+      const remH = hrs % 24;
+      return remH > 0 ? `${days}d ${remH}h` : `${days}d`;
+    }
+
     function renderExecutiveDashboard() {
       const root = document.getElementById('admin-executive-root');
       if (!root) return;
+      const nowMs = Date.now();
+      const DAY_MS = 24 * 60 * 60 * 1000;
       const totalUsers = usersList.length;
       const pioneers = usersList.filter((u) => {
         const fn = Number(u.founderNumber);
         return (fn >= 1 && fn <= 100) || (Cloud && Cloud.isOwnerEmail(u.email));
       }).length;
       const pioneerPct = Math.min(100, Math.round((pioneers / 100) * 100));
+      const pioneersLeft = Math.max(0, 100 - pioneers);
       const sociosCount = usersList.filter((u) => Array.isArray(u.adminTags) && u.adminTags.includes('socio')).length;
       const suporteCount = usersList.filter((u) => Array.isArray(u.adminTags) && u.adminTags.includes('suporte')).length;
+
+      // Active users engagement (7d & 30d based on updatedAt)
+      let active7d = 0;
+      let active30d = 0;
+      const monthMap = new Map();
+      const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      let oldestCreatedMs = nowMs;
+      usersList.forEach((u) => {
+        const updMs = Date.parse(u.updatedAt || u.createdAt || '');
+        if (Number.isFinite(updMs)) {
+          if (nowMs - updMs <= 7 * DAY_MS) active7d += 1;
+          if (nowMs - updMs <= 30 * DAY_MS) active30d += 1;
+        }
+        const crMs = Date.parse(u.createdAt || '');
+        if (Number.isFinite(crMs)) {
+          if (crMs < oldestCreatedMs) oldestCreatedMs = crMs;
+          const d = new Date(crMs);
+          const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const label = `${monthNames[d.getMonth()]}/${String(d.getFullYear()).slice(-2)}`;
+          const prev = monthMap.get(key) || { key, label, count: 0 };
+          prev.count += 1;
+          monthMap.set(key, prev);
+        }
+      });
+      const active7Pct = totalUsers > 0 ? Math.round((active7d / totalUsers) * 100) : 0;
+      const active30Pct = totalUsers > 0 ? Math.round((active30d / totalUsers) * 100) : 0;
+      const growthSeries = Array.from(monthMap.values()).sort((a, b) => a.key.localeCompare(b.key)).slice(-6);
+      const maxGrowth = Math.max(1, ...growthSeries.map((g) => g.count));
+      const weeksRunning = Math.max(1, (nowMs - oldestCreatedMs) / (7 * DAY_MS));
+      const usersPerWeek = (totalUsers / weeksRunning).toFixed(1).replace('.', ',');
 
       const planCounts = { 'Vitalício': 0, 'Pro + Nora': 0, 'Essencial': 0, 'Trial': 0 };
       usersList.forEach((u) => {
@@ -1933,6 +2016,29 @@
       const totalTkts = realTickets.length;
       const doneTkts = realTickets.filter((t) => normalizeTicketStatus(t.status) === 'Finalizado').length;
       const resRate = totalTkts > 0 ? Math.round((doneTkts / totalTkts) * 100) : 0;
+
+      // Implementation rate & Average First Response Time
+      const implEligible = realTickets.filter((t) => {
+        const c = String(t.category || '').toLowerCase();
+        return c.includes('sugest') || c.includes('bug') || c.includes('feedback');
+      });
+      const implCount = implEligible.filter((t) => Boolean(t.implemented)).length;
+      const implRate = implEligible.length > 0 ? Math.round((implCount / implEligible.length) * 100) : 0;
+
+      const frtSamples = [];
+      realTickets.forEach((t) => {
+        const crMs = Date.parse(t.createdAt || '');
+        if (!Number.isFinite(crMs)) return;
+        const msgs = Array.isArray(t.messages) ? t.messages : [];
+        const firstAdmin = msgs.find((m) => m && m.sender === 'admin' && m.at);
+        if (firstAdmin) {
+          const repMs = Date.parse(firstAdmin.at);
+          if (Number.isFinite(repMs) && repMs >= crMs) frtSamples.push(repMs - crMs);
+        }
+      });
+      const avgFrtMs = frtSamples.length > 0 ? frtSamples.reduce((a, b) => a + b, 0) / frtSamples.length : NaN;
+      const avgFrtLabel = fmtDurationShort(avgFrtMs);
+
       const allSurveys = [];
       realTickets.forEach((t) => {
         if (Array.isArray(t.surveys) && t.surveys.length > 0) allSurveys.push(...t.surveys);
@@ -1945,12 +2051,15 @@
         ? (allSurveys.reduce((s, sv) => s + Number(sv.nps || 0), 0) / allSurveys.length).toFixed(1)
         : '-';
 
+      const top3 = computeSupportXpRanking().slice(0, 3);
+      const medals = ['🥇', '🥈', '🥉'];
+
       root.innerHTML = `
         <section class="admin-kpi-grid">
           <div class="kpi-card">
             <div class="kpi-label"><span>Usuários cadastrados</span></div>
             <div class="kpi-value tabular">${totalUsers}</div>
-            <div style="font-size:12px;color:var(--text-secondary)">Total de contas ativas no Finora</div>
+            <div style="font-size:12px;color:var(--text-secondary)">Ritmo médio: ${usersPerWeek} novo(s)/semana</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label"><span>Pioneiros (#1º a #100º)</span></div>
@@ -1958,6 +2067,7 @@
             <div style="height:6px;border-radius:99px;background:var(--surface-subtle);overflow:hidden;margin-top:6px">
               <div style="width:${pioneerPct}%;height:100%;background:var(--foreground)"></div>
             </div>
+            <div style="font-size:11.5px;color:var(--text-muted);margin-top:4px">${pioneersLeft} vaga(s) restante(s)</div>
           </div>
           <div class="kpi-card">
             <div class="kpi-label"><span>Nota do Suporte</span></div>
@@ -1972,11 +2082,113 @@
         </section>
 
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+          <section class="arc-card" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+            <div>
+              <h2 style="font-size:1.05rem;margin:0">Crescimento de Usuários</h2>
+              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:2px">Novos cadastros por mês e avanço das 100 vagas de Pioneiros</p>
+            </div>
+            ${growthSeries.length === 0 ? `
+              <div style="font-size:12.5px;color:var(--text-muted);padding:12px 0">Sem dados de cadastro suficientes.</div>
+            ` : `
+              <div style="display:flex;align-items:flex-end;gap:10px;height:120px;padding-top:10px">
+                ${growthSeries.map((g) => {
+                  const hPct = Math.max(12, Math.round((g.count / maxGrowth) * 100));
+                  return `
+                    <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end">
+                      <span class="tabular" style="font-size:11.5px;font-weight:600;color:var(--foreground)">${g.count}</span>
+                      <div style="width:100%;max-width:44px;height:${hPct}%;border-radius:8px 8px 4px 4px;background:var(--foreground);opacity:0.88"></div>
+                      <span style="font-size:11px;color:var(--text-muted)">${esc(g.label)}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
+          </section>
+
+          <section class="arc-card" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+            <div>
+              <h2 style="font-size:1.05rem;margin:0">Usuários Ativos (Engajamento)</h2>
+              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:2px">Retenção real baseada em movimentações recentes no Finora</p>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div style="display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px">
+                  <span style="font-weight:500;color:var(--foreground)">Ativos nos últimos 7 dias</span>
+                  <span class="tabular" style="color:var(--text-secondary)"><strong>${active7d}</strong> de ${totalUsers} (${active7Pct}%)</span>
+                </div>
+                <div style="height:8px;border-radius:99px;background:var(--surface-subtle);overflow:hidden">
+                  <div style="width:${active7Pct}%;height:100%;background:var(--success);border-radius:99px"></div>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:5px">
+                <div style="display:flex;justify-content:space-between;font-size:12.5px">
+                  <span style="font-weight:500;color:var(--foreground)">Ativos nos últimos 30 dias</span>
+                  <span class="tabular" style="color:var(--text-secondary)"><strong>${active30d}</strong> de ${totalUsers} (${active30Pct}%)</span>
+                </div>
+                <div style="height:8px;border-radius:99px;background:var(--surface-subtle);overflow:hidden">
+                  <div style="width:${active30Pct}%;height:100%;background:var(--info);border-radius:99px"></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
           <section class="arc-card" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px">
             <div>
-              <h2 style="font-size:1.05rem;margin:0">Distribuição por Plano</h2>
-              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:2px">Base atual segmentada por assinatura</p>
+              <h2 style="font-size:1.05rem;margin:0">🏆 Top 3 Contribuidores (Ranking XP)</h2>
+              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:2px">Usuários que mais ajudaram a evoluir o Finora</p>
             </div>
+            ${top3.length === 0 ? `
+              <div style="font-size:12.5px;color:var(--text-muted);padding:10px 0">Nenhum chamado real pontuado ainda.</div>
+            ` : `
+              <div style="display:flex;flex-direction:column;gap:8px">
+                ${top3.map((u, i) => `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                      <span style="font-size:15px">${medals[i]}</span>
+                      <div style="min-width:0">
+                        <div style="font-size:13px;font-weight:600;color:var(--foreground)">${esc(u.name)}</div>
+                        <div style="font-size:11px;color:var(--text-muted)">${u.implemented} implementado(s) · ${u.total} chamado(s)</div>
+                      </div>
+                    </div>
+                    <span class="arc-badge arc-badge-success tabular" style="font-weight:700">${u.xp} XP</span>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </section>
+
+          <section class="arc-card" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+            <div>
+              <h2 style="font-size:1.05rem;margin:0">Eficiência do Produto &amp; Suporte</h2>
+              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:2px">Taxa de implementação e velocidade do primeiro atendimento</p>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+              <div style="padding:12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                <div style="font-size:11.5px;color:var(--text-secondary)">Taxa de implementação</div>
+                <div class="tabular" style="font-size:1.35rem;font-weight:600;color:var(--foreground);margin-top:4px">${implRate}%</div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${implCount} de ${implEligible.length} sug./bugs</div>
+              </div>
+              <div style="padding:12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                <div style="font-size:11.5px;color:var(--text-secondary)">1ª resposta (média)</div>
+                <div class="tabular" style="font-size:1.35rem;font-weight:600;color:var(--foreground);margin-top:4px">${avgFrtLabel}</div>
+                <div style="font-size:11px;color:var(--text-muted);margin-top:2px">${frtSamples.length} chamado(s) respondido(s)</div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);font-size:12px">
+              <span style="color:var(--text-secondary)">Equipe ativa</span>
+              <span class="tabular" style="font-weight:600;color:var(--foreground)">${sociosCount} Sócio(s) · ${suporteCount} Suporte</span>
+            </div>
+          </section>
+        </div>
+
+        <section class="arc-card" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px">
+          <div>
+            <h2 style="font-size:1.05rem;margin:0">Distribuição por Plano</h2>
+            <p style="font-size:12.5px;color:var(--text-secondary);margin-top:2px">Base atual segmentada por assinatura</p>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px">
             ${Object.entries(planCounts).map(([label, cnt]) => {
               const pct = totalUsers > 0 ? Math.round((cnt / totalUsers) * 100) : 0;
               return `
@@ -1991,39 +2203,18 @@
                 </div>
               `;
             }).join('')}
-          </section>
-
-          <section class="arc-card" style="padding:18px 20px;display:flex;flex-direction:column;gap:12px">
-            <div>
-              <h2 style="font-size:1.05rem;margin:0">Equipe &amp; Funções Administrativas</h2>
-              <p style="font-size:12.5px;color:var(--text-secondary);margin-top:2px">Pessoas com acesso executivo ou operacional</p>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:8px">
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-                <span class="arc-badge" style="background:rgba(217,119,6,0.14);color:#b45309;border:1px solid rgba(217,119,6,0.3)">★ Sócios(as)</span>
-                <strong class="tabular">${sociosCount}</strong>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-                <span class="arc-badge arc-badge-info">🛡 Equipe de Suporte</span>
-                <strong class="tabular">${suporteCount}</strong>
-              </div>
-              <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-                <span class="arc-badge">Chamados reais registrados</span>
-                <strong class="tabular">${totalTkts}</strong>
-              </div>
-            </div>
-          </section>
-        </div>
+          </div>
+        </section>
 
         <section class="arc-card" style="padding:20px 22px;display:flex;flex-direction:column;gap:16px">
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
             <div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                <h2 style="font-size:1.05rem;margin:0">Receita &amp; Assinaturas do Finora</h2>
+                <h2 style="font-size:1.05rem;margin:0">Receita, Assinaturas &amp; Funil de Conversão</h2>
                 <span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Em breve · Fase de testes</span>
               </div>
               <p style="font-size:12.5px;color:var(--text-secondary);margin-top:4px">
-                Acompanhamento financeiro das receitas recebidas com o Finora
+                Acompanhamento financeiro, projeção anual (ARR), churn e funil de assinantes
               </p>
             </div>
           </div>
@@ -2036,26 +2227,46 @@
             </div>
           </div>
 
-          <div class="admin-kpi-grid" style="opacity:0.55;pointer-events:none;user-select:none">
-            <div class="kpi-card">
-              <div class="kpi-label"><span>Receita mensal (MRR)</span></div>
-              <div class="kpi-value tabular">R$ 0,00</div>
-              <div style="font-size:11.5px;color:var(--text-muted)">Disponível após lançamento de planos</div>
+          <div style="opacity:0.6;pointer-events:none;user-select:none;display:flex;flex-direction:column;gap:14px">
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+              <div style="padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-subtle)">
+                <div style="font-size:11.5px;color:var(--text-secondary)">1. Cadastrados</div>
+                <div class="tabular" style="font-size:1.3rem;font-weight:700;margin-top:2px">${totalUsers}</div>
+                <div style="font-size:11px;color:var(--text-muted)">100% da base</div>
+              </div>
+              <div style="padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-subtle)">
+                <div style="font-size:11.5px;color:var(--text-secondary)">2. Em Trial</div>
+                <div class="tabular" style="font-size:1.3rem;font-weight:700;margin-top:2px">${planCounts['Trial']}</div>
+                <div style="font-size:11px;color:var(--text-muted)">${totalUsers > 0 ? Math.round((planCounts['Trial'] / totalUsers) * 100) : 0}% dos cadastrados</div>
+              </div>
+              <div style="padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:var(--surface-subtle)">
+                <div style="font-size:11.5px;color:var(--text-secondary)">3. Assinantes Pagos</div>
+                <div class="tabular" style="font-size:1.3rem;font-weight:700;margin-top:2px">0</div>
+                <div style="font-size:11px;color:var(--text-muted)">Conversão: 0%</div>
+              </div>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label"><span>Receita acumulada</span></div>
-              <div class="kpi-value tabular">R$ 0,00</div>
-              <div style="font-size:11.5px;color:var(--text-muted)">Total histórico recebido</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label"><span>Assinaturas pagas</span></div>
-              <div class="kpi-value tabular">0</div>
-              <div style="font-size:11.5px;color:var(--text-muted)">Planos ativos faturados</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label"><span>Ticket médio</span></div>
-              <div class="kpi-value tabular">R$ 0,00</div>
-              <div style="font-size:11.5px;color:var(--text-muted)">Média por assinante</div>
+
+            <div class="admin-kpi-grid">
+              <div class="kpi-card">
+                <div class="kpi-label"><span>Receita mensal (MRR)</span></div>
+                <div class="kpi-value tabular">R$ 0,00</div>
+                <div style="font-size:11.5px;color:var(--text-muted)">Faturamento recorrente mensal</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label"><span>Projeção anual (ARR)</span></div>
+                <div class="kpi-value tabular">R$ 0,00</div>
+                <div style="font-size:11.5px;color:var(--text-muted)">MRR × 12 meses</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label"><span>Ticket médio</span></div>
+                <div class="kpi-value tabular">R$ 0,00</div>
+                <div style="font-size:11.5px;color:var(--text-muted)">Média por assinante pago</div>
+              </div>
+              <div class="kpi-card">
+                <div class="kpi-label"><span>Cancelamento (Churn)</span></div>
+                <div class="kpi-value tabular">0%</div>
+                <div style="font-size:11.5px;color:var(--text-muted)">Taxa mensal de evasão</div>
+              </div>
             </div>
           </div>
         </section>

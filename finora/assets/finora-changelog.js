@@ -6,10 +6,23 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.19.0',
+      date: '28/12/2026',
+      title: 'Painel Executivo 2.0 (Crescimento, Retenção, Top 3 XP, SLA e Funil)',
+      tag: 'Atual',
+      items: [
+        'Gráfico de Crescimento de Usuários por mês com ritmo semanal e vagas restantes dos 100 Pioneiros.',
+        'Bloco de Usuários Ativos (Engajamento) medindo retenção real nos últimos 7 e 30 dias.',
+        'Card Top 3 Contribuidores integrado ao Ranking XP de Suporte.',
+        'Indicadores de Eficiência: Taxa de implementação de sugestões/bugs e Tempo Médio de Primeira Resposta do suporte.',
+        'Funil de Conversão (Cadastrados -> Trial -> Assinantes Pagos) + prévia de MRR, ARR, Ticket médio e Churn na seção financeira.',
+      ],
+    },
+    {
       version: 'v1.18.1',
       date: '28/12/2026',
       title: 'Correção do Menu Gerenciar Tags Após Alterar Funções (Admin)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Corrigido o travamento do botão Gerenciar tags na aba Usuários após marcar ou desmarcar as funções Sócio(a) e Suporte, reinicializando os dropdowns automaticamente sem precisar recarregar a página.',
       ],
