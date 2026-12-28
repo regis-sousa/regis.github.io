@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.20.1',
+      date: '28/12/2026',
+      title: 'Card Assistente Nora Mais Compacto e Minimalista',
+      tag: 'Atual',
+      items: [
+        'Reduzida a largura, espaçamento e texto do card Assistente Nora no menu lateral do portal para um visual mais compacto e minimalista.',
+      ],
+    },
+    {
       version: 'v1.20.0',
       date: '28/12/2026',
       title: 'Roadmap Interativo com Votação (▲ / ▼) no Admin e para Usuários',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Nova aba Roadmap no Portal Admin com criação de itens, gestão de status (Em votação, Planejado, Em desenvolvimento, Concluído) e botão 🚀 Lançar no Roadmap direto dentro dos chamados de Suporte.',
         'Nova aba Roadmap visível para todos os usuários do Finora com votação em tempo real (setas ▲ para priorizar e ▼ para menor prioridade), ranqueando automaticamente as próximas atualizações.',
