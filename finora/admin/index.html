@@ -1036,9 +1036,11 @@
           clr.addEventListener('click', () => {
             userTagFilter = 'all';
             renderUsersList();
-            UI.initDropdowns();
           });
         }
+      }
+      if (typeof UI !== 'undefined' && typeof UI.initDropdowns === 'function') {
+        UI.initDropdowns(el);
       }
     }
 

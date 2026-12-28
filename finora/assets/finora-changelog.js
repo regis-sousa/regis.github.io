@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.18.1',
+      date: '28/12/2026',
+      title: 'Correção do Menu Gerenciar Tags Após Alterar Funções (Admin)',
+      tag: 'Atual',
+      items: [
+        'Corrigido o travamento do botão Gerenciar tags na aba Usuários após marcar ou desmarcar as funções Sócio(a) e Suporte, reinicializando os dropdowns automaticamente sem precisar recarregar a página.',
+      ],
+    },
+    {
       version: 'v1.18.0',
       date: '28/12/2026',
       title: 'Nova Aba Usuários no Admin e Sistema de Ranking XP no Suporte',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Nova aba exclusiva Usuários no Portal Admin (com Perfis cadastrados, filtros de tags e gestão de planos/funções) e renomeação da aba para Licenças e Assinaturas.',
         'Botão Marcar implementado dentro dos chamados de Suporte para sinalizar sugestões implementadas e bugs corrigidos.',
