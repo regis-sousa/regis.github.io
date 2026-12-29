@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.21.0',
+      date: '28/12/2026',
+      title: 'Previsão Financeira Inteligente (7 a 90 dias) e Logos Automáticas de Serviços',
+      tag: 'Atual',
+      items: [
+        'Novo card Previsão Financeira Inteligente na Visão Geral com gráfico de linhas minimalista (7d, 15d, 30d, 60d e 90d), saldo previsto na data final, menor saldo no período e aviso claro de que receitas previstas são estimativas.',
+        'Reconhecimento automático de logos para 40+ serviços e lojas (Apple One, Apple Music, Netflix, Spotify, Max/HBO, Prime Video, Crunchyroll, Disney+, YouTube, Amazon, Mercado Livre, Shopee, Magalu, Casas Bahia, iFood, Uber, 99, operadoras, cloud e afins) nos lançamentos e faturas.',
+        'Roadmap atualizado (interno e no Finora) com a pretensão futura de App Nativo (inicialmente iOS e depois Android).',
+      ],
+    },
+    {
       version: 'v1.20.2',
       date: '28/12/2026',
       title: 'Filtros por Status no Roadmap (Portal Admin)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Adicionadas abas de filtro por status no Roadmap do Portal Admin (Todos, Em votação, Planejado, Em desenvolvimento e Concluído).',
       ],

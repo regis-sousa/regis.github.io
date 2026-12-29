@@ -977,12 +977,78 @@
     return ['Reserva Separada', 'CDB Limite Garantido', 'Conta de Investimento'];
   }
 
+  const SERVICE_BRANDS = [
+    { id: 'apple_one', name: 'Apple One', keys: ['apple one', 'appleone'], bg: '#111111', fg: '#ffffff', short: '1' },
+    { id: 'apple_music', name: 'Apple Music', keys: ['apple music', 'applemusic'], bg: '#fa243c', fg: '#ffffff', short: '♪' },
+    { id: 'icloud', name: 'iCloud', keys: ['icloud', 'apple.com/bill', 'apple bill', 'app store', 'itunes'], bg: '#1d1d1f', fg: '#ffffff', short: '' },
+    { id: 'netflix', name: 'Netflix', keys: ['netflix'], bg: '#e50914', fg: '#ffffff', short: 'N' },
+    { id: 'spotify', name: 'Spotify', keys: ['spotify'], bg: '#1db954', fg: '#ffffff', short: 'S' },
+    { id: 'hbo', name: 'Max / HBO', keys: ['hbo', 'hbo max', 'max.com', 'hbomax'], bg: '#002be7', fg: '#ffffff', short: 'max' },
+    { id: 'prime_video', name: 'Prime Video', keys: ['prime video', 'primevideo', 'amazon prime'], bg: '#00a8e1', fg: '#ffffff', short: 'PV' },
+    { id: 'crunchyroll', name: 'Crunchyroll', keys: ['crunchyroll', 'crunchroll', 'crunchy'], bg: '#f47521', fg: '#ffffff', short: 'CR' },
+    { id: 'disney', name: 'Disney+', keys: ['disney', 'disney+', 'disneyplus'], bg: '#113ccf', fg: '#ffffff', short: 'D+' },
+    { id: 'youtube', name: 'YouTube', keys: ['youtube', 'yt premium', 'google youtube'], bg: '#ff0000', fg: '#ffffff', short: '▶' },
+    { id: 'globoplay', name: 'Globoplay', keys: ['globoplay', 'globo.com'], bg: '#ff003c', fg: '#ffffff', short: 'G' },
+    { id: 'deezer', name: 'Deezer', keys: ['deezer'], bg: '#a238ff', fg: '#ffffff', short: 'Dz' },
+    { id: 'paramount', name: 'Paramount+', keys: ['paramount'], bg: '#0064ff', fg: '#ffffff', short: 'P+' },
+    { id: 'amazon', name: 'Amazon', keys: ['amazon', 'amzn'], bg: '#232f3e', fg: '#ff9900', short: 'a' },
+    { id: 'mercadolivre', name: 'Mercado Livre', keys: ['mercado livre', 'mercadolivre', 'meli', 'mercadopago*ml'], bg: '#ffe600', fg: '#2d3277', short: 'ML' },
+    { id: 'shopee', name: 'Shopee', keys: ['shopee'], bg: '#ee4d2d', fg: '#ffffff', short: 'S' },
+    { id: 'magalu', name: 'Magazine Luiza', keys: ['magazine luiza', 'magalu', 'magazineluiza'], bg: '#0086ff', fg: '#ffffff', short: 'ML' },
+    { id: 'casasbahia', name: 'Casas Bahia', keys: ['casas bahia', 'casasbahia'], bg: '#0033c6', fg: '#ffffff', short: 'CB' },
+    { id: 'shein', name: 'Shein', keys: ['shein'], bg: '#111111', fg: '#ffffff', short: 'SH' },
+    { id: 'aliexpress', name: 'AliExpress', keys: ['aliexpress', 'alibaba'], bg: '#e62e04', fg: '#ffffff', short: 'AE' },
+    { id: 'americanas', name: 'Americanas', keys: ['americanas'], bg: '#e60014', fg: '#ffffff', short: 'A' },
+    { id: 'kabum', name: 'KaBuM!', keys: ['kabum'], bg: '#ff6500', fg: '#ffffff', short: 'K!' },
+    { id: 'netshoes', name: 'Netshoes', keys: ['netshoes'], bg: '#5a2d82', fg: '#ffffff', short: 'NS' },
+    { id: 'renner', name: 'Renner', keys: ['renner'], bg: '#d91a21', fg: '#ffffff', short: 'R' },
+    { id: 'ifood', name: 'iFood', keys: ['ifood', 'ifd*'], bg: '#ea1d2c', fg: '#ffffff', short: 'iF' },
+    { id: 'rappi', name: 'Rappi', keys: ['rappi'], bg: '#ff441f', fg: '#ffffff', short: 'Rp' },
+    { id: 'uber', name: 'Uber', keys: ['uber', 'uber *', 'uber eats'], bg: '#000000', fg: '#ffffff', short: 'U' },
+    { id: '99app', name: '99', keys: ['99app', '99pop', '99food', '99 *', '99pay'], bg: '#ffdd00', fg: '#111111', short: '99' },
+    { id: 'zedelivery', name: 'Zé Delivery', keys: ['ze delivery', 'zé delivery'], bg: '#ffcc00', fg: '#111111', short: 'Zé' },
+    { id: 'semparar', name: 'Sem Parar', keys: ['sem parar', 'semparar'], bg: '#e30613', fg: '#ffffff', short: 'SP' },
+    { id: 'vivo', name: 'Vivo', keys: ['vivo', 'telefonica'], bg: '#660099', fg: '#ffffff', short: 'V' },
+    { id: 'claro', name: 'Claro', keys: ['claro', 'net virtua'], bg: '#da291c', fg: '#ffffff', short: 'C' },
+    { id: 'tim', name: 'TIM', keys: ['tim celular', 'tim s.a', 'tim brasil', 'recarga tim'], bg: '#00368f', fg: '#ffffff', short: 'TIM' },
+    { id: 'google', name: 'Google', keys: ['google one', 'google storage', 'google play', 'google *'], bg: '#4285f4', fg: '#ffffff', short: 'G' },
+    { id: 'microsoft', name: 'Microsoft / Xbox', keys: ['microsoft', 'xbox', 'game pass', 'office 365'], bg: '#107c10', fg: '#ffffff', short: 'MS' },
+    { id: 'playstation', name: 'PlayStation', keys: ['playstation', 'psn', 'sony interactive'], bg: '#003791', fg: '#ffffff', short: 'PS' },
+    { id: 'steam', name: 'Steam', keys: ['steam', 'steampowered'], bg: '#1b2838', fg: '#66c0f4', short: 'St' },
+    { id: 'openai', name: 'ChatGPT / OpenAI', keys: ['openai', 'chatgpt'], bg: '#10a37f', fg: '#ffffff', short: 'AI' },
+    { id: 'adobe', name: 'Adobe', keys: ['adobe', 'creative cloud'], bg: '#ff0000', fg: '#ffffff', short: 'Ad' },
+    { id: 'canva', name: 'Canva', keys: ['canva'], bg: '#00c4cc', fg: '#ffffff', short: 'Cv' },
+    { id: 'wellhub', name: 'Wellhub / Gympass', keys: ['gympass', 'wellhub'], bg: '#ff4f5a', fg: '#ffffff', short: 'Wh' },
+    { id: 'smartfit', name: 'Smart Fit', keys: ['smart fit', 'smartfit'], bg: '#f5b800', fg: '#111111', short: 'SF' },
+    { id: 'enel', name: 'Enel', keys: ['enel'], bg: '#ff0f64', fg: '#ffffff', short: 'En' },
+  ];
+
+  function detectServiceBrand(description) {
+    const raw = String(description || '').toLowerCase();
+    if (!raw) return null;
+    for (let i = 0; i < SERVICE_BRANDS.length; i += 1) {
+      const b = SERVICE_BRANDS[i];
+      if (b.keys.some((k) => raw.includes(k))) return b;
+    }
+    return null;
+  }
+
+  function renderServiceLogo(description, size = 22) {
+    const brand = detectServiceBrand(description);
+    if (!brand) return '';
+    const fs = brand.short.length >= 3 ? Math.round(size * 0.36) : brand.short.length === 2 ? Math.round(size * 0.44) : Math.round(size * 0.52);
+    return `<span class="finora-service-logo" title="${brand.name}" style="display:inline-flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;border-radius:7px;background:${brand.bg};color:${brand.fg};font-size:${fs}px;font-weight:700;letter-spacing:-0.03em;line-height:1;flex-shrink:0;vertical-align:middle;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.14)">${brand.short}</span>`;
+  }
+
   window.FinoraStore = {
     OWNER_EMAIL,
     BANK_PRESETS,
+    SERVICE_BRANDS,
     getBankMeta,
     getSubaccountModelsForBank,
     renderBankLogo,
+    detectServiceBrand,
+    renderServiceLogo,
     isOwner,
     getUsers,
     deleteUser,

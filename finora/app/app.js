@@ -706,6 +706,206 @@
     UI.initMoneyInputs(contentEl);
   }
 
+  function fmtDescWithLogo(text) {
+    const logo = Store && typeof Store.renderServiceLogo === 'function' ? Store.renderServiceLogo(text, 20) : '';
+    if (!logo) return esc(text);
+    return `<span style="display:inline-flex;align-items:center;gap:7px;vertical-align:middle">${logo}<span>${esc(text)}</span></span>`;
+  }
+
+  let overviewForecastDays = 30;
+
+  function buildCashflowProjection(horizonDays) {
+    const m = computeMetrics();
+    const days = Math.max(7, Number(horizonDays) || 30);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const toIso = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const todayIso = toIso(today);
+
+    const endDate = new Date(today);
+    endDate.setDate(endDate.getDate() + days);
+    const endIso = toIso(endDate);
+
+    // Collect all months touched between today and endDate
+    const months = [];
+    const cursor = new Date(today.getFullYear(), today.getMonth(), 1);
+    while (cursor <= endDate) {
+      months.push({ y: cursor.getFullYear(), m: cursor.getMonth() });
+      cursor.setMonth(cursor.getMonth() + 1);
+    }
+
+    const dailyDelta = new Map();
+    let estIncomeTotal = 0;
+    let estExpenseTotal = 0;
+    let hasEstimatedIncome = false;
+
+    const addDelta = (iso, amt, isEstInc) => {
+      if (!iso || iso < todayIso || iso > endIso) return;
+      dailyDelta.set(iso, Store.round2((dailyDelta.get(iso) || 0) + amt));
+      if (amt > 0) {
+        estIncomeTotal = Store.round2(estIncomeTotal + amt);
+        if (isEstInc) hasEstimatedIncome = true;
+      } else if (amt < 0) {
+        estExpenseTotal = Store.round2(estExpenseTotal + Math.abs(amt));
+      }
+    };
+
+    // 1. Predicted items (salários, adiantamentos, contas fixas) across horizon months
+    months.forEach(({ y, m: mo }) => {
+      const preds = Store.getPredictedItems(state, y, mo) || [];
+      preds.forEach((p) => {
+        if (!p || !p.date || p.date < todayIso || p.date > endIso) return;
+        const val = Number(p.amount) || 0;
+        if (val <= 0) return;
+        addDelta(p.date, p.type === 'income' ? val : -val, p.type === 'income');
+      });
+    });
+
+    // 2. Scheduled / future transactions already registered
+    (state.transactions || []).forEach((t) => {
+      if (!t || !t.date || t.type === 'transfer') return;
+      if (t.date <= todayIso && t.status !== 'pending') return;
+      if (t.date < todayIso || t.date > endIso) return;
+      const val = Number(t.amount) || 0;
+      if (val <= 0) return;
+      addDelta(t.date, t.type === 'income' ? val : -val, t.type === 'income');
+    });
+
+    const points = [];
+    let running = Number(m.availableBalance) || 0;
+    let minVal = running;
+    let minIso = todayIso;
+    let maxVal = running;
+
+    for (let i = 0; i <= days; i += 1) {
+      const d = new Date(today);
+      d.setDate(d.getDate() + i);
+      const iso = toIso(d);
+      if (i > 0 && dailyDelta.has(iso)) {
+        running = Store.round2(running + dailyDelta.get(iso));
+      } else if (i === 0 && dailyDelta.has(iso)) {
+        running = Store.round2(running + dailyDelta.get(iso));
+      }
+      if (running < minVal) {
+        minVal = running;
+        minIso = iso;
+      }
+      if (running > maxVal) maxVal = running;
+      points.push({ iso, dayLabel: `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`, value: running });
+    }
+
+    return {
+      days,
+      startBalance: Number(m.availableBalance) || 0,
+      endBalance: points.length ? points[points.length - 1].value : running,
+      endLabel: points.length ? points[points.length - 1].dayLabel : '',
+      minVal,
+      minLabel: `${minIso.slice(8, 10)}/${minIso.slice(5, 7)}`,
+      maxVal,
+      estIncomeTotal,
+      estExpenseTotal,
+      hasEstimatedIncome,
+      points,
+    };
+  }
+
+  function renderCashflowForecastCard(horizonDays) {
+    const proj = buildCashflowProjection(horizonDays);
+    const W = 680;
+    const H = 160;
+    const padL = 12;
+    const padR = 12;
+    const padT = 18;
+    const padB = 26;
+    const innerW = W - padL - padR;
+    const innerH = H - padT - padB;
+    const span = Math.max(1, proj.maxVal - proj.minVal);
+    const yMin = proj.minVal - span * 0.12;
+    const yMax = proj.maxVal + span * 0.12;
+    const ySpan = Math.max(1, yMax - yMin);
+
+    const coords = proj.points.map((pt, idx) => {
+      const x = padL + (proj.points.length > 1 ? (idx / (proj.points.length - 1)) * innerW : 0);
+      const y = padT + innerH - ((pt.value - yMin) / ySpan) * innerH;
+      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...pt };
+    });
+
+    const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x},${c.y}`).join(' ');
+    const areaPath = coords.length > 1
+      ? `${linePath} L${coords[coords.length - 1].x},${padT + innerH} L${coords[0].x},${padT + innerH} Z`
+      : '';
+    const zeroInRange = yMin < 0 && yMax > 0;
+    const zeroY = zeroInRange ? Number((padT + innerH - ((0 - yMin) / ySpan) * innerH).toFixed(1)) : null;
+    const endPt = coords[coords.length - 1];
+    const startPt = coords[0];
+    const strokeCol = proj.endBalance < 0 ? 'var(--danger)' : 'var(--foreground)';
+    const midIdx = Math.floor((coords.length - 1) / 2);
+
+    return `
+      <section class="arc-card" id="finora-cashflow-forecast" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <h3 class="card-title" style="margin:0">Previsão Financeira Inteligente</h3>
+              <span class="arc-badge" style="height:20px;font-size:10.5px">Estimativa</span>
+            </div>
+            <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px">
+              Em <strong>${esc(proj.endLabel)}</strong>, seu saldo disponível previsto será de
+              <strong class="tabular" style="color:${proj.endBalance < 0 ? 'var(--danger)' : 'var(--foreground)'}">${fmt(proj.endBalance)}</strong>
+            </p>
+          </div>
+          <div class="arc-tabs" id="forecast-horizon-tabs" style="width:fit-content">
+            ${[7, 15, 30, 60, 90].map((d) => `<button type="button" class="arc-tab ${proj.days === d ? 'is-active' : ''}" data-fhorizon="${d}">${d}d</button>`).join('')}
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
+          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            <div style="font-size:11px;color:var(--text-muted)">Saldo hoje</div>
+            <div class="tabular" style="font-size:14px;font-weight:600;margin-top:2px">${fmt(proj.startBalance)}</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            <div style="font-size:11px;color:var(--text-muted)">Receitas previstas (${proj.days}d)</div>
+            <div class="tabular amount-pos" style="font-size:14px;font-weight:600;margin-top:2px">+ ${fmt(proj.estIncomeTotal)}</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            <div style="font-size:11px;color:var(--text-muted)">Pagamentos previstos (${proj.days}d)</div>
+            <div class="tabular amount-neg" style="font-size:14px;font-weight:600;margin-top:2px">- ${fmt(proj.estExpenseTotal)}</div>
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            <div style="font-size:11px;color:var(--text-muted)">Menor saldo no período (${esc(proj.minLabel)})</div>
+            <div class="tabular" style="font-size:14px;font-weight:600;margin-top:2px;color:${proj.minVal < 0 ? 'var(--danger)' : 'var(--foreground)'}">${fmt(proj.minVal)}</div>
+          </div>
+        </div>
+
+        <div style="width:100%;overflow:hidden">
+          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Gráfico de previsão de caixa">
+            <defs>
+              <linearGradient id="finoraCfGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="currentColor" stop-opacity="0.14"/>
+                <stop offset="100%" stop-color="currentColor" stop-opacity="0"/>
+              </linearGradient>
+            </defs>
+            ${zeroY !== null ? `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="var(--danger)" stroke-opacity="0.35" stroke-dasharray="3 3" stroke-width="1"/>` : ''}
+            ${areaPath ? `<path d="${areaPath}" fill="url(#finoraCfGrad)" style="color:${strokeCol}"/>` : ''}
+            <path d="${linePath}" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round" stroke-linejoin="round"/>
+            ${startPt ? `<circle cx="${startPt.x}" cy="${startPt.y}" r="3.5" fill="var(--foreground)"/>` : ''}
+            ${endPt ? `<circle cx="${endPt.x}" cy="${endPt.y}" r="4" fill="${strokeCol}"/>` : ''}
+            ${startPt ? `<text x="${startPt.x}" y="${H - 6}" font-size="10.5" fill="var(--text-muted)" text-anchor="start">Hoje (${esc(startPt.dayLabel)})</text>` : ''}
+            ${coords[midIdx] ? `<text x="${coords[midIdx].x}" y="${H - 6}" font-size="10.5" fill="var(--text-muted)" text-anchor="middle">${esc(coords[midIdx].dayLabel)}</text>` : ''}
+            ${endPt ? `<text x="${endPt.x}" y="${H - 6}" font-size="10.5" fill="var(--text-muted)" text-anchor="end">${esc(endPt.dayLabel)}</text>` : ''}
+          </svg>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted);border-top:1px solid var(--border-subtle);padding-top:8px">
+          <span>Linha tracejada indica projeção futura baseada em lançamentos agendados, contas fixas e recebimentos previstos.</span>
+          <span>Receitas previstas são estimativas e podem variar para mais ou para menos.</span>
+        </div>
+      </section>
+    `;
+  }
+
   function fmtCompactBRL(val) {
     if (hideValues) return 'R$ •••';
     const n = Math.abs(Number(val) || 0);
@@ -847,7 +1047,7 @@
               return `
                 <div class="data-row is-predicted" style="padding:8px 10px">
                   <div class="data-row-main">
-                    <span class="data-row-title">${esc(p.description)}</span>
+                    <span class="data-row-title">${fmtDescWithLogo(p.description)}</span>
                     <span class="data-row-meta">Previsto para hoje · ${esc(p.category)}</span>
                   </div>
                   <div class="data-row-right">
@@ -868,7 +1068,7 @@
               return `
                 <div class="data-row" style="padding:8px 10px">
                   <div class="data-row-main">
-                    <span class="data-row-title">${esc(t.description)}</span>
+                    <span class="data-row-title">${fmtDescWithLogo(t.description)}</span>
                     <span class="data-row-meta"><span class="arc-badge arc-badge-success" style="height:18px;font-size:10px">${stLabel}</span> · ${esc(t.category || 'Geral')}</span>
                   </div>
                   <div class="data-row-right">
@@ -941,6 +1141,8 @@
         </div>
       </section>
 
+      ${renderCashflowForecastCard(overviewForecastDays)}
+
       <div class="grid-2-1">
         <!-- UIStacks Leaderboard -->
         <section class="lb-card" id="finora-leaderboard">
@@ -978,7 +1180,7 @@
               return `
                 <div class="data-row is-predicted">
                   <div class="data-row-main">
-                    <span class="data-row-title">${esc(p.description)}</span>
+                    <span class="data-row-title">${fmtDescWithLogo(p.description)}</span>
                     <span class="data-row-meta"><span class="arc-badge" style="height:18px;font-size:10.5px">Previsto</span> · Dia ${p.day}</span>
                   </div>
                   <div class="data-row-right">
@@ -1002,6 +1204,16 @@
     `;
 
     // Bind expandable main accounts inside Saldo p/ pagamentos KPI card
+    const forecastTabs = document.getElementById('forecast-horizon-tabs');
+    if (forecastTabs) {
+      forecastTabs.querySelectorAll('[data-fhorizon]').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          overviewForecastDays = Number(tab.dataset.fhorizon) || 30;
+          renderOverview();
+        });
+      });
+    }
+
     const toggleAccsBtn = document.getElementById('btn-toggle-kpi-accs');
     const accsPanel = document.getElementById('kpi-main-accs-panel');
     const accsChevron = document.getElementById('kpi-accs-chevron');
@@ -1250,7 +1462,7 @@
                               return `
                                 <div class="data-row is-predicted">
                                   <div class="data-row-main">
-                                    <span class="data-row-title">${esc(p.description)}</span>
+                                    <span class="data-row-title">${fmtDescWithLogo(p.description)}</span>
                                     <span class="data-row-meta">
                                       <span class="arc-badge" style="height:19px;font-size:10.5px">Previsto</span>
                                       <span>${esc(p.category)}</span>
@@ -1275,7 +1487,7 @@
                               <div class="data-row">
                                 <div class="data-row-main">
                                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                                    <span class="data-row-title">${esc(t.description)}</span>
+                                    <span class="data-row-title">${fmtDescWithLogo(t.description)}</span>
                                     ${renderRecBadges(t.reconciledSources)}
                                   </div>
                                   <span class="data-row-meta"><span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
@@ -1304,7 +1516,7 @@
                   return `
                     <div class="data-row is-predicted" data-flip-id="pred_${esc(p.id)}">
                       <div class="data-row-main">
-                        <span class="data-row-title">${esc(p.description)}</span>
+                        <span class="data-row-title">${fmtDescWithLogo(p.description)}</span>
                         <span class="data-row-meta">
                           <span class="arc-badge" style="height:19px;font-size:10.5px">Previsto</span>
                           <span>Dia ${p.day}</span> · <span>${esc(p.category)}</span>
@@ -1329,7 +1541,7 @@
                     <div class="data-row" data-flip-id="tx_${esc(t.id)}">
                       <div class="data-row-main">
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                          <span class="data-row-title">${esc(t.description)}</span>
+                          <span class="data-row-title">${fmtDescWithLogo(t.description)}</span>
                           ${renderRecBadges(t.reconciledSources)}
                         </div>
                         <span class="data-row-meta"><span>${esc(t.date)}</span> · <span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
@@ -2193,7 +2405,7 @@
           ${inv.items.map((p) => `
             <div class="data-row">
               <div class="data-row-main">
-                <span class="data-row-title">${esc(p.description)}</span>
+                <span class="data-row-title">${fmtDescWithLogo(p.description)}</span>
                 <span class="data-row-meta">
                   <span>Data ${esc(p.date)}</span> · <span>${esc(p.category)}</span>
                   ${p.recurring
@@ -2340,7 +2552,7 @@
                   ${inv.items.slice(0, 4).map((p) => `
                     <div class="data-row">
                       <div class="data-row-main">
-                        <span class="data-row-title">${esc(p.description)}</span>
+                        <span class="data-row-title">${fmtDescWithLogo(p.description)}</span>
                         <span class="data-row-meta">
                           <span>Compra ${esc(p.date)}</span> · <span>${esc(p.category)}</span>
                           ${p.recurring
