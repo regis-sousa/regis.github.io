@@ -3269,7 +3269,10 @@
           <h2 style="font-size:1.25rem;font-weight:500">Dívidas externas &amp; Empréstimos CLT</h2>
           <p style="font-size:13px;color:var(--text-secondary)">Acompanhe o saldo pendente, filtre por situação e gere previsões mensais automáticas em Lançamentos.</p>
         </div>
-        <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('debt')">+ Nova Dívida / Consignado</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('cltReconcile')" ${allClt.length === 0 ? 'disabled' : ''}>Conciliação consignado</button>
+          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('debt')">+ Nova Dívida / Consignado</button>
+        </div>
       </div>
 
       ${allDebts.length > 0 ? `
@@ -3347,13 +3350,18 @@
               const startBr = fmtIsoDateBr(d.contractStartDate);
               const firstBr = fmtIsoDateBr(d.firstInstallmentDate);
 
+              const recMap = (d.reconciledInstallments && typeof d.reconciledInstallments === 'object') ? d.reconciledInstallments : {};
               const timelineChips = [];
               for (let i = 1; i <= totalInst; i += 1) {
                 const info = addMonthsToIsoDate(d.firstInstallmentDate, i - 1);
                 const isPaid = paidSet.has(i);
+                const recInfo = recMap[i] || recMap[String(i)];
+                const recBadge = recInfo
+                  ? `<span style="display:inline-flex;align-items:center;justify-content:center;width:14px;height:14px;border-radius:50%;background:#10b981;color:#fff;font-size:9px;margin-left:3px;flex-shrink:0" title="Conciliada com holerite de ${esc(formatYMName(recInfo.month || ''))}">✓</span>`
+                  : '';
                 timelineChips.push(`
-                  <button type="button" class="clt-inst-chip ${isPaid ? 'is-paid' : ''}" onclick="window.FinoraApp.toggleCltInstallment('${d.id}', ${i})" title="Parcela ${i}/${totalInst}${info.fullBr ? ` (${info.fullBr})` : ''} · ${isPaid ? 'Paga (clique para desmarcar)' : 'Em aberto (clique para marcar como paga)'}">
-                    <span class="clt-inst-num">${isPaid ? '✓ ' : ''}#${i}</span>
+                  <button type="button" class="clt-inst-chip ${isPaid ? 'is-paid' : ''}" onclick="window.FinoraApp.toggleCltInstallment('${d.id}', ${i})" title="Parcela ${i}/${totalInst}${info.fullBr ? ` (${info.fullBr})` : ''} · ${recInfo ? `Conciliada com holerite (${formatYMName(recInfo.month || '')})` : isPaid ? 'Paga (clique para desmarcar)' : 'Em aberto (clique para marcar como paga)'}">
+                    <span class="clt-inst-num" style="display:inline-flex;align-items:center">${isPaid && !recInfo ? '✓ ' : ''}#${i}${recBadge}</span>
                     <span class="clt-inst-date">${esc(info.label || `Parc. ${i}`)}</span>
                   </button>
                 `);
@@ -8050,6 +8058,214 @@
         saveAndRender();
         UI.toast('Férias registradas e previsão atualizada!', 'success');
       });
+    }
+
+    // CLT CONSIGNADO RECONCILIATION WITH HOLERITES
+    else if (type === 'cltReconcile') {
+      const cltDebts = (state.debts || []).filter((d) => d.isCltLoan);
+      const holsWithLoan = (state.holerites || []).filter((h) => (Number(h.cltLoan) || 0) > 0 && h.month);
+
+      // Group holerite consignado discounts by YYYY-MM
+      const monthMap = new Map();
+      holsWithLoan.forEach((h) => {
+        const ym = String(h.month);
+        if (!monthMap.has(ym)) {
+          monthMap.set(ym, { month: ym, company: h.company || 'Empresa CLT', totalLoan: 0, holeriteIds: [] });
+        }
+        const entry = monthMap.get(ym);
+        entry.totalLoan = Store.round2(entry.totalLoan + (Number(h.cltLoan) || 0));
+        entry.holeriteIds.push(h.id);
+      });
+      const monthsList = Array.from(monthMap.values()).sort((a, b) => b.month.localeCompare(a.month));
+
+      let selectedYm = (targetId && monthMap.has(targetId)) ? targetId : (monthsList[0] ? monthsList[0].month : '');
+
+      function getReconciledForMonth(ym) {
+        let sum = 0;
+        cltDebts.forEach((d) => {
+          const rec = d.reconciledInstallments || {};
+          Object.keys(rec).forEach((k) => {
+            if (rec[k] && rec[k].month === ym) {
+              sum = Store.round2(sum + (Number(rec[k].amount) || Number(d.monthlyInstallment) || 0));
+            }
+          });
+        });
+        return sum;
+      }
+
+      function findInstForMonth(debt, ym) {
+        const totalInst = Math.max(1, Number(debt.totalInstallments) || 1);
+        const rec = debt.reconciledInstallments || {};
+        for (let i = 1; i <= totalInst; i += 1) {
+          if (rec[i] && rec[i].month === ym) return i;
+        }
+        if (debt.firstInstallmentDate && ym) {
+          for (let i = 1; i <= totalInst; i += 1) {
+            const info = addMonthsToIsoDate(debt.firstInstallmentDate, i - 1);
+            if (info.iso && info.iso.slice(0, 7) === ym) return i;
+          }
+        }
+        const paidSet = getCltPaidSet(debt);
+        for (let i = 1; i <= totalInst; i += 1) {
+          if (!paidSet.has(i)) return i;
+        }
+        return totalInst;
+      }
+
+      function toggleReconcileInstallment(debtId, instNum, ym) {
+        const debt = (state.debts || []).find((d) => d.id === debtId && d.isCltLoan);
+        if (!debt || !ym) return;
+        debt.reconciledInstallments = debt.reconciledInstallments && typeof debt.reconciledInstallments === 'object' ? debt.reconciledInstallments : {};
+        const totalInst = Math.max(1, Number(debt.totalInstallments) || 1);
+        const instVal = Number(debt.monthlyInstallment) || 0;
+        const paidSet = getCltPaidSet(debt);
+
+        const existing = debt.reconciledInstallments[instNum];
+        if (existing && existing.month === ym) {
+          delete debt.reconciledInstallments[instNum];
+        } else {
+          debt.reconciledInstallments[instNum] = {
+            month: ym,
+            amount: instVal,
+            reconciledAt: todayISO(),
+          };
+          paidSet.add(instNum);
+        }
+
+        const paidNums = Array.from(paidSet).sort((a, b) => a - b);
+        const totalContract = instVal > 0 ? Store.round2(instVal * totalInst) : (Number(debt.originalAmount) || 0);
+        debt.paidInstallmentNumbers = paidNums;
+        debt.paidInstallments = paidNums.length;
+        debt.originalAmount = totalContract;
+        debt.currentAmount = instVal > 0 ? Store.round2(Math.max(0, totalContract - instVal * paidNums.length)) : (Number(debt.currentAmount) || 0);
+        debt.status = paidNums.length >= totalInst ? 'Quitada' : 'Em dia (desconto em folha)';
+
+        saveAndRender();
+        renderCltReconcileModal();
+      }
+
+      function renderCltReconcileModal() {
+        const curMonthObj = selectedYm ? monthMap.get(selectedYm) : null;
+        const holLoanTotal = curMonthObj ? curMonthObj.totalLoan : 0;
+        const recTotal = selectedYm ? getReconciledForMonth(selectedYm) : 0;
+        const pendingVal = Store.round2(Math.max(0, holLoanTotal - recTotal));
+
+        showModal(`
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">Conciliação de Consignado CLT</h3>
+              <p class="arc-dialog-sub">Vincule cada parcela de empréstimo consignado ao desconto registrado no holerite mensal.</p>
+            </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-icon" data-close-modal aria-label="Fechar">✕</button>
+          </div>
+          ${monthsList.length === 0 ? `
+            <div style="padding:28px 16px;text-align:center;color:var(--text-muted);font-size:13px;border:1px dashed var(--border-subtle);border-radius:14px">
+              Nenhum holerite com desconto de consignado encontrado ainda. Importe seus holerites na aba <strong>Renda</strong> para conciliar.
+            </div>
+          ` : `
+            <div style="display:grid;grid-template-columns:minmax(0,1.4fr) minmax(220px,0.9fr);gap:16px;align-items:start">
+              <!-- LEFT: Proposal for selected month -->
+              <div style="display:flex;flex-direction:column;gap:12px">
+                <div style="padding:12px 14px;border-radius:14px;background:var(--surface-subtle);border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                  <div>
+                    <div style="font-size:11.5px;color:var(--text-muted)">Competência selecionada</div>
+                    <div style="font-size:14px;font-weight:700;color:var(--foreground);margin-top:2px">${esc(formatYMName(selectedYm))} · ${esc(curMonthObj.company)}</div>
+                  </div>
+                  <div style="display:flex;gap:14px;flex-wrap:wrap;font-size:12px">
+                    <div>
+                      <div style="color:var(--text-muted);font-size:10.5px">Holerite</div>
+                      <strong class="tabular">${fmt(holLoanTotal)}</strong>
+                    </div>
+                    <div>
+                      <div style="color:var(--text-muted);font-size:10.5px">Conciliado</div>
+                      <strong class="tabular amount-pos">${fmt(recTotal)}</strong>
+                    </div>
+                    <div>
+                      <div style="color:var(--text-muted);font-size:10.5px">Pendente</div>
+                      <strong class="tabular" style="color:${pendingVal <= 0.05 ? '#10b981' : '#d97706'}">${fmt(pendingVal)}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto">
+                  ${cltDebts.map((d) => {
+                    const totalInst = Math.max(1, Number(d.totalInstallments) || 1);
+                    const instVal = Number(d.monthlyInstallment) || 0;
+                    const chosenInst = findInstForMonth(d, selectedYm);
+                    const recMap = d.reconciledInstallments || {};
+                    const isRecHere = Boolean(recMap[chosenInst] && recMap[chosenInst].month === selectedYm);
+                    const opts = [];
+                    for (let i = 1; i <= totalInst; i += 1) {
+                      const info = addMonthsToIsoDate(d.firstInstallmentDate, i - 1);
+                      opts.push(`<option value="${i}" ${i === chosenInst ? 'selected' : ''}>#${i}/${totalInst}${info.label ? ` · ${info.label}` : ''}</option>`);
+                    }
+                    return `
+                      <div style="padding:11px 13px;border-radius:13px;background:var(--bg-surface, var(--surface));border:1px solid ${isRecHere ? 'rgba(16,185,129,0.45)' : 'var(--border-subtle)'};display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                        <div style="min-width:0;flex:1">
+                          <div style="font-size:13px;font-weight:600;color:var(--foreground)">${esc(d.name)}</div>
+                          <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px">
+                            ${esc(d.creditor)} · <strong class="tabular" style="color:var(--foreground)">${fmt(instVal)}</strong>
+                          </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px">
+                          <select class="arc-select clt-rec-inst-sel" data-debt-id="${d.id}" style="width:auto;min-width:128px;height:30px;font-size:11.5px;border-radius:999px;padding:0 24px 0 10px">
+                            ${opts.join('')}
+                          </select>
+                          <button type="button" class="arc-btn ${isRecHere ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm clt-rec-toggle-btn" data-debt-id="${d.id}" style="height:30px;border-radius:999px;font-size:11.5px${isRecHere ? ';background:#10b981;border-color:#10b981;color:#fff' : ''}">
+                            ${isRecHere ? '✓ Conciliado' : 'Conciliar'}
+                          </button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+
+              <!-- RIGHT: Months from company holerites with consignado -->
+              <div style="display:flex;flex-direction:column;gap:8px;max-height:430px;overflow-y:auto;padding-left:2px">
+                <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">Meses com desconto</div>
+                ${monthsList.map((mObj) => {
+                  const rSum = getReconciledForMonth(mObj.month);
+                  const pend = Store.round2(Math.max(0, mObj.totalLoan - rSum));
+                  const isDone = pend <= 0.05;
+                  const isActive = mObj.month === selectedYm;
+                  return `
+                    <button type="button" class="clt-rec-month-btn" data-ym="${esc(mObj.month)}" style="width:100%;text-align:left;padding:10px 12px;border-radius:12px;cursor:pointer;display:flex;flex-direction:column;gap:4px;transition:all 0.15s ease;border:1px solid ${isActive ? 'var(--foreground)' : 'var(--border-subtle)'};background:${isActive ? 'var(--surface-subtle)' : 'var(--bg-surface, var(--surface))'}">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                        <strong style="font-size:12.5px;color:var(--foreground)">${esc(formatYMName(mObj.month))}</strong>
+                        ${isDone ? '<span style="font-size:10.5px;font-weight:600;color:#059669;background:rgba(16,185,129,0.14);padding:1px 7px;border-radius:999px">✓ Conciliado</span>' : `<span style="font-size:10.5px;font-weight:600;color:#d97706">Pendente ${fmt(pend)}</span>`}
+                      </div>
+                      <div style="font-size:11.5px;color:var(--text-secondary)">
+                        Total consignado: <strong class="tabular" style="color:var(--foreground)">${fmt(mObj.totalLoan)}</strong>
+                      </div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          `}
+          <div class="arc-dialog-foot" style="margin-top:14px">
+            <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" data-close-modal>Concluir</button>
+          </div>
+        `, { wide: true });
+
+        document.querySelectorAll('.clt-rec-month-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            selectedYm = btn.dataset.ym;
+            renderCltReconcileModal();
+          });
+        });
+        document.querySelectorAll('.clt-rec-toggle-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const did = btn.dataset.debtId;
+            const sel = document.querySelector(`.clt-rec-inst-sel[data-debt-id="${did}"]`);
+            const instNum = parseInt(sel ? sel.value : '1', 10) || 1;
+            toggleReconcileInstallment(did, instNum, selectedYm);
+          });
+        });
+      }
+
+      renderCltReconcileModal();
     }
 
     // ABSENCE (DSR)

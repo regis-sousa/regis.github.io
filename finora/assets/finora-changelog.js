@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.0',
+      date: '29/12/2026',
+      title: 'Conciliação de Empréstimo Consignado CLT com Holerites',
+      tag: 'Atual',
+      items: [
+        'Adicionado botão "Conciliação consignado" ao lado esquerdo de "+ Nova Dívida / Consignado" na aba Dívidas.',
+        'Nova tela em 2 colunas: à direita os meses com desconto de consignado no holerite (com total descontado e saldo pendente de conciliação), e à esquerda a proposta de conciliação parcela a parcela que abate automaticamente do pendente.',
+        'Parcelas conciliadas passam a exibir um check minimalista verde (✓) direto na linha do tempo do empréstimo na aba Dívidas.',
+      ],
+    },
+    {
       version: 'v1.24.2',
       date: '29/12/2026',
       title: 'Painel de Férias & Previsão Concentrado no Botão Férias do Topo',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Removido o card de férias da tela principal de Renda para manter o layout limpo; todo o painel de Férias & Próxima Previsão (previsão automática, histórico e novo registro) agora abre ao clicar no botão "🌴 Férias" no topo.',
       ],
