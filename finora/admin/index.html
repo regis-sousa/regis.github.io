@@ -928,6 +928,28 @@
       }
     };
 
+    window.toggleUserTestAccount = async function toggleUserTestAccount(uid) {
+      const target = usersList.find((u) => u.uid === uid);
+      if (!target) return;
+      const cur = target.testAccountStatus || 'none';
+      const next = (cur === 'pending' || cur === 'accepted') ? 'none' : 'pending';
+      try {
+        await Cloud.setUserTestAccountStatus(uid, next);
+        target.testAccountStatus = next;
+        renderUsersList();
+        renderExecutiveDashboard();
+        UI.toast(
+          next === 'pending'
+            ? `Solicitação de Conta Teste enviada para ${target.preferredName} (aguardando aceite na conta).`
+            : `Marcação de Conta Teste removida de ${target.preferredName}.`,
+          'success'
+        );
+      } catch (err) {
+        console.error(err);
+        UI.toast('Não foi possível atualizar o status de conta teste.', 'warning');
+      }
+    };
+
     function userMatchesTag(u, tagId) {
       if (tagId === 'all') return true;
       const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
@@ -939,6 +961,7 @@
       if (tagId === 'principal') return Boolean(isOwner);
       if (tagId === 'socio') return adminTags.includes('socio');
       if (tagId === 'suporte') return adminTags.includes('suporte');
+      if (tagId === 'teste') return u.testAccountStatus === 'accepted' || u.testAccountStatus === 'pending';
       if (tagId === 'vitalicio') return isLifetimePlan(u.plan);
       if (tagId === 'pro') return planNorm.includes('pro');
       if (tagId === 'essencial') return planNorm.includes('essencial');
@@ -971,7 +994,13 @@
           const adminTags = Array.isArray(u.adminTags) ? u.adminTags : [];
           const hasSocio = adminTags.includes('socio');
           const hasSuporte = adminTags.includes('suporte');
-          const roleBadgesHtml = `${isOwner ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Founder</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}`;
+          const testSt = u.testAccountStatus || 'none';
+          const testBadge = testSt === 'accepted'
+            ? '<span class="arc-badge" style="height:20px;font-size:10.5px;background:var(--surface-subtle);color:var(--text-secondary)">🧪 Conta Teste</span>'
+            : testSt === 'pending'
+              ? '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">🧪 Teste (aguardando aceite)</span>'
+              : '';
+          const roleBadgesHtml = `${isOwner ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Founder</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}${testBadge}`;
           const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString('pt-BR') : 'Sem data';
           const openUp = filteredUsers.length > 2 && idx >= filteredUsers.length - 2 ? 'open-up' : '';
           return `
@@ -1003,6 +1032,8 @@
                     <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">Tags Administrativas</div>
                     <button class="arc-dropdown-item" type="button" onclick="toggleUserAdminTag('${u.uid}', 'socio')">${hasSocio ? '✓ ' : ''}★ ${socioLabel} (Executivo)</button>
                     <button class="arc-dropdown-item" type="button" onclick="toggleUserAdminTag('${u.uid}', 'suporte')">${hasSuporte ? '✓ ' : ''}🛡 Suporte (Chamados)</button>
+                    <div style="height:1px;background:var(--border-subtle);margin:4px 0"></div>
+                    <button class="arc-dropdown-item" type="button" onclick="toggleUserTestAccount('${u.uid}')">${testSt === 'accepted' ? '✓ Remover Conta Teste' : testSt === 'pending' ? '✕ Cancelar solicitação teste' : '🧪 Marcar como conta teste'}</button>
                   </div>
                 </div>
               </div>
@@ -1033,6 +1064,7 @@
           { id: 'trial', html: renderPlanTag('Trial') },
           { id: 'socio', html: `<span class="arc-badge" style="height:22px;font-size:11px;background:rgba(217,119,6,0.14);color:#b45309;border:1px solid rgba(217,119,6,0.3)">★ Sócio(a)</span>` },
           { id: 'suporte', html: `<span class="arc-badge arc-badge-info" style="height:22px;font-size:11px">🛡 Suporte</span>` },
+          { id: 'teste', html: `<span class="arc-badge" style="height:22px;font-size:11px">🧪 Conta Teste</span>` },
           { id: 'principal', html: `<span class="arc-badge" style="height:22px;font-size:11px">Founder</span>` },
         ];
         tagsEl.innerHTML = `
@@ -2012,15 +2044,16 @@
       if (!root) return;
       const nowMs = Date.now();
       const DAY_MS = 24 * 60 * 60 * 1000;
-      const totalUsers = usersList.length;
-      const pioneers = usersList.filter((u) => {
+      const execUsers = usersList.filter((u) => u.testAccountStatus !== 'accepted');
+      const totalUsers = execUsers.length;
+      const pioneers = execUsers.filter((u) => {
         const fn = Number(u.founderNumber);
         return (fn >= 1 && fn <= 100) || (Cloud && Cloud.isOwnerEmail(u.email));
       }).length;
       const pioneerPct = Math.min(100, Math.round((pioneers / 100) * 100));
       const pioneersLeft = Math.max(0, 100 - pioneers);
-      const sociosCount = usersList.filter((u) => Array.isArray(u.adminTags) && u.adminTags.includes('socio')).length;
-      const suporteCount = usersList.filter((u) => Array.isArray(u.adminTags) && u.adminTags.includes('suporte')).length;
+      const sociosCount = execUsers.filter((u) => Array.isArray(u.adminTags) && u.adminTags.includes('socio')).length;
+      const suporteCount = execUsers.filter((u) => Array.isArray(u.adminTags) && u.adminTags.includes('suporte')).length;
 
       // Active users engagement (7d & 30d based on updatedAt)
       let active7d = 0;
@@ -2028,7 +2061,7 @@
       const monthMap = new Map();
       const monthNames = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
       let oldestCreatedMs = nowMs;
-      usersList.forEach((u) => {
+      execUsers.forEach((u) => {
         const updMs = Date.parse(u.updatedAt || u.createdAt || '');
         if (Number.isFinite(updMs)) {
           if (nowMs - updMs <= 7 * DAY_MS) active7d += 1;

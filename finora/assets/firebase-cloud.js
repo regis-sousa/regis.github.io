@@ -171,6 +171,7 @@ function docToAppState(data) {
       adminTags: Array.isArray(data.adminTags) ? data.adminTags : [],
       tagPrefs: data.tagPrefs && typeof data.tagPrefs === 'object' ? data.tagPrefs : null,
       btnLoadingEffect: typeof data.btnLoadingEffect === 'boolean' ? data.btnLoadingEffect : true,
+      testAccountStatus: data.testAccountStatus || 'none',
       founderNumber: fn,
       startMonth: data.startMonth || '',
       createdAt: data.createdAt,
@@ -207,6 +208,7 @@ function appStateToDoc(state, uid) {
     ...(Array.isArray(u.adminTags) && u.adminTags.length > 0 ? { adminTags: u.adminTags.slice(0, 10) } : {}),
     ...(u.tagPrefs && typeof u.tagPrefs === 'object' ? { tagPrefs: sanitizeForFirestore(u.tagPrefs) } : {}),
     ...(typeof u.btnLoadingEffect === 'boolean' ? { btnLoadingEffect: u.btnLoadingEffect } : {}),
+    ...(u.testAccountStatus && u.testAccountStatus !== 'none' ? { testAccountStatus: String(u.testAccountStatus).slice(0, 20) } : {}),
     founderNumber: fn,
     startMonth: String(u.startMonth || '').trim().slice(0, 10),
     accounts: Array.isArray(state.accounts) ? sanitizeForFirestore(state.accounts.slice(0, 100)) : [],
@@ -467,6 +469,7 @@ async function loadAdminUsers() {
       plan: data.plan || (isOwnerEmail(data.email) ? 'Founder Lifetime' : 'Essencial'),
       role: data.role || (isOwnerEmail(data.email) ? 'owner' : 'member'),
       adminTags: Array.isArray(data.adminTags) ? data.adminTags : [],
+      testAccountStatus: data.testAccountStatus || 'none',
       founderNumber: typeof data.founderNumber === 'number' && data.founderNumber >= 1 && data.founderNumber <= 100
         ? Math.floor(data.founderNumber)
         : (isOwnerEmail(data.email) ? 1 : null),
@@ -519,6 +522,34 @@ async function updateUserAdminTags(uid, adminTags) {
   const updated = {
     ...existing,
     adminTags: cleanTags,
+    holerites: Array.isArray(existing.holerites) ? existing.holerites : [],
+    receivedSchedules: existing.receivedSchedules && typeof existing.receivedSchedules === 'object' ? existing.receivedSchedules : {},
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+  return updated;
+}
+
+async function setUserTestAccountStatus(uid, status) {
+  const path = `users/${uid}`;
+  const ref = doc(db, 'users', uid);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+  if (!snap.exists()) throw new Error('Perfil não encontrado.');
+  const existing = snap.data();
+  const allowed = new Set(['none', 'pending', 'accepted', 'declined']);
+  const nextStatus = allowed.has(status) ? status : 'none';
+  const updated = {
+    ...existing,
+    testAccountStatus: nextStatus,
     holerites: Array.isArray(existing.holerites) ? existing.holerites : [],
     receivedSchedules: existing.receivedSchedules && typeof existing.receivedSchedules === 'object' ? existing.receivedSchedules : {},
     updatedAt: new Date().toISOString(),
@@ -1000,6 +1031,7 @@ window.FinoraCloud = {
   loadAdminUsers,
   updateUserPlan,
   updateUserAdminTags,
+  setUserTestAccountStatus,
   getMyAccessRoles,
   createSupportTicket,
   listMySupportTickets,

@@ -704,6 +704,57 @@
 
     UI.initDropdowns(contentEl);
     UI.initMoneyInputs(contentEl);
+    syncTestAccountConsentBanner();
+  }
+
+  function syncTestAccountConsentBanner() {
+    const existing = document.getElementById('finora-test-account-banner');
+    const st = state && state.user ? state.user.testAccountStatus : 'none';
+    if (st !== 'pending') {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
+    const banner = document.createElement('div');
+    banner.id = 'finora-test-account-banner';
+    banner.style.cssText = 'margin:12px 24px 0;padding:14px 18px;border-radius:14px;border:1px solid rgba(217,119,6,0.38);background:rgba(217,119,6,0.1);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap';
+    banner.innerHTML = `
+      <div style="display:flex;align-items:center;gap:10px;min-width:220px;flex:1">
+        <span style="font-size:18px">🧪</span>
+        <div style="font-size:13px;color:var(--foreground);line-height:1.4">
+          <strong>Solicitação de Conta Teste:</strong> o administrador marcou esta conta como conta de testes do Finora (fica fora das métricas oficiais). Você aceita?
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-accept-test-acc">Aceitar conta teste</button>
+        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-decline-test-acc">Recusar</button>
+      </div>
+    `;
+    if (contentEl && contentEl.parentNode) {
+      contentEl.parentNode.insertBefore(banner, contentEl);
+    }
+    const acceptBtn = document.getElementById('btn-accept-test-acc');
+    const declineBtn = document.getElementById('btn-decline-test-acc');
+    if (acceptBtn) {
+      acceptBtn.addEventListener('click', async () => {
+        await UI.withBtnLoading(acceptBtn, 'Confirmando...', async () => {
+          state.user.testAccountStatus = 'accepted';
+          if (Cloud && state.user.uid) await Cloud.setUserTestAccountStatus(state.user.uid, 'accepted');
+          saveAndRender();
+          UI.toast('Conta aprovada como Conta Teste.', 'success');
+        });
+      });
+    }
+    if (declineBtn) {
+      declineBtn.addEventListener('click', async () => {
+        await UI.withBtnLoading(declineBtn, 'Recusando...', async () => {
+          state.user.testAccountStatus = 'declined';
+          if (Cloud && state.user.uid) await Cloud.setUserTestAccountStatus(state.user.uid, 'declined');
+          saveAndRender();
+          UI.toast('Solicitação de conta teste recusada.', 'info');
+        });
+      });
+    }
   }
 
   function fmtDescWithLogo(text) {

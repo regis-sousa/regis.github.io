@@ -80,7 +80,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'email', 'preferredName', 'phone', 'pronoun', 'plan', 'role', 'adminTags', 'tagPrefs', 'btnLoadingEffect', 'founderNumber', 'startMonth',
+          'uid', 'email', 'preferredName', 'phone', 'pronoun', 'plan', 'role', 'adminTags', 'tagPrefs', 'btnLoadingEffect', 'testAccountStatus', 'founderNumber', 'startMonth',
           'accounts', 'incomes', 'holerites', 'absences', 'recurringBills',
           'transactions', 'confirmedPredictions', 'receivedSchedules', 'cards', 'debts',
           'categories', 'openFinance', 'createdAt', 'updatedAt'
@@ -93,6 +93,7 @@ service cloud.firestore {
         && (!('adminTags' in data) || (data.adminTags is list && data.adminTags.size() <= 10))
         && (!('tagPrefs' in data) || data.tagPrefs is map)
         && (!('btnLoadingEffect' in data) || data.btnLoadingEffect is bool)
+        && (!('testAccountStatus' in data) || data.testAccountStatus == null || (data.testAccountStatus is string && data.testAccountStatus.size() <= 20))
         && (!('founderNumber' in data) || data.founderNumber == null || (data.founderNumber is int && data.founderNumber >= 1 && data.founderNumber <= 100))
         && (!('startMonth' in data) || (data.startMonth is string && data.startMonth.size() <= 10))
         && data.plan is string && data.plan.size() > 0 && data.plan.size() <= 40

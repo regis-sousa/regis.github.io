@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.22.0',
+      date: '29/12/2026',
+      title: 'Contas Teste com Aceite do Usuário',
+      tag: 'Atual',
+      items: [
+        'Nova opção 🧪 Marcar como conta teste no menu Gerenciar tags da aba Usuários no Portal Admin (envia solicitação com status aguardando aceite).',
+        'Banner de confirmação no portal do usuário para Aceitar conta teste ou Recusar; apenas após o aceite a conta se torna oficialmente Conta Teste e é excluída das métricas do Painel Executivo.',
+      ],
+    },
+    {
       version: 'v1.21.2',
       date: '29/12/2026',
       title: 'Correção de Carregamento da Visão Geral (getMetrics)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Corrigido ReferenceError (computeMetrics -> getMetrics) na Previsão Financeira Inteligente que impedia o carregamento inicial da aba Visão Geral.',
       ],
