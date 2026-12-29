@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.8',
+      date: '29/12/2026',
+      title: 'Correção de Rodapé em 3 Colunas no OCR de Holerites',
+      tag: 'Atual',
+      items: [
+        'Ajustada a leitura do rodapé quando o OCR agrupa Total de Proventos, Total de Descontos e Total Líquido na mesma linha, extraindo cada coluna na posição exata.',
+      ],
+    },
+    {
       version: 'v1.23.7',
       date: '29/12/2026',
       title: 'Leitura Automática por OCR para Holerites em PDF de Imagem',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Adicionado reconhecimento óptico de caracteres (OCR em português via Tesseract.js sob demanda) no importador de holerites: quando um PDF não possui camada de texto selecionável (PDF em imagem/escaneado), o Finora renderiza a página em alta resolução e lê automaticamente todos os valores.',
       ],

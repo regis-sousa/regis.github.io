@@ -892,10 +892,28 @@
       /folha[\s:\n]+adiantamento|recibo\s+de\s+adiantamento/.test(textNorm) &&
       !/folha[\s:\n]+mensal/.test(textNorm);
 
-    // Totals from footer
-    const totalProventos = extractLineBrl(/total\s*(?:de\s*)?(?:proventos|vencimentos)/).total;
-    const totalDescontos = extractLineBrl(/total\s*(?:de\s*)?descontos/).total;
-    const reportedNet = extractLineBrl(/(?:total\s*liquido\s*a\s*receber|valor\s*liquido|liquido\s*a\s*receber|total\s*liquido)/).total;
+    // Totals from footer (supports both stacked lines and 3-column single-line OCR footer)
+    let totalProventos = 0;
+    let totalDescontos = 0;
+    let reportedNet = 0;
+    for (let i = 0; i < lines.length; i += 1) {
+      const lnNorm = norm(lines[i]);
+      if (/total\s*(?:de\s*)?proventos/.test(lnNorm) && /total\s*(?:de\s*)?descontos/.test(lnNorm)) {
+        const nextVals = (lines[i + 1] || '').match(BRL_RX) || [];
+        if (nextVals.length >= 3) {
+          totalProventos = parseBrl(nextVals[0]);
+          totalDescontos = parseBrl(nextVals[1]);
+          reportedNet = parseBrl(nextVals[2]);
+          break;
+        }
+      }
+    }
+    if (!totalProventos) totalProventos = extractLineBrl(/total\s*(?:de\s*)?(?:proventos|vencimentos)/).total;
+    if (!totalDescontos) totalDescontos = extractLineBrl(/total\s*(?:de\s*)?descontos/).total;
+    if (!reportedNet) reportedNet = extractLineBrl(/(?:total\s*liquido\s*a\s*receber|valor\s*liquido|liquido\s*a\s*receber|total\s*liquido)/).total;
+    if (totalDescontos > 0 && reportedNet > 0 && Math.abs(totalProventos - reportedNet) < 0.02) {
+      totalProventos = round2(totalDescontos + reportedNet);
+    }
 
     // Specific line items (strictly BRL currency amounts)
     const baseSalary = extractLineBrl(/^(?:salario\b|salario\s*base|vencimento\s*base|bolsa\s*auxilio)/).total;
