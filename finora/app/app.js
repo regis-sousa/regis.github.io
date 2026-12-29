@@ -3379,56 +3379,64 @@
                 `);
               }
 
+              const isCardExpanded = Boolean(window.__expandedDebtCards && window.__expandedDebtCards.has(d.id));
               return `
-                <div class="data-row" style="flex-direction:column;align-items:stretch;gap:10px;padding:14px 12px">
+                <div class="data-row" style="flex-direction:column;align-items:stretch;gap:${isCardExpanded ? '10px' : '0'};padding:${isCardExpanded ? '14px 12px' : '11px 12px'}">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                    <div class="data-row-main">
+                    <div class="data-row-main" style="cursor:pointer" onclick="window.FinoraApp.toggleDebtCard('${d.id}')">
                       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
                         <span class="data-row-title">${esc(d.name)}</span>
-                        <span class="arc-badge arc-badge-info">Desconta de: ${esc(d.company || 'CLT')}</span>
-                        ${isPaidOff ? '<span class="arc-badge arc-badge-success">Quitada</span>' : ''}
+                        <span class="arc-badge arc-badge-info" style="height:20px;font-size:10.5px">${esc(d.creditor)}</span>
+                        ${isPaidOff ? '<span class="arc-badge arc-badge-success" style="height:20px;font-size:10.5px">Quitada</span>' : `<span style="font-size:11.5px;color:var(--text-muted)">${paidCount}/${totalInst} pagas</span>`}
                       </div>
-                      <span class="data-row-meta">
-                        ${esc(d.creditor)}
-                        ${startBr ? ` · Início ${startBr}` : ''}
-                        ${firstBr ? ` · 1ª parcela ${firstBr}` : ''}
-                      </span>
+                      ${isCardExpanded ? `
+                        <span class="data-row-meta">
+                          Desconta de: ${esc(d.company || 'CLT')}
+                          ${startBr ? ` · Início ${startBr}` : ''}
+                          ${firstBr ? ` · 1ª parcela ${firstBr}` : ''}
+                        </span>
+                      ` : ''}
                     </div>
                     <div class="data-row-right">
                       <span class="tabular amount-neg" style="font-weight:600">- ${fmt(instVal)}/mês</span>
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="font-size:12px;color:var(--text-secondary)" onclick="window.FinoraApp.toggleDebtCard('${d.id}')">
+                        ${isCardExpanded ? '▴ Minimizar' : '▾ Detalhes'}
+                      </button>
                       <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editDebt', '${d.id}')">Editar</button>
                     </div>
                   </div>
 
-                  <div class="clt-summary-bar">
-                    <div class="clt-summary-item">
-                      <span class="clt-summary-label">Total (${totalInst}x)</span>
-                      <span class="clt-summary-val tabular">${fmt(totalContract)}</span>
+                  ${isCardExpanded ? `
+                    <div class="clt-summary-bar">
+                      <div class="clt-summary-item">
+                        <span class="clt-summary-label">Total (${totalInst}x)</span>
+                        <span class="clt-summary-val tabular">${fmt(totalContract)}</span>
+                      </div>
+                      <div class="clt-summary-item">
+                        <span class="clt-summary-label">Já pago (${paidCount}/${totalInst})</span>
+                        <span class="clt-summary-val tabular" style="color:var(--success)">${fmt(paidTotal)}</span>
+                      </div>
+                      <div class="clt-summary-item">
+                        <span class="clt-summary-label">Restante (${totalInst - paidCount}x)</span>
+                        <span class="clt-summary-val tabular">${fmt(remaining)}</span>
+                      </div>
                     </div>
-                    <div class="clt-summary-item">
-                      <span class="clt-summary-label">Já pago (${paidCount}/${totalInst})</span>
-                      <span class="clt-summary-val tabular" style="color:var(--success)">${fmt(paidTotal)}</span>
-                    </div>
-                    <div class="clt-summary-item">
-                      <span class="clt-summary-label">Restante (${totalInst - paidCount}x)</span>
-                      <span class="clt-summary-val tabular">${fmt(remaining)}</span>
-                    </div>
-                  </div>
 
-                  <div class="arc-progress" style="height:6px">
-                    <div class="arc-progress-bar" style="width:${pct}%"></div>
-                  </div>
-
-                  <div>
-                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="padding:4px 8px;font-size:12px;color:var(--text-secondary)" onclick="window.FinoraApp.toggleCltTimeline('${d.id}')">
-                      ${expandedCltDebts.has(d.id) ? `▴ Ocultar parcelas (${totalInst}x)` : `▾ Mostrar parcelas (${totalInst}x)`}
-                    </button>
-                  </div>
-
-                  ${expandedCltDebts.has(d.id) ? `
-                    <div class="clt-timeline-grid">
-                      ${timelineChips.join('')}
+                    <div class="arc-progress" style="height:6px">
+                      <div class="arc-progress-bar" style="width:${pct}%"></div>
                     </div>
+
+                    <div>
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="padding:4px 8px;font-size:12px;color:var(--text-secondary)" onclick="window.FinoraApp.toggleCltTimeline('${d.id}')">
+                        ${expandedCltDebts.has(d.id) ? `▴ Ocultar parcelas (${totalInst}x)` : `▾ Mostrar parcelas (${totalInst}x)`}
+                      </button>
+                    </div>
+
+                    ${expandedCltDebts.has(d.id) ? `
+                      <div class="clt-timeline-grid">
+                        ${timelineChips.join('')}
+                      </div>
+                    ` : ''}
                   ` : ''}
 
                   ${payments.length > 0 ? `
@@ -10815,6 +10823,12 @@
     setDebtStatusFilter(status) {
       debtStatusFilter = status || 'all';
       renderDebts();
+    },
+    toggleDebtCard(debtId) {
+      if (!window.__expandedDebtCards) window.__expandedDebtCards = new Set();
+      if (window.__expandedDebtCards.has(debtId)) window.__expandedDebtCards.delete(debtId);
+      else window.__expandedDebtCards.add(debtId);
+      renderView();
     },
     toggleCltTimeline(debtId) {
       if (expandedCltDebts.has(debtId)) expandedCltDebts.delete(debtId);

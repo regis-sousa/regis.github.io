@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.4',
+      date: '29/12/2026',
+      title: 'Cards Compactos e Expansíveis na Aba Dívidas',
+      tag: 'Atual',
+      items: [
+        'Empréstimos na aba Dívidas agora iniciam minimizados exibindo apenas nome, credor, progresso resumido e parcela mensal, com botão "▾ Detalhes" / "▴ Minimizar" para expandir todas as informações mantendo o controle independente de mostrar/ocultar parcelas.',
+      ],
+    },
+    {
       version: 'v1.25.3',
       date: '29/12/2026',
       title: 'Tela Ampliada de Conciliação Consignado, Ordem Cronológica e Opção Desfazer',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Tela de Conciliação de Consignado CLT ampliada (até 1020px) com barra de progresso visual e cards de resumo mais intuitivos.',
         'Ordenação ajustada para começar pelos meses mais antigos com pendência.',
