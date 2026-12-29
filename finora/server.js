@@ -312,6 +312,7 @@ async function handleTicketNotify(req, res) {
   `;
 
   try {
+    const emailSubject = `[Finora ${protocol}] ${category}: ${subject}`;
     const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
       headers: {
@@ -322,16 +323,38 @@ async function handleTicketNotify(req, res) {
       body: JSON.stringify({
         sender: { name: senderName, email: senderEmail },
         to: [{ email: notifyTo, name: 'Admin Finora' }],
-        subject: `[Finora ${protocol}] ${category}: ${subject}`,
+        subject: emailSubject,
         htmlContent,
       }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       console.error('Brevo API error:', resp.status, data);
+      await logSentEmailToFirestore({
+        type: 'ticket',
+        senderName,
+        senderEmail,
+        toEmail: notifyTo,
+        toName: 'Admin Finora',
+        subject: emailSubject,
+        htmlContent,
+        status: 'error',
+        error: data.message || `HTTP ${resp.status}`,
+      });
       sendJson(res, 502, { error: data.message || `Erro Brevo HTTP ${resp.status}` });
       return;
     }
+    await logSentEmailToFirestore({
+      type: 'ticket',
+      senderName,
+      senderEmail,
+      toEmail: notifyTo,
+      toName: 'Admin Finora',
+      subject: emailSubject,
+      htmlContent,
+      status: 'sent',
+      messageId: data.messageId || '',
+    });
     sendJson(res, 200, { ok: true, messageId: data.messageId || null });
   } catch (err) {
     console.error('Brevo request failed:', err.message);
@@ -476,6 +499,7 @@ async function handleAdminSendCredentials(req, res) {
     </div>
   `;
 
+  const emailSubject = 'Finora: Suas credenciais temporárias de acesso';
   try {
     const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
@@ -487,20 +511,79 @@ async function handleAdminSendCredentials(req, res) {
       body: JSON.stringify({
         sender: { name: senderName, email: senderEmail },
         to: [{ email: targetEmail, name: targetName }],
-        subject: 'Finora: Suas credenciais temporárias de acesso',
+        subject: emailSubject,
         htmlContent,
       }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
       console.error('Brevo credentials error:', resp.status, data);
+      await logSentEmailToFirestore({
+        type: 'credentials',
+        senderName,
+        senderEmail,
+        toEmail: targetEmail,
+        toName: targetName,
+        subject: emailSubject,
+        htmlContent,
+        status: 'error',
+        error: data.message || `HTTP ${resp.status}`,
+      });
       sendJson(res, 502, { error: data.message || `Erro Brevo HTTP ${resp.status}` });
       return;
     }
+    await logSentEmailToFirestore({
+      type: 'credentials',
+      senderName,
+      senderEmail,
+      toEmail: targetEmail,
+      toName: targetName,
+      subject: emailSubject,
+      htmlContent,
+      status: 'sent',
+      messageId: data.messageId || '',
+    });
     sendJson(res, 200, { ok: true, messageId: data.messageId || null });
   } catch (err) {
     console.error('Brevo credentials failed:', err.message);
     sendJson(res, 502, { error: 'Falha ao enviar e-mail com credenciais.' });
+  }
+}
+
+async function logSentEmailToFirestore(entry) {
+  try {
+    const gcpToken = await getGcpAccessToken();
+    const strField = (v) => ({ stringValue: String(v || '') });
+    const fields = {
+      type: strField(entry.type || 'other'),
+      senderName: strField(entry.senderName),
+      senderEmail: strField(entry.senderEmail),
+      toName: strField(entry.toName),
+      toEmail: strField(entry.toEmail),
+      subject: strField(entry.subject),
+      htmlContent: strField(entry.htmlContent),
+      status: strField(entry.status || 'sent'),
+      messageId: strField(entry.messageId),
+      error: strField(entry.error),
+      sentAt: strField(new Date().toISOString()),
+    };
+    const resp = await fetch(
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/databases/finora-db/documents/sent_emails`,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${gcpToken}`,
+        },
+        body: JSON.stringify({ fields }),
+      }
+    );
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => '');
+      console.error('Failed to log sent email to Firestore:', resp.status, errText);
+    }
+  } catch (err) {
+    console.error('logSentEmailToFirestore error:', err.message);
   }
 }
 

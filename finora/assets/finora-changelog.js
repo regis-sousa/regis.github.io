@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.27.0',
+      date: '29/12/2026',
+      title: 'Controle de E-mails Enviados (Somente Visualização) no Portal Admin',
+      tag: 'Atual',
+      items: [
+        'Todos os e-mails disparados pelo Finora (credenciais temporárias e notificações de chamados) agora são registrados automaticamente no Firestore (sent_emails).',
+        'Nova aba "E-mails" no Portal Admin (somente visualização) com filtros por tipo e visualização da cópia exata do e-mail (remetente, destinatário, assunto, data/hora, status e conteúdo HTML fiel).',
+      ],
+    },
+    {
       version: 'v1.26.2',
       date: '29/12/2026',
       title: 'Correção no Modal de Segurança, API de Reset e Regras Firestore',
-      tag: 'Atual',
+      tag: 'Correção',
       items: [
         'Corrigida a centralização do modal de Segurança da Conta (usando arc-dialog-backdrop) no Portal Admin e no modal obrigatório de nova senha.',
         'Corrigido o erro HTTP 405 ao resetar senha/enviar credenciais via domínio regiss.me, direcionando as chamadas diretamente para a API do Cloud Run.',

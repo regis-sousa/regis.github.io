@@ -192,6 +192,11 @@ service cloud.firestore {
         && request.resource.data.userCount <= 100000;
     }
 
+    match /sent_emails/{emailId} {
+      allow get, list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

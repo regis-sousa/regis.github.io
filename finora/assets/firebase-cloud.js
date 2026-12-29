@@ -1070,6 +1070,35 @@ async function getHoleritePdf(pdfId) {
   return snap.data();
 }
 
+async function loadSentEmails() {
+  const colRef = collection(db, 'sent_emails');
+  let snap;
+  try {
+    snap = await getDocs(colRef);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'sent_emails');
+  }
+  const list = [];
+  snap.forEach((docSnap) => {
+    const d = docSnap.data() || {};
+    list.push({
+      id: docSnap.id,
+      type: d.type || 'other',
+      senderName: d.senderName || '',
+      senderEmail: d.senderEmail || '',
+      toName: d.toName || '',
+      toEmail: d.toEmail || '',
+      subject: d.subject || '(Sem assunto)',
+      htmlContent: d.htmlContent || '',
+      status: d.status || 'sent',
+      messageId: d.messageId || '',
+      error: d.error || '',
+      sentAt: d.sentAt || '',
+    });
+  });
+  return list.sort((a, b) => String(b.sentAt || '').localeCompare(String(a.sentAt || '')));
+}
+
 window.FinoraCloud = {
   auth,
   db,
@@ -1092,6 +1121,7 @@ window.FinoraCloud = {
   saveAdminLicense,
   deleteAdminLicense,
   loadAdminUsers,
+  loadSentEmails,
   updateUserPlan,
   updateUserAdminTags,
   setUserTestAccountStatus,

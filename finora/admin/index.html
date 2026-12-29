@@ -745,9 +745,29 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
           <span>Controle de Versões</span>
         </button>
+        <button type="button" class="admin-nav-btn" data-admin-section="emails">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          <span>E-mails</span>
+        </button>
       </aside>
 
       <main class="admin-shell">
+        <div id="admin-sec-emails" class="is-hidden" style="display:flex;flex-direction:column;gap:16px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+            <div>
+              <h1 style="font-size:1.55rem">E-mails Enviados</h1>
+              <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Registro somente visualização de todos os e-mails disparados pelo Finora, com cópia exata do conteúdo.</p>
+            </div>
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-admin-refresh-emails">Atualizar</button>
+          </div>
+          <div class="arc-tabs" id="admin-emails-filter" style="width:fit-content">
+            <button type="button" class="arc-tab is-active" data-email-filter="all">Todos</button>
+            <button type="button" class="arc-tab" data-email-filter="credentials">Credenciais</button>
+            <button type="button" class="arc-tab" data-email-filter="ticket">Chamados</button>
+          </div>
+          <div id="admin-emails-list" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+
         <div id="admin-sec-roadmap" class="is-hidden" style="display:flex;flex-direction:column;gap:20px">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
             <div>
@@ -1096,6 +1116,7 @@
       if (currentAccessRoles.isOwner || currentAccessRoles.isSuporte) allowed.push('support');
       if (currentAccessRoles.isOwner || currentAccessRoles.isSocio || currentAccessRoles.isSuporte) allowed.push('roadmap');
       if (currentAccessRoles.isOwner || currentAccessRoles.isSocio || currentAccessRoles.isSuporte) allowed.push('versions');
+      if (currentAccessRoles.isOwner) allowed.push('emails');
       return allowed;
     }
 
@@ -3126,7 +3147,7 @@
       const fallback = allowed[0] || 'users';
       const valid = allowed.length > 0
         ? (allowed.includes(sec) ? sec : fallback)
-        : (['users', 'licenses', 'executive', 'support', 'roadmap', 'versions'].includes(sec) ? sec : 'users');
+        : (['users', 'licenses', 'executive', 'support', 'roadmap', 'versions', 'emails'].includes(sec) ? sec : 'users');
       try { localStorage.setItem(ADMIN_SEC_KEY, valid); } catch (_) {}
       const usrEl = document.getElementById('admin-sec-users');
       const licEl = document.getElementById('admin-sec-licenses');
@@ -3134,12 +3155,14 @@
       const supEl = document.getElementById('admin-sec-support');
       const rmEl = document.getElementById('admin-sec-roadmap');
       const verEl = document.getElementById('admin-sec-versions');
+      const emlEl = document.getElementById('admin-sec-emails');
       if (usrEl) usrEl.classList.toggle('is-hidden', valid !== 'users');
       if (licEl) licEl.classList.toggle('is-hidden', valid !== 'licenses');
       if (exeEl) exeEl.classList.toggle('is-hidden', valid !== 'executive');
       if (supEl) supEl.classList.toggle('is-hidden', valid !== 'support');
       if (rmEl) rmEl.classList.toggle('is-hidden', valid !== 'roadmap');
       if (verEl) verEl.classList.toggle('is-hidden', valid !== 'versions');
+      if (emlEl) emlEl.classList.toggle('is-hidden', valid !== 'emails');
       document.querySelectorAll('[data-admin-section]').forEach((btn) => {
         btn.classList.toggle('is-active', btn.dataset.adminSection === valid);
       });
@@ -3147,7 +3170,119 @@
       if (valid === 'support') loadAdminTickets(selectedAdminTicketId);
       if (valid === 'roadmap') renderAdminRoadmap();
       if (valid === 'versions') renderAdminVersions();
+      if (valid === 'emails') loadAdminSentEmails();
     }
+
+    let adminSentEmails = [];
+    let adminEmailFilter = 'all';
+
+    async function loadAdminSentEmails() {
+      const listEl = document.getElementById('admin-emails-list');
+      if (listEl) listEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--text-muted);font-size:13px">Carregando e-mails enviados...</div>';
+      try {
+        if (!Cloud || typeof Cloud.loadSentEmails !== 'function') return;
+        adminSentEmails = await Cloud.loadSentEmails();
+        renderAdminSentEmails();
+      } catch (err) {
+        console.error(err);
+        if (listEl) listEl.innerHTML = '<div style="padding:20px;text-align:center;color:var(--danger);font-size:13px">Não foi possível carregar o histórico de e-mails.</div>';
+      }
+    }
+
+    function renderAdminSentEmails() {
+      const listEl = document.getElementById('admin-emails-list');
+      if (!listEl) return;
+      const filtered = adminEmailFilter === 'all'
+        ? adminSentEmails
+        : adminSentEmails.filter((e) => e.type === adminEmailFilter);
+      if (!filtered.length) {
+        listEl.innerHTML = '<div style="padding:28px 16px;text-align:center;color:var(--text-muted);font-size:13px;border:1px dashed var(--border-subtle);border-radius:14px">Nenhum e-mail registrado neste filtro ainda.</div>';
+        return;
+      }
+      listEl.innerHTML = filtered.map((em) => {
+        const typeLabel = em.type === 'credentials' ? 'Credenciais' : em.type === 'ticket' ? 'Chamado' : 'Sistema';
+        const typeCls = em.type === 'credentials' ? 'arc-badge-warning' : 'arc-badge-info';
+        const stCls = em.status === 'sent' ? 'arc-badge-success' : 'arc-badge-danger';
+        const stLabel = em.status === 'sent' ? 'Enviado' : 'Erro';
+        const dt = em.sentAt ? new Date(em.sentAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+        return `
+          <div style="padding:13px 16px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;cursor:pointer" onclick="openSentEmailPreview('${esc(em.id)}')">
+            <div style="min-width:0;flex:1">
+              <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                <span class="arc-badge ${typeCls}" style="height:20px;font-size:10.5px">${typeLabel}</span>
+                <span class="arc-badge ${stCls}" style="height:20px;font-size:10.5px">${stLabel}</span>
+                <strong style="font-size:13.5px;color:var(--foreground)">${esc(em.subject)}</strong>
+              </div>
+              <div style="font-size:12px;color:var(--text-secondary);margin-top:4px;display:flex;gap:12px;flex-wrap:wrap">
+                <span><strong>De:</strong> ${esc(em.senderName)} &lt;${esc(em.senderEmail)}&gt;</span>
+                <span><strong>Para:</strong> ${esc(em.toName)} &lt;${esc(em.toEmail)}&gt;</span>
+              </div>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px">
+              <span class="tabular" style="font-size:11.5px;color:var(--text-muted)">${esc(dt)}</span>
+              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="border-radius:999px;border:1px solid var(--border-subtle)">Visualizar</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.openSentEmailPreview = function openSentEmailPreview(emailId) {
+      const em = adminSentEmails.find((x) => x.id === emailId);
+      if (!em) return;
+      let backdrop = document.getElementById('admin-email-preview-backdrop');
+      if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.id = 'admin-email-preview-backdrop';
+        backdrop.className = 'arc-dialog-backdrop';
+        backdrop.setAttribute('role', 'dialog');
+        backdrop.setAttribute('aria-modal', 'true');
+        document.body.appendChild(backdrop);
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) backdrop.classList.remove('is-open');
+        });
+      }
+      const dt = em.sentAt ? new Date(em.sentAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+      backdrop.innerHTML = `
+        <div class="arc-dialog" style="max-width:720px;width:94vw">
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">${esc(em.subject)}</h3>
+              <p class="arc-dialog-sub">Cópia exata do e-mail enviado (somente visualização)</p>
+            </div>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-icon" id="eml-prev-x" aria-label="Fechar">✕</button>
+          </div>
+          <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle);font-size:12.5px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;margin-bottom:14px">
+            <div><span style="color:var(--text-muted)">Remetente:</span> <strong style="color:var(--foreground)">${esc(em.senderName)} &lt;${esc(em.senderEmail)}&gt;</strong></div>
+            <div><span style="color:var(--text-muted)">Destinatário:</span> <strong style="color:var(--foreground)">${esc(em.toName)} &lt;${esc(em.toEmail)}&gt;</strong></div>
+            <div><span style="color:var(--text-muted)">Enviado em:</span> <strong class="tabular" style="color:var(--foreground)">${esc(dt)}</strong></div>
+            <div><span style="color:var(--text-muted)">Status:</span> <strong style="color:${em.status === 'sent' ? '#059669' : '#ef4444'}">${em.status === 'sent' ? 'Enviado' : `Erro (${esc(em.error)})`}</strong></div>
+            ${em.messageId ? `<div style="grid-column:1/-1"><span style="color:var(--text-muted)">Message ID:</span> <span class="mono" style="font-size:11px;color:var(--text-secondary)">${esc(em.messageId)}</span></div>` : ''}
+          </div>
+          <div style="border-radius:12px;border:1px solid var(--border-subtle);overflow:hidden;background:#f8f8f9">
+            <iframe id="eml-prev-frame" sandbox="" style="width:100%;height:420px;border:none;display:block;background:#f8f8f9"></iframe>
+          </div>
+          <div class="arc-dialog-foot" style="margin-top:14px">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="eml-prev-close">Fechar</button>
+          </div>
+        </div>
+      `;
+      const frame = backdrop.querySelector('#eml-prev-frame');
+      if (frame) frame.srcdoc = em.htmlContent || '<p style="font-family:sans-serif;padding:16px;color:#666">(Sem conteúdo HTML)</p>';
+      const close = () => backdrop.classList.remove('is-open');
+      backdrop.querySelector('#eml-prev-x')?.addEventListener('click', close);
+      backdrop.querySelector('#eml-prev-close')?.addEventListener('click', close);
+      backdrop.classList.add('is-open');
+    };
+
+    document.getElementById('btn-admin-refresh-emails')?.addEventListener('click', () => loadAdminSentEmails());
+    document.querySelectorAll('#admin-emails-filter [data-email-filter]').forEach((tab) => {
+      tab.addEventListener('click', () => {
+        adminEmailFilter = tab.dataset.emailFilter || 'all';
+        document.querySelectorAll('#admin-emails-filter [data-email-filter]').forEach((b) => b.classList.toggle('is-active', b === tab));
+        renderAdminSentEmails();
+      });
+    });
 
     document.querySelectorAll('[data-admin-section]').forEach((btn) => {
       btn.addEventListener('click', () => switchAdminSection(btn.dataset.adminSection));
