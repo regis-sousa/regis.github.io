@@ -769,13 +769,16 @@
     let selectedPageLabel = '';
 
     if (pages.length > 1) {
-      const mensalPage = pages.find((p) => {
+      const explicitMensal = pages.find((p) => /folha[\s:\n]+mensal\b/.test(norm(p)));
+      const fallbackMensal = pages.find((p) => {
         const pn = norm(p);
-        const hasFolhaMensal = /folha[\s:\n]+mensal\b/.test(pn);
         const is13 = /folha[\s:\n]+13/.test(pn) || (/\b13\s*salario\b/.test(pn) && !/\bsalario\b\s+\d+\s+[\d.,]+/.test(pn));
         const isAdv = /folha[\s:\n]+adiantamento/.test(pn);
-        return hasFolhaMensal || (!is13 && !isAdv && /total\s+de\s+proventos/.test(pn));
+        const isPlr = /folha[\s:\n]+(?:particip|plr|ppr|lucros)|partic\w*\s+lucros/.test(pn);
+        const isFerias = /folha[\s:\n]+ferias/.test(pn);
+        return !is13 && !isAdv && !isPlr && !isFerias && /total\s+de\s+proventos/.test(pn);
       });
+      const mensalPage = explicitMensal || fallbackMensal;
       if (mensalPage) {
         text = mensalPage;
         selectedPageLabel = 'Mensal';
@@ -955,9 +958,18 @@
       } else if (/folha[\s:\n]+adiantamento|recibo\s+de\s+adiantamento/.test(pn)) {
         folhaType = 'advance';
         folhaLabel = 'Adiantamento';
+      } else if (/folha[\s:\n]+(?:particip|plr|ppr|lucros)|partic\w*\s+lucros/.test(pn)) {
+        folhaType = 'plr';
+        folhaLabel = 'PLR / Participação de Lucros';
       } else if (/folha[\s:\n]+ferias|recibo\s+de\s+ferias/.test(pn)) {
         folhaType = 'ferias';
         folhaLabel = 'Férias';
+      } else if (/folha[\s:\n]+complementar/.test(pn)) {
+        folhaType = 'complementar';
+        folhaLabel = 'Complementar';
+      } else if (/folha[\s:\n]+rescis/.test(pn)) {
+        folhaType = 'rescisao';
+        folhaLabel = 'Rescisão';
       }
       const totalProventos = round2((parsed.gross || 0) + (parsed.bonus || 0));
       const totalDiscounts = round2(

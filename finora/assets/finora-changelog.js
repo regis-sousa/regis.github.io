@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.1',
+      date: '29/12/2026',
+      title: 'Reconhecimento de Folha PLR / Participação de Lucros, Complementar e Rescisão',
+      tag: 'Atual',
+      items: [
+        'Leitor multi-folha atualizado para identificar folhas de PLR / Participação de Lucros, Complementar e Rescisão separadamente da Folha Mensal, garantindo que todas as folhas do mês sejam salvas e somadas corretamente.',
+      ],
+    },
+    {
       version: 'v1.23.0',
       date: '29/12/2026',
       title: 'Histórico Mensal de Holerites, Multi-PDF e Armazenamento de PDF na Nuvem',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Importador de holerite agora aceita múltiplos arquivos PDF de uma vez e interpreta todas as folhas do mês (Mensal, 13º Salário, Adiantamento, Férias), preservando lançamentos para meses anteriores ao início do controle financeiro.',
         'Armazenamento dos PDFs de holerite na nuvem com botão "Ver PDF" direto em cada registro do mês.',
