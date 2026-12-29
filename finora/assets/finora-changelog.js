@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.22.8',
+      date: '29/12/2026',
+      title: 'Leitura Inteligente de Holerite Multi-Folha, Consignado Moderno e Linha Vermelha no Gráfico',
+      tag: 'Atual',
+      items: [
+        'Leitor de holerite atualizado para separar PDFs com múltiplas folhas (13º, Mensal, Adiantamento) selecionando automaticamente a folha Mensal, usando reconhecimento estrito de valores em R$ e somando corretamente todos os descontos de E-Consignado e INSS.',
+        'Layout de baixa automática de Consignado CLT modernizado no estilo Finora com seletores circulares minimalistas (substituindo caixas quadradas azuis do navegador).',
+        'Gráfico de Previsão Financeira na Visão Geral agora pinta automaticamente em vermelho o trecho da linha (e o ponto ao passar o mouse) quando o saldo previsto fica negativo.',
+      ],
+    },
+    {
       version: 'v1.22.7',
       date: '29/12/2026',
       title: 'Inicial Única e Filtros com Tags Originais na Aba Usuários (Admin)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Avatar da lista de usuários simplificado para exibir apenas a primeira letra do nome.',
         'Barra de filtros de tags restaurada para exibir as próprias tags estilizadas (Pioneiros, Planos, Sócio/a, Suporte, Conta Teste e Founder).',

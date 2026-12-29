@@ -748,24 +748,74 @@
   }
 
   function parseHoleriteText(rawText, incomes = []) {
-    const text = String(rawText || '');
+    const fullText = String(rawText || '');
     const norm = (s) =>
       String(s || '')
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();
-    const textNorm = norm(text);
 
-    const extractNum = (patterns) => {
-      for (const rx of patterns) {
-        const m = text.match(rx);
-        if (m && m[1]) {
-          const clean = m[1].replace(/\./g, '').replace(',', '.');
-          const num = parseFloat(clean);
-          if (!isNaN(num)) return num;
+    // Split multi-page PDFs (e.g., 13o, Mensal, Adiantamento) and pick the MENSAL page when present
+    const rawPages = fullText
+      .split(/\n{2,}(?=(?:concentrix|recibo\s+de\s+pagamento|demonstrativo|folha))/i)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    const pages = rawPages.length > 1
+      ? rawPages
+      : fullText.split(/\f+/).map((p) => p.trim()).filter(Boolean);
+
+    let text = fullText;
+    let detectedMultiPages = pages.length > 1;
+    let selectedPageLabel = '';
+
+    if (pages.length > 1) {
+      const mensalPage = pages.find((p) => {
+        const pn = norm(p);
+        const hasFolhaMensal = /folha[\s:\n]+mensal\b/.test(pn);
+        const is13 = /folha[\s:\n]+13/.test(pn) || (/\b13\s*salario\b/.test(pn) && !/\bsalario\b\s+\d+\s+[\d.,]+/.test(pn));
+        const isAdv = /folha[\s:\n]+adiantamento/.test(pn);
+        return hasFolhaMensal || (!is13 && !isAdv && /total\s+de\s+proventos/.test(pn));
+      });
+      if (mensalPage) {
+        text = mensalPage;
+        selectedPageLabel = 'Mensal';
+      }
+    }
+
+    const textNorm = norm(text);
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const BRL_RX = /\d{1,3}(?:\.\d{3})*,\d{2}/g;
+
+    const parseBrl = (str) => {
+      if (!str) return 0;
+      const n = parseFloat(String(str).replace(/\./g, '').replace(',', '.'));
+      return Number.isNaN(n) ? 0 : n;
+    };
+
+    // Extract the last BRL currency amount on a matching line (or next line if wrapped)
+    const extractLineBrl = (lineRegex, sumAll = false) => {
+      let total = 0;
+      const matchedLines = [];
+      for (let i = 0; i < lines.length; i += 1) {
+        const ln = lines[i];
+        if (!lineRegex.test(norm(ln))) continue;
+        let matches = ln.match(BRL_RX);
+        if ((!matches || !matches.length) && i + 1 < lines.length) {
+          matches = lines[i + 1].match(BRL_RX);
+          if ((!matches || !matches.length) && i + 2 < lines.length) {
+            matches = lines[i + 2].match(BRL_RX);
+          }
+        }
+        if (matches && matches.length) {
+          const val = parseBrl(matches[matches.length - 1]);
+          if (val > 0) {
+            total = round2(total + val);
+            matchedLines.push({ raw: ln, amount: val });
+            if (!sumAll) return { total, matchedLines };
+          }
         }
       }
-      return 0;
+      return { total, matchedLines };
     };
 
     const companyMatch = text.match(/(?:empresa|empregador|raz[aã]o social)[:\s-]+([^\n]+)/i);
@@ -812,44 +862,47 @@
     }
 
     const isAdvanceDoc =
-      /(?:folha\s+de\s+adiantamento|recibo\s+de\s+adiantamento|adiantamento\s+salarial|adiantamento\s+quinzenal)/i.test(textNorm) &&
-      !/total\s+de\s+descontos|inss\s+sobre/i.test(textNorm);
+      /folha[\s:\n]+adiantamento|recibo\s+de\s+adiantamento/.test(textNorm) &&
+      !/folha[\s:\n]+mensal/.test(textNorm);
 
-    const gross = extractNum([
-      /(?:sal[aá]rio\s*base|sal[aá]rio\s*bruto|vencimento\s*base|total\s*(?:de\s*)?proventos|total\s*(?:de\s*)?vencimentos|bolsa\s*aux[ií]lio)[^\d]*([\d.,]+)/i,
-    ]);
-    const advance = extractNum([/(?:desc\.?\s*adiant\w*|adiantamento\s*salarial|adiantamento|vale\s*salarial)[^\d]*([\d.,]+)/i]);
-    const inss = extractNum([/\binss\b[^\d]*([\d.,]+)/i]);
-    const irrf = extractNum([/(?:\birrf\b|imposto\s*de\s*renda)[^\d]*([\d.,]+)/i]);
-    const vt = extractNum([/(?:vale\s*transporte|\bv\.?t\.?\b)[^\d]*([\d.,]+)/i]);
-    const cltLoanPatterns = [
-      /(?:consignado|e-?consignado|cr[eé]dito\s*do\s*trabalhador|empr[eé]stimo\s*clt|empr[eé]stimo\s*consignado|desc\.?\s*empr[eé]stimo|empr[eé]stimo\s*banc[aá]rio|empr[eé]stimo)[^\d\n]*([\d.,]+)/gi,
-    ];
-    let cltLoan = 0;
-    const cltLoanLines = [];
-    for (const rx of cltLoanPatterns) {
-      let m;
-      while ((m = rx.exec(text)) !== null) {
-        if (m[1]) {
-          const clean = m[1].replace(/\./g, '').replace(',', '.');
-          const num = parseFloat(clean);
-          if (!isNaN(num) && num > 0) {
-            cltLoan = round2(cltLoan + num);
-            cltLoanLines.push({ raw: m[0].trim(), amount: num });
-          }
-        }
-      }
-    }
-    const absences = extractNum([/(?:faltas|dsr|atrasos)[^\d]*([\d.,]+)/i]);
-    const bonus = extractNum([/(?:horas?\s*extras?|adicional|b[oô]nus|comiss[aã]o|gratifica[cç][aã]o)[^\d]*([\d.,]+)/i]);
-    const reportedNet = extractNum([/(?:valor\s*l[ií]quido|l[ií]quido\s*a\s*receber|total\s*l[ií]quido)[^\d]*([\d.,]+)/i]);
+    // Totals from footer
+    const totalProventos = extractLineBrl(/total\s*(?:de\s*)?(?:proventos|vencimentos)/).total;
+    const totalDescontos = extractLineBrl(/total\s*(?:de\s*)?descontos/).total;
+    const reportedNet = extractLineBrl(/(?:total\s*liquido\s*a\s*receber|valor\s*liquido|liquido\s*a\s*receber|total\s*liquido)/).total;
 
-    const effectiveGross = isAdvanceDoc ? (gross || advance || reportedNet) : gross;
+    // Specific line items (strictly BRL currency amounts)
+    const baseSalary = extractLineBrl(/^(?:salario\b|salario\s*base|vencimento\s*base|bolsa\s*auxilio)/).total;
+    const advance = extractLineBrl(/(?:desconto\s*adiantamento\s*quinzenal|desc\.?\s*adiant\w*\s*quinzenal|adiantamento\s*salarial|vale\s*salarial)/).total;
+    const inss = extractLineBrl(/^inss\b/, true).total;
+    const irrf = extractLineBrl(/^(?:irrf\b|imposto\s*de\s*renda)/, true).total;
+    const vt = extractLineBrl(/^(?:vale\s*transporte|v\.?t\.?\b)/, true).total;
+    const cltLoanRes = extractLineBrl(/(?:e-?consignado|consignado|credito\s*do\s*trabalhador|emprestimo\s*clt|emprestimo\s*consignado|desc\.?\s*emprestimo)/, true);
+    const cltLoan = cltLoanRes.total;
+    const cltLoanLines = cltLoanRes.matchedLines;
+    const absences = extractLineBrl(/^(?:faltas|desc\.?\s*faltas|atrasos|dsr\s*s\/\s*faltas)/, true).total;
+
+    const effectiveGross = isAdvanceDoc
+      ? (totalProventos || reportedNet || baseSalary)
+      : (baseSalary || totalProventos);
+    const bonus = !isAdvanceDoc && totalProventos > effectiveGross
+      ? round2(totalProventos - effectiveGross)
+      : 0;
     const effectiveAdvance = isAdvanceDoc ? 0 : advance;
     const effectiveInss = isAdvanceDoc ? 0 : inss;
-    const calcBaseNet = round2(Math.max(0, effectiveGross + bonus - effectiveAdvance - effectiveInss - irrf - vt - cltLoan - absences));
-    const otherDiscounts = reportedNet > 0 && calcBaseNet > reportedNet ? round2(calcBaseNet - reportedNet) : 0;
-    const net = reportedNet > 0 ? round2(reportedNet) : calcBaseNet;
+
+    const knownDiscounts = round2(effectiveAdvance + effectiveInss + irrf + vt + cltLoan + absences);
+    let otherDiscounts = 0;
+    if (totalDescontos > knownDiscounts) {
+      otherDiscounts = round2(totalDescontos - knownDiscounts);
+    } else if (reportedNet > 0) {
+      const calcBeforeOther = round2(effectiveGross + bonus - knownDiscounts);
+      if (calcBeforeOther > reportedNet) {
+        otherDiscounts = round2(calcBeforeOther - reportedNet);
+      }
+    }
+
+    const calcNet = round2(Math.max(0, effectiveGross + bonus - knownDiscounts - otherDiscounts));
+    const net = reportedNet > 0 ? round2(reportedNet) : calcNet;
 
     return {
       company: matchedCompany,
@@ -868,6 +921,8 @@
       absences,
       otherDiscounts,
       net,
+      detectedMultiPages,
+      selectedPageLabel,
     };
   }
 

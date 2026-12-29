@@ -925,7 +925,10 @@
     const endPt = coords[coords.length - 1];
     const startPt = coords[0];
     const isNegEnd = proj.endBalance < 0;
+    const allNeg = proj.maxVal < 0;
     const strokeCol = isNegEnd ? '#ef4444' : '#10b981';
+    const zeroPct = zeroY !== null ? `${Math.max(0, Math.min(100, ((zeroY - padT) / innerH) * 100)).toFixed(2)}%` : null;
+    const lineStrokeAttr = zeroY !== null ? 'url(#finoraCfStrokeGrad)' : (allNeg ? '#ef4444' : '#10b981');
     const midIdx = Math.floor((coords.length - 1) / 2);
 
     // 3 horizontal reference ticks
@@ -976,10 +979,18 @@
           <svg id="finora-cf-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="Gráfico interativo de previsão de caixa">
             <defs>
               <linearGradient id="finoraCfGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="${strokeCol}" stop-opacity="0.22"/>
+                <stop offset="0%" stop-color="${strokeCol}" stop-opacity="0.20"/>
                 <stop offset="85%" stop-color="${strokeCol}" stop-opacity="0.02"/>
                 <stop offset="100%" stop-color="${strokeCol}" stop-opacity="0"/>
               </linearGradient>
+              ${zeroY !== null ? `
+                <linearGradient id="finoraCfStrokeGrad" gradientUnits="userSpaceOnUse" x1="0" y1="${padT}" x2="0" y2="${padT + innerH}">
+                  <stop offset="0%" stop-color="#10b981"/>
+                  <stop offset="${zeroPct}" stop-color="#10b981"/>
+                  <stop offset="${zeroPct}" stop-color="#ef4444"/>
+                  <stop offset="100%" stop-color="#ef4444"/>
+                </linearGradient>
+              ` : ''}
             </defs>
             ${yTicks.map((t) => `
               <line x1="${padL}" y1="${t.y}" x2="${W - padR}" y2="${t.y}" stroke="var(--border-subtle)" stroke-dasharray="3 4" stroke-width="1"/>
@@ -987,9 +998,9 @@
             `).join('')}
             ${zeroY !== null ? `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="var(--danger)" stroke-opacity="0.45" stroke-dasharray="4 3" stroke-width="1.2"/>` : ''}
             ${areaPath ? `<path d="${areaPath}" fill="url(#finoraCfGrad)"/>` : ''}
-            <path d="${linePath}" fill="none" stroke="${strokeCol}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
-            ${startPt ? `<circle cx="${startPt.x}" cy="${startPt.y}" r="3.5" fill="var(--bg-surface)" stroke="${strokeCol}" stroke-width="2"/>` : ''}
-            ${endPt ? `<circle cx="${endPt.x}" cy="${endPt.y}" r="4" fill="${strokeCol}"/>` : ''}
+            <path d="${linePath}" fill="none" stroke="${lineStrokeAttr}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+            ${startPt ? `<circle cx="${startPt.x}" cy="${startPt.y}" r="3.5" fill="var(--bg-surface)" stroke="${startPt.value < 0 ? '#ef4444' : '#10b981'}" stroke-width="2"/>` : ''}
+            ${endPt ? `<circle cx="${endPt.x}" cy="${endPt.y}" r="4" fill="${endPt.value < 0 ? '#ef4444' : '#10b981'}"/>` : ''}
             <line id="cf-hover-line" x1="0" y1="${padT}" x2="0" y2="${padT + innerH}" stroke="var(--text-muted)" stroke-opacity="0.5" stroke-dasharray="3 3" stroke-width="1.2" style="display:none;pointer-events:none"/>
             <circle id="cf-hover-halo" cx="0" cy="0" r="10" fill="${strokeCol}" fill-opacity="0.18" style="display:none;pointer-events:none"/>
             <circle id="cf-hover-dot" cx="0" cy="0" r="4.5" fill="var(--bg-surface)" stroke="${strokeCol}" stroke-width="2.5" style="display:none;pointer-events:none"/>
@@ -1033,14 +1044,17 @@
           nearest = coords[i];
         }
       }
+      const ptCol = nearest.value < 0 ? '#ef4444' : '#10b981';
       hoverLine.setAttribute('x1', nearest.x);
       hoverLine.setAttribute('x2', nearest.x);
       hoverLine.style.display = 'block';
       hoverHalo.setAttribute('cx', nearest.x);
       hoverHalo.setAttribute('cy', nearest.y);
+      hoverHalo.setAttribute('fill', ptCol);
       hoverHalo.style.display = 'block';
       hoverDot.setAttribute('cx', nearest.x);
       hoverDot.setAttribute('cy', nearest.y);
+      hoverDot.setAttribute('stroke', ptCol);
       hoverDot.style.display = 'block';
 
       const deltaHtml = nearest.delta > 0
@@ -7822,27 +7836,30 @@
           }
 
           return `
-            <div class="h-clt-settle-row" data-debt-id="${d.id}" style="padding:10px 12px;border-radius:10px;background:var(--surface);border:1px solid ${sel.checked ? 'color-mix(in srgb, var(--success) 45%, var(--border))' : 'var(--border-subtle)'};display:flex;flex-direction:column;gap:8px">
-              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;min-width:0;flex:1">
-                  <input type="checkbox" class="h-clt-chk" data-debt-id="${d.id}" ${sel.checked ? 'checked' : ''} style="margin-top:2px" />
+            <div class="h-clt-settle-row" data-debt-id="${d.id}" style="padding:12px 14px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid ${sel.checked ? 'rgba(16,185,129,0.42)' : 'var(--border-subtle)'};box-shadow:${sel.checked ? '0 2px 10px rgba(16,185,129,0.06)' : 'none'};display:flex;flex-direction:column;gap:10px;transition:all 0.16s ease">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <label style="display:flex;align-items:center;gap:11px;cursor:pointer;min-width:0;flex:1">
+                  <input type="checkbox" class="h-clt-chk" data-debt-id="${d.id}" ${sel.checked ? 'checked' : ''} style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none" />
+                  <span style="width:20px;height:20px;border-radius:50%;flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid ${sel.checked ? '#10b981' : 'var(--border-default, var(--border))'};background:${sel.checked ? '#10b981' : 'transparent'};color:#fff;transition:all 0.15s ease">
+                    ${sel.checked ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><polyline points="20 6 9 17 4 12"/></svg>' : ''}
+                  </span>
                   <div style="min-width:0">
                     <div style="font-size:13px;font-weight:600;color:var(--foreground);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                       <span>${esc(d.name)}</span>
-                      ${isChosenAlreadyPaid ? '<span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">Parcela já paga</span>' : matchedByMonth ? '<span class="arc-badge arc-badge-info" style="height:19px;font-size:10.5px">Mês compatível</span>' : ''}
+                      ${isChosenAlreadyPaid ? '<span class="arc-badge arc-badge-success" style="height:20px;font-size:10.5px;border-radius:999px">Parcela já paga</span>' : matchedByMonth ? '<span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px;background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.25)">Mês compatível</span>' : ''}
                     </div>
-                    <div style="font-size:11.5px;color:var(--text-secondary)">
-                      ${esc(d.creditor)}${d.company ? ` · ${esc(d.company)}` : ''} · Parcela cadastrada: <strong class="tabular">${fmt(instVal)}</strong>
+                    <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px">
+                      ${esc(d.creditor)}${d.company ? ` · ${esc(d.company)}` : ''} · Parcela: <strong class="tabular" style="color:var(--foreground)">${fmt(instVal)}</strong>
                     </div>
                   </div>
                 </label>
-                <select class="arc-select h-clt-inst-sel" data-debt-id="${d.id}" style="width:auto;min-width:170px;height:30px;font-size:12px;padding:0 26px 0 8px">
+                <select class="arc-select h-clt-inst-sel" data-debt-id="${d.id}" style="width:auto;min-width:175px;height:32px;font-size:12px;border-radius:999px;padding:0 28px 0 12px">
                   ${optionsHtml.join('')}
                 </select>
               </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--text-secondary);padding-top:6px;border-top:1px solid var(--border-subtle)">
-                <span>Pagas: <strong class="tabular">${paidSet.size}/${totalInst}</strong> ${sel.checked && !isChosenAlreadyPaid ? `→ <strong class="tabular" style="color:var(--success)">${willBePaidCount}/${totalInst}${willBePaidCount >= totalInst ? ' (Quitada!)' : ''}</strong>` : ''}</span>
-                <span>Restante: <strong class="tabular">${fmt(remBefore)}</strong> ${sel.checked && !isChosenAlreadyPaid ? `→ <strong class="tabular" style="color:var(--success)">${fmt(remAfter)}</strong>` : ''}</span>
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:12px;color:var(--text-secondary);padding-top:8px;border-top:1px solid var(--border-subtle)">
+                <span>Pagas: <strong class="tabular">${paidSet.size}/${totalInst}</strong> ${sel.checked && !isChosenAlreadyPaid ? `→ <strong class="tabular" style="color:#10b981">${willBePaidCount}/${totalInst}${willBePaidCount >= totalInst ? ' (Quitada!)' : ''}</strong>` : ''}</span>
+                <span>Restante: <strong class="tabular">${fmt(remBefore)}</strong> ${sel.checked && !isChosenAlreadyPaid ? `→ <strong class="tabular" style="color:#10b981">${fmt(remAfter)}</strong>` : ''}</span>
               </div>
             </div>
           `;
@@ -7850,13 +7867,13 @@
 
         hCltLoanBox.style.display = 'block';
         hCltLoanBox.innerHTML = `
-          <div style="padding:12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border);display:flex;flex-direction:column;gap:10px">
+          <div style="padding:14px;border-radius:16px;background:var(--surface-subtle);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
               <div>
-                <div style="font-size:12.5px;font-weight:600;color:var(--foreground)">Baixa automática de Consignado CLT</div>
-                <div style="font-size:11.5px;color:var(--text-secondary)">Desconto de <strong class="tabular">${fmt(loanVal)}</strong> reconhecido no holerite. Revise abaixo antes de confirmar a baixa:</div>
+                <div style="font-size:13px;font-weight:600;color:var(--foreground)">Baixa automática de Consignado CLT</div>
+                <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px">Desconto de <strong class="tabular" style="color:var(--foreground)">${fmt(loanVal)}</strong> reconhecido no holerite. Revise antes de confirmar:</div>
               </div>
-              <span class="arc-badge arc-badge-info" style="height:21px;font-size:11px">Prévia da baixa</span>
+              <span class="arc-badge" style="height:22px;font-size:11px;border-radius:999px;background:rgba(16,185,129,0.12);color:#059669;border:1px solid rgba(16,185,129,0.25)">Prévia da baixa</span>
             </div>
             <div style="display:flex;flex-direction:column;gap:8px">
               ${rowsHtml.join('')}
