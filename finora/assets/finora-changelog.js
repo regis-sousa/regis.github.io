@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.26.2',
+      date: '29/12/2026',
+      title: 'Correção no Modal de Segurança, API de Reset e Regras Firestore',
+      tag: 'Atual',
+      items: [
+        'Corrigida a centralização do modal de Segurança da Conta (usando arc-dialog-backdrop) no Portal Admin e no modal obrigatório de nova senha.',
+        'Corrigido o erro HTTP 405 ao resetar senha/enviar credenciais via domínio regiss.me, direcionando as chamadas diretamente para a API do Cloud Run.',
+        'Atualizadas as regras do Firestore (finora-db) para liberar a gravação dos campos mustChangePassword e passwordResetAt.',
+      ],
+    },
+    {
       version: 'v1.26.1',
       date: '29/12/2026',
       title: 'Correção no Cálculo de Descontos do Resumo Anual de Holerites',
-      tag: 'Atual',
+      tag: 'Correção',
       items: [
         'Corrigido o cálculo de descontos no Resumo Anual para não somar o valor de adiantamento como desconto na própria folha de adiantamento e respeitar descontos zerados (R$ 0,00) com precisão.',
       ],

@@ -1233,6 +1233,10 @@
       return `Fn${pick(upper)}${pick(lower)}${pick(symbols)}${pick(digits)}${pick(digits)}${pick(digits)}${pick(upper)}`;
     }
 
+    const ADMIN_API_BASE = (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' || window.location.hostname.endsWith('.run.app'))
+      ? ''
+      : 'https://finora-868436472824.us-east1.run.app';
+
     window.openUserSecurityModal = function openUserSecurityModal(uid) {
       const target = usersList.find((u) => u.uid === uid);
       if (!target) return;
@@ -1240,7 +1244,9 @@
       if (!backdrop) {
         backdrop = document.createElement('div');
         backdrop.id = 'admin-security-backdrop';
-        backdrop.className = 'arc-modal-backdrop';
+        backdrop.className = 'arc-dialog-backdrop';
+        backdrop.setAttribute('role', 'dialog');
+        backdrop.setAttribute('aria-modal', 'true');
         document.body.appendChild(backdrop);
         backdrop.addEventListener('click', (e) => {
           if (e.target === backdrop) backdrop.classList.remove('is-open');
@@ -1359,7 +1365,7 @@
           btn.textContent = 'Resetando...';
           try {
             const idToken = await Cloud.auth.currentUser.getIdToken();
-            const resp = await fetch('/api/admin/reset-password', {
+            const resp = await fetch(`${ADMIN_API_BASE}/api/admin/reset-password`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
@@ -1391,7 +1397,7 @@
           btn.textContent = 'Enviando e-mail...';
           try {
             const idToken = await Cloud.auth.currentUser.getIdToken();
-            const resp = await fetch('/api/admin/send-credentials', {
+            const resp = await fetch(`${ADMIN_API_BASE}/api/admin/send-credentials`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',

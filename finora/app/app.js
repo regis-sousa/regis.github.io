@@ -11259,7 +11259,9 @@
           if (document.getElementById('finora-force-pwd-backdrop')) return;
           const overlay = document.createElement('div');
           overlay.id = 'finora-force-pwd-backdrop';
-          overlay.className = 'arc-modal-backdrop is-open';
+          overlay.className = 'arc-dialog-backdrop is-open';
+          overlay.setAttribute('role', 'dialog');
+          overlay.setAttribute('aria-modal', 'true');
           overlay.style.zIndex = '9999';
           overlay.innerHTML = `
             <div class="arc-dialog" style="max-width:440px;width:92vw">
