@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.10',
+      date: '29/12/2026',
+      title: 'Ignorar "Salário Contratual" do Cabeçalho em Folhas de PLR/Extras',
+      tag: 'Atual',
+      items: [
+        'Corrigida a leitura de folhas de PLR e complementares para ignorar o campo "Salário Contratual" do cabeçalho do holerite, evitando que proventos e descontos fiquem inflados nessas folhas.',
+      ],
+    },
+    {
       version: 'v1.23.9',
       date: '29/12/2026',
       title: 'Refinamento de Classificação Mensal vs Adiantamento no OCR',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Garantido que folhas mensais lidas via OCR (que contêm INSS MES e DESCONTO ADIANTAMENTO) sejam sempre classificadas como Mensal e nunca confundidas com a folha de Adiantamento Quinzenal.',
       ],

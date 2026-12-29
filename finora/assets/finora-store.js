@@ -915,8 +915,8 @@
       totalProventos = round2(totalDescontos + reportedNet);
     }
 
-    // Specific line items (strictly BRL currency amounts)
-    const baseSalary = extractLineBrl(/^(?:salario\b|salario\s*base|vencimento\s*base|bolsa\s*auxilio)/).total;
+    // Specific line items (strictly BRL currency amounts; ignore header "Salario Contratual")
+    const baseSalary = extractLineBrl(/^(?:salario(?!\s+contratual)\b|salario\s*base|vencimento\s*base|bolsa\s*auxilio)/).total;
     const advance = extractLineBrl(/(?:desconto\s*adiantamento\s*quinzenal|desc\.?\s*adiant\w*\s*quinzenal|adiantamento\s*salarial|vale\s*salarial)/).total;
     const inss = extractLineBrl(/^inss\b/, true).total;
     const irrf = extractLineBrl(/^(?:irrf\b|imposto\s*de\s*renda)/, true).total;
@@ -928,7 +928,7 @@
 
     const effectiveGross = isAdvanceDoc
       ? (totalProventos || reportedNet || baseSalary)
-      : (baseSalary || totalProventos);
+      : (baseSalary > 0 && (!totalProventos || baseSalary <= totalProventos) ? baseSalary : (totalProventos || baseSalary));
     const bonus = !isAdvanceDoc && totalProventos > effectiveGross
       ? round2(totalProventos - effectiveGross)
       : 0;
