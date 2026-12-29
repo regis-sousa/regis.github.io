@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.27.4',
+      date: '29/12/2026',
+      title: 'E-mail de Redefinição de Senha em Português (pt-BR)',
+      tag: 'Atual',
+      items: [
+        'Adicionado o cabeçalho X-Firebase-Locale: pt-BR no disparo do link oficial de redefinição de senha do Firebase Auth para que o e-mail chegue 100% em português.',
+      ],
+    },
+    {
       version: 'v1.27.3',
       date: '29/12/2026',
       title: 'Correção no Envio de Aviso Finora por E-mail e Registro do Reset',
-      tag: 'Atual',
+      tag: 'Correção',
       items: [
         'Corrigido ReferenceError (escHtml) no endpoint /api/admin/send-credentials que causava "Failed to fetch" ao clicar em "Enviar aviso Finora por e-mail".',
         'O disparo do link oficial de redefinição de senha (Firebase) agora também é registrado automaticamente na aba E-mails do Portal Admin.',
