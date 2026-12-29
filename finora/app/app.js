@@ -838,17 +838,24 @@
       const d = new Date(today);
       d.setDate(d.getDate() + i);
       const iso = toIso(d);
-      if (i > 0 && dailyDelta.has(iso)) {
-        running = Store.round2(running + dailyDelta.get(iso));
-      } else if (i === 0 && dailyDelta.has(iso)) {
-        running = Store.round2(running + dailyDelta.get(iso));
+      const dayDelta = dailyDelta.has(iso) ? Store.round2(dailyDelta.get(iso)) : 0;
+      if (dayDelta !== 0) {
+        running = Store.round2(running + dayDelta);
       }
       if (running < minVal) {
         minVal = running;
         minIso = iso;
       }
       if (running > maxVal) maxVal = running;
-      points.push({ iso, dayLabel: `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`, value: running });
+      const wk = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'][d.getDay()];
+      const mo = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][d.getMonth()];
+      points.push({
+        iso,
+        dayLabel: `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}`,
+        fullLabel: `${wk}, ${pad2(d.getDate())} ${mo}`,
+        value: running,
+        delta: dayDelta,
+      });
     }
 
     return {
@@ -866,28 +873,50 @@
     };
   }
 
+  let lastForecastChartMeta = null;
+
+  function buildSmoothSvgPath(pts) {
+    if (!pts || !pts.length) return '';
+    if (pts.length === 1) return `M${pts[0].x},${pts[0].y}`;
+    let d = `M${pts[0].x},${pts[0].y}`;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const cp1x = Number((p1.x + (p2.x - p0.x) / 6).toFixed(1));
+      const cp1y = Number((p1.y + (p2.y - p0.y) / 6).toFixed(1));
+      const cp2x = Number((p2.x - (p3.x - p1.x) / 6).toFixed(1));
+      const cp2y = Number((p2.y - (p3.y - p1.y) / 6).toFixed(1));
+      d += ` C${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+    }
+    return d;
+  }
+
   function renderCashflowForecastCard(horizonDays) {
     const proj = buildCashflowProjection(horizonDays);
-    const W = 680;
-    const H = 160;
-    const padL = 12;
-    const padR = 12;
+    const W = 720;
+    const H = 200;
+    const padL = 56;
+    const padR = 16;
     const padT = 18;
-    const padB = 26;
+    const padB = 30;
     const innerW = W - padL - padR;
     const innerH = H - padT - padB;
-    const span = Math.max(1, proj.maxVal - proj.minVal);
-    const yMin = proj.minVal - span * 0.12;
-    const yMax = proj.maxVal + span * 0.12;
+    const span = Math.max(10, proj.maxVal - proj.minVal);
+    const yMin = proj.minVal - span * 0.14;
+    const yMax = proj.maxVal + span * 0.14;
     const ySpan = Math.max(1, yMax - yMin);
 
     const coords = proj.points.map((pt, idx) => {
       const x = padL + (proj.points.length > 1 ? (idx / (proj.points.length - 1)) * innerW : 0);
       const y = padT + innerH - ((pt.value - yMin) / ySpan) * innerH;
-      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), ...pt };
+      return { x: Number(x.toFixed(1)), y: Number(y.toFixed(1)), idx, ...pt };
     });
 
-    const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x},${c.y}`).join(' ');
+    lastForecastChartMeta = { coords, W, H, padL, padR, padT, padB, innerW, innerH };
+
+    const linePath = buildSmoothSvgPath(coords);
     const areaPath = coords.length > 1
       ? `${linePath} L${coords[coords.length - 1].x},${padT + innerH} L${coords[0].x},${padT + innerH} Z`
       : '';
@@ -895,20 +924,28 @@
     const zeroY = zeroInRange ? Number((padT + innerH - ((0 - yMin) / ySpan) * innerH).toFixed(1)) : null;
     const endPt = coords[coords.length - 1];
     const startPt = coords[0];
-    const strokeCol = proj.endBalance < 0 ? 'var(--danger)' : 'var(--foreground)';
+    const isNegEnd = proj.endBalance < 0;
+    const strokeCol = isNegEnd ? '#ef4444' : '#10b981';
     const midIdx = Math.floor((coords.length - 1) / 2);
+
+    // 3 horizontal reference ticks
+    const yTicks = [yMax - ySpan * 0.08, (yMax + yMin) / 2, yMin + ySpan * 0.08].map((val) => ({
+      val,
+      y: Number((padT + innerH - ((val - yMin) / ySpan) * innerH).toFixed(1)),
+      label: fmtCompactBRL(val),
+    }));
 
     return `
       <section class="arc-card" id="finora-cashflow-forecast" style="padding:18px 20px;display:flex;flex-direction:column;gap:14px">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
           <div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <h3 class="card-title" style="margin:0">Previsão Financeira Inteligente</h3>
-              <span class="arc-badge" style="height:20px;font-size:10.5px">Estimativa</span>
+              <h3 class="card-title" style="margin:0">Previsão Financeira</h3>
+              <span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px">Estimativa</span>
             </div>
             <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px">
               Em <strong>${esc(proj.endLabel)}</strong>, seu saldo disponível previsto será de
-              <strong class="tabular" style="color:${proj.endBalance < 0 ? 'var(--danger)' : 'var(--foreground)'}">${fmt(proj.endBalance)}</strong>
+              <strong class="tabular" style="color:${isNegEnd ? 'var(--danger)' : 'var(--foreground)'}">${fmt(proj.endBalance)}</strong>
             </p>
           </div>
           <div class="arc-tabs" id="forecast-horizon-tabs" style="width:fit-content">
@@ -916,50 +953,133 @@
           </div>
         </div>
 
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px">
-          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px">
+          <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
             <div style="font-size:11px;color:var(--text-muted)">Saldo hoje</div>
             <div class="tabular" style="font-size:14px;font-weight:600;margin-top:2px">${fmt(proj.startBalance)}</div>
           </div>
-          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+          <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
             <div style="font-size:11px;color:var(--text-muted)">Receitas previstas (${proj.days}d)</div>
             <div class="tabular amount-pos" style="font-size:14px;font-weight:600;margin-top:2px">+ ${fmt(proj.estIncomeTotal)}</div>
           </div>
-          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+          <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
             <div style="font-size:11px;color:var(--text-muted)">Pagamentos previstos (${proj.days}d)</div>
             <div class="tabular amount-neg" style="font-size:14px;font-weight:600;margin-top:2px">- ${fmt(proj.estExpenseTotal)}</div>
           </div>
-          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-            <div style="font-size:11px;color:var(--text-muted)">Menor saldo no período (${esc(proj.minLabel)})</div>
+          <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            <div style="font-size:11px;color:var(--text-muted)">Menor saldo (${esc(proj.minLabel)})</div>
             <div class="tabular" style="font-size:14px;font-weight:600;margin-top:2px;color:${proj.minVal < 0 ? 'var(--danger)' : 'var(--foreground)'}">${fmt(proj.minVal)}</div>
           </div>
         </div>
 
-        <div style="width:100%;overflow:hidden">
-          <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="Gráfico de previsão de caixa">
+        <div id="finora-cf-chart-wrap" style="position:relative;width:100%;user-select:none;touch-action:pan-y;cursor:crosshair">
+          <svg id="finora-cf-svg" viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;overflow:visible" role="img" aria-label="Gráfico interativo de previsão de caixa">
             <defs>
               <linearGradient id="finoraCfGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="currentColor" stop-opacity="0.14"/>
-                <stop offset="100%" stop-color="currentColor" stop-opacity="0"/>
+                <stop offset="0%" stop-color="${strokeCol}" stop-opacity="0.22"/>
+                <stop offset="85%" stop-color="${strokeCol}" stop-opacity="0.02"/>
+                <stop offset="100%" stop-color="${strokeCol}" stop-opacity="0"/>
               </linearGradient>
             </defs>
-            ${zeroY !== null ? `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="var(--danger)" stroke-opacity="0.35" stroke-dasharray="3 3" stroke-width="1"/>` : ''}
-            ${areaPath ? `<path d="${areaPath}" fill="url(#finoraCfGrad)" style="color:${strokeCol}"/>` : ''}
-            <path d="${linePath}" fill="none" stroke="${strokeCol}" stroke-width="2" stroke-dasharray="5 3" stroke-linecap="round" stroke-linejoin="round"/>
-            ${startPt ? `<circle cx="${startPt.x}" cy="${startPt.y}" r="3.5" fill="var(--foreground)"/>` : ''}
+            ${yTicks.map((t) => `
+              <line x1="${padL}" y1="${t.y}" x2="${W - padR}" y2="${t.y}" stroke="var(--border-subtle)" stroke-dasharray="3 4" stroke-width="1"/>
+              <text x="${padL - 8}" y="${t.y + 3.5}" font-size="10" fill="var(--text-muted)" text-anchor="end" class="tabular">${esc(t.label)}</text>
+            `).join('')}
+            ${zeroY !== null ? `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="var(--danger)" stroke-opacity="0.45" stroke-dasharray="4 3" stroke-width="1.2"/>` : ''}
+            ${areaPath ? `<path d="${areaPath}" fill="url(#finoraCfGrad)"/>` : ''}
+            <path d="${linePath}" fill="none" stroke="${strokeCol}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
+            ${startPt ? `<circle cx="${startPt.x}" cy="${startPt.y}" r="3.5" fill="var(--bg-surface)" stroke="${strokeCol}" stroke-width="2"/>` : ''}
             ${endPt ? `<circle cx="${endPt.x}" cy="${endPt.y}" r="4" fill="${strokeCol}"/>` : ''}
-            ${startPt ? `<text x="${startPt.x}" y="${H - 6}" font-size="10.5" fill="var(--text-muted)" text-anchor="start">Hoje (${esc(startPt.dayLabel)})</text>` : ''}
-            ${coords[midIdx] ? `<text x="${coords[midIdx].x}" y="${H - 6}" font-size="10.5" fill="var(--text-muted)" text-anchor="middle">${esc(coords[midIdx].dayLabel)}</text>` : ''}
-            ${endPt ? `<text x="${endPt.x}" y="${H - 6}" font-size="10.5" fill="var(--text-muted)" text-anchor="end">${esc(endPt.dayLabel)}</text>` : ''}
+            <line id="cf-hover-line" x1="0" y1="${padT}" x2="0" y2="${padT + innerH}" stroke="var(--text-muted)" stroke-opacity="0.5" stroke-dasharray="3 3" stroke-width="1.2" style="display:none;pointer-events:none"/>
+            <circle id="cf-hover-halo" cx="0" cy="0" r="10" fill="${strokeCol}" fill-opacity="0.18" style="display:none;pointer-events:none"/>
+            <circle id="cf-hover-dot" cx="0" cy="0" r="4.5" fill="var(--bg-surface)" stroke="${strokeCol}" stroke-width="2.5" style="display:none;pointer-events:none"/>
+            ${startPt ? `<text x="${startPt.x}" y="${H - 8}" font-size="10.5" fill="var(--text-muted)" text-anchor="start">Hoje (${esc(startPt.dayLabel)})</text>` : ''}
+            ${coords[midIdx] ? `<text x="${coords[midIdx].x}" y="${H - 8}" font-size="10.5" fill="var(--text-muted)" text-anchor="middle">${esc(coords[midIdx].dayLabel)}</text>` : ''}
+            ${endPt ? `<text x="${endPt.x}" y="${H - 8}" font-size="10.5" fill="var(--text-muted)" text-anchor="end">${esc(endPt.dayLabel)}</text>` : ''}
           </svg>
+          <div id="cf-hover-tooltip" style="display:none;position:absolute;top:0;left:0;z-index:20;pointer-events:none;min-width:175px;padding:10px 12px;border-radius:12px;background:var(--bg-elevated, var(--bg-surface));border:1px solid var(--border-default, var(--border-subtle));box-shadow:0 10px 28px rgba(0,0,0,0.16);backdrop-filter:blur(8px);transition:transform 0.06s ease"></div>
         </div>
 
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--text-muted);border-top:1px solid var(--border-subtle);padding-top:8px">
-          <span>Linha tracejada indica projeção futura baseada em lançamentos agendados, contas fixas e recebimentos previstos.</span>
-          <span>Receitas previstas são estimativas e podem variar para mais ou para menos.</span>
+          <span>Passe o mouse sobre a curva para inspecionar o saldo previsto dia a dia.</span>
+          <span>Receitas previstas são estimativas e podem variar.</span>
         </div>
       </section>
     `;
+  }
+
+  function bindCashflowForecastHover() {
+    const wrap = document.getElementById('finora-cf-chart-wrap');
+    const svg = document.getElementById('finora-cf-svg');
+    const hoverLine = document.getElementById('cf-hover-line');
+    const hoverHalo = document.getElementById('cf-hover-halo');
+    const hoverDot = document.getElementById('cf-hover-dot');
+    const tooltip = document.getElementById('cf-hover-tooltip');
+    if (!wrap || !svg || !hoverLine || !hoverHalo || !hoverDot || !tooltip || !lastForecastChartMeta) return;
+    const { coords, W, padL, innerW } = lastForecastChartMeta;
+    if (!coords.length) return;
+
+    function showAtClientX(clientX) {
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width) return;
+      const svgX = ((clientX - rect.left) / rect.width) * W;
+      const clampedX = Math.max(padL, Math.min(padL + innerW, svgX));
+      let nearest = coords[0];
+      let minDist = Math.abs(coords[0].x - clampedX);
+      for (let i = 1; i < coords.length; i++) {
+        const d = Math.abs(coords[i].x - clampedX);
+        if (d < minDist) {
+          minDist = d;
+          nearest = coords[i];
+        }
+      }
+      hoverLine.setAttribute('x1', nearest.x);
+      hoverLine.setAttribute('x2', nearest.x);
+      hoverLine.style.display = 'block';
+      hoverHalo.setAttribute('cx', nearest.x);
+      hoverHalo.setAttribute('cy', nearest.y);
+      hoverHalo.style.display = 'block';
+      hoverDot.setAttribute('cx', nearest.x);
+      hoverDot.setAttribute('cy', nearest.y);
+      hoverDot.style.display = 'block';
+
+      const deltaHtml = nearest.delta > 0
+        ? `<div style="font-size:11.5px;color:#10b981;font-weight:500;margin-top:3px">+ ${fmt(nearest.delta)} no dia</div>`
+        : nearest.delta < 0
+          ? `<div style="font-size:11.5px;color:#ef4444;font-weight:500;margin-top:3px">- ${fmt(Math.abs(nearest.delta))} no dia</div>`
+          : `<div style="font-size:11px;color:var(--text-muted);margin-top:3px">Sem movimentação prevista</div>`;
+
+      tooltip.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+          <span style="font-size:11.5px;font-weight:600;color:var(--text-secondary)">${esc(nearest.fullLabel)}</span>
+          <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:var(--surface-subtle);color:var(--text-muted)">${nearest.idx === 0 ? 'Hoje' : 'Previsto'}</span>
+        </div>
+        <div class="tabular" style="font-size:15px;font-weight:700;color:${nearest.value < 0 ? '#ef4444' : 'var(--text-primary)'}">${fmt(nearest.value)}</div>
+        ${deltaHtml}
+      `;
+      tooltip.style.display = 'block';
+
+      const wrapRect = wrap.getBoundingClientRect();
+      const pxX = (nearest.x / W) * rect.width;
+      const pxY = (nearest.y / lastForecastChartMeta.H) * rect.height;
+      const ttW = tooltip.offsetWidth || 180;
+      const ttH = tooltip.offsetHeight || 74;
+      let left = pxX + 14;
+      if (left + ttW > wrapRect.width - 6) {
+        left = Math.max(6, pxX - ttW - 14);
+      }
+      const top = Math.max(4, Math.min(wrapRect.height - ttH - 4, pxY - ttH / 2));
+      tooltip.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    }
+
+    wrap.addEventListener('pointermove', (e) => showAtClientX(e.clientX));
+    wrap.addEventListener('pointerdown', (e) => showAtClientX(e.clientX));
+    wrap.addEventListener('pointerleave', () => {
+      hoverLine.style.display = 'none';
+      hoverHalo.style.display = 'none';
+      hoverDot.style.display = 'none';
+      tooltip.style.display = 'none';
+    });
   }
 
   function fmtCompactBRL(val) {
@@ -1269,6 +1389,7 @@
         });
       });
     }
+    bindCashflowForecastHover();
 
     const toggleAccsBtn = document.getElementById('btn-toggle-kpi-accs');
     const accsPanel = document.getElementById('kpi-main-accs-panel');

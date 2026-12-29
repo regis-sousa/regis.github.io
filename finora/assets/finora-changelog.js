@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.22.5',
+      date: '29/12/2026',
+      title: 'Gráfico Interativo de Previsão Financeira na Visão Geral',
+      tag: 'Atual',
+      items: [
+        'Gráfico de previsão financeira redesenhado com curva suave (bezier), gradiente de área minimalista e eixo Y com escala de valores.',
+        'Interação ao passar o mouse (e toque no celular) com linha guia vertical, ponto destacado com halo e tooltip flutuante mostrando data, saldo previsto e variação do dia.',
+      ],
+    },
+    {
       version: 'v1.22.4',
       date: '29/12/2026',
       title: 'Novo Layout Minimalista da Seção Usuários (Admin)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Novo card de resumo no topo da aba Usuários com barra segmentada de distribuição (Vitalício, Pro/Essencial, Trial e Conta Teste), contador de pioneiros e resumo em linha única.',
         'Nova barra superior na tabela com chips de filtro em borda tracejada, pílula elevada de ordenação (#1º, Recentes, Nome), cabeçalhos com ícones minimalistas, avatares circulares com iniciais, badges em pílula translúcida e datas com ícone de calendário.',
