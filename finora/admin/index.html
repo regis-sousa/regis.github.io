@@ -1258,10 +1258,8 @@
     }
 
     function getUserInitials(name) {
-      const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
-      if (!parts.length) return 'U';
-      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+      const clean = String(name || 'U').trim();
+      return clean ? clean[0].toUpperCase() : 'U';
     }
 
     function formatShortUserDate(ts) {
@@ -1443,26 +1441,26 @@
 
       if (tagsEl) {
         const tagDefs = [
-          { id: 'pioneer', label: '#1º a #100º' },
-          { id: 'vitalicio', label: 'Vitalício' },
-          { id: 'pro', label: 'Pro + Nora' },
-          { id: 'essencial', label: 'Essencial' },
-          { id: 'trial', label: 'Trial' },
-          { id: 'socio', label: '★ Sócio(a)' },
-          { id: 'suporte', label: '🛡 Suporte' },
-          { id: 'teste', label: '◈ Conta Teste' },
-          { id: 'principal', label: 'Founder' },
+          { id: 'pioneer', html: `<span class="finora-pioneer-badge">#1º a #100º</span>` },
+          { id: 'vitalicio', html: renderPlanTag('Founder Lifetime') },
+          { id: 'pro', html: renderPlanTag('Pro + Nora') },
+          { id: 'essencial', html: renderPlanTag('Essencial') },
+          { id: 'trial', html: renderPlanTag('Trial') },
+          { id: 'socio', html: `<span class="arc-badge" style="height:22px;font-size:11px;background:rgba(217,119,6,0.14);color:#b45309;border:1px solid rgba(217,119,6,0.3)">★ Sócio(a)</span>` },
+          { id: 'suporte', html: `<span class="arc-badge arc-badge-info" style="height:22px;font-size:11px">🛡 Suporte</span>` },
+          { id: 'teste', html: `<span class="arc-badge" style="height:22px;font-size:11px;background:rgba(139,92,246,0.12);color:#7c3aed;border:1px solid rgba(139,92,246,0.28)">◈ Conta Teste</span>` },
+          { id: 'principal', html: `<span class="arc-badge" style="height:22px;font-size:11px">Founder</span>` },
         ];
         tagsEl.innerHTML = `
           ${tagDefs.map((t) => {
             const active = userTagFilter === t.id;
             return `
-              <button type="button" class="usr-filter-chip${active ? ' is-active' : ''}" data-user-tag="${t.id}" title="Filtrar perfis com esta tag">
-                ${t.label}
+              <button type="button" data-user-tag="${t.id}" style="display:inline-flex;align-items:center;padding:2px;border-radius:999px;border:1.5px solid ${active ? 'var(--foreground)' : 'transparent'};background:transparent;cursor:pointer;transition:border-color 0.15s ease" title="Filtrar perfis com esta tag">
+                ${t.html}
               </button>
             `;
           }).join('')}
-          ${userTagFilter !== 'all' ? `<button type="button" id="btn-clear-user-tag" class="usr-filter-chip" style="border-style:solid">✕ Limpar</button>` : ''}
+          ${userTagFilter !== 'all' ? `<button type="button" id="btn-clear-user-tag" class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;font-size:11.5px">Mostrar todos</button>` : ''}
         `;
         tagsEl.querySelectorAll('[data-user-tag]').forEach((b) => {
           b.addEventListener('click', () => {
