@@ -10872,7 +10872,7 @@
       if (!window.__expandedDebtCards) window.__expandedDebtCards = new Set();
       if (window.__expandedDebtCards.has(debtId)) window.__expandedDebtCards.delete(debtId);
       else window.__expandedDebtCards.add(debtId);
-      renderView();
+      renderDebts();
     },
     toggleCltTimeline(debtId) {
       if (expandedCltDebts.has(debtId)) expandedCltDebts.delete(debtId);

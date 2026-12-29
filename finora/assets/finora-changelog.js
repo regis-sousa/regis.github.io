@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.6',
+      date: '29/12/2026',
+      title: 'Correção no Botão Detalhes dos Consignados',
+      tag: 'Atual',
+      items: [
+        'Corrigido o clique em "Detalhes" / nome do empréstimo consignado na aba Dívidas para expandir e minimizar os detalhes corretamente.',
+      ],
+    },
+    {
       version: 'v1.25.5',
       date: '29/12/2026',
       title: 'Fila Limpa de Pendentes/Conciliados e Alinhamento na Conciliação Consignado',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Parcelas e meses já conciliados agora saem automaticamente da aba "Pendentes", deixando apenas o que falta conciliar.',
         'Nova aba "Conciliados" dentro do modal para consultar todos os meses/parcelas já conciliados e desfazer quando necessário.',
