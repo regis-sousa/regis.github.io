@@ -985,15 +985,16 @@
     return list.map((pageText) => {
       const pn = norm(pageText);
       const parsed = parseHoleriteText(pageText, incomes);
+      const hasMensalSignals = /folha[\s:\n]+mensal\b/.test(pn) || (/\binss\s+mes\b/.test(pn) && /\bdesconto\s+adiantamento\b/.test(pn));
       let folhaType = 'mensal';
       let folhaLabel = 'Mensal';
-      if (/folha[\s:\n]+mensal\b/.test(pn)) {
+      if (hasMensalSignals) {
         folhaType = 'mensal';
         folhaLabel = 'Mensal';
       } else if (/folha[\s:\n]+13/.test(pn) || (/\b13\s*salario\b/.test(pn) && !/folha[\s:\n]+mensal/.test(pn))) {
         folhaType = '13';
         folhaLabel = '13º Salário';
-      } else if (/folha[\s:\n]+adiantamento|recibo\s+de\s+adiantamento/.test(pn)) {
+      } else if (/folha[\s:\n]+adiantamento|recibo\s+de\s+adiantamento/.test(pn) || (/\badiantamento\s+quinzenal\b/.test(pn) && !/\bdesconto\s+adiantamento\b/.test(pn))) {
         folhaType = 'advance';
         folhaLabel = 'Adiantamento';
       } else if (/folha[\s:\n]+(?:particip|plr|ppr|lucros)|partic\w*\s+lucros/.test(pn)) {

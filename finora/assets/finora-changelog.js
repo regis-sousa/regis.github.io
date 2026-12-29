@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.9',
+      date: '29/12/2026',
+      title: 'Refinamento de Classificação Mensal vs Adiantamento no OCR',
+      tag: 'Atual',
+      items: [
+        'Garantido que folhas mensais lidas via OCR (que contêm INSS MES e DESCONTO ADIANTAMENTO) sejam sempre classificadas como Mensal e nunca confundidas com a folha de Adiantamento Quinzenal.',
+      ],
+    },
+    {
       version: 'v1.23.8',
       date: '29/12/2026',
       title: 'Correção de Rodapé em 3 Colunas no OCR de Holerites',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Ajustada a leitura do rodapé quando o OCR agrupa Total de Proventos, Total de Descontos e Total Líquido na mesma linha, extraindo cada coluna na posição exata.',
       ],
