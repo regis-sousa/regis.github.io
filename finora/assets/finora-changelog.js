@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.7',
+      date: '29/12/2026',
+      title: 'Leitura Automática por OCR para Holerites em PDF de Imagem',
+      tag: 'Atual',
+      items: [
+        'Adicionado reconhecimento óptico de caracteres (OCR em português via Tesseract.js sob demanda) no importador de holerites: quando um PDF não possui camada de texto selecionável (PDF em imagem/escaneado), o Finora renderiza a página em alta resolução e lê automaticamente todos os valores.',
+      ],
+    },
+    {
       version: 'v1.23.6',
       date: '29/12/2026',
       title: 'Resumo Anual Alinhado à Direita e Opção de Desconsiderar Adiantamento',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Botão renomeado para "Resumo anual" e alinhado à direita (logo abaixo de "+ Interpretar Holerite").',
         'Adicionada opção "Desconsiderar adiantamento" (com explicação clara) no Resumo anual para usuários com adiantamento quinzenal, exibindo o total de descontos e proventos reais sem inflar pelo adiantamento.',

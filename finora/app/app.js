@@ -8001,7 +8001,32 @@
         });
       }
 
-      async function extractPdfText(file) {
+      async function loadTesseractLib() {
+        if (window.Tesseract) return window.Tesseract;
+        await new Promise((resolve, reject) => {
+          const s = document.createElement('script');
+          s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+          s.async = true;
+          s.onload = resolve;
+          s.onerror = () => reject(new Error('Falha ao carregar motor de OCR.'));
+          document.head.appendChild(s);
+        });
+        return window.Tesseract;
+      }
+
+      async function ocrPdfPage(page) {
+        const Tesseract = await loadTesseractLib();
+        const viewport = page.getViewport({ scale: 2.0 });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.ceil(viewport.width);
+        canvas.height = Math.ceil(viewport.height);
+        const ctx = canvas.getContext('2d');
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        const result = await Tesseract.recognize(canvas, 'por');
+        return (result && result.data && result.data.text ? result.data.text : '').trim();
+      }
+
+      async function extractPdfText(file, onProgress) {
         const pdfjsLib = await loadPdfJsLib();
         const buf = await file.arrayBuffer();
         const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
@@ -8023,7 +8048,20 @@
             lastY = y;
           });
           if (line.trim()) lines.push(line.trim());
-          pages.push(lines.join('\n'));
+          let pageText = lines.join('\n').trim();
+          // Fallback to OCR if the PDF page is an image without embedded text
+          if (pageText.length < 40) {
+            if (typeof onProgress === 'function') {
+              onProgress(`PDF em imagem detectado (${file.name}, pág. ${i}/${pdf.numPages}). Lendo via OCR...`);
+            }
+            try {
+              const ocrText = await ocrPdfPage(page);
+              if (ocrText.length > pageText.length) pageText = ocrText;
+            } catch (ocrErr) {
+              console.warn('OCR fallback falhou:', ocrErr);
+            }
+          }
+          pages.push(pageText);
         }
         return pages.join('\n\n');
       }
@@ -8316,7 +8354,9 @@
           let totalSheets = 0;
           const sheetLabels = [];
           for (const file of files) {
-            const text = await extractPdfText(file);
+            const text = await extractPdfText(file, (msg) => {
+              statusEl.textContent = msg;
+            });
             allTexts.push(text);
             const sheets = typeof Store.parseAllHoleritePages === 'function'
               ? Store.parseAllHoleritePages(text, state.incomes)
