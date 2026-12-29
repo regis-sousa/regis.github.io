@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.27.1',
+      date: '29/12/2026',
+      title: 'Correção de CORS no Reset de Senha e Botão de E-mail Sempre Visível',
+      tag: 'Atual',
+      items: [
+        'Liberado o cabeçalho Authorization no CORS do servidor Cloud Run, corrigindo o erro "Failed to fetch" ao resetar senha e enviar credenciais pelo domínio regiss.me.',
+        'Botão "Enviar credenciais por e-mail" agora fica sempre visível no modal de Segurança (habilitado automaticamente assim que a senha temporária é gerada).',
+      ],
+    },
+    {
       version: 'v1.27.0',
       date: '29/12/2026',
       title: 'Controle de E-mails Enviados (Somente Visualização) no Portal Admin',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Todos os e-mails disparados pelo Finora (credenciais temporárias e notificações de chamados) agora são registrados automaticamente no Firestore (sent_emails).',
         'Nova aba "E-mails" no Portal Admin (somente visualização) com filtros por tipo e visualização da cópia exata do e-mail (remetente, destinatário, assunto, data/hora, status e conteúdo HTML fiel).',

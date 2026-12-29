@@ -1315,11 +1315,9 @@
                   <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="sec-reset-pwd-btn" style="border-radius:999px">
                     ${generatedPwd ? 'Gerar outra senha' : 'Gerar senha aleatória e resetar'}
                   </button>
-                  ${generatedPwd ? `
-                    <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="sec-send-email-btn" style="border-radius:999px">
-                      Enviar credenciais por e-mail
-                    </button>
-                  ` : ''}
+                  <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="sec-send-email-btn" style="border-radius:999px;${generatedPwd ? '' : 'opacity:0.55;cursor:not-allowed'}" ${generatedPwd ? '' : 'disabled title="Gere uma senha temporária primeiro para enviar as credenciais"'}>
+                    Enviar credenciais por e-mail
+                  </button>
                 </div>
               </div>
 
