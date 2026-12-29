@@ -2181,8 +2181,8 @@
 
       const isAnnualSelected = holMonth === -1;
       const annualBtnStyle = isAnnualSelected
-        ? 'height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-left:6px;background:var(--foreground);color:var(--bg-surface, #fff);border:1px solid var(--foreground);transition:all 0.15s ease;'
-        : 'height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-left:6px;background:var(--surface-subtle);color:var(--foreground);border:1px solid var(--border-default, var(--border-subtle));transition:all 0.15s ease;';
+        ? 'height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-left:auto;background:var(--foreground);color:var(--bg-surface, #fff);border:1px solid var(--foreground);transition:all 0.15s ease;'
+        : 'height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-left:auto;background:var(--surface-subtle);color:var(--foreground);border:1px solid var(--border-default, var(--border-subtle));transition:all 0.15s ease;';
 
       navEl.innerHTML = `
         <div class="arc-dropdown" id="hol-year-dd">
@@ -2213,7 +2213,7 @@
             : '';
           return `<button type="button" data-hol-month="${mIdx}" style="${style}" title="${label}/${holYear}${isCurrent ? ' (Mês atual)' : ''}">${label}${dot}</button>`;
         }).join('')}
-        <button type="button" data-hol-month="-1" style="${annualBtnStyle}" title="Consolidado anual de Janeiro a Dezembro de ${holYear}">Resumo ${holYear}</button>
+        <button type="button" data-hol-month="-1" style="${annualBtnStyle}" title="Consolidado anual de Janeiro a Dezembro de ${holYear}">Resumo anual</button>
       `;
 
       const calcProv = (h) => Number(h.totalProventos) || Store.round2((Number(h.gross) || 0) + (Number(h.bonus) || 0));
@@ -2228,8 +2228,22 @@
             </div>
           `;
         } else {
-          const sumP = Store.round2(yearHols.reduce((s, h) => s + calcProv(h), 0));
-          const sumD = Store.round2(yearHols.reduce((s, h) => s + calcDesc(h), 0));
+          const hasAdvanceConfigured = (state.incomes || []).some((inc) => inc.hasAdvance)
+            || yearHols.some((h) => h.folhaType === 'advance' || h.kind === 'advance' || (Number(h.advance) || 0) > 0);
+          const excludeAdv = hasAdvanceConfigured && Boolean(window.__holAnnualExcludeAdv);
+
+          const calcAnnualProv = (h) => {
+            if (excludeAdv && (h.folhaType === 'advance' || h.kind === 'advance')) return 0;
+            return calcProv(h);
+          };
+          const calcAnnualDesc = (h) => {
+            const d = calcDesc(h);
+            if (excludeAdv) return Store.round2(Math.max(0, d - (Number(h.advance) || 0)));
+            return d;
+          };
+
+          const sumP = Store.round2(yearHols.reduce((s, h) => s + calcAnnualProv(h), 0));
+          const sumD = Store.round2(yearHols.reduce((s, h) => s + calcAnnualDesc(h), 0));
           const sumN = Store.round2(yearHols.reduce((s, h) => s + (Number(h.net) || 0), 0));
           const byMonth = shortMonths.map((label, mIdx) => {
             const ymKey = `${holYear}-${String(mIdx + 1).padStart(2, '0')}`;
@@ -2239,20 +2253,31 @@
               mIdx,
               label,
               count: items.length,
-              prov: Store.round2(items.reduce((s, h) => s + calcProv(h), 0)),
-              desc: Store.round2(items.reduce((s, h) => s + calcDesc(h), 0)),
+              prov: Store.round2(items.reduce((s, h) => s + calcAnnualProv(h), 0)),
+              desc: Store.round2(items.reduce((s, h) => s + calcAnnualDesc(h), 0)),
               net: Store.round2(items.reduce((s, h) => s + (Number(h.net) || 0), 0)),
             };
           }).filter(Boolean);
 
           bodyEl.innerHTML = `
+            ${hasAdvanceConfigured ? `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle);margin-bottom:12px">
+                <div style="font-size:12px;color:var(--text-secondary);line-height:1.45;flex:1;min-width:220px">
+                  <strong style="color:var(--foreground)">Por que os descontos parecem maiores?</strong> A empresa paga o adiantamento quinzenal e depois lança esse mesmo valor como desconto na folha mensal.
+                </div>
+                <button type="button" id="btn-hol-toggle-excl-adv" style="display:inline-flex;align-items:center;gap:8px;height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid ${excludeAdv ? '#10b981' : 'var(--border-default, var(--border-subtle))'};background:${excludeAdv ? 'rgba(16,185,129,0.14)' : 'var(--bg-surface, var(--surface))'};color:${excludeAdv ? '#059669' : 'var(--foreground)'};transition:all 0.15s ease">
+                  <span style="width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:1.5px solid ${excludeAdv ? '#10b981' : 'var(--text-muted)'};background:${excludeAdv ? '#10b981' : 'transparent'};color:#fff;font-size:10px">${excludeAdv ? '✓' : ''}</span>
+                  <span>Desconsiderar adiantamento</span>
+                </button>
+              </div>
+            ` : ''}
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px">
               <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-                <div style="font-size:11px;color:var(--text-muted)">Total de proventos (${holYear})</div>
+                <div style="font-size:11px;color:var(--text-muted)">Total de proventos (${holYear})${excludeAdv ? ' · Real' : ''}</div>
                 <div class="tabular" style="font-size:16px;font-weight:700;margin-top:3px">${fmt(sumP)}</div>
               </div>
               <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-                <div style="font-size:11px;color:var(--text-muted)">Total de descontos (${holYear})</div>
+                <div style="font-size:11px;color:var(--text-muted)">Total de descontos (${holYear})${excludeAdv ? ' · Real' : ''}</div>
                 <div class="tabular amount-neg" style="font-size:16px;font-weight:700;margin-top:3px">- ${fmt(sumD)}</div>
               </div>
               <div style="padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28)">
@@ -2276,6 +2301,13 @@
               `).join('')}
             </div>
           `;
+          const toggleAdvBtn = document.getElementById('btn-hol-toggle-excl-adv');
+          if (toggleAdvBtn) {
+            toggleAdvBtn.addEventListener('click', () => {
+              window.__holAnnualExcludeAdv = !window.__holAnnualExcludeAdv;
+              renderHoleritesHistory();
+            });
+          }
           bodyEl.querySelectorAll('[data-hol-jump-month]').forEach((b) => {
             b.addEventListener('click', () => {
               holMonth = Number(b.dataset.holJumpMonth);

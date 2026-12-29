@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.6',
+      date: '29/12/2026',
+      title: 'Resumo Anual Alinhado à Direita e Opção de Desconsiderar Adiantamento',
+      tag: 'Atual',
+      items: [
+        'Botão renomeado para "Resumo anual" e alinhado à direita (logo abaixo de "+ Interpretar Holerite").',
+        'Adicionada opção "Desconsiderar adiantamento" (com explicação clara) no Resumo anual para usuários com adiantamento quinzenal, exibindo o total de descontos e proventos reais sem inflar pelo adiantamento.',
+      ],
+    },
+    {
       version: 'v1.23.5',
       date: '29/12/2026',
       title: 'Unificação de Folhas Multi-Página (Página 1 + Página 2) no Leitor de Holerite',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Folhas extensas divididas em Página 1 e Página 2 (como meses com férias e múltiplas rubricas) agora são unificadas automaticamente antes da interpretação, garantindo totais exatos de Proventos, Descontos e Líquido.',
       ],
