@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.10',
+      date: '29/12/2026',
+      title: 'Seletor de Ano com Setas na Seção de Holerites',
+      tag: 'Atual',
+      items: [
+        'Substituído o menu suspenso de anos em Holerites confirmados (aba Renda) por um controle minimalista com setas (‹ 2026 ›) para avançar e voltar os anos com 1 clique.',
+      ],
+    },
+    {
       version: 'v1.25.9',
       date: '29/12/2026',
       title: 'Ordenação dos Consignados pela Data de Contrato',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Empréstimos consignados CLT agora são ordenados pela data de contrato (mais antigos primeiro) tanto na aba Dívidas quanto na Conciliação de Consignado.',
       ],

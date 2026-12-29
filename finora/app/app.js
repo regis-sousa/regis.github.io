@@ -2267,14 +2267,14 @@
         : 'height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-left:auto;background:var(--surface-subtle);color:var(--foreground);border:1px solid var(--border-default, var(--border-subtle));transition:all 0.15s ease;';
 
       navEl.innerHTML = `
-        <div class="arc-dropdown" id="hol-year-dd">
-          <button type="button" class="arc-dropdown-trigger" aria-haspopup="menu" aria-expanded="false" style="height:32px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:600;gap:6px">
-            <span>${holYear}</span>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;opacity:0.7"><polyline points="6 9 12 15 18 9"/></svg>
+        <div style="display:inline-flex;align-items:center;height:32px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 3px;gap:2px">
+          <button type="button" data-hol-year-delta="-1" aria-label="Ano anterior" title="Ano anterior (${holYear - 1})" style="width:26px;height:26px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background 0.15s ease">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
-          <div class="arc-dropdown-menu" role="menu" style="min-width:110px;border-radius:14px;padding:5px">
-            ${years.map((y) => `<button type="button" class="arc-dropdown-item" data-hol-year="${y}" style="border-radius:9px;font-weight:${y === holYear ? '600' : '500'};justify-content:space-between">${y}${y === holYear ? '<span>✓</span>' : ''}</button>`).join('')}
-          </div>
+          <span class="tabular" style="min-width:42px;text-align:center;font-size:12.5px;font-weight:700;color:var(--foreground);user-select:none">${holYear}</span>
+          <button type="button" data-hol-year-delta="1" aria-label="Próximo ano" title="Próximo ano (${holYear + 1})" style="width:26px;height:26px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:background 0.15s ease">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
         </div>
         ${shortMonths.map((label, mIdx) => {
           const isCurrent = holYear === curYear && mIdx === curMonthIdx;
@@ -2493,15 +2493,13 @@
         }
       }
 
-      navEl.querySelectorAll('[data-hol-year]').forEach((btn) => {
+      navEl.querySelectorAll('[data-hol-year-delta]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          holYear = Number(btn.dataset.holYear) || curYear;
+          const delta = Number(btn.dataset.holYearDelta) || 0;
+          holYear = Math.max(1990, Math.min(2099, (holYear || curYear) + delta));
           renderHoleritesHistory();
         });
       });
-      if (typeof UI !== 'undefined' && typeof UI.initDropdowns === 'function') {
-        UI.initDropdowns(navEl);
-      }
       navEl.querySelectorAll('[data-hol-month]').forEach((btn) => {
         btn.addEventListener('click', () => {
           holMonth = Number(btn.dataset.holMonth);
