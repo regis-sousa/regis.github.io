@@ -468,6 +468,11 @@ async function handleAdminSendCredentials(req, res) {
     return;
   }
 
+  const escHtml = (s) => String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
   const loginUrl = 'https://regiss.me/finora/login/';
   const htmlContent = `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#f8f8f9;color:#111114">

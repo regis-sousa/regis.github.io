@@ -1381,6 +1381,20 @@
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.error || `Erro HTTP ${resp.status}`);
             await Cloud.setUserMustChangePassword(target.uid, true);
+            if (typeof Cloud.saveSentEmailLog === 'function') {
+              await Cloud.saveSentEmailLog({
+                type: 'credentials',
+                senderName: 'Firebase Auth (Finora)',
+                senderEmail: 'noreply@responsible-decoder-2c43l.firebaseapp.com',
+                toName: target.preferredName || 'Usuário',
+                toEmail: target.email,
+                subject: 'Redefinição de senha da conta Finora (Link oficial Firebase)',
+                htmlContent: `<div style="font-family:sans-serif;padding:20px;color:#111114"><h3>Link oficial de redefinição de senha enviado</h3><p>Um e-mail automático de redefinição de senha do Firebase Auth foi disparado para <strong>${esc(target.email)}</strong>.</p></div>`,
+                status: 'sent',
+                messageId: 'firebase-oob-password-reset',
+                sentAt: new Date().toISOString(),
+              });
+            }
             target.mustChangePassword = true;
             target.passwordResetAt = new Date().toISOString();
             renderUsersList();

@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.27.3',
+      date: '29/12/2026',
+      title: 'Correção no Envio de Aviso Finora por E-mail e Registro do Reset',
+      tag: 'Atual',
+      items: [
+        'Corrigido ReferenceError (escHtml) no endpoint /api/admin/send-credentials que causava "Failed to fetch" ao clicar em "Enviar aviso Finora por e-mail".',
+        'O disparo do link oficial de redefinição de senha (Firebase) agora também é registrado automaticamente na aba E-mails do Portal Admin.',
+      ],
+    },
+    {
       version: 'v1.27.2',
       date: '29/12/2026',
       title: 'Reset Oficial de Senha (Firebase) e Registro Garantido na Aba E-mails',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Reset de senha no modal de Segurança atualizado para o fluxo oficial do Firebase Auth (sendOobCode PASSWORD_RESET), funcionando 100% no Starter Tier sem erro INSUFFICIENT_PERMISSION.',
         'Botão "Enviar aviso Finora por e-mail" sempre disponível e gravando automaticamente a cópia exata na aba E-mails (somente visualização).',
