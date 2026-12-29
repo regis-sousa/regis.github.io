@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.3',
+      date: '29/12/2026',
+      title: 'Tela Ampliada de Conciliação Consignado, Ordem Cronológica e Opção Desfazer',
+      tag: 'Atual',
+      items: [
+        'Tela de Conciliação de Consignado CLT ampliada (até 1020px) com barra de progresso visual e cards de resumo mais intuitivos.',
+        'Ordenação ajustada para começar pelos meses mais antigos com pendência.',
+        'Adicionados botões explícitos "Desfazer" em cada parcela conciliada e "Desfazer mês" para reverter todas as conciliações da competência.',
+      ],
+    },
+    {
       version: 'v1.25.2',
       date: '29/12/2026',
       title: 'Resumo Anual sem Ícone de Férias',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Removido o selo/ícone de férias da lista do Resumo anual de holerites, mantendo o destaque de férias apenas nos botões dos meses.',
       ],
