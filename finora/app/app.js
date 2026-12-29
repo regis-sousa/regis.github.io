@@ -67,7 +67,7 @@
     reconciliation: 'Conciliação & Open Finance',
     income: 'Fontes de Renda',
     schedule: 'Escala & Folgas',
-    accounts: 'Contas & Reservas',
+    accounts: 'Contas',
     cards: 'Cartões',
     debts: 'Dívidas',
     profile: 'Meu Perfil',
@@ -205,7 +205,7 @@
     carteira: {
       label: 'Carteira',
       views: [
-        { id: 'accounts', label: 'Contas & Reservas' },
+        { id: 'accounts', label: 'Contas' },
         { id: 'cards', label: 'Cartões' },
         { id: 'debts', label: 'Dívidas' },
       ],
@@ -753,13 +753,18 @@
 
     // 1. Predicted items (salários, adiantamentos, contas fixas) across horizon months
     months.forEach(({ y, m: mo }) => {
-      const preds = Store.getPredictedItems(state, y, mo) || [];
-      preds.forEach((p) => {
-        if (!p || !p.date || p.date < todayIso || p.date > endIso) return;
-        const val = Number(p.amount) || 0;
-        if (val <= 0) return;
-        addDelta(p.date, p.type === 'income' ? val : -val, p.type === 'income');
-      });
+      try {
+        const ym = `${y}-${pad2(mo + 1)}`;
+        const preds = Store.getPredictedItems(state, ym) || [];
+        preds.forEach((p) => {
+          if (!p || !p.date || p.date < todayIso || p.date > endIso) return;
+          const val = Number(p.amount) || 0;
+          if (val <= 0) return;
+          addDelta(p.date, p.type === 'income' ? val : -val, p.type === 'income');
+        });
+      } catch (err) {
+        console.warn('Erro ao projetar previsões do mês:', err);
+      }
     });
 
     // 2. Scheduled / future transactions already registered

@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.21.1',
+      date: '29/12/2026',
+      title: 'Correção na Visão Geral e Renomeação da Aba Contas',
+      tag: 'Atual',
+      items: [
+        'Corrigido erro ao abrir a aba Visão Geral (formato YYYY-MM no motor de projeção de caixa de 7 a 90 dias).',
+        'Seção Contas & Reservas renomeada para Contas no menu lateral e navegação mobile.',
+        'Adicionado ao Roadmap (interno e no Finora): Hub Multi-Módulos Finora (seletor de ícones abaixo da marca Finora para alternar entre o Controle Financeiro e novos módulos de gestão).',
+      ],
+    },
+    {
       version: 'v1.21.0',
       date: '28/12/2026',
       title: 'Previsão Financeira Inteligente (7 a 90 dias) e Logos Automáticas de Serviços',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Novo card Previsão Financeira Inteligente na Visão Geral com gráfico de linhas minimalista (7d, 15d, 30d, 60d e 90d), saldo previsto na data final, menor saldo no período e aviso claro de que receitas previstas são estimativas.',
         'Reconhecimento automático de logos para 40+ serviços e lojas (Apple One, Apple Music, Netflix, Spotify, Max/HBO, Prime Video, Crunchyroll, Disney+, YouTube, Amazon, Mercado Livre, Shopee, Magalu, Casas Bahia, iFood, Uber, 99, operadoras, cloud e afins) nos lançamentos e faturas.',
