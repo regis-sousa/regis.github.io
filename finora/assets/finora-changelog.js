@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.22.6',
+      date: '29/12/2026',
+      title: 'Refinamento de Tags/Contagem de Teste (Admin) e Padronização de Nomes das Abas',
+      tag: 'Atual',
+      items: [
+        'Na aba Usuários do Admin: limite de no máximo 2 tags por linha na coluna Tags, novo ícone ◈ para Conta Teste, e contas teste aceitas agora não entram na contagem de usuários nem exibem selo # de pioneiro.',
+        'Padronização dos nomes das abas para nome único: Fontes de Renda -> Renda, Escala & Folgas -> Escala e Suporte & Reportes -> Suporte.',
+      ],
+    },
+    {
       version: 'v1.22.5',
       date: '29/12/2026',
       title: 'Gráfico Interativo de Previsão Financeira na Visão Geral',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Gráfico de previsão financeira redesenhado com curva suave (bezier), gradiente de área minimalista e eixo Y com escala de valores.',
         'Interação ao passar o mouse (e toque no celular) com linha guia vertical, ponto destacado com halo e tooltip flutuante mostrando data, saldo previsto e variação do dia.',

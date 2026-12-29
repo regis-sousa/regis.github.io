@@ -65,14 +65,14 @@
     overview: 'Visão Geral',
     transactions: 'Lançamentos',
     reconciliation: 'Conciliação & Open Finance',
-    income: 'Fontes de Renda',
-    schedule: 'Escala & Folgas',
+    income: 'Renda',
+    schedule: 'Escala',
     accounts: 'Contas',
     cards: 'Cartões',
     debts: 'Dívidas',
     profile: 'Meu Perfil',
     settings: 'Configurações',
-    support: 'Suporte & Reportes',
+    support: 'Suporte',
     roadmap: 'Roadmap',
   };
 
@@ -198,8 +198,8 @@
     trabalho: {
       label: 'Trabalho & Renda',
       views: [
-        { id: 'income', label: 'Fontes de Renda' },
-        { id: 'schedule', label: 'Escala & Folgas' },
+        { id: 'income', label: 'Renda' },
+        { id: 'schedule', label: 'Escala' },
       ],
     },
     carteira: {
@@ -2149,7 +2149,7 @@
     }
   }
 
-  // 3B. MONTHLY WORK SCHEDULE CALENDAR (Escala & Folgas)
+  // 3B. MONTHLY WORK SCHEDULE CALENDAR (Escala)
   function renderSchedule() {
     if (state.incomes.length === 0) {
       contentEl.innerHTML = `

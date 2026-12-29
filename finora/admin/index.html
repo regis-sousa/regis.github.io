@@ -539,6 +539,13 @@
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
     }
 
+    .usr-tags-grid {
+      display: grid;
+      grid-template-columns: repeat(2, max-content);
+      gap: 6px;
+      align-items: center;
+    }
+
     @media (max-width: 920px) {
       .usr-table-head {
         display: none;
@@ -1271,31 +1278,33 @@
       const tagsEl = document.getElementById('admin-users-tag-filters');
       if (!el) return;
 
-      // Summary card with segmented bar
+      // Summary card with segmented bar (contas teste aceitas nao entram na contagem de usuarios nem pioneiros)
       const sumTitle = document.getElementById('admin-users-summary-title');
       const sumPioneer = document.getElementById('admin-users-pioneer-meta');
       const segBar = document.getElementById('admin-users-seg-bar');
       const sumMeta = document.getElementById('admin-users-summary-meta');
-      const totalUsers = usersList.length;
+      let realUsersCount = 0;
       let cntVitalicio = 0;
       let cntPro = 0;
       let cntTrial = 0;
       let cntTeste = 0;
       let cntPioneers = 0;
       usersList.forEach((u) => {
-        const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
-        const fn = Number(u.founderNumber) >= 1 && Number(u.founderNumber) <= 100 ? Number(u.founderNumber) : (isOwner ? 1 : null);
-        if (fn) cntPioneers++;
-        if ((u.testAccountStatus || 'none') === 'accepted') {
+        const isAcceptedTest = (u.testAccountStatus || 'none') === 'accepted';
+        if (isAcceptedTest) {
           cntTeste++;
           return;
         }
+        realUsersCount++;
+        const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
+        const fn = Number(u.founderNumber) >= 1 && Number(u.founderNumber) <= 100 ? Number(u.founderNumber) : (isOwner ? 1 : null);
+        if (fn) cntPioneers++;
         const pn = String(u.plan || '').toLowerCase();
         if (isLifetimePlan(u.plan)) cntVitalicio++;
         else if (pn.includes('trial')) cntTrial++;
         else cntPro++;
       });
-      if (sumTitle) sumTitle.textContent = `${totalUsers} ${totalUsers === 1 ? 'usuário' : 'usuários'}`;
+      if (sumTitle) sumTitle.textContent = `${realUsersCount} ${realUsersCount === 1 ? 'usuário' : 'usuários'}`;
       if (sumPioneer) sumPioneer.textContent = `${cntPioneers} / 100 pioneiros`;
       if (segBar) {
         const segs = [
@@ -1313,7 +1322,7 @@
         if (cntVitalicio) parts.push(`<span><strong style="color:var(--text-primary)">${cntVitalicio}</strong> vitalício${cntVitalicio > 1 ? 's' : ''}</span>`);
         if (cntPro) parts.push(`<span><strong style="color:var(--text-primary)">${cntPro}</strong> pro/essencial</span>`);
         if (cntTrial) parts.push(`<span><strong style="color:var(--text-primary)">${cntTrial}</strong> em trial</span>`);
-        if (cntTeste) parts.push(`<span><strong style="color:var(--text-primary)">${cntTeste}</strong> conta teste</span>`);
+        if (cntTeste) parts.push(`<span><strong style="color:var(--text-primary)">${cntTeste}</strong> conta teste (fora da contagem)</span>`);
         sumMeta.innerHTML = parts.length ? parts.join(' <span>·</span> ') : 'Nenhum perfil cadastrado ainda';
       }
 
@@ -1342,15 +1351,17 @@
         if (userSortMode === 'recent') {
           return (new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0);
         }
-        const aFn = Number(a.founderNumber) || (Cloud && Cloud.isOwnerEmail(a.email) ? 1 : 9999);
-        const bFn = Number(b.founderNumber) || (Cloud && Cloud.isOwnerEmail(b.email) ? 1 : 9999);
+        const aIsTest = (a.testAccountStatus || 'none') === 'accepted';
+        const bIsTest = (b.testAccountStatus || 'none') === 'accepted';
+        const aFn = aIsTest ? 99999 : (Number(a.founderNumber) || (Cloud && Cloud.isOwnerEmail(a.email) ? 1 : 9999));
+        const bFn = bIsTest ? 99999 : (Number(b.founderNumber) || (Cloud && Cloud.isOwnerEmail(b.email) ? 1 : 9999));
         return aFn - bFn;
       });
 
       if (countEl) {
         countEl.textContent = userTagFilter === 'all'
-          ? `${usersList.length} perfil(is)`
-          : `${filteredUsers.length} de ${usersList.length} perfil(is)`;
+          ? `${realUsersCount} usuário(s)`
+          : `${filteredUsers.length} de ${realUsersCount} usuário(s)`;
       }
 
       if (!filteredUsers.length) {
@@ -1358,18 +1369,19 @@
       } else {
         el.innerHTML = filteredUsers.map((u, idx) => {
           const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
-          const fn = Number(u.founderNumber) >= 1 && Number(u.founderNumber) <= 100 ? Number(u.founderNumber) : (isOwner ? 1 : null);
+          const testSt = u.testAccountStatus || 'none';
+          const isAcceptedTest = testSt === 'accepted';
+          const fn = !isAcceptedTest && Number(u.founderNumber) >= 1 && Number(u.founderNumber) <= 100 ? Number(u.founderNumber) : (!isAcceptedTest && isOwner ? 1 : null);
           const pLabel = u.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
           const socioLabel = u.pronoun === 'ela/dela' ? 'Sócia' : 'Sócio';
           const pioneerBadge = fn ? `<span class="finora-pioneer-badge" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
           const adminTags = Array.isArray(u.adminTags) ? u.adminTags : [];
           const hasSocio = adminTags.includes('socio');
           const hasSuporte = adminTags.includes('suporte');
-          const testSt = u.testAccountStatus || 'none';
-          const testBadge = testSt === 'accepted'
-            ? '<span class="arc-badge" style="background:rgba(113,113,122,0.14);color:var(--text-secondary);border:1px solid rgba(113,113,122,0.28)">🧪 Conta Teste</span>'
+          const testBadge = isAcceptedTest
+            ? '<span class="arc-badge" style="background:rgba(139,92,246,0.12);color:#7c3aed;border:1px solid rgba(139,92,246,0.28)">◈ Conta Teste</span>'
             : testSt === 'pending'
-              ? '<span class="arc-badge arc-badge-warning">🧪 Teste (pendente)</span>'
+              ? '<span class="arc-badge arc-badge-warning">◈ Teste (pendente)</span>'
               : '';
           const allTagsHtml = `${renderPlanTag(u.plan)}${isOwner ? '<span class="arc-badge">Founder</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}${testBadge}`;
           const created = formatShortUserDate(u.createdAt);
@@ -1385,7 +1397,7 @@
               </div>
               <div style="font-size:12.5px;color:var(--text-secondary);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(u.email)}</div>
               <div class="mono" style="font-size:12px;color:var(--text-secondary)">${esc(u.phone || 'Sem telefone')}</div>
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${allTagsHtml}</div>
+              <div class="usr-tags-grid">${allTagsHtml}</div>
               <div class="usr-date-cell tabular">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 <span>${created}</span>
@@ -1407,7 +1419,7 @@
                     <button class="arc-dropdown-item" type="button" onclick="toggleUserAdminTag('${u.uid}', 'suporte')">${hasSuporte ? '✓ ' : ''}🛡 Suporte (Chamados)</button>
                     <div style="height:1px;background:var(--border-subtle);margin:4px 0"></div>
                     <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;text-align:left">Conta Teste</div>
-                    <button class="arc-dropdown-item" type="button" onclick="toggleUserTestAccount('${u.uid}')">${testSt === 'accepted' ? '✓ Remover Conta Teste' : testSt === 'pending' ? '✕ Cancelar solicitação teste' : '🧪 Marcar como conta teste'}</button>
+                    <button class="arc-dropdown-item" type="button" onclick="toggleUserTestAccount('${u.uid}')">${isAcceptedTest ? '✓ Remover Conta Teste' : testSt === 'pending' ? '✕ Cancelar solicitação teste' : '◈ Marcar como conta teste'}</button>
                   </div>
                 </div>
               </div>
@@ -1422,7 +1434,7 @@
           filteredTotalEl.style.display = 'flex';
           filteredTotalEl.style.alignItems = 'center';
           filteredTotalEl.style.justifyContent = 'space-between';
-          filteredTotalEl.innerHTML = `<span>Total encontrado nesta tag: <strong class="tabular" style="color:var(--foreground)">${filteredUsers.length}</strong> perfil(is)</span><span style="font-size:11.5px;color:var(--text-muted)">de ${usersList.length} cadastrado(s)</span>`;
+          filteredTotalEl.innerHTML = `<span>Total encontrado nesta tag: <strong class="tabular" style="color:var(--foreground)">${filteredUsers.length}</strong> perfil(is)</span><span style="font-size:11.5px;color:var(--text-muted)">de ${realUsersCount} usuário(s)</span>`;
         } else {
           filteredTotalEl.style.display = 'none';
           filteredTotalEl.innerHTML = '';
@@ -1438,7 +1450,7 @@
           { id: 'trial', label: 'Trial' },
           { id: 'socio', label: '★ Sócio(a)' },
           { id: 'suporte', label: '🛡 Suporte' },
-          { id: 'teste', label: '🧪 Conta Teste' },
+          { id: 'teste', label: '◈ Conta Teste' },
           { id: 'principal', label: 'Founder' },
         ];
         tagsEl.innerHTML = `
