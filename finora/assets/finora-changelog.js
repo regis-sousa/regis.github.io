@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.2',
+      date: '29/12/2026',
+      title: 'Resumo Anual sem Ícone de Férias',
+      tag: 'Atual',
+      items: [
+        'Removido o selo/ícone de férias da lista do Resumo anual de holerites, mantendo o destaque de férias apenas nos botões dos meses.',
+      ],
+    },
+    {
       version: 'v1.25.1',
       date: '29/12/2026',
       title: 'Ocultar Contas Fixas Anteriores à Data de Início no Finora',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Contas fixas cujo dia de vencimento no mês visualizado for anterior à data de início do controle financeiro no Finora agora não aparecem mais no card Contas fixas & recorrentes.',
       ],

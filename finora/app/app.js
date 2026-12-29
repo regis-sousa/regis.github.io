@@ -2395,7 +2395,6 @@
                   <div style="display:flex;align-items:center;gap:8px">
                     <strong style="font-size:13px;color:var(--foreground)">${row.label}/${holYear}</strong>
                     <span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px">${row.count} folha${row.count > 1 ? 's' : ''}</span>
-                    ${row.hasFerias ? '<span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px;background:rgba(245,158,11,0.12);color:#d97706;border:1px solid rgba(245,158,11,0.28)">🌴 Férias</span>' : ''}
                   </div>
                   <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12.5px">
                     <span style="color:var(--text-secondary)">Proventos: <strong class="tabular" style="color:var(--foreground)">${fmt(row.prov)}</strong></span>
