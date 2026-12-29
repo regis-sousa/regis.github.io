@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.22.2',
+      date: '29/12/2026',
+      title: 'Coluna Dedicada de Tags na Aba Usuários (Admin)',
+      tag: 'Atual',
+      items: [
+        'Na aba Usuários do Portal Admin, a tag dos 100 primeiros (#1º a #100º) permanece ao lado do nome, e todas as demais tags (Plano, Founder, Sócio/a, Suporte e Conta Teste) foram organizadas em uma coluna exclusiva chamada Tags com alinhamento uniforme.',
+      ],
+    },
+    {
       version: 'v1.22.1',
       date: '29/12/2026',
       title: 'Correção do Contador de Notificação no Suporte (Chamados Finalizados)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Chamados já finalizados não disparam mais o badge numérico de notificação não lida na aba Suporte & Reportes ao abrir o site.',
       ],

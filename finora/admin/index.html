@@ -545,6 +545,14 @@
               </div>
             </div>
             <div id="admin-users-tag-filters" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-subtle)"></div>
+            <div class="admin-lic-head" style="grid-template-columns:1.15fr 1.45fr 0.95fr 1.35fr 0.75fr 145px">
+              <span>Usuário</span>
+              <span>E-mail</span>
+              <span>Telefone</span>
+              <span>Tags</span>
+              <span>Cadastro</span>
+              <span style="text-align:right">Ações</span>
+            </div>
             <div class="admin-lic-list" id="users-list"></div>
             <div id="admin-users-filtered-total" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary)"></div>
           </section>
@@ -1000,21 +1008,18 @@
             : testSt === 'pending'
               ? '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">🧪 Teste (aguardando aceite)</span>'
               : '';
-          const roleBadgesHtml = `${isOwner ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Founder</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}${testBadge}`;
+          const allTagsHtml = `${renderPlanTag(u.plan)}${isOwner ? '<span class="arc-badge" style="height:22px;font-size:11px">Founder</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}${testBadge}`;
           const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString('pt-BR') : 'Sem data';
           const openUp = filteredUsers.length > 2 && idx >= filteredUsers.length - 2 ? 'open-up' : '';
           return `
-            <div class="admin-lic-row" style="grid-template-columns:1.35fr 1.5fr 0.95fr 0.9fr 0.75fr 145px">
-              <div style="display:flex;flex-direction:column;gap:5px;min-width:0">
-                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                  <strong>${esc(u.preferredName)}</strong>
-                  ${pioneerBadge}
-                </div>
-                ${roleBadgesHtml ? `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">${roleBadgesHtml}</div>` : ''}
+            <div class="admin-lic-row" style="grid-template-columns:1.15fr 1.45fr 0.95fr 1.35fr 0.75fr 145px">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">
+                <strong>${esc(u.preferredName)}</strong>
+                ${pioneerBadge}
               </div>
-              <div style="font-size:12.5px;color:var(--text-secondary)">${esc(u.email)}</div>
+              <div style="font-size:12.5px;color:var(--text-secondary);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(u.email)}</div>
               <div class="mono" style="font-size:12px;color:var(--text-secondary)">${esc(u.phone || 'Sem telefone')}</div>
-              <div>${renderPlanTag(u.plan)}</div>
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">${allTagsHtml}</div>
               <div class="tabular" style="font-size:12px;color:var(--text-muted)">${created}</div>
               <div class="lic-cell-actions" style="text-align:right">
                 <div class="arc-dropdown">
