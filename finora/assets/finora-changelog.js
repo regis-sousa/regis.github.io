@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.11',
+      date: '29/12/2026',
+      title: 'Correção de Proventos Zerados no Resumo Anual de Holerites',
+      tag: 'Atual',
+      items: [
+        'Corrigido o cálculo de proventos no Resumo anual para nunca exibir R$ 0,00 quando houver líquido/descontos ou quando o mês não possuir desconto de adiantamento na folha mensal.',
+      ],
+    },
+    {
       version: 'v1.23.10',
       date: '29/12/2026',
       title: 'Ignorar "Salário Contratual" do Cabeçalho em Folhas de PLR/Extras',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Corrigida a leitura de folhas de PLR e complementares para ignorar o campo "Salário Contratual" do cabeçalho do holerite, evitando que proventos e descontos fiquem inflados nessas folhas.',
       ],

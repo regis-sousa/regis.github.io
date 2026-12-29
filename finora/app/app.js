@@ -2216,8 +2216,13 @@
         <button type="button" data-hol-month="-1" style="${annualBtnStyle}" title="Consolidado anual de Janeiro a Dezembro de ${holYear}">Resumo anual</button>
       `;
 
-      const calcProv = (h) => Number(h.totalProventos) || Store.round2((Number(h.gross) || 0) + (Number(h.bonus) || 0));
       const calcDesc = (h) => Number(h.totalDiscounts) || Store.round2((Number(h.advance) || 0) + (Number(h.inss) || 0) + (Number(h.irrf) || 0) + (Number(h.vt) || 0) + (Number(h.cltLoan) || 0) + (Number(h.absences) || 0) + (Number(h.otherDiscounts) || 0));
+      const calcProv = (h) => {
+        const raw = Number(h.totalProventos) || Store.round2((Number(h.gross) || 0) + (Number(h.bonus) || 0));
+        if (raw > 0) return raw;
+        const derived = Store.round2((Number(h.net) || 0) + calcDesc(h));
+        return derived > 0 ? derived : 0;
+      };
 
       if (isAnnualSelected) {
         const yearHols = allHols.filter((h) => String(h.month || '').startsWith(`${holYear}-`));
@@ -2232,8 +2237,18 @@
             || yearHols.some((h) => h.folhaType === 'advance' || h.kind === 'advance' || (Number(h.advance) || 0) > 0);
           const excludeAdv = hasAdvanceConfigured && Boolean(window.__holAnnualExcludeAdv);
 
+          const monthsWithMensalAdvDiscount = new Set();
+          yearHols.forEach((h) => {
+            if ((h.folhaType !== 'advance' && h.kind !== 'advance') && (Number(h.advance) || 0) > 0) {
+              monthsWithMensalAdvDiscount.add(String(h.month || ''));
+            }
+          });
+
           const calcAnnualProv = (h) => {
-            if (excludeAdv && (h.folhaType === 'advance' || h.kind === 'advance')) return 0;
+            const isAdvSheet = h.folhaType === 'advance' || h.kind === 'advance';
+            if (excludeAdv && isAdvSheet && monthsWithMensalAdvDiscount.has(String(h.month || ''))) {
+              return 0;
+            }
             return calcProv(h);
           };
           const calcAnnualDesc = (h) => {
