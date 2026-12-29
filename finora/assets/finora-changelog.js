@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.24.0',
+      date: '29/12/2026',
+      title: 'Gestão de Férias, Previsão Automática e Sombreamento Proporcional nos Meses',
+      tag: 'Atual',
+      items: [
+        'Nova seção "Férias & Próxima Previsão" na aba Renda com dados da empresa (data de admissão e regime de férias compulsórias/flexíveis), registro de férias e previsão automática das próximas férias.',
+        'Sombreamento proporcional nos botões de meses em Holerites confirmados acompanhando exatamente os dias de férias em cada mês (ex.: final de Abril + quase todo Maio) com ícone 🌴.',
+        'Removido o botão redundante "Detalhamento" no topo da aba Renda, concentrando o histórico completo em Holerites confirmados.',
+      ],
+    },
+    {
       version: 'v1.23.12',
       date: '29/12/2026',
       title: 'Ícone de Férias nos Meses com Folha de Férias',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Adicionado ícone de férias (🌴) nos botões de meses e no Resumo anual sempre que o mês possuir folha de Férias registrada.',
       ],
