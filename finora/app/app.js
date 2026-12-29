@@ -3284,6 +3284,7 @@
   function getUnreadSupportCount() {
     const map = getSupportReadMap();
     return (supportTickets || []).filter((t) => {
+      if (normalizeSupportStatus(t.status) === 'Finalizado') return false;
       const lastAt = getLastAdminMsgAt(t);
       return lastAt && map[t.id] !== lastAt;
     }).length;

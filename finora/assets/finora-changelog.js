@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.22.1',
+      date: '29/12/2026',
+      title: 'Correção do Contador de Notificação no Suporte (Chamados Finalizados)',
+      tag: 'Atual',
+      items: [
+        'Chamados já finalizados não disparam mais o badge numérico de notificação não lida na aba Suporte & Reportes ao abrir o site.',
+      ],
+    },
+    {
       version: 'v1.22.0',
       date: '29/12/2026',
       title: 'Contas Teste com Aceite do Usuário',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Nova opção 🧪 Marcar como conta teste no menu Gerenciar tags da aba Usuários no Portal Admin (envia solicitação com status aguardando aceite).',
         'Banner de confirmação no portal do usuário para Aceitar conta teste ou Recusar; apenas após o aceite a conta se torna oficialmente Conta Teste e é excluída das métricas do Painel Executivo.',
