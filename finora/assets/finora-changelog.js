@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.4',
+      date: '29/12/2026',
+      title: 'Consolidado Anual de Holerites (Jan a Dez)',
+      tag: 'Atual',
+      items: [
+        'Adicionado botão "Resumo [Ano]" após Dezembro na seção Holerites confirmados, exibindo o consolidado anual de Janeiro a Dezembro (Total de Proventos, Total de Descontos e Total Líquido Anual) com lista clicável mês a mês.',
+      ],
+    },
+    {
       version: 'v1.23.3',
       date: '29/12/2026',
       title: 'Correção de Duplicidade na Folha Mensal com Desconto Complementar',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Priorizada a identificação explícita de "Folha MENSAL" antes de regras secundárias (como "Complementar"), evitando duplicidade quando a folha mensal contém a rubrica "Desconto Adiantamento Folha Complementar".',
       ],

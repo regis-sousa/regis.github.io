@@ -2161,7 +2161,7 @@
       const curYear = nowD.getFullYear();
       const curMonthIdx = nowD.getMonth();
       if (typeof holYear !== 'number' || !holYear) holYear = curYear;
-      if (typeof holMonth !== 'number' || holMonth < 0 || holMonth > 11) holMonth = curMonthIdx;
+      if (typeof holMonth !== 'number' || holMonth < -1 || holMonth > 11) holMonth = curMonthIdx;
 
       const yearSet = new Set([curYear, holYear]);
       allHols.forEach((h) => {
@@ -2178,6 +2178,11 @@
           if (m >= 1 && m <= 12) monthsWithData.add(m - 1);
         }
       });
+
+      const isAnnualSelected = holMonth === -1;
+      const annualBtnStyle = isAnnualSelected
+        ? 'height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-left:6px;background:var(--foreground);color:var(--bg-surface, #fff);border:1px solid var(--foreground);transition:all 0.15s ease;'
+        : 'height:32px;padding:0 13px;border-radius:999px;font-size:12px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px;margin-left:6px;background:var(--surface-subtle);color:var(--foreground);border:1px solid var(--border-default, var(--border-subtle));transition:all 0.15s ease;';
 
       navEl.innerHTML = `
         <div class="arc-dropdown" id="hol-year-dd">
@@ -2208,78 +2213,148 @@
             : '';
           return `<button type="button" data-hol-month="${mIdx}" style="${style}" title="${label}/${holYear}${isCurrent ? ' (Mês atual)' : ''}">${label}${dot}</button>`;
         }).join('')}
+        <button type="button" data-hol-month="-1" style="${annualBtnStyle}" title="Consolidado anual de Janeiro a Dezembro de ${holYear}">Resumo ${holYear}</button>
       `;
 
-      const targetYm = `${holYear}-${String(holMonth + 1).padStart(2, '0')}`;
-      const monthHols = allHols.filter((h) => String(h.month || '') === targetYm);
+      const calcProv = (h) => Number(h.totalProventos) || Store.round2((Number(h.gross) || 0) + (Number(h.bonus) || 0));
+      const calcDesc = (h) => Number(h.totalDiscounts) || Store.round2((Number(h.advance) || 0) + (Number(h.inss) || 0) + (Number(h.irrf) || 0) + (Number(h.vt) || 0) + (Number(h.cltLoan) || 0) + (Number(h.absences) || 0) + (Number(h.otherDiscounts) || 0));
 
-      if (!monthHols.length) {
-        bodyEl.innerHTML = `
-          <div style="padding:26px 16px;text-align:center;color:var(--text-muted);font-size:13px;border:1px dashed var(--border-subtle);border-radius:14px">
-            Nenhum holerite registrado em <strong>${shortMonths[holMonth]}/${holYear}</strong>.
-            <div style="margin-top:8px">
-              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">+ Anexar holerite deste mês</button>
+      if (isAnnualSelected) {
+        const yearHols = allHols.filter((h) => String(h.month || '').startsWith(`${holYear}-`));
+        if (!yearHols.length) {
+          bodyEl.innerHTML = `
+            <div style="padding:26px 16px;text-align:center;color:var(--text-muted);font-size:13px;border:1px dashed var(--border-subtle);border-radius:14px">
+              Nenhum holerite registrado em <strong>${holYear}</strong>.
             </div>
-          </div>
-        `;
+          `;
+        } else {
+          const sumP = Store.round2(yearHols.reduce((s, h) => s + calcProv(h), 0));
+          const sumD = Store.round2(yearHols.reduce((s, h) => s + calcDesc(h), 0));
+          const sumN = Store.round2(yearHols.reduce((s, h) => s + (Number(h.net) || 0), 0));
+          const byMonth = shortMonths.map((label, mIdx) => {
+            const ymKey = `${holYear}-${String(mIdx + 1).padStart(2, '0')}`;
+            const items = yearHols.filter((h) => String(h.month || '') === ymKey);
+            if (!items.length) return null;
+            return {
+              mIdx,
+              label,
+              count: items.length,
+              prov: Store.round2(items.reduce((s, h) => s + calcProv(h), 0)),
+              desc: Store.round2(items.reduce((s, h) => s + calcDesc(h), 0)),
+              net: Store.round2(items.reduce((s, h) => s + (Number(h.net) || 0), 0)),
+            };
+          }).filter(Boolean);
+
+          bodyEl.innerHTML = `
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px">
+              <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                <div style="font-size:11px;color:var(--text-muted)">Total de proventos (${holYear})</div>
+                <div class="tabular" style="font-size:16px;font-weight:700;margin-top:3px">${fmt(sumP)}</div>
+              </div>
+              <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                <div style="font-size:11px;color:var(--text-muted)">Total de descontos (${holYear})</div>
+                <div class="tabular amount-neg" style="font-size:16px;font-weight:700;margin-top:3px">- ${fmt(sumD)}</div>
+              </div>
+              <div style="padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28)">
+                <div style="font-size:11px;color:#059669;font-weight:600">Total líquido anual (${holYear})</div>
+                <div class="tabular amount-pos" style="font-size:16px;font-weight:700;margin-top:3px">${fmt(sumN)}</div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${byMonth.map((row) => `
+                <button type="button" data-hol-jump-month="${row.mIdx}" style="width:100%;text-align:left;padding:11px 14px;border-radius:12px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;cursor:pointer">
+                  <div style="display:flex;align-items:center;gap:8px">
+                    <strong style="font-size:13px;color:var(--foreground)">${row.label}/${holYear}</strong>
+                    <span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px">${row.count} folha${row.count > 1 ? 's' : ''}</span>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12.5px">
+                    <span style="color:var(--text-secondary)">Proventos: <strong class="tabular" style="color:var(--foreground)">${fmt(row.prov)}</strong></span>
+                    <span style="color:var(--text-secondary)">Descontos: <strong class="tabular amount-neg">- ${fmt(row.desc)}</strong></span>
+                    <span style="color:var(--text-secondary)">Líquido: <strong class="tabular amount-pos">${fmt(row.net)}</strong></span>
+                  </div>
+                </button>
+              `).join('')}
+            </div>
+          `;
+          bodyEl.querySelectorAll('[data-hol-jump-month]').forEach((b) => {
+            b.addEventListener('click', () => {
+              holMonth = Number(b.dataset.holJumpMonth);
+              renderHoleritesHistory();
+            });
+          });
+        }
       } else {
-        const sumProventos = Store.round2(monthHols.reduce((s, h) => s + (Number(h.totalProventos) || ((Number(h.gross) || 0) + (Number(h.bonus) || 0))), 0));
-        const sumDescontos = Store.round2(monthHols.reduce((s, h) => s + (Number(h.totalDiscounts) || ((Number(h.advance) || 0) + (Number(h.inss) || 0) + (Number(h.irrf) || 0) + (Number(h.vt) || 0) + (Number(h.cltLoan) || 0) + (Number(h.absences) || 0) + (Number(h.otherDiscounts) || 0))), 0));
-        const sumLiquido = Store.round2(monthHols.reduce((s, h) => s + (Number(h.net) || 0), 0));
+        const targetYm = `${holYear}-${String(holMonth + 1).padStart(2, '0')}`;
+        const monthHols = allHols.filter((h) => String(h.month || '') === targetYm);
 
-        bodyEl.innerHTML = `
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px">
-            <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-              <div style="font-size:11px;color:var(--text-muted)">Total de proventos (${shortMonths[holMonth]}/${holYear})</div>
-              <div class="tabular" style="font-size:16px;font-weight:700;margin-top:3px">${fmt(sumProventos)}</div>
+        if (!monthHols.length) {
+          bodyEl.innerHTML = `
+            <div style="padding:26px 16px;text-align:center;color:var(--text-muted);font-size:13px;border:1px dashed var(--border-subtle);border-radius:14px">
+              Nenhum holerite registrado em <strong>${shortMonths[holMonth]}/${holYear}</strong>.
+              <div style="margin-top:8px">
+                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">+ Anexar holerite deste mês</button>
+              </div>
             </div>
-            <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-              <div style="font-size:11px;color:var(--text-muted)">Total de descontos</div>
-              <div class="tabular amount-neg" style="font-size:16px;font-weight:700;margin-top:3px">- ${fmt(sumDescontos)}</div>
+          `;
+        } else {
+          const sumProventos = Store.round2(monthHols.reduce((s, h) => s + calcProv(h), 0));
+          const sumDescontos = Store.round2(monthHols.reduce((s, h) => s + calcDesc(h), 0));
+          const sumLiquido = Store.round2(monthHols.reduce((s, h) => s + (Number(h.net) || 0), 0));
+
+          bodyEl.innerHTML = `
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px">
+              <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                <div style="font-size:11px;color:var(--text-muted)">Total de proventos (${shortMonths[holMonth]}/${holYear})</div>
+                <div class="tabular" style="font-size:16px;font-weight:700;margin-top:3px">${fmt(sumProventos)}</div>
+              </div>
+              <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                <div style="font-size:11px;color:var(--text-muted)">Total de descontos</div>
+                <div class="tabular amount-neg" style="font-size:16px;font-weight:700;margin-top:3px">- ${fmt(sumDescontos)}</div>
+              </div>
+              <div style="padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28)">
+                <div style="font-size:11px;color:#059669;font-weight:600">Total líquido do mês</div>
+                <div class="tabular amount-pos" style="font-size:16px;font-weight:700;margin-top:3px">${fmt(sumLiquido)}</div>
+              </div>
             </div>
-            <div style="padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28)">
-              <div style="font-size:11px;color:#059669;font-weight:600">Total líquido do mês</div>
-              <div class="tabular amount-pos" style="font-size:16px;font-weight:700;margin-top:3px">${fmt(sumLiquido)}</div>
-            </div>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:10px">
-            ${monthHols.map((h) => {
-              const prov = Number(h.totalProventos) || Store.round2((Number(h.gross) || 0) + (Number(h.bonus) || 0));
-              const desc = Number(h.totalDiscounts) || Store.round2((Number(h.advance) || 0) + (Number(h.inss) || 0) + (Number(h.irrf) || 0) + (Number(h.vt) || 0) + (Number(h.cltLoan) || 0) + (Number(h.absences) || 0) + (Number(h.otherDiscounts) || 0));
-              const folhaTag = h.folhaLabel || (h.kind === 'advance' ? 'Adiantamento' : 'Mensal');
-              const parts = [];
-              if (h.gross) parts.push(`Base ${fmt(h.gross)}`);
-              if (h.bonus) parts.push(`Adicionais ${fmt(h.bonus)}`);
-              if (h.advance) parts.push(`Adiant. ${fmt(h.advance)}`);
-              if (h.inss) parts.push(`INSS ${fmt(h.inss)}`);
-              if (h.irrf) parts.push(`IRRF ${fmt(h.irrf)}`);
-              if (h.cltLoan) parts.push(`Consignado ${fmt(h.cltLoan)}`);
-              if (h.absences) parts.push(`Faltas/DSR ${fmt(h.absences)}`);
-              if (h.otherDiscounts) parts.push(`Outros desc. ${fmt(h.otherDiscounts)}`);
-              return `
-                <div style="padding:13px 15px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                      <strong style="font-size:13.5px;color:var(--foreground)">${esc(h.company || 'Holerite')}</strong>
-                      <span class="arc-badge" style="height:21px;font-size:11px;border-radius:999px">${esc(folhaTag)}</span>
-                      ${h.beforeStartDate ? '<span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px;opacity:0.75">Histórico</span>' : ''}
+            <div style="display:flex;flex-direction:column;gap:10px">
+              ${monthHols.map((h) => {
+                const prov = calcProv(h);
+                const desc = calcDesc(h);
+                const folhaTag = h.folhaLabel || (h.kind === 'advance' ? 'Adiantamento' : 'Mensal');
+                const parts = [];
+                if (h.gross) parts.push(`Base ${fmt(h.gross)}`);
+                if (h.bonus) parts.push(`Adicionais ${fmt(h.bonus)}`);
+                if (h.advance) parts.push(`Adiant. ${fmt(h.advance)}`);
+                if (h.inss) parts.push(`INSS ${fmt(h.inss)}`);
+                if (h.irrf) parts.push(`IRRF ${fmt(h.irrf)}`);
+                if (h.cltLoan) parts.push(`Consignado ${fmt(h.cltLoan)}`);
+                if (h.absences) parts.push(`Faltas/DSR ${fmt(h.absences)}`);
+                if (h.otherDiscounts) parts.push(`Outros desc. ${fmt(h.otherDiscounts)}`);
+                return `
+                  <div style="padding:13px 15px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <strong style="font-size:13.5px;color:var(--foreground)">${esc(h.company || 'Holerite')}</strong>
+                        <span class="arc-badge" style="height:21px;font-size:11px;border-radius:999px">${esc(folhaTag)}</span>
+                        ${h.beforeStartDate ? '<span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px;opacity:0.75">Histórico</span>' : ''}
+                      </div>
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        ${h.pdfId ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm btn-view-hol-pdf" data-pdf-id="${esc(h.pdfId)}" style="height:28px;font-size:11.5px;border-radius:999px">📄 Ver PDF</button>` : ''}
+                        <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm btn-del-hol" data-hol-id="${esc(h.id)}" style="height:28px;font-size:11.5px;color:var(--text-muted)" title="Remover registro">✕</button>
+                      </div>
                     </div>
-                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                      ${h.pdfId ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm btn-view-hol-pdf" data-pdf-id="${esc(h.pdfId)}" style="height:28px;font-size:11.5px;border-radius:999px">📄 Ver PDF</button>` : ''}
-                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm btn-del-hol" data-hol-id="${esc(h.id)}" style="height:28px;font-size:11.5px;color:var(--text-muted)" title="Remover registro">✕</button>
+                    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:12.5px">
+                      <span>Proventos: <strong class="tabular">${fmt(prov)}</strong></span>
+                      <span>Descontos: <strong class="tabular amount-neg">- ${fmt(desc)}</strong></span>
+                      <span>Líquido: <strong class="tabular amount-pos">${fmt(h.net)}</strong></span>
                     </div>
+                    ${parts.length ? `<div style="font-size:11.5px;color:var(--text-secondary);padding-top:6px;border-top:1px solid var(--border-subtle)">${parts.join(' · ')}</div>` : ''}
                   </div>
-                  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:12.5px">
-                    <span>Proventos: <strong class="tabular">${fmt(prov)}</strong></span>
-                    <span>Descontos: <strong class="tabular amount-neg">- ${fmt(desc)}</strong></span>
-                    <span>Líquido: <strong class="tabular amount-pos">${fmt(h.net)}</strong></span>
-                  </div>
-                  ${parts.length ? `<div style="font-size:11.5px;color:var(--text-secondary);padding-top:6px;border-top:1px solid var(--border-subtle)">${parts.join(' · ')}</div>` : ''}
-                </div>
-              `;
-            }).join('')}
-          </div>
-        `;
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
       }
 
       navEl.querySelectorAll('[data-hol-year]').forEach((btn) => {
