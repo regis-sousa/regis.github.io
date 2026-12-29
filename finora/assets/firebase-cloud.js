@@ -1007,6 +1007,29 @@ async function voteRoadmapItem(itemId, direction) {
   return { id: itemId, ...updated };
 }
 
+async function saveHoleritePdf(pdfId, payload) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Faça login para salvar o PDF na nuvem.');
+  const ref = doc(db, 'users', user.uid, 'holerite_pdfs', pdfId);
+  await setDoc(ref, {
+    fileName: payload.fileName || 'holerite.pdf',
+    month: payload.month || '',
+    base64: payload.base64 || '',
+    size: Number(payload.size) || 0,
+    createdAt: new Date().toISOString(),
+  });
+  return pdfId;
+}
+
+async function getHoleritePdf(pdfId) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Faça login para consultar o PDF.');
+  const ref = doc(db, 'users', user.uid, 'holerite_pdfs', pdfId);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) return null;
+  return snap.data();
+}
+
 window.FinoraCloud = {
   auth,
   db,
@@ -1049,6 +1072,8 @@ window.FinoraCloud = {
   updateRoadmapItemStatus,
   deleteRoadmapItem,
   voteRoadmapItem,
+  saveHoleritePdf,
+  getHoleritePdf,
 };
 
 window.dispatchEvent(new CustomEvent('finora-cloud-ready'));

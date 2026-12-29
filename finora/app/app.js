@@ -2116,31 +2116,199 @@
         </div>
       `}
 
-      <section class="arc-card">
-        <div class="card-head">
+      <section class="arc-card" id="holerites-confirmed-card">
+        <div class="card-head" style="margin-bottom:14px">
           <div>
             <h3 class="card-title">Holerites confirmados</h3>
-            <p class="card-sub">Histórico de holerites interpretados e revisados</p>
+            <p class="card-sub">Histórico mês a mês de holerites interpretados e revisados</p>
           </div>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">+ Interpretar Holerite</button>
         </div>
-        <div class="data-list">
-          ${(state.holerites || []).map((h) => `
-            <div class="data-row">
-              <div class="data-row-main">
-                <span class="data-row-title">${esc(h.company)} (${esc(h.competence)})</span>
-                <span class="data-row-meta">
-                  Bruto ${fmt(h.gross)} · Adiant. ${fmt(h.advance)} · INSS ${fmt(h.inss)} · IRRF ${fmt(h.irrf)} · Consignado ${fmt(h.cltLoan)} · Faltas/DSR ${fmt(h.absences)}
-                </span>
-              </div>
-              <div class="data-row-right">
-                <span class="tabular amount-pos" style="font-weight:600">Líquido: ${fmt(h.net)}</span>
-              </div>
-            </div>
-          `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhum holerite registrado ainda.</p>'}
-        </div>
+        <div id="hol-hist-nav" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border-subtle)"></div>
+        <div id="hol-hist-body"></div>
       </section>
     `;
+
+    // Render Year dropdown + 12 Month buttons + monthly payslip details
+    (function renderHoleritesHistory() {
+      const navEl = document.getElementById('hol-hist-nav');
+      const bodyEl = document.getElementById('hol-hist-body');
+      if (!navEl || !bodyEl) return;
+
+      const allHols = Array.isArray(state.holerites) ? state.holerites : [];
+      const nowD = new Date();
+      const curYear = nowD.getFullYear();
+      const curMonthIdx = nowD.getMonth();
+      if (typeof holYear !== 'number' || !holYear) holYear = curYear;
+      if (typeof holMonth !== 'number' || holMonth < 0 || holMonth > 11) holMonth = curMonthIdx;
+
+      const yearSet = new Set([curYear, curYear - 1, curYear - 2, holYear]);
+      allHols.forEach((h) => {
+        const y = Number(String(h.month || '').slice(0, 4));
+        if (y >= 2015 && y <= 2040) yearSet.add(y);
+      });
+      const years = Array.from(yearSet).sort((a, b) => b - a);
+      const shortMonths = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+
+      const monthsWithData = new Set();
+      allHols.forEach((h) => {
+        if (String(h.month || '').startsWith(`${holYear}-`)) {
+          const m = Number(String(h.month).slice(5, 7));
+          if (m >= 1 && m <= 12) monthsWithData.add(m - 1);
+        }
+      });
+
+      navEl.innerHTML = `
+        <select id="hol-hist-year" class="arc-select" style="width:auto;min-width:86px;height:32px;font-size:12.5px;font-weight:600;border-radius:999px;padding:0 28px 0 12px" aria-label="Selecionar ano">
+          ${years.map((y) => `<option value="${y}" ${y === holYear ? 'selected' : ''}>${y}</option>`).join('')}
+        </select>
+        ${shortMonths.map((label, mIdx) => {
+          const isCurrent = holYear === curYear && mIdx === curMonthIdx;
+          const isSelected = mIdx === holMonth;
+          const hasData = monthsWithData.has(mIdx);
+          let style = 'height:32px;padding:0 11px;border-radius:999px;font-size:12px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s ease;';
+          if (isSelected && isCurrent) {
+            style += 'background:#10b981;color:#fff;border:1px solid #10b981;font-weight:600;';
+          } else if (isSelected) {
+            style += 'background:var(--foreground);color:var(--bg-surface, #fff);border:1px solid var(--foreground);font-weight:600;';
+          } else if (isCurrent) {
+            style += 'background:rgba(16,185,129,0.16);color:#059669;border:1px solid rgba(16,185,129,0.45);font-weight:600;';
+          } else {
+            style += 'background:transparent;color:var(--text-secondary);border:1px solid var(--border-subtle);';
+          }
+          const dot = hasData
+            ? `<span style="width:5px;height:5px;border-radius:50%;background:${isSelected ? 'currentColor' : '#10b981'};opacity:0.9"></span>`
+            : '';
+          return `<button type="button" data-hol-month="${mIdx}" style="${style}" title="${label}/${holYear}${isCurrent ? ' (Mês atual)' : ''}">${label}${dot}</button>`;
+        }).join('')}
+      `;
+
+      const targetYm = `${holYear}-${String(holMonth + 1).padStart(2, '0')}`;
+      const monthHols = allHols.filter((h) => String(h.month || '') === targetYm);
+
+      if (!monthHols.length) {
+        bodyEl.innerHTML = `
+          <div style="padding:26px 16px;text-align:center;color:var(--text-muted);font-size:13px;border:1px dashed var(--border-subtle);border-radius:14px">
+            Nenhum holerite registrado em <strong>${shortMonths[holMonth]}/${holYear}</strong>.
+            <div style="margin-top:8px">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">+ Anexar holerite deste mês</button>
+            </div>
+          </div>
+        `;
+      } else {
+        const sumProventos = Store.round2(monthHols.reduce((s, h) => s + (Number(h.totalProventos) || ((Number(h.gross) || 0) + (Number(h.bonus) || 0))), 0));
+        const sumDescontos = Store.round2(monthHols.reduce((s, h) => s + (Number(h.totalDiscounts) || ((Number(h.advance) || 0) + (Number(h.inss) || 0) + (Number(h.irrf) || 0) + (Number(h.vt) || 0) + (Number(h.cltLoan) || 0) + (Number(h.absences) || 0) + (Number(h.otherDiscounts) || 0))), 0));
+        const sumLiquido = Store.round2(monthHols.reduce((s, h) => s + (Number(h.net) || 0), 0));
+
+        bodyEl.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px">
+            <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              <div style="font-size:11px;color:var(--text-muted)">Total de proventos (${shortMonths[holMonth]}/${holYear})</div>
+              <div class="tabular" style="font-size:16px;font-weight:700;margin-top:3px">${fmt(sumProventos)}</div>
+            </div>
+            <div style="padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              <div style="font-size:11px;color:var(--text-muted)">Total de descontos</div>
+              <div class="tabular amount-neg" style="font-size:16px;font-weight:700;margin-top:3px">- ${fmt(sumDescontos)}</div>
+            </div>
+            <div style="padding:12px 14px;border-radius:12px;background:rgba(16,185,129,0.08);border:1px solid rgba(16,185,129,0.28)">
+              <div style="font-size:11px;color:#059669;font-weight:600">Total líquido do mês</div>
+              <div class="tabular amount-pos" style="font-size:16px;font-weight:700;margin-top:3px">${fmt(sumLiquido)}</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            ${monthHols.map((h) => {
+              const prov = Number(h.totalProventos) || Store.round2((Number(h.gross) || 0) + (Number(h.bonus) || 0));
+              const desc = Number(h.totalDiscounts) || Store.round2((Number(h.advance) || 0) + (Number(h.inss) || 0) + (Number(h.irrf) || 0) + (Number(h.vt) || 0) + (Number(h.cltLoan) || 0) + (Number(h.absences) || 0) + (Number(h.otherDiscounts) || 0));
+              const folhaTag = h.folhaLabel || (h.kind === 'advance' ? 'Adiantamento' : 'Mensal');
+              const parts = [];
+              if (h.gross) parts.push(`Base ${fmt(h.gross)}`);
+              if (h.bonus) parts.push(`Adicionais ${fmt(h.bonus)}`);
+              if (h.advance) parts.push(`Adiant. ${fmt(h.advance)}`);
+              if (h.inss) parts.push(`INSS ${fmt(h.inss)}`);
+              if (h.irrf) parts.push(`IRRF ${fmt(h.irrf)}`);
+              if (h.cltLoan) parts.push(`Consignado ${fmt(h.cltLoan)}`);
+              if (h.absences) parts.push(`Faltas/DSR ${fmt(h.absences)}`);
+              if (h.otherDiscounts) parts.push(`Outros desc. ${fmt(h.otherDiscounts)}`);
+              return `
+                <div style="padding:13px 15px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <strong style="font-size:13.5px;color:var(--foreground)">${esc(h.company || 'Holerite')}</strong>
+                      <span class="arc-badge" style="height:21px;font-size:11px;border-radius:999px">${esc(folhaTag)}</span>
+                      ${h.beforeStartDate ? '<span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px;opacity:0.75">Histórico</span>' : ''}
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      ${h.pdfId ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm btn-view-hol-pdf" data-pdf-id="${esc(h.pdfId)}" style="height:28px;font-size:11.5px;border-radius:999px">📄 Ver PDF</button>` : ''}
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm btn-del-hol" data-hol-id="${esc(h.id)}" style="height:28px;font-size:11.5px;color:var(--text-muted)" title="Remover registro">✕</button>
+                    </div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:12.5px">
+                    <span>Proventos: <strong class="tabular">${fmt(prov)}</strong></span>
+                    <span>Descontos: <strong class="tabular amount-neg">- ${fmt(desc)}</strong></span>
+                    <span>Líquido: <strong class="tabular amount-pos">${fmt(h.net)}</strong></span>
+                  </div>
+                  ${parts.length ? `<div style="font-size:11.5px;color:var(--text-secondary);padding-top:6px;border-top:1px solid var(--border-subtle)">${parts.join(' · ')}</div>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      const yearSel = document.getElementById('hol-hist-year');
+      if (yearSel) {
+        yearSel.addEventListener('change', () => {
+          holYear = Number(yearSel.value) || curYear;
+          renderHoleritesHistory();
+        });
+      }
+      navEl.querySelectorAll('[data-hol-month]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          holMonth = Number(btn.dataset.holMonth);
+          renderHoleritesHistory();
+        });
+      });
+      bodyEl.querySelectorAll('.btn-view-hol-pdf').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const pdfId = btn.dataset.pdfId;
+          const Cloud = window.FinoraCloud;
+          if (!Cloud || typeof Cloud.getHoleritePdf !== 'function') {
+            UI.toast('Consulta de PDF na nuvem indisponível no momento.', 'warning');
+            return;
+          }
+          const orig = btn.textContent;
+          btn.textContent = 'Abrindo...';
+          btn.disabled = true;
+          try {
+            const docData = await Cloud.getHoleritePdf(pdfId);
+            if (!docData || !docData.base64) {
+              UI.toast('PDF não encontrado na nuvem.', 'warning');
+              return;
+            }
+            const bin = atob(docData.base64);
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+            const blob = new Blob([bytes], { type: 'application/pdf' });
+            const url = URL.createObjectURL(blob);
+            window.open(url, '_blank', 'noopener');
+          } catch (err) {
+            console.error(err);
+            UI.toast('Não foi possível abrir o PDF da nuvem.', 'warning');
+          } finally {
+            btn.textContent = orig;
+            btn.disabled = false;
+          }
+        });
+      });
+      bodyEl.querySelectorAll('.btn-del-hol').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const hid = btn.dataset.holId;
+          state.holerites = (state.holerites || []).filter((x) => x.id !== hid);
+          saveAndRender();
+          UI.toast('Registro de holerite removido.', 'info');
+        });
+      });
+    })();
 
     const helpBtn = document.getElementById('btn-income-help');
     const helpPop = document.getElementById('income-help-pop');
@@ -7572,8 +7740,8 @@
         <div class="arc-field" style="margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px">
             <label class="arc-btn arc-btn-primary arc-btn-sm" style="cursor:pointer;margin:0">
-              <span id="m-hol-pdf-label">Anexar PDF do holerite</span>
-              <input type="file" id="m-hol-pdf" accept=".pdf,application/pdf" style="display:none" />
+              <span id="m-hol-pdf-label">Anexar PDF(s) do holerite</span>
+              <input type="file" id="m-hol-pdf" accept=".pdf,application/pdf" multiple style="display:none" />
             </label>
             <div style="display:flex;gap:6px;align-items:center">
               <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-parse-hol">Interpretar texto</button>
@@ -7962,27 +8130,63 @@
       hMonthEl.addEventListener('change', () => recalcHolNet(true));
       recalcHolNet(true);
 
+      let attachedPdfBatches = []; // [{ pdfId, fileName, base64, size, sheets }]
+
+      function fileToBase64(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            const res = String(reader.result || '');
+            const idx = res.indexOf(',');
+            resolve(idx >= 0 ? res.slice(idx + 1) : res);
+          };
+          reader.onerror = reject;
+          reader.readAsDataURL(file);
+        });
+      }
+
       document.getElementById('m-hol-pdf').addEventListener('change', async (e) => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
+        const files = Array.from(e.target.files || []);
+        if (!files.length) return;
         const lbl = document.getElementById('m-hol-pdf-label');
         const statusEl = document.getElementById('m-hol-pdf-status');
-        lbl.textContent = 'Lendo PDF...';
+        lbl.textContent = files.length > 1 ? `Lendo ${files.length} PDFs...` : 'Lendo PDF...';
         statusEl.style.display = 'block';
-        statusEl.textContent = `Extraindo texto de ${file.name}...`;
+        statusEl.textContent = `Extraindo texto de ${files.length} arquivo(s)...`;
         try {
-          const text = await extractPdfText(file);
-          attachedPdfName = file.name;
-          document.getElementById('m-hol-raw').value = text;
-          applyParsedHolerite(text);
-          statusEl.textContent = `PDF lido: ${file.name}. Revise os campos abaixo antes de confirmar.`;
-          UI.toast('PDF do holerite interpretado! Revise e confirme.', 'success');
+          attachedPdfBatches = [];
+          const allTexts = [];
+          let totalSheets = 0;
+          const sheetLabels = [];
+          for (const file of files) {
+            const text = await extractPdfText(file);
+            allTexts.push(text);
+            const sheets = typeof Store.parseAllHoleritePages === 'function'
+              ? Store.parseAllHoleritePages(text, state.incomes)
+              : [Store.parseHoleriteText(text, state.incomes)];
+            let base64 = '';
+            if (file.size <= 700 * 1024) {
+              try {
+                base64 = await fileToBase64(file);
+              } catch (_) {}
+            }
+            const pdfId = Store.uid('hpdf');
+            attachedPdfBatches.push({ pdfId, fileName: file.name, base64, size: file.size, sheets });
+            totalSheets += sheets.length;
+            sheets.forEach((s) => sheetLabels.push(`${s.folhaLabel || 'Mensal'} (${s.month || ''})`));
+          }
+          attachedPdfName = files.map((f) => f.name).join(', ');
+          const combinedText = allTexts.join('\n\n');
+          document.getElementById('m-hol-raw').value = combinedText;
+          applyParsedHolerite(combinedText);
+          statusEl.textContent = `${files.length} arquivo(s) lido(s) · ${totalSheets} folha(s) detectada(s): ${sheetLabels.join(', ')}. Revise e confirme para salvar tudo na nuvem.`;
+          UI.toast(`${totalSheets} folha(s) de holerite interpretada(s)!`, 'success');
         } catch (err) {
           console.error(err);
           statusEl.textContent = 'Não foi possível extrair texto deste PDF (pode ser imagem escaneada). Cole o texto ou preencha os campos manualmente.';
           UI.toast('Não foi possível ler o PDF automaticamente.', 'warning');
         } finally {
-          lbl.textContent = 'Trocar PDF do holerite';
+          lbl.textContent = 'Trocar PDF(s) do holerite';
         }
       });
 
@@ -7997,7 +8201,7 @@
         UI.toast('Holerite interpretado. Revise antes de confirmar.', 'success');
       });
 
-      document.getElementById('m-hol-form').addEventListener('submit', (e) => {
+      document.getElementById('m-hol-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         const net = recalcHolNet(false);
         const ym = hMonthEl.value || defaultYM;
@@ -8006,6 +8210,27 @@
         const applyToPrediction = !isBeforeStart && Boolean(incId && hApplyChk.checked);
         const kind = hKindSel.value;
         const loanVal = UI.parseMoney(document.getElementById('h-loan').value) || 0;
+
+        // Upload attached PDFs to cloud (non-blocking if offline or >700KB)
+        const Cloud = window.FinoraCloud;
+        const uploadedPdfIds = new Map();
+        if (Cloud && typeof Cloud.saveHoleritePdf === 'function' && attachedPdfBatches.length) {
+          for (const batch of attachedPdfBatches) {
+            if (batch.base64) {
+              try {
+                await Cloud.saveHoleritePdf(batch.pdfId, {
+                  fileName: batch.fileName,
+                  month: ym,
+                  base64: batch.base64,
+                  size: batch.size,
+                });
+                uploadedPdfIds.set(batch.pdfId, true);
+              } catch (pdfErr) {
+                console.warn('Falha ao salvar PDF na nuvem:', pdfErr);
+              }
+            }
+          }
+        }
 
         // Apply confirmed CLT consignado installment settlements
         const settledCltLoans = [];
@@ -8060,29 +8285,88 @@
         }
 
         state.holerites = state.holerites || [];
+        const primaryGross = UI.parseMoney(document.getElementById('h-gross').value) || 0;
+        const primaryBonus = UI.parseMoney(document.getElementById('h-bonus').value) || 0;
+        const primaryAdv = UI.parseMoney(document.getElementById('h-adv').value) || 0;
+        const primaryInss = UI.parseMoney(document.getElementById('h-inss').value) || 0;
+        const primaryIrrf = UI.parseMoney(document.getElementById('h-irrf').value) || 0;
+        const primaryVt = UI.parseMoney(document.getElementById('h-vt').value) || 0;
+        const primaryAbs = UI.parseMoney(document.getElementById('h-abs').value) || 0;
+        const primaryOther = UI.parseMoney(document.getElementById('h-other').value) || 0;
+        const primaryFolhaType = kind === 'advance' ? 'advance' : 'mensal';
+        const primaryFolhaLabel = kind === 'advance' ? 'Adiantamento' : 'Mensal';
+        const primaryBatch = attachedPdfBatches[0] || null;
+        const primaryPdfId = primaryBatch && uploadedPdfIds.has(primaryBatch.pdfId) ? primaryBatch.pdfId : '';
+
         state.holerites.unshift({
           id: Store.uid('hol'),
           incomeId: incId,
           kind,
+          folhaType: primaryFolhaType,
+          folhaLabel: primaryFolhaLabel,
           month: ym,
           company: hCompEl.value.trim(),
           competence: formatYMName(ym),
-          fileName: attachedPdfName || '',
-          gross: UI.parseMoney(document.getElementById('h-gross').value) || 0,
-          bonus: UI.parseMoney(document.getElementById('h-bonus').value) || 0,
-          advance: UI.parseMoney(document.getElementById('h-adv').value) || 0,
-          inss: UI.parseMoney(document.getElementById('h-inss').value) || 0,
-          irrf: UI.parseMoney(document.getElementById('h-irrf').value) || 0,
-          vt: UI.parseMoney(document.getElementById('h-vt').value) || 0,
+          fileName: primaryBatch ? primaryBatch.fileName : (attachedPdfName || ''),
+          pdfId: primaryPdfId,
+          gross: primaryGross,
+          bonus: primaryBonus,
+          totalProventos: Store.round2(primaryGross + primaryBonus),
+          advance: primaryAdv,
+          inss: primaryInss,
+          irrf: primaryIrrf,
+          vt: primaryVt,
           cltLoan: loanVal,
-          absences: UI.parseMoney(document.getElementById('h-abs').value) || 0,
-          otherDiscounts: UI.parseMoney(document.getElementById('h-other').value) || 0,
+          absences: primaryAbs,
+          otherDiscounts: primaryOther,
+          totalDiscounts: Store.round2(primaryAdv + primaryInss + primaryIrrf + primaryVt + loanVal + primaryAbs + primaryOther),
           net,
           beforeStartDate: isBeforeStart,
           applyToPrediction,
           settledCltLoans,
           createdAt: todayISO(),
         });
+
+        // Also save all extra sheets from multi-page or multi-file PDFs (e.g., 13o Salario, Adiantamento)
+        let extraSaved = 0;
+        for (const batch of attachedPdfBatches) {
+          const bPdfId = uploadedPdfIds.has(batch.pdfId) ? batch.pdfId : '';
+          for (const sh of (batch.sheets || [])) {
+            const shYm = sh.month || ym;
+            const isSameAsPrimary = shYm === ym && (sh.folhaType || 'mensal') === primaryFolhaType;
+            if (isSameAsPrimary) continue;
+            const shBeforeStart = Boolean(startYm && shYm < startYm);
+            state.holerites.unshift({
+              id: Store.uid('hol'),
+              incomeId: sh.incomeId || incId,
+              kind: sh.kind || 'salary',
+              folhaType: sh.folhaType || 'outro',
+              folhaLabel: sh.folhaLabel || 'Folha',
+              month: shYm,
+              company: sh.company || hCompEl.value.trim(),
+              competence: formatYMName(shYm),
+              fileName: batch.fileName,
+              pdfId: bPdfId,
+              gross: sh.gross || 0,
+              bonus: sh.bonus || 0,
+              totalProventos: sh.totalProventos || Store.round2((sh.gross || 0) + (sh.bonus || 0)),
+              advance: sh.advance || 0,
+              inss: sh.inss || 0,
+              irrf: sh.irrf || 0,
+              vt: sh.vt || 0,
+              cltLoan: sh.cltLoan || 0,
+              absences: sh.absences || 0,
+              otherDiscounts: sh.otherDiscounts || 0,
+              totalDiscounts: sh.totalDiscounts || 0,
+              net: sh.net || 0,
+              beforeStartDate: shBeforeStart || sh.folhaType !== 'mensal',
+              applyToPrediction: false,
+              settledCltLoans: [],
+              createdAt: todayISO(),
+            });
+            extraSaved += 1;
+          }
+        }
 
         const [hy, hm] = ym.split('-').map(Number);
         if (hy && hm) {
@@ -8095,12 +8379,13 @@
           settledCltLoans.length > 0
             ? ` Baixa registrada: ${settledCltLoans.map((s) => `${s.name} (#${s.installmentNumber}/${s.totalInstallments})`).join(', ')}.`
             : '';
+        const extraMsg = extraSaved > 0 ? ` (+${extraSaved} folha(s) adicional(is) salva(s) no histórico)` : '';
         UI.toast(
           (isBeforeStart
-            ? 'Holerite salvo no Detalhamento histórico (fora do saldo atual).'
+            ? 'Holerite salvo no histórico mensal (fora do saldo atual).'
             : applyToPrediction
             ? 'Holerite salvo e previsão de recebimento ajustada automaticamente!'
-            : 'Holerite salvo no Detalhamento.') + settledMsg,
+            : 'Holerite salvo no histórico mensal.') + extraMsg + settledMsg,
           'success'
         );
       });

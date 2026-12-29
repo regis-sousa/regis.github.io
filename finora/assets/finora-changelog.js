@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.0',
+      date: '29/12/2026',
+      title: 'Histórico Mensal de Holerites, Multi-PDF e Armazenamento de PDF na Nuvem',
+      tag: 'Atual',
+      items: [
+        'Importador de holerite agora aceita múltiplos arquivos PDF de uma vez e interpreta todas as folhas do mês (Mensal, 13º Salário, Adiantamento, Férias), preservando lançamentos para meses anteriores ao início do controle financeiro.',
+        'Armazenamento dos PDFs de holerite na nuvem com botão "Ver PDF" direto em cada registro do mês.',
+        'Seção Holerites confirmados redesenhada com seletor de Ano em menu suspenso + 12 botões de meses (com o mês atual destacado em verde) e resumo consolidado de Total de Proventos, Total de Descontos e Total Líquido.',
+      ],
+    },
+    {
       version: 'v1.22.8',
       date: '29/12/2026',
       title: 'Leitura Inteligente de Holerite Multi-Folha, Consignado Moderno e Linha Vermelha no Gráfico',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Leitor de holerite atualizado para separar PDFs com múltiplas folhas (13º, Mensal, Adiantamento) selecionando automaticamente a folha Mensal, usando reconhecimento estrito de valores em R$ e somando corretamente todos os descontos de E-Consignado e INSS.',
         'Layout de baixa automática de Consignado CLT modernizado no estilo Finora com seletores circulares minimalistas (substituindo caixas quadradas azuis do navegador).',

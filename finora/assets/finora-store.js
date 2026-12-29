@@ -926,6 +926,59 @@
     };
   }
 
+  function parseAllHoleritePages(rawText, incomes = []) {
+    const fullText = String(rawText || '').trim();
+    if (!fullText) return [];
+    const norm = (s) =>
+      String(s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+
+    const rawPages = fullText
+      .split(/\n{2,}(?=(?:concentrix|recibo\s+de\s+pagamento|demonstrativo|folha))/i)
+      .map((p) => p.trim())
+      .filter((p) => p.length > 30);
+    const pages = rawPages.length > 1
+      ? rawPages
+      : fullText.split(/\f+/).map((p) => p.trim()).filter((p) => p.length > 30);
+
+    const list = pages.length ? pages : [fullText];
+    return list.map((pageText) => {
+      const pn = norm(pageText);
+      const parsed = parseHoleriteText(pageText, incomes);
+      let folhaType = 'mensal';
+      let folhaLabel = 'Mensal';
+      if (/folha[\s:\n]+13/.test(pn) || (/\b13\s*salario\b/.test(pn) && !/folha[\s:\n]+mensal/.test(pn))) {
+        folhaType = '13';
+        folhaLabel = '13º Salário';
+      } else if (/folha[\s:\n]+adiantamento|recibo\s+de\s+adiantamento/.test(pn)) {
+        folhaType = 'advance';
+        folhaLabel = 'Adiantamento';
+      } else if (/folha[\s:\n]+ferias|recibo\s+de\s+ferias/.test(pn)) {
+        folhaType = 'ferias';
+        folhaLabel = 'Férias';
+      }
+      const totalProventos = round2((parsed.gross || 0) + (parsed.bonus || 0));
+      const totalDiscounts = round2(
+        (parsed.advance || 0) +
+        (parsed.inss || 0) +
+        (parsed.irrf || 0) +
+        (parsed.vt || 0) +
+        (parsed.cltLoan || 0) +
+        (parsed.absences || 0) +
+        (parsed.otherDiscounts || 0)
+      );
+      return {
+        ...parsed,
+        folhaType,
+        folhaLabel,
+        totalProventos,
+        totalDiscounts,
+      };
+    });
+  }
+
   const WEEKDAY_MAP = {
     domingo: 0, dom: 0,
     segunda: 1, seg: 1, 'segunda-feira': 1,
@@ -1129,6 +1182,7 @@
     getPredictedItems,
     isIncomeDayOff,
     parseHoleriteText,
+    parseAllHoleritePages,
     formatBRL,
     round2,
     uid,
