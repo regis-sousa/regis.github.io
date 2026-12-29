@@ -1787,22 +1787,35 @@
               </div>
             </div>
             <div class="data-list">
-              ${state.recurringBills.filter((b) => !b.oneOffDate).map((b) => `
-                <div class="data-row">
-                  <div class="data-row-main">
-                    <span class="data-row-title">${esc(b.name)}</span>
-                    <span class="data-row-meta">Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
+              ${(() => {
+                const rawStart = String((state.user && state.user.startMonth) || '').trim();
+                const startIso = rawStart.length === 10 ? rawStart : rawStart.length === 7 ? `${rawStart}-01` : '';
+                const viewedYm = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
+                const visibleBills = (state.recurringBills || []).filter((b) => {
+                  if (b.oneOffDate) return false;
+                  if (!startIso) return true;
+                  const daysInM = new Date(txYear, txMonth + 1, 0).getDate();
+                  const dueD = Math.max(1, Math.min(daysInM, Number(b.dueDay) || 10));
+                  const billIso = `${viewedYm}-${String(dueD).padStart(2, '0')}`;
+                  return billIso >= startIso;
+                });
+                return visibleBills.map((b) => `
+                  <div class="data-row">
+                    <div class="data-row-main">
+                      <span class="data-row-title">${esc(b.name)}</span>
+                      <span class="data-row-meta">Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
+                    </div>
+                    <div class="data-row-right">
+                      <span class="tabular">${fmt(b.amount)}</span>
+                      <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
+                      ${b.paid
+                        ? '<span class="arc-badge arc-badge-success">Pago</span>'
+                        : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>`
+                      }
+                    </div>
                   </div>
-                  <div class="data-row-right">
-                    <span class="tabular">${fmt(b.amount)}</span>
-                    <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
-                    ${b.paid
-                      ? '<span class="arc-badge arc-badge-success">Pago</span>'
-                      : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>`
-                    }
-                  </div>
-                </div>
-              `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhuma conta fixa cadastrada.</p>'}
+                `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhuma conta fixa prevista para este período.</p>';
+              })()}
             </div>
           </section>
         `}

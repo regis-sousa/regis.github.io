@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.1',
+      date: '29/12/2026',
+      title: 'Ocultar Contas Fixas Anteriores à Data de Início no Finora',
+      tag: 'Atual',
+      items: [
+        'Contas fixas cujo dia de vencimento no mês visualizado for anterior à data de início do controle financeiro no Finora agora não aparecem mais no card Contas fixas & recorrentes.',
+      ],
+    },
+    {
       version: 'v1.25.0',
       date: '29/12/2026',
       title: 'Conciliação de Empréstimo Consignado CLT com Holerites',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Adicionado botão "Conciliação consignado" ao lado esquerdo de "+ Nova Dívida / Consignado" na aba Dívidas.',
         'Nova tela em 2 colunas: à direita os meses com desconto de consignado no holerite (com total descontado e saldo pendente de conciliação), e à esquerda a proposta de conciliação parcela a parcela que abate automaticamente do pendente.',
