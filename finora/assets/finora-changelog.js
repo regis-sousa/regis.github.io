@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.2',
+      date: '29/12/2026',
+      title: 'Atrasados na Visão Geral, Seletor de Ano Minimalista e Novos Tipos de Holerite',
+      tag: 'Atual',
+      items: [
+        'Visão Geral ("Para hoje") agora exibe também receitas e saídas atrasadas com selo vermelho "Atrasado · DD/MM".',
+        'Seletor de ano em Holerites confirmados redesenhado com menu suspenso minimalista no estilo Finora e criação automática de qualquer ano (ex.: 2019) assim que um holerite daquele ano for registrado.',
+        'Modal de Interpretar Holerite agora oferece todos os tipos de folha (Salário Mensal, Adiantamento, 13º Salário, Adiantamento do 13º, PLR / Participação de Lucros, Férias, Complementar e Outro para digitar manualmente).',
+      ],
+    },
+    {
       version: 'v1.23.1',
       date: '29/12/2026',
       title: 'Reconhecimento de Folha PLR / Participação de Lucros, Complementar e Rescisão',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Leitor multi-folha atualizado para identificar folhas de PLR / Participação de Lucros, Complementar e Rescisão separadamente da Folha Mensal, garantindo que todas as folhas do mês sejam salvas e somadas corretamente.',
       ],

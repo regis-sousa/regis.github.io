@@ -1173,6 +1173,7 @@
     const todayDow = WEEKDAY_NAMES[nowDate.getDay()];
     const todayFormatted = `${todayDow}, ${nowDate.getDate()} de ${MONTH_NAMES[nowDate.getMonth()]} de ${nowDate.getFullYear()}`;
     const todayPredictedFromMetrics = m.predictedItems.filter((p) => p.date === todayStr);
+    const overduePredictedFromMetrics = m.predictedItems.filter((p) => p.date && p.date < todayStr && !p.confirmed);
     const todayOneTimeScheduled = (state.recurringBills || [])
       .filter((b) => b.oneTime && b.targetDate === todayStr && !state.confirmedPredictions[`bill_${b.id}_${todayStr.slice(0, 7)}`])
       .filter((b) => !todayPredictedFromMetrics.some((p) => p.id === `bill_${b.id}_${todayStr.slice(0, 7)}`))
@@ -1184,7 +1185,23 @@
         amount: Number(b.amount) || 0,
         date: todayStr,
       }));
-    const todayPredicted = [...todayPredictedFromMetrics, ...todayOneTimeScheduled];
+    const overdueOneTimeScheduled = (state.recurringBills || [])
+      .filter((b) => b.oneTime && b.targetDate && b.targetDate < todayStr && !state.confirmedPredictions[`bill_${b.id}_${b.targetDate.slice(0, 7)}`])
+      .filter((b) => !overduePredictedFromMetrics.some((p) => p.id === `bill_${b.id}_${b.targetDate.slice(0, 7)}`))
+      .map((b) => ({
+        id: `bill_${b.id}_${b.targetDate.slice(0, 7)}`,
+        type: b.type || 'expense',
+        description: b.name,
+        category: b.category || 'Agendado',
+        amount: Number(b.amount) || 0,
+        date: b.targetDate,
+        isOverdue: true,
+      }));
+    const overduePredicted = [
+      ...overduePredictedFromMetrics.map((p) => ({ ...p, isOverdue: true })),
+      ...overdueOneTimeScheduled,
+    ];
+    const todayPredicted = [...overduePredicted, ...todayPredictedFromMetrics, ...todayOneTimeScheduled];
     const todayRealized = (state.transactions || []).filter((t) => t.date === todayStr);
     const sortedIncomes = state.incomes.slice().sort((a, b) => {
       const diff = timeToMinutes(a.shiftStart) - timeToMinutes(b.shiftStart);
@@ -1234,11 +1251,15 @@
           <div class="data-list" style="border-top:1px solid var(--border-subtle);padding-top:8px">
             ${todayPredicted.map((p) => {
               const isInc = p.type === 'income';
+              const isOver = Boolean(p.isOverdue);
+              const dShort = p.date ? `${p.date.slice(8, 10)}/${p.date.slice(5, 7)}` : '';
               return `
-                <div class="data-row is-predicted" style="padding:8px 10px">
+                <div class="data-row is-predicted" style="padding:8px 10px${isOver ? ';border-left:2.5px solid #ef4444' : ''}">
                   <div class="data-row-main">
                     <span class="data-row-title">${fmtDescWithLogo(p.description)}</span>
-                    <span class="data-row-meta">Previsto para hoje · ${esc(p.category)}</span>
+                    <span class="data-row-meta">
+                      ${isOver ? `<span class="arc-badge arc-badge-danger" style="height:18px;font-size:10px">Atrasado · ${dShort}</span>` : 'Previsto para hoje'} · ${esc(p.category)}
+                    </span>
                   </div>
                   <div class="data-row-right">
                     <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
@@ -2142,10 +2163,10 @@
       if (typeof holYear !== 'number' || !holYear) holYear = curYear;
       if (typeof holMonth !== 'number' || holMonth < 0 || holMonth > 11) holMonth = curMonthIdx;
 
-      const yearSet = new Set([curYear, curYear - 1, curYear - 2, holYear]);
+      const yearSet = new Set([curYear, holYear]);
       allHols.forEach((h) => {
         const y = Number(String(h.month || '').slice(0, 4));
-        if (y >= 2015 && y <= 2040) yearSet.add(y);
+        if (y >= 1990 && y <= 2050) yearSet.add(y);
       });
       const years = Array.from(yearSet).sort((a, b) => b - a);
       const shortMonths = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
@@ -2159,9 +2180,15 @@
       });
 
       navEl.innerHTML = `
-        <select id="hol-hist-year" class="arc-select" style="width:auto;min-width:86px;height:32px;font-size:12.5px;font-weight:600;border-radius:999px;padding:0 28px 0 12px" aria-label="Selecionar ano">
-          ${years.map((y) => `<option value="${y}" ${y === holYear ? 'selected' : ''}>${y}</option>`).join('')}
-        </select>
+        <div class="arc-dropdown" id="hol-year-dd">
+          <button type="button" class="arc-dropdown-trigger" aria-haspopup="menu" aria-expanded="false" style="height:32px;padding:0 12px;border-radius:999px;font-size:12.5px;font-weight:600;gap:6px">
+            <span>${holYear}</span>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;opacity:0.7"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="arc-dropdown-menu" role="menu" style="min-width:110px;border-radius:14px;padding:5px">
+            ${years.map((y) => `<button type="button" class="arc-dropdown-item" data-hol-year="${y}" style="border-radius:9px;font-weight:${y === holYear ? '600' : '500'};justify-content:space-between">${y}${y === holYear ? '<span>✓</span>' : ''}</button>`).join('')}
+          </div>
+        </div>
         ${shortMonths.map((label, mIdx) => {
           const isCurrent = holYear === curYear && mIdx === curMonthIdx;
           const isSelected = mIdx === holMonth;
@@ -2255,12 +2282,14 @@
         `;
       }
 
-      const yearSel = document.getElementById('hol-hist-year');
-      if (yearSel) {
-        yearSel.addEventListener('change', () => {
-          holYear = Number(yearSel.value) || curYear;
+      navEl.querySelectorAll('[data-hol-year]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          holYear = Number(btn.dataset.holYear) || curYear;
           renderHoleritesHistory();
         });
+      });
+      if (typeof UI !== 'undefined' && typeof UI.initDropdowns === 'function') {
+        UI.initDropdowns(navEl);
       }
       navEl.querySelectorAll('[data-hol-month]').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -7765,7 +7794,17 @@
             <select class="arc-select" id="h-kind">
               <option value="salary">Salário Mensal (Pagamento)</option>
               <option value="advance">Adiantamento Salarial</option>
+              <option value="13">13º Salário</option>
+              <option value="13_advance">Adiantamento do 13º Salário</option>
+              <option value="plr">PLR / Participação de Lucros</option>
+              <option value="ferias">Férias</option>
+              <option value="complementar">Folha Complementar</option>
+              <option value="other">Outro (digitar manualmente)</option>
             </select>
+          </div>
+          <div class="arc-field" id="h-kind-custom-wrap" style="display:none;grid-column:1 / -1">
+            <label class="arc-label">Nome personalizado da folha</label>
+            <input class="arc-input" id="h-kind-custom" placeholder="Ex.: Bônus Anual, Prêmio, Abono..." />
           </div>
           <div class="arc-field">
             <label class="arc-label">Empresa</label>
@@ -8126,7 +8165,18 @@
         if (inc && !hCompEl.value.trim()) hCompEl.value = inc.company || inc.name;
         recalcHolNet(true);
       });
-      hKindSel.addEventListener('change', () => recalcHolNet(false));
+      const hKindCustomWrap = document.getElementById('h-kind-custom-wrap');
+      const hKindCustomEl = document.getElementById('h-kind-custom');
+      function syncKindCustomVis() {
+        if (hKindCustomWrap) {
+          hKindCustomWrap.style.display = hKindSel.value === 'other' ? 'flex' : 'none';
+        }
+      }
+      hKindSel.addEventListener('change', () => {
+        syncKindCustomVis();
+        recalcHolNet(false);
+      });
+      syncKindCustomVis();
       hMonthEl.addEventListener('change', () => recalcHolNet(true));
       recalcHolNet(true);
 
@@ -8293,8 +8343,18 @@
         const primaryVt = UI.parseMoney(document.getElementById('h-vt').value) || 0;
         const primaryAbs = UI.parseMoney(document.getElementById('h-abs').value) || 0;
         const primaryOther = UI.parseMoney(document.getElementById('h-other').value) || 0;
-        const primaryFolhaType = kind === 'advance' ? 'advance' : 'mensal';
-        const primaryFolhaLabel = kind === 'advance' ? 'Adiantamento' : 'Mensal';
+        const KIND_LABEL_MAP = {
+          salary: 'Mensal',
+          advance: 'Adiantamento',
+          '13': '13º Salário',
+          '13_advance': 'Adiantamento 13º',
+          plr: 'PLR / Participação de Lucros',
+          ferias: 'Férias',
+          complementar: 'Complementar',
+        };
+        const customKindName = hKindCustomEl ? hKindCustomEl.value.trim() : '';
+        const primaryFolhaType = kind === 'salary' ? 'mensal' : kind;
+        const primaryFolhaLabel = kind === 'other' ? (customKindName || 'Outro') : (KIND_LABEL_MAP[kind] || 'Mensal');
         const primaryBatch = attachedPdfBatches[0] || null;
         const primaryPdfId = primaryBatch && uploadedPdfIds.has(primaryBatch.pdfId) ? primaryBatch.pdfId : '';
 
