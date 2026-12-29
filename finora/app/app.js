@@ -2304,7 +2304,27 @@
         <button type="button" data-hol-month="-1" style="${annualBtnStyle}" title="Consolidado anual de Janeiro a Dezembro de ${holYear}">Resumo anual</button>
       `;
 
-      const calcDesc = (h) => Number(h.totalDiscounts) || Store.round2((Number(h.advance) || 0) + (Number(h.inss) || 0) + (Number(h.irrf) || 0) + (Number(h.vt) || 0) + (Number(h.cltLoan) || 0) + (Number(h.absences) || 0) + (Number(h.otherDiscounts) || 0));
+      const calcDesc = (h) => {
+        const isAdvSheet = h.folhaType === 'advance' || h.kind === 'advance';
+        if (h.totalDiscounts !== undefined && h.totalDiscounts !== null && h.totalDiscounts !== '' && Number.isFinite(Number(h.totalDiscounts))) {
+          const td = Store.round2(Math.max(0, Number(h.totalDiscounts)));
+          if (td > 0 || isAdvSheet) return td;
+        }
+        const sumParts = Store.round2(
+          (isAdvSheet ? 0 : (Number(h.advance) || 0))
+          + (Number(h.inss) || 0)
+          + (Number(h.irrf) || 0)
+          + (Number(h.vt) || 0)
+          + (Number(h.cltLoan) || 0)
+          + (Number(h.absences) || 0)
+          + (Number(h.otherDiscounts) || 0)
+        );
+        if (sumParts > 0) return sumParts;
+        const prov = Number(h.totalProventos) || Store.round2((Number(h.gross) || 0) + (Number(h.bonus) || 0));
+        const net = Number(h.net) || 0;
+        if (prov > 0 && net > 0 && prov > net) return Store.round2(prov - net);
+        return 0;
+      };
       const calcProv = (h) => {
         const raw = Number(h.totalProventos) || Store.round2((Number(h.gross) || 0) + (Number(h.bonus) || 0));
         if (raw > 0) return raw;

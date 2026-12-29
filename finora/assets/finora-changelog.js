@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.26.1',
+      date: '29/12/2026',
+      title: 'Correção no Cálculo de Descontos do Resumo Anual de Holerites',
+      tag: 'Atual',
+      items: [
+        'Corrigido o cálculo de descontos no Resumo Anual para não somar o valor de adiantamento como desconto na própria folha de adiantamento e respeitar descontos zerados (R$ 0,00) com precisão.',
+      ],
+    },
+    {
       version: 'v1.26.0',
       date: '29/12/2026',
       title: 'Painel de Segurança na Gestão de Usuários e Troca Obrigatória de Senha',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Novo ícone de Segurança (escudo) ao lado da engrenagem na aba Usuários do Portal Admin, com geração de senha temporária aleatória, envio de credenciais por e-mail (Brevo) e controle de exigência de troca de senha.',
         'Ao entrar com a senha temporária, o Finora abre automaticamente um painel obrigatório para o usuário definir sua nova senha pessoal.',
