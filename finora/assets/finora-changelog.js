@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.22.3',
+      date: '29/12/2026',
+      title: 'Ícone de Configuração e Menu Alinhado à Esquerda na Aba Usuários (Admin)',
+      tag: 'Atual',
+      items: [
+        'Substituído o botão Gerenciar tags por um ícone compacto de configuração (⚙) na aba Usuários, com seções alinhadas à esquerda (Tag de Plano, Tags Administrativas e Conta Teste).',
+      ],
+    },
+    {
       version: 'v1.22.2',
       date: '29/12/2026',
       title: 'Coluna Dedicada de Tags na Aba Usuários (Admin)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Na aba Usuários do Portal Admin, a tag dos 100 primeiros (#1º a #100º) permanece ao lado do nome, e todas as demais tags (Plano, Founder, Sócio/a, Suporte e Conta Teste) foram organizadas em uma coluna exclusiva chamada Tags com alinhamento uniforme.',
       ],

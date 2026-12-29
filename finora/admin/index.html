@@ -545,7 +545,7 @@
               </div>
             </div>
             <div id="admin-users-tag-filters" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-subtle)"></div>
-            <div class="admin-lic-head" style="grid-template-columns:1.15fr 1.45fr 0.95fr 1.35fr 0.75fr 145px">
+            <div class="admin-lic-head" style="grid-template-columns:1.15fr 1.5fr 0.95fr 1.5fr 0.75fr 60px">
               <span>Usuário</span>
               <span>E-mail</span>
               <span>Telefone</span>
@@ -1012,7 +1012,7 @@
           const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString('pt-BR') : 'Sem data';
           const openUp = filteredUsers.length > 2 && idx >= filteredUsers.length - 2 ? 'open-up' : '';
           return `
-            <div class="admin-lic-row" style="grid-template-columns:1.15fr 1.45fr 0.95fr 1.35fr 0.75fr 145px">
+            <div class="admin-lic-row" style="grid-template-columns:1.15fr 1.5fr 0.95fr 1.5fr 0.75fr 60px">
               <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">
                 <strong>${esc(u.preferredName)}</strong>
                 ${pioneerBadge}
@@ -1023,21 +1023,21 @@
               <div class="tabular" style="font-size:12px;color:var(--text-muted)">${created}</div>
               <div class="lic-cell-actions" style="text-align:right">
                 <div class="arc-dropdown">
-                  <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false">
-                    <span>Gerenciar tags</span>
-                    <svg class="arc-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m6 9 6 6 6-6"/></svg>
+                  <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false" title="Configurar usuário (planos, tags e teste)" aria-label="Configurar usuário" style="width:34px;height:34px;padding:0;justify-content:center">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                   </button>
-                  <div class="arc-dropdown-menu ${openUp}" role="menu">
-                    <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">Tag de Plano</div>
+                  <div class="arc-dropdown-menu ${openUp}" role="menu" style="text-align:left;min-width:210px">
+                    <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;text-align:left">Tag de Plano</div>
                     <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Founder Lifetime')">Vitalício</button>
                     <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Pro + Nora')">Pro + Nora</button>
                     <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Essencial')">Essencial</button>
                     <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Trial')">Trial</button>
                     <div style="height:1px;background:var(--border-subtle);margin:4px 0"></div>
-                    <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">Tags Administrativas</div>
+                    <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;text-align:left">Tags Administrativas</div>
                     <button class="arc-dropdown-item" type="button" onclick="toggleUserAdminTag('${u.uid}', 'socio')">${hasSocio ? '✓ ' : ''}★ ${socioLabel} (Executivo)</button>
                     <button class="arc-dropdown-item" type="button" onclick="toggleUserAdminTag('${u.uid}', 'suporte')">${hasSuporte ? '✓ ' : ''}🛡 Suporte (Chamados)</button>
                     <div style="height:1px;background:var(--border-subtle);margin:4px 0"></div>
+                    <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;text-align:left">Conta Teste</div>
                     <button class="arc-dropdown-item" type="button" onclick="toggleUserTestAccount('${u.uid}')">${testSt === 'accepted' ? '✓ Remover Conta Teste' : testSt === 'pending' ? '✕ Cancelar solicitação teste' : '🧪 Marcar como conta teste'}</button>
                   </div>
                 </div>
