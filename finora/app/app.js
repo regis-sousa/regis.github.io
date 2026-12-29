@@ -2137,17 +2137,6 @@
         </div>
       `}
 
-      <section class="arc-card" id="vacations-card" style="margin-bottom:16px">
-        <div class="card-head" style="margin-bottom:12px">
-          <div>
-            <h3 class="card-title">Férias &amp; Próxima Previsão</h3>
-            <p class="card-sub">Histórico de férias registradas e previsão automática com base na data de admissão</p>
-          </div>
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('vacation')" ${state.incomes.length === 0 ? 'disabled' : ''}>+ Registrar férias</button>
-        </div>
-        <div id="vacations-card-body"></div>
-      </section>
-
       <section class="arc-card" id="holerites-confirmed-card">
         <div class="card-head" style="margin-bottom:14px">
           <div>
@@ -2206,53 +2195,6 @@
       }
     }
 
-    // Helper: compute next compulsory/estimated vacation based on admissionDate & history
-    function computeNextVacationForecast() {
-      const cltIncs = (state.incomes || []).filter((i) => i.admissionDate);
-      const targetInc = cltIncs[0] || cnxInc;
-      if (!targetInc || !targetInc.admissionDate) return null;
-      const adm = new Date(`${targetInc.admissionDate}T12:00:00`);
-      if (Number.isNaN(adm.getTime())) return null;
-      const vacs = (state.vacations || []).filter((v) => !v.incomeId || v.incomeId === targetInc.id);
-      const latestEndYear = vacs.reduce((maxY, v) => Math.max(maxY, Number(String(v.endDate || '').slice(0, 4)) || 0), adm.getFullYear() + 1);
-      const nextYear = Math.max(new Date().getFullYear(), latestEndYear + 1);
-      // For compulsory vacations: ~30 days before the end of concessive period (e.g., 28/04 to 27/05 for 01/06 admission)
-      const acqStartY = nextYear - 2;
-      const acqEndY = nextYear - 1;
-      const admM = String(adm.getMonth() + 1).padStart(2, '0');
-      const admD = String(adm.getDate()).padStart(2, '0');
-      const lastVac = vacs.slice().sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)))[0];
-      let predStart = '';
-      let predEnd = '';
-      let predReturn = '';
-      if (lastVac && lastVac.startDate && lastVac.endDate) {
-        predStart = `${nextYear}-${lastVac.startDate.slice(5)}`;
-        predEnd = `${nextYear}-${lastVac.endDate.slice(5)}`;
-        predReturn = lastVac.returnDate ? `${nextYear}-${lastVac.returnDate.slice(5)}` : '';
-      } else {
-        const limitDate = new Date(nextYear, adm.getMonth(), adm.getDate() - 1);
-        const startD = new Date(limitDate);
-        startD.setDate(startD.getDate() - 32);
-        const endD = new Date(startD);
-        endD.setDate(endD.getDate() + 29);
-        const retD = new Date(endD);
-        retD.setDate(retD.getDate() + 1);
-        const toIso = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-        predStart = toIso(startD);
-        predEnd = toIso(endD);
-        predReturn = toIso(retD);
-      }
-      return {
-        company: targetInc.company || targetInc.name,
-        admissionDate: targetInc.admissionDate,
-        compulsory: targetInc.vacationMode !== 'flexible',
-        acqLabel: `${admD}/${admM}/${acqStartY} a ${String(new Date(acqEndY, adm.getMonth(), adm.getDate() - 1).getDate()).padStart(2, '0')}/${String(new Date(acqEndY, adm.getMonth(), adm.getDate() - 1).getMonth() + 1).padStart(2, '0')}/${acqEndY}`,
-        predStart,
-        predEnd,
-        predReturn,
-      };
-    }
-
     // Helper: compute proportional vacation shading [startPct, endPct] within a given year/month
     function getVacationMonthSpan(year, monthIdx) {
       const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
@@ -2271,59 +2213,6 @@
       }
       return null;
     }
-
-    // Render Férias & Próxima Previsão card
-    (function renderVacationsCard() {
-      const vBody = document.getElementById('vacations-card-body');
-      if (!vBody) return;
-      const nextVac = computeNextVacationForecast();
-      const vacs = (state.vacations || []).slice().sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
-      vBody.innerHTML = `
-        ${nextVac ? `
-          <div style="padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.28);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px">
-            <div>
-              <div style="font-size:12px;font-weight:600;color:#b45309;display:flex;align-items:center;gap:6px">
-                <span>🌴 Próximas férias previstas (${esc(nextVac.company)})</span>
-                ${nextVac.compulsory ? '<span class="arc-badge" style="height:19px;font-size:10px;border-radius:999px;background:rgba(245,158,11,0.16);color:#b45309">Compulsórias</span>' : ''}
-              </div>
-              <div style="font-size:13.5px;font-weight:700;color:var(--foreground);margin-top:3px">
-                ${fmtIsoDateBr(nextVac.predStart)} a ${fmtIsoDateBr(nextVac.predEnd)}
-                ${nextVac.predReturn ? `<span style="font-size:11.5px;font-weight:500;color:var(--text-secondary)"> · Retorno: ${fmtIsoDateBr(nextVac.predReturn)}</span>` : ''}
-              </div>
-              <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px">
-                Admissão: ${fmtIsoDateBr(nextVac.admissionDate)} · Período aquisitivo: ${esc(nextVac.acqLabel)}
-              </div>
-            </div>
-          </div>
-        ` : ''}
-        ${vacs.length ? `
-          <div style="display:flex;flex-direction:column;gap:8px">
-            ${vacs.map((v) => `
-              <div style="padding:10px 14px;border-radius:12px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                <div>
-                  <div style="font-size:13px;font-weight:600;color:var(--foreground);display:flex;align-items:center;gap:7px;flex-wrap:wrap">
-                    <span>🌴 ${fmtIsoDateBr(v.startDate)} a ${fmtIsoDateBr(v.endDate)}</span>
-                    <span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px">${v.days || 30} dias</span>
-                    ${v.compulsory ? '<span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px">Compulsórias</span>' : ''}
-                  </div>
-                  <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px">
-                    ${esc(v.company || 'Empresa')}${v.acqStart && v.acqEnd ? ` · Aquisição: ${fmtIsoDateBr(v.acqStart)} a ${fmtIsoDateBr(v.acqEnd)}` : ''}${v.returnDate ? ` · Retorno: ${fmtIsoDateBr(v.returnDate)}` : ''}
-                  </div>
-                </div>
-                <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm btn-del-vac" data-vac-id="${esc(v.id)}" style="height:26px;font-size:11.5px;color:var(--text-muted)" title="Remover férias">✕</button>
-              </div>
-            `).join('')}
-          </div>
-        ` : '<div style="font-size:12.5px;color:var(--text-muted)">Nenhuma férias registrada ainda. Cadastre sua data de admissão na fonte de renda ou registre suas férias acima.</div>'}
-      `;
-      vBody.querySelectorAll('.btn-del-vac').forEach((btn) => {
-        btn.addEventListener('click', () => {
-          state.vacations = (state.vacations || []).filter((x) => x.id !== btn.dataset.vacId);
-          saveAndRender();
-          UI.toast('Registro de férias removido.', 'info');
-        });
-      });
-    })();
 
     // Render Year dropdown + 12 Month buttons + monthly payslip details
     (function renderHoleritesHistory() {
@@ -7998,17 +7887,85 @@
       });
     }
 
-    // REGISTER VACATION & COMPANY ADMISSION SETTINGS
+    // REGISTER VACATION & COMPANY ADMISSION SETTINGS (Full modal opened from 🌴 Férias button)
     else if (type === 'vacation') {
       const firstInc = state.incomes[0] || {};
+      const cnxIncModal = (state.incomes || []).find((i) => /concentrix/i.test(String(i.company || i.name || '')));
+      const targetInc = (state.incomes || []).find((i) => i.admissionDate) || cnxIncModal || firstInc;
+      let nextVac = null;
+      if (targetInc && targetInc.admissionDate) {
+        const adm = new Date(`${targetInc.admissionDate}T12:00:00`);
+        if (!Number.isNaN(adm.getTime())) {
+          const vacsForInc = (state.vacations || []).filter((v) => !v.incomeId || v.incomeId === targetInc.id);
+          const latestEndYear = vacsForInc.reduce((maxY, v) => Math.max(maxY, Number(String(v.endDate || '').slice(0, 4)) || 0), adm.getFullYear() + 1);
+          const nextYear = Math.max(new Date().getFullYear(), latestEndYear + 1);
+          const acqStartY = nextYear - 2;
+          const acqEndY = nextYear - 1;
+          const admM = String(adm.getMonth() + 1).padStart(2, '0');
+          const admD = String(adm.getDate()).padStart(2, '0');
+          const lastVac = vacsForInc.slice().sort((a, b) => String(b.startDate).localeCompare(String(a.startDate)))[0];
+          const predStart = lastVac && lastVac.startDate ? `${nextYear}-${lastVac.startDate.slice(5)}` : `${nextYear}-04-28`;
+          const predEnd = lastVac && lastVac.endDate ? `${nextYear}-${lastVac.endDate.slice(5)}` : `${nextYear}-05-27`;
+          const predReturn = lastVac && lastVac.returnDate ? `${nextYear}-${lastVac.returnDate.slice(5)}` : `${nextYear}-05-28`;
+          const acqEndD = new Date(acqEndY, adm.getMonth(), adm.getDate() - 1);
+          nextVac = {
+            company: targetInc.company || targetInc.name,
+            admissionDate: targetInc.admissionDate,
+            compulsory: targetInc.vacationMode !== 'flexible',
+            acqLabel: `${admD}/${admM}/${acqStartY} a ${String(acqEndD.getDate()).padStart(2, '0')}/${String(acqEndD.getMonth() + 1).padStart(2, '0')}/${acqEndY}`,
+            predStart,
+            predEnd,
+            predReturn,
+          };
+        }
+      }
+      const vacsSorted = (state.vacations || []).slice().sort((a, b) => String(b.startDate || '').localeCompare(String(a.startDate || '')));
       showModal(`
         <div class="arc-dialog-head">
           <div>
-            <h3 class="arc-dialog-title">🌴 Registrar Férias &amp; Dados da Empresa</h3>
-            <p class="arc-dialog-sub">Defina a data de admissão e registre períodos de férias para sombreamento nos meses e previsão automática.</p>
+            <h3 class="arc-dialog-title">🌴 Férias &amp; Próxima Previsão</h3>
+            <p class="arc-dialog-sub">Histórico de férias, previsão automática e dados da empresa.</p>
           </div>
           <button class="arc-btn arc-btn-ghost arc-btn-icon" data-close-modal aria-label="Fechar">✕</button>
         </div>
+        ${nextVac ? `
+          <div style="padding:12px 14px;border-radius:12px;background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.28);margin-bottom:14px">
+            <div style="font-size:12px;font-weight:600;color:#b45309;display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span>🌴 Próximas férias previstas (${esc(nextVac.company)})</span>
+              ${nextVac.compulsory ? '<span class="arc-badge" style="height:19px;font-size:10px;border-radius:999px;background:rgba(245,158,11,0.16);color:#b45309">Compulsórias</span>' : ''}
+            </div>
+            <div style="font-size:13.5px;font-weight:700;color:var(--foreground);margin-top:3px">
+              ${fmtIsoDateBr(nextVac.predStart)} a ${fmtIsoDateBr(nextVac.predEnd)}
+              ${nextVac.predReturn ? `<span style="font-size:11.5px;font-weight:500;color:var(--text-secondary)"> · Retorno: ${fmtIsoDateBr(nextVac.predReturn)}</span>` : ''}
+            </div>
+            <div style="font-size:11.5px;color:var(--text-secondary);margin-top:2px">
+              Admissão: ${fmtIsoDateBr(nextVac.admissionDate)} · Período aquisitivo: ${esc(nextVac.acqLabel)}
+            </div>
+          </div>
+        ` : ''}
+        ${vacsSorted.length ? `
+          <div style="margin-bottom:16px">
+            <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px">Histórico de férias</div>
+            <div style="display:flex;flex-direction:column;gap:8px;max-height:190px;overflow-y:auto">
+              ${vacsSorted.map((v) => `
+                <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:10px">
+                  <div>
+                    <div style="font-size:12.5px;font-weight:600;color:var(--foreground);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <span>🌴 ${fmtIsoDateBr(v.startDate)} a ${fmtIsoDateBr(v.endDate)}</span>
+                      <span class="arc-badge" style="height:19px;font-size:10px;border-radius:999px">${v.days || 30} dias</span>
+                      ${v.compulsory ? '<span class="arc-badge" style="height:19px;font-size:10px;border-radius:999px">Compulsórias</span>' : ''}
+                    </div>
+                    <div style="font-size:11px;color:var(--text-secondary);margin-top:2px">
+                      ${esc(v.company || 'Empresa')}${v.acqStart && v.acqEnd ? ` · Aquisição: ${fmtIsoDateBr(v.acqStart)} a ${fmtIsoDateBr(v.acqEnd)}` : ''}${v.returnDate ? ` · Retorno: ${fmtIsoDateBr(v.returnDate)}` : ''}
+                    </div>
+                  </div>
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm btn-modal-del-vac" data-vac-id="${esc(v.id)}" style="height:26px;font-size:11.5px;color:var(--text-muted)" title="Remover férias">✕</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
+        <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:8px">Registrar novas férias</div>
         <form id="m-vac-form" class="form-grid">
           <div class="arc-field">
             <label class="arc-label">Empresa / Fonte de Renda</label>
@@ -8040,11 +7997,19 @@
             </select>
           </div>
           <div class="arc-dialog-foot form-span-2">
-            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Fechar</button>
             <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar férias</button>
           </div>
         </form>
       `);
+      document.querySelectorAll('.btn-modal-del-vac').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.vacations = (state.vacations || []).filter((x) => x.id !== btn.dataset.vacId);
+          saveAndRender();
+          openModal('vacation');
+          UI.toast('Registro de férias removido.', 'info');
+        });
+      });
       const incSel = document.getElementById('m-vac-inc');
       const admEl = document.getElementById('m-vac-adm');
       const modeEl = document.getElementById('m-vac-mode');

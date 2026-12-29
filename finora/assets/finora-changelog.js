@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.24.2',
+      date: '29/12/2026',
+      title: 'Painel de Férias & Previsão Concentrado no Botão Férias do Topo',
+      tag: 'Atual',
+      items: [
+        'Removido o card de férias da tela principal de Renda para manter o layout limpo; todo o painel de Férias & Próxima Previsão (previsão automática, histórico e novo registro) agora abre ao clicar no botão "🌴 Férias" no topo.',
+      ],
+    },
+    {
       version: 'v1.24.1',
       date: '29/12/2026',
       title: 'Correção de Carregamento na Aba Renda e Botão Férias no Lugar de Detalhamento',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Corrigido erro ao recarregar a aba Renda na primeira inicialização de férias (substituída chamada inválida Store.save por Store.saveState).',
         'Botão "Detalhamento" no topo da aba Renda substituído definitivamente pelo botão "🌴 Férias".',
