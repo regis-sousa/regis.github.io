@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.26.0',
+      date: '29/12/2026',
+      title: 'Painel de Segurança na Gestão de Usuários e Troca Obrigatória de Senha',
+      tag: 'Atual',
+      items: [
+        'Novo ícone de Segurança (escudo) ao lado da engrenagem na aba Usuários do Portal Admin, com geração de senha temporária aleatória, envio de credenciais por e-mail (Brevo) e controle de exigência de troca de senha.',
+        'Ao entrar com a senha temporária, o Finora abre automaticamente um painel obrigatório para o usuário definir sua nova senha pessoal.',
+        'Menu de configuração (engrenagem) reorganizado em grade limpa e mais legível para planos, funções administrativas e conta teste.',
+      ],
+    },
+    {
       version: 'v1.25.10',
       date: '29/12/2026',
       title: 'Seletor de Ano com Setas na Seção de Holerites',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Substituído o menu suspenso de anos em Holerites confirmados (aba Renda) por um controle minimalista com setas (‹ 2026 ›) para avançar e voltar os anos com 1 clique.',
       ],

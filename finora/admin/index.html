@@ -1220,6 +1220,206 @@
       }
     };
 
+    function generateRandomTempPassword() {
+      const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+      const lower = 'abcdefghijkmnpqrstuvwxyz';
+      const digits = '23456789';
+      const symbols = '@#$%';
+      const pick = (str) => {
+        const arr = new Uint32Array(1);
+        crypto.getRandomValues(arr);
+        return str[arr[0] % str.length];
+      };
+      return `Fn${pick(upper)}${pick(lower)}${pick(symbols)}${pick(digits)}${pick(digits)}${pick(digits)}${pick(upper)}`;
+    }
+
+    window.openUserSecurityModal = function openUserSecurityModal(uid) {
+      const target = usersList.find((u) => u.uid === uid);
+      if (!target) return;
+      let backdrop = document.getElementById('admin-security-backdrop');
+      if (!backdrop) {
+        backdrop = document.createElement('div');
+        backdrop.id = 'admin-security-backdrop';
+        backdrop.className = 'arc-modal-backdrop';
+        document.body.appendChild(backdrop);
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) backdrop.classList.remove('is-open');
+        });
+      }
+      let generatedPwd = '';
+
+      function renderSecModal() {
+        const mustChange = Boolean(target.mustChangePassword);
+        const lastReset = target.passwordResetAt
+          ? new Date(target.passwordResetAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+          : 'Nunca resetada';
+        backdrop.innerHTML = `
+          <div class="arc-dialog" style="max-width:500px;width:92vw">
+            <div class="arc-dialog-head">
+              <div>
+                <h3 class="arc-dialog-title">Segurança da Conta</h3>
+                <p class="arc-dialog-sub">${esc(target.preferredName || 'Usuário')} · ${esc(target.email || '')}</p>
+              </div>
+              <button type="button" class="arc-btn arc-btn-ghost arc-btn-icon" id="sec-close-x" aria-label="Fechar">✕</button>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:14px">
+              <!-- Reset Password Section -->
+              <div style="padding:14px 16px;border-radius:14px;background:var(--surface-subtle);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <div style="font-size:12.5px;font-weight:700;color:var(--foreground)">Resetar senha com senha temporária</div>
+                  ${mustChange ? '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Troca pendente</span>' : ''}
+                </div>
+                <p style="margin:0;font-size:12px;line-height:1.45;color:var(--text-secondary)">
+                  Gera uma senha aleatória segura e aplica imediatamente na conta. Quando o usuário entrar com ela, abrirá um painel obrigatório para definir uma nova senha.
+                </p>
+
+                ${generatedPwd ? `
+                  <div style="padding:12px 14px;border-radius:12px;background:var(--bg-surface, var(--surface));border:1px solid rgba(16,185,129,0.45);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                    <div>
+                      <div style="font-size:10.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">Senha temporária ativa</div>
+                      <div class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.06em;color:#059669;margin-top:2px">${esc(generatedPwd)}</div>
+                    </div>
+                    <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="sec-copy-pwd">Copiar</button>
+                  </div>
+                ` : ''}
+
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="sec-reset-pwd-btn" style="border-radius:999px">
+                    ${generatedPwd ? 'Gerar outra senha' : 'Gerar senha aleatória e resetar'}
+                  </button>
+                  ${generatedPwd ? `
+                    <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="sec-send-email-btn" style="border-radius:999px">
+                      Enviar credenciais por e-mail
+                    </button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- Other Security Options -->
+              <div style="padding:14px 16px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px">
+                <div style="font-size:11px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em">Outras opções de segurança</div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                  <div>
+                    <div style="font-size:13px;font-weight:600;color:var(--foreground)">Exigir troca de senha no próximo login</div>
+                    <div style="font-size:11.5px;color:var(--text-muted)">Último reset: ${esc(lastReset)}</div>
+                  </div>
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="sec-toggle-must-change" style="border-radius:999px;border:1px solid var(--border-subtle)">
+                    ${mustChange ? 'Desativar exigência' : 'Ativar exigência'}
+                  </button>
+                </div>
+                <div style="height:1px;background:var(--border-subtle)"></div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                  <div style="min-width:0;flex:1">
+                    <div style="font-size:12px;font-weight:600;color:var(--foreground)">UID da conta</div>
+                    <div class="mono" style="font-size:11px;color:var(--text-muted);overflow:hidden;text-overflow:ellipsis">${esc(target.uid)}</div>
+                  </div>
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="sec-copy-uid" style="border-radius:999px;border:1px solid var(--border-subtle)">Copiar UID</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="arc-dialog-foot" style="margin-top:16px">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="sec-close-btn">Fechar</button>
+            </div>
+          </div>
+        `;
+
+        const close = () => backdrop.classList.remove('is-open');
+        backdrop.querySelector('#sec-close-x')?.addEventListener('click', close);
+        backdrop.querySelector('#sec-close-btn')?.addEventListener('click', close);
+
+        backdrop.querySelector('#sec-copy-pwd')?.addEventListener('click', () => {
+          navigator.clipboard?.writeText(generatedPwd);
+          UI.toast('Senha temporária copiada.', 'success');
+        });
+        backdrop.querySelector('#sec-copy-uid')?.addEventListener('click', () => {
+          navigator.clipboard?.writeText(target.uid);
+          UI.toast('UID copiado.', 'success');
+        });
+
+        backdrop.querySelector('#sec-toggle-must-change')?.addEventListener('click', async () => {
+          try {
+            const nextVal = !target.mustChangePassword;
+            await Cloud.setUserMustChangePassword(target.uid, nextVal);
+            target.mustChangePassword = nextVal;
+            renderUsersList();
+            renderSecModal();
+            UI.toast(nextVal ? 'Troca de senha exigida no próximo login.' : 'Exigência de troca de senha removida.', 'success');
+          } catch (err) {
+            console.error(err);
+            UI.toast('Erro ao atualizar exigência de troca de senha.', 'warning');
+          }
+        });
+
+        backdrop.querySelector('#sec-reset-pwd-btn')?.addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget;
+          const newTemp = generateRandomTempPassword();
+          btn.disabled = true;
+          btn.textContent = 'Resetando...';
+          try {
+            const idToken = await Cloud.auth.currentUser.getIdToken();
+            const resp = await fetch('/api/admin/reset-password', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${idToken}`,
+              },
+              body: JSON.stringify({ uid: target.uid, tempPassword: newTemp }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.error || `Erro HTTP ${resp.status}`);
+            await Cloud.setUserMustChangePassword(target.uid, true);
+            target.mustChangePassword = true;
+            target.passwordResetAt = new Date().toISOString();
+            generatedPwd = newTemp;
+            renderUsersList();
+            renderSecModal();
+            UI.toast('Senha temporária aplicada! Agora você pode copiar ou enviar por e-mail.', 'success');
+          } catch (err) {
+            console.error(err);
+            UI.toast(err.message || 'Falha ao resetar senha.', 'warning');
+            btn.disabled = false;
+            btn.textContent = generatedPwd ? 'Gerar outra senha' : 'Gerar senha aleatória e resetar';
+          }
+        });
+
+        backdrop.querySelector('#sec-send-email-btn')?.addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget;
+          if (!target.email || !generatedPwd) return;
+          btn.disabled = true;
+          btn.textContent = 'Enviando e-mail...';
+          try {
+            const idToken = await Cloud.auth.currentUser.getIdToken();
+            const resp = await fetch('/api/admin/send-credentials', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${idToken}`,
+              },
+              body: JSON.stringify({
+                email: target.email,
+                name: target.preferredName || 'Usuário',
+                tempPassword: generatedPwd,
+              }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok) throw new Error(data.error || `Erro HTTP ${resp.status}`);
+            UI.toast(`Credenciais enviadas para ${target.email}!`, 'success');
+            btn.textContent = '✓ E-mail enviado';
+          } catch (err) {
+            console.error(err);
+            UI.toast(err.message || 'Falha ao enviar e-mail.', 'warning');
+            btn.disabled = false;
+            btn.textContent = 'Enviar credenciais por e-mail';
+          }
+        });
+      }
+
+      renderSecModal();
+      backdrop.classList.add('is-open');
+    };
+
     function userMatchesTag(u, tagId) {
       if (tagId === 'all') return true;
       const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
@@ -1400,24 +1600,37 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
                 <span>${created}</span>
               </div>
-              <div class="lic-cell-actions" style="text-align:right">
+              <div class="lic-cell-actions" style="display:flex;align-items:center;justify-content:flex-end;gap:6px">
+                <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="openUserSecurityModal('${u.uid}')" title="Segurança da conta (resetar senha, credenciais)" aria-label="Segurança da conta" style="width:32px;height:32px;padding:0;justify-content:center;border-radius:10px;border:1px solid var(--border-subtle);color:${u.mustChangePassword ? '#d97706' : 'var(--text-secondary)'}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                </button>
                 <div class="arc-dropdown">
                   <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false" title="Configurar usuário (planos, tags e teste)" aria-label="Configurar usuário" style="width:32px;height:32px;padding:0;justify-content:center;border-radius:10px">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                   </button>
-                  <div class="arc-dropdown-menu ${openUp}" role="menu" style="text-align:left;min-width:210px">
-                    <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;text-align:left">Tag de Plano</div>
-                    <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Founder Lifetime')">Vitalício</button>
-                    <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Pro + Nora')">Pro + Nora</button>
-                    <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Essencial')">Essencial</button>
-                    <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Trial')">Trial</button>
-                    <div style="height:1px;background:var(--border-subtle);margin:4px 0"></div>
-                    <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;text-align:left">Tags Administrativas</div>
-                    <button class="arc-dropdown-item" type="button" onclick="toggleUserAdminTag('${u.uid}', 'socio')">${hasSocio ? '✓ ' : ''}★ ${socioLabel} (Executivo)</button>
-                    <button class="arc-dropdown-item" type="button" onclick="toggleUserAdminTag('${u.uid}', 'suporte')">${hasSuporte ? '✓ ' : ''}🛡 Suporte (Chamados)</button>
-                    <div style="height:1px;background:var(--border-subtle);margin:4px 0"></div>
-                    <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;text-align:left">Conta Teste</div>
-                    <button class="arc-dropdown-item" type="button" onclick="toggleUserTestAccount('${u.uid}')">${isAcceptedTest ? '✓ Remover Conta Teste' : testSt === 'pending' ? '✕ Cancelar solicitação teste' : '◈ Marcar como conta teste'}</button>
+                  <div class="arc-dropdown-menu ${openUp}" role="menu" style="text-align:left;min-width:248px;padding:10px;border-radius:16px">
+                    <div style="padding:2px 4px 6px;font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em">Plano</div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px">
+                      <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Founder Lifetime')" style="justify-content:center;border:1px solid var(--border-subtle);border-radius:9px;padding:6px 8px;font-size:12px">Vitalício</button>
+                      <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Pro + Nora')" style="justify-content:center;border:1px solid var(--border-subtle);border-radius:9px;padding:6px 8px;font-size:12px">Pro + Nora</button>
+                      <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Essencial')" style="justify-content:center;border:1px solid var(--border-subtle);border-radius:9px;padding:6px 8px;font-size:12px">Essencial</button>
+                      <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Trial')" style="justify-content:center;border:1px solid var(--border-subtle);border-radius:9px;padding:6px 8px;font-size:12px">Trial</button>
+                    </div>
+                    <div style="height:1px;background:var(--border-subtle);margin:0 0 8px"></div>
+                    <div style="padding:2px 4px 5px;font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em">Funções administrativas</div>
+                    <div style="display:flex;flex-direction:column;gap:3px;margin-bottom:10px">
+                      <button class="arc-dropdown-item" type="button" onclick="toggleUserAdminTag('${u.uid}', 'socio')" style="border-radius:9px;justify-content:space-between;font-size:12.5px">
+                        <span>★ ${socioLabel} (Executivo)</span>
+                        ${hasSocio ? '<span style="color:#10b981;font-weight:700">✓</span>' : ''}
+                      </button>
+                      <button class="arc-dropdown-item" type="button" onclick="toggleUserAdminTag('${u.uid}', 'suporte')" style="border-radius:9px;justify-content:space-between;font-size:12.5px">
+                        <span>🛡 Suporte (Chamados)</span>
+                        ${hasSuporte ? '<span style="color:#10b981;font-weight:700">✓</span>' : ''}
+                      </button>
+                    </div>
+                    <div style="height:1px;background:var(--border-subtle);margin:0 0 8px"></div>
+                    <div style="padding:2px 4px 5px;font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em">Conta de teste</div>
+                    <button class="arc-dropdown-item" type="button" onclick="toggleUserTestAccount('${u.uid}')" style="border-radius:9px;font-size:12.5px">${isAcceptedTest ? '✓ Remover Conta Teste' : testSt === 'pending' ? '✕ Cancelar solicitação teste' : '◈ Marcar como conta teste'}</button>
                   </div>
                 </div>
               </div>

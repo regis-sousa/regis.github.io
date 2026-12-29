@@ -11234,8 +11234,79 @@
       try {
         state = await Cloud.loadOrCreateWorkspace(fbUser);
         syncOwnerAdminButton(fbUser.email);
+        function checkMandatoryPasswordChange() {
+          if (!state || !state.user || !state.user.mustChangePassword) return;
+          if (document.getElementById('finora-force-pwd-backdrop')) return;
+          const overlay = document.createElement('div');
+          overlay.id = 'finora-force-pwd-backdrop';
+          overlay.className = 'arc-modal-backdrop is-open';
+          overlay.style.zIndex = '9999';
+          overlay.innerHTML = `
+            <div class="arc-dialog" style="max-width:440px;width:92vw">
+              <div class="arc-dialog-head">
+                <div>
+                  <h3 class="arc-dialog-title">Defina sua nova senha</h3>
+                  <p class="arc-dialog-sub">Você entrou com uma senha temporária. Por segurança, crie uma nova senha pessoal para continuar usando o Finora.</p>
+                </div>
+              </div>
+              <form id="finora-force-pwd-form" style="display:flex;flex-direction:column;gap:12px">
+                <div class="arc-field">
+                  <label class="arc-label" for="force-pwd-new">Nova senha (mínimo 6 caracteres)</label>
+                  <input class="arc-input" id="force-pwd-new" type="password" minlength="6" required autocomplete="new-password" placeholder="Digite sua nova senha" />
+                </div>
+                <div class="arc-field">
+                  <label class="arc-label" for="force-pwd-confirm">Confirmar nova senha</label>
+                  <input class="arc-input" id="force-pwd-confirm" type="password" minlength="6" required autocomplete="new-password" placeholder="Repita a nova senha" />
+                </div>
+                <div id="force-pwd-err" style="display:none;font-size:12px;color:#ef4444"></div>
+                <div class="arc-dialog-foot" style="margin-top:4px">
+                  <button type="submit" class="arc-btn arc-btn-primary" id="force-pwd-submit" style="width:100%">Salvar nova senha</button>
+                </div>
+              </form>
+            </div>
+          `;
+          document.body.appendChild(overlay);
+          const form = overlay.querySelector('#finora-force-pwd-form');
+          const errEl = overlay.querySelector('#force-pwd-err');
+          const submitBtn = overlay.querySelector('#force-pwd-submit');
+          form.addEventListener('submit', async (ev) => {
+            ev.preventDefault();
+            errEl.style.display = 'none';
+            const p1 = String(overlay.querySelector('#force-pwd-new').value || '');
+            const p2 = String(overlay.querySelector('#force-pwd-confirm').value || '');
+            if (p1.length < 6) {
+              errEl.textContent = 'A senha deve ter pelo menos 6 caracteres.';
+              errEl.style.display = 'block';
+              return;
+            }
+            if (p1 !== p2) {
+              errEl.textContent = 'As senhas não coincidem.';
+              errEl.style.display = 'block';
+              return;
+            }
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Salvando...';
+            try {
+              await Cloud.setAccountPassword(p1);
+              await Cloud.clearMyMustChangePassword();
+              if (state && state.user) state.user.mustChangePassword = false;
+              overlay.remove();
+              UI.toast('Nova senha definida com sucesso!', 'success');
+            } catch (err) {
+              console.error(err);
+              errEl.textContent = err && err.code === 'auth/requires-recent-login'
+                ? 'Por segurança, saia e entre novamente com a senha temporária para alterar.'
+                : (err.message || 'Não foi possível salvar a nova senha.');
+              errEl.style.display = 'block';
+              submitBtn.disabled = false;
+              submitBtn.textContent = 'Salvar nova senha';
+            }
+          });
+        }
+
         isBooted = true;
         render();
+        checkMandatoryPasswordChange();
         startSupportTicketsListener();
         const checkOfAutoSync = () => {
           try {
@@ -11262,6 +11333,7 @@
           if (!modalBackdrop.classList.contains('is-open')) {
             render();
           }
+          checkMandatoryPasswordChange();
         });
       } catch (err) {
         console.error(err);

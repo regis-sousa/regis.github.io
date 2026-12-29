@@ -339,6 +339,171 @@ async function handleTicketNotify(req, res) {
   }
 }
 
+const FIREBASE_WEB_API_KEY = process.env.FIREBASE_WEB_API_KEY || 'AIzaSyCK2wXZwg--dqhJVHSrRufkUM2nKUfDCRc';
+const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'responsible-decoder-2c43l';
+const ADMIN_OWNER_EMAIL = 'regiss.contato@gmail.com';
+
+async function verifyAdminBearer(req) {
+  const authHeader = String(req.headers.authorization || '');
+  const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (!idToken) return { ok: false, status: 401, error: 'Token de autenticação ausente.' };
+  try {
+    const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    const user = Array.isArray(data.users) ? data.users[0] : null;
+    if (!resp.ok || !user || !user.email) {
+      return { ok: false, status: 401, error: 'Sessão inválida ou expirada.' };
+    }
+    if (String(user.email).toLowerCase() !== ADMIN_OWNER_EMAIL) {
+      return { ok: false, status: 403, error: 'Apenas o administrador principal pode executar esta ação.' };
+    }
+    return { ok: true, user };
+  } catch (err) {
+    return { ok: false, status: 502, error: 'Falha ao validar sessão de administrador.' };
+  }
+}
+
+async function getGcpAccessToken() {
+  const resp = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token', {
+    headers: { 'Metadata-Flavor': 'Google' },
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok || !data.access_token) {
+    throw new Error('Não foi possível obter credencial de serviço do Cloud Run.');
+  }
+  return data.access_token;
+}
+
+async function handleAdminResetPassword(req, res) {
+  const check = await verifyAdminBearer(req);
+  if (!check.ok) {
+    sendJson(res, check.status, { error: check.error });
+    return;
+  }
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    sendJson(res, 400, { error: 'Corpo JSON inválido.' });
+    return;
+  }
+  const uid = String(body.uid || '').trim();
+  const tempPassword = String(body.tempPassword || '').trim();
+  if (!uid || tempPassword.length < 6) {
+    sendJson(res, 400, { error: 'UID e senha temporária (mínimo 6 caracteres) são obrigatórios.' });
+    return;
+  }
+  try {
+    const gcpToken = await getGcpAccessToken();
+    const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/accounts:update`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${gcpToken}`,
+      },
+      body: JSON.stringify({
+        localId: uid,
+        password: tempPassword,
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      console.error('Identity Toolkit reset error:', resp.status, data);
+      sendJson(res, 502, { error: (data.error && data.error.message) || `Erro ao resetar senha (HTTP ${resp.status})` });
+      return;
+    }
+    sendJson(res, 200, { ok: true, uid });
+  } catch (err) {
+    console.error('Admin password reset failed:', err.message);
+    sendJson(res, 502, { error: err.message || 'Falha ao resetar senha do usuário.' });
+  }
+}
+
+async function handleAdminSendCredentials(req, res) {
+  const check = await verifyAdminBearer(req);
+  if (!check.ok) {
+    sendJson(res, check.status, { error: check.error });
+    return;
+  }
+  const apiKey = (process.env.BREVO_API_KEY || '').trim();
+  const senderEmail = (process.env.BREVO_SENDER_EMAIL || '').trim();
+  const senderName = (process.env.BREVO_SENDER_NAME || 'Finora').trim();
+  if (!apiKey || !senderEmail) {
+    sendJson(res, 500, { error: 'Envio de e-mail não configurado no servidor (BREVO_API_KEY / BREVO_SENDER_EMAIL).' });
+    return;
+  }
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    sendJson(res, 400, { error: 'Corpo JSON inválido.' });
+    return;
+  }
+  const targetEmail = String(body.email || '').trim();
+  const targetName = String(body.name || 'Usuário').trim();
+  const tempPassword = String(body.tempPassword || '').trim();
+  if (!targetEmail || !tempPassword) {
+    sendJson(res, 400, { error: 'E-mail de destino e senha temporária são obrigatórios.' });
+    return;
+  }
+
+  const loginUrl = 'https://finora-868436472824.us-east1.run.app/login/';
+  const htmlContent = `
+    <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#f8f8f9;color:#111114">
+      <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;padding:26px">
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin-bottom:8px">Finora · Segurança da Conta</div>
+        <h2 style="margin:0 0 10px;font-size:19px;font-weight:700;color:#111114">Sua senha temporária de acesso</h2>
+        <p style="margin:0 0 16px;font-size:13.5px;line-height:1.55;color:#52525b">
+          Olá, <strong>${escHtml(targetName)}</strong>! Uma nova senha temporária foi gerada para sua conta no Finora. Use as credenciais abaixo para entrar:
+        </p>
+        <div style="padding:16px;border-radius:12px;background:#f4f4f5;border:1px solid #e4e4e7;margin-bottom:16px">
+          <div style="font-size:11.5px;color:#71717a;margin-bottom:4px">E-mail de acesso</div>
+          <div style="font-size:14px;font-weight:600;color:#111114;margin-bottom:12px">${escHtml(targetEmail)}</div>
+          <div style="font-size:11.5px;color:#71717a;margin-bottom:4px">Senha temporária</div>
+          <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:700;letter-spacing:0.06em;color:#059669">${escHtml(tempPassword)}</div>
+        </div>
+        <p style="margin:0 0 18px;font-size:12.5px;line-height:1.5;color:#52525b">
+          Por segurança, assim que você entrar com esta senha temporária, o Finora exibirá automaticamente uma tela para você definir sua nova senha pessoal.
+        </p>
+        <div>
+          <a href="${loginUrl}" style="display:inline-block;padding:11px 20px;border-radius:999px;background:#111114;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600">Acessar o Finora</a>
+        </div>
+      </div>
+    </div>
+  `;
+
+  try {
+    const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        'api-key': apiKey,
+      },
+      body: JSON.stringify({
+        sender: { name: senderName, email: senderEmail },
+        to: [{ email: targetEmail, name: targetName }],
+        subject: 'Finora: Suas credenciais temporárias de acesso',
+        htmlContent,
+      }),
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      console.error('Brevo credentials error:', resp.status, data);
+      sendJson(res, 502, { error: data.message || `Erro Brevo HTTP ${resp.status}` });
+      return;
+    }
+    sendJson(res, 200, { ok: true, messageId: data.messageId || null });
+  } catch (err) {
+    console.error('Brevo credentials failed:', err.message);
+    sendJson(res, 502, { error: 'Falha ao enviar e-mail com credenciais.' });
+  }
+}
+
 const server = http.createServer((req, res) => {
   setCorsHeaders(req, res);
   const urlObj = new URL(req.url || '/', 'http://localhost');
@@ -361,6 +526,16 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && reqPath === '/api/notify/ticket') {
     handleTicketNotify(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && reqPath === '/api/admin/reset-password') {
+    handleAdminResetPassword(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && reqPath === '/api/admin/send-credentials') {
+    handleAdminSendCredentials(req, res);
     return;
   }
 

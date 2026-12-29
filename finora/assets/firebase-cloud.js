@@ -172,6 +172,8 @@ function docToAppState(data) {
       tagPrefs: data.tagPrefs && typeof data.tagPrefs === 'object' ? data.tagPrefs : null,
       btnLoadingEffect: typeof data.btnLoadingEffect === 'boolean' ? data.btnLoadingEffect : true,
       testAccountStatus: data.testAccountStatus || 'none',
+      mustChangePassword: Boolean(data.mustChangePassword),
+      passwordResetAt: data.passwordResetAt || null,
       founderNumber: fn,
       startMonth: data.startMonth || '',
       createdAt: data.createdAt,
@@ -209,6 +211,8 @@ function appStateToDoc(state, uid) {
     ...(u.tagPrefs && typeof u.tagPrefs === 'object' ? { tagPrefs: sanitizeForFirestore(u.tagPrefs) } : {}),
     ...(typeof u.btnLoadingEffect === 'boolean' ? { btnLoadingEffect: u.btnLoadingEffect } : {}),
     ...(u.testAccountStatus && u.testAccountStatus !== 'none' ? { testAccountStatus: String(u.testAccountStatus).slice(0, 20) } : {}),
+    ...(u.mustChangePassword ? { mustChangePassword: true } : {}),
+    ...(u.passwordResetAt ? { passwordResetAt: String(u.passwordResetAt).slice(0, 40) } : {}),
     founderNumber: fn,
     startMonth: String(u.startMonth || '').trim().slice(0, 10),
     accounts: Array.isArray(state.accounts) ? sanitizeForFirestore(state.accounts.slice(0, 100)) : [],
@@ -470,6 +474,8 @@ async function loadAdminUsers() {
       role: data.role || (isOwnerEmail(data.email) ? 'owner' : 'member'),
       adminTags: Array.isArray(data.adminTags) ? data.adminTags : [],
       testAccountStatus: data.testAccountStatus || 'none',
+      mustChangePassword: Boolean(data.mustChangePassword),
+      passwordResetAt: data.passwordResetAt || null,
       founderNumber: typeof data.founderNumber === 'number' && data.founderNumber >= 1 && data.founderNumber <= 100
         ? Math.floor(data.founderNumber)
         : (isOwnerEmail(data.email) ? 1 : null),
@@ -560,6 +566,40 @@ async function setUserTestAccountStatus(uid, status) {
     handleFirestoreError(err, OperationType.UPDATE, path);
   }
   return updated;
+}
+
+async function setUserMustChangePassword(uid, required) {
+  const path = `users/${uid}`;
+  const ref = doc(db, 'users', uid);
+  let snap;
+  try {
+    snap = await getDoc(ref);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, path);
+  }
+  if (!snap.exists()) throw new Error('Perfil não encontrado.');
+  const existing = snap.data();
+  const nextReq = Boolean(required);
+  const updated = {
+    ...existing,
+    mustChangePassword: nextReq,
+    passwordResetAt: nextReq ? new Date().toISOString() : (existing.passwordResetAt || null),
+    holerites: Array.isArray(existing.holerites) ? existing.holerites : [],
+    receivedSchedules: existing.receivedSchedules && typeof existing.receivedSchedules === 'object' ? existing.receivedSchedules : {},
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    await setDoc(ref, updated);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, path);
+  }
+  return updated;
+}
+
+async function clearMyMustChangePassword() {
+  const user = auth.currentUser;
+  if (!user) return;
+  return setUserMustChangePassword(user.uid, false);
 }
 
 async function getMyAccessRoles(fbUser) {
@@ -1055,6 +1095,8 @@ window.FinoraCloud = {
   updateUserPlan,
   updateUserAdminTags,
   setUserTestAccountStatus,
+  setUserMustChangePassword,
+  clearMyMustChangePassword,
   getMyAccessRoles,
   createSupportTicket,
   listMySupportTickets,
