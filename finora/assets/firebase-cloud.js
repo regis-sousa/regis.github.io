@@ -1099,6 +1099,30 @@ async function loadSentEmails() {
   return list.sort((a, b) => String(b.sentAt || '').localeCompare(String(a.sentAt || '')));
 }
 
+async function saveSentEmailLog(entry) {
+  if (!entry || typeof entry !== 'object') return;
+  const id = `eml_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const ref = doc(db, 'sent_emails', id);
+  const payload = {
+    type: String(entry.type || 'other').slice(0, 30),
+    senderName: String(entry.senderName || '').slice(0, 120),
+    senderEmail: String(entry.senderEmail || '').slice(0, 200),
+    toName: String(entry.toName || '').slice(0, 120),
+    toEmail: String(entry.toEmail || '').slice(0, 200),
+    subject: String(entry.subject || '').slice(0, 300),
+    htmlContent: String(entry.htmlContent || '').slice(0, 60000),
+    status: String(entry.status || 'sent').slice(0, 20),
+    messageId: String(entry.messageId || '').slice(0, 200),
+    error: String(entry.error || '').slice(0, 500),
+    sentAt: String(entry.sentAt || new Date().toISOString()).slice(0, 40),
+  };
+  try {
+    await setDoc(ref, payload);
+  } catch (err) {
+    console.warn('saveSentEmailLog error:', err);
+  }
+}
+
 window.FinoraCloud = {
   auth,
   db,
@@ -1122,6 +1146,7 @@ window.FinoraCloud = {
   deleteAdminLicense,
   loadAdminUsers,
   loadSentEmails,
+  saveSentEmailLog,
   updateUserPlan,
   updateUserAdminTags,
   setUserTestAccountStatus,

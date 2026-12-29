@@ -1294,29 +1294,19 @@
               <!-- Reset Password Section -->
               <div style="padding:14px 16px;border-radius:14px;background:var(--surface-subtle);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                  <div style="font-size:12.5px;font-weight:700;color:var(--foreground)">Resetar senha com senha temporária</div>
+                  <div style="font-size:12.5px;font-weight:700;color:var(--foreground)">Resetar senha da conta</div>
                   ${mustChange ? '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Troca pendente</span>' : ''}
                 </div>
                 <p style="margin:0;font-size:12px;line-height:1.45;color:var(--text-secondary)">
-                  Gera uma senha aleatória segura e aplica imediatamente na conta. Quando o usuário entrar com ela, abrirá um painel obrigatório para definir uma nova senha.
+                  Envia o link oficial de redefinição de senha do Firebase diretamente para <strong>${esc(target.email || '')}</strong>. Você também pode enviar o e-mail de aviso com o visual do Finora (registrado na aba E-mails).
                 </p>
-
-                ${generatedPwd ? `
-                  <div style="padding:12px 14px;border-radius:12px;background:var(--bg-surface, var(--surface));border:1px solid rgba(16,185,129,0.45);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                    <div>
-                      <div style="font-size:10.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">Senha temporária ativa</div>
-                      <div class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.06em;color:#059669;margin-top:2px">${esc(generatedPwd)}</div>
-                    </div>
-                    <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="sec-copy-pwd">Copiar</button>
-                  </div>
-                ` : ''}
 
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="sec-reset-pwd-btn" style="border-radius:999px">
-                    ${generatedPwd ? 'Gerar outra senha' : 'Gerar senha aleatória e resetar'}
+                    Enviar link de redefinição de senha
                   </button>
-                  <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="sec-send-email-btn" style="border-radius:999px;${generatedPwd ? '' : 'opacity:0.55;cursor:not-allowed'}" ${generatedPwd ? '' : 'disabled title="Gere uma senha temporária primeiro para enviar as credenciais"'}>
-                    Enviar credenciais por e-mail
+                  <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="sec-send-email-btn" style="border-radius:999px">
+                    Enviar aviso Finora por e-mail
                   </button>
                 </div>
               </div>
@@ -1354,10 +1344,6 @@
         backdrop.querySelector('#sec-close-x')?.addEventListener('click', close);
         backdrop.querySelector('#sec-close-btn')?.addEventListener('click', close);
 
-        backdrop.querySelector('#sec-copy-pwd')?.addEventListener('click', () => {
-          navigator.clipboard?.writeText(generatedPwd);
-          UI.toast('Senha temporária copiada.', 'success');
-        });
         backdrop.querySelector('#sec-copy-uid')?.addEventListener('click', () => {
           navigator.clipboard?.writeText(target.uid);
           UI.toast('UID copiado.', 'success');
@@ -1379,9 +1365,9 @@
 
         backdrop.querySelector('#sec-reset-pwd-btn')?.addEventListener('click', async (ev) => {
           const btn = ev.currentTarget;
-          const newTemp = generateRandomTempPassword();
+          if (!target.email) return;
           btn.disabled = true;
-          btn.textContent = 'Resetando...';
+          btn.textContent = 'Enviando link...';
           try {
             const idToken = await Cloud.auth.currentUser.getIdToken();
             const resp = await fetch(`${ADMIN_API_BASE}/api/admin/reset-password`, {
@@ -1390,28 +1376,27 @@
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${idToken}`,
               },
-              body: JSON.stringify({ uid: target.uid, tempPassword: newTemp }),
+              body: JSON.stringify({ email: target.email }),
             });
             const data = await resp.json().catch(() => ({}));
             if (!resp.ok) throw new Error(data.error || `Erro HTTP ${resp.status}`);
             await Cloud.setUserMustChangePassword(target.uid, true);
             target.mustChangePassword = true;
             target.passwordResetAt = new Date().toISOString();
-            generatedPwd = newTemp;
             renderUsersList();
             renderSecModal();
-            UI.toast('Senha temporária aplicada! Agora você pode copiar ou enviar por e-mail.', 'success');
+            UI.toast(`Link oficial de redefinição enviado para ${target.email}!`, 'success');
           } catch (err) {
             console.error(err);
-            UI.toast(err.message || 'Falha ao resetar senha.', 'warning');
+            UI.toast(err.message || 'Falha ao enviar link de redefinição.', 'warning');
             btn.disabled = false;
-            btn.textContent = generatedPwd ? 'Gerar outra senha' : 'Gerar senha aleatória e resetar';
+            btn.textContent = 'Enviar link de redefinição de senha';
           }
         });
 
         backdrop.querySelector('#sec-send-email-btn')?.addEventListener('click', async (ev) => {
           const btn = ev.currentTarget;
-          if (!target.email || !generatedPwd) return;
+          if (!target.email) return;
           btn.disabled = true;
           btn.textContent = 'Enviando e-mail...';
           try {
@@ -1425,18 +1410,20 @@
               body: JSON.stringify({
                 email: target.email,
                 name: target.preferredName || 'Usuário',
-                tempPassword: generatedPwd,
               }),
             });
             const data = await resp.json().catch(() => ({}));
+            if (data.emailRecord && typeof Cloud.saveSentEmailLog === 'function') {
+              await Cloud.saveSentEmailLog(data.emailRecord);
+            }
             if (!resp.ok) throw new Error(data.error || `Erro HTTP ${resp.status}`);
-            UI.toast(`Credenciais enviadas para ${target.email}!`, 'success');
+            UI.toast(`Aviso Finora enviado para ${target.email} e registrado na aba E-mails!`, 'success');
             btn.textContent = '✓ E-mail enviado';
           } catch (err) {
             console.error(err);
             UI.toast(err.message || 'Falha ao enviar e-mail.', 'warning');
             btn.disabled = false;
-            btn.textContent = 'Enviar credenciais por e-mail';
+            btn.textContent = 'Enviar aviso Finora por e-mail';
           }
         });
       }

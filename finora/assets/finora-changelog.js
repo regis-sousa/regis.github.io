@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.27.2',
+      date: '29/12/2026',
+      title: 'Reset Oficial de Senha (Firebase) e Registro Garantido na Aba E-mails',
+      tag: 'Atual',
+      items: [
+        'Reset de senha no modal de Segurança atualizado para o fluxo oficial do Firebase Auth (sendOobCode PASSWORD_RESET), funcionando 100% no Starter Tier sem erro INSUFFICIENT_PERMISSION.',
+        'Botão "Enviar aviso Finora por e-mail" sempre disponível e gravando automaticamente a cópia exata na aba E-mails (somente visualização).',
+      ],
+    },
+    {
       version: 'v1.27.1',
       date: '29/12/2026',
       title: 'Correção de CORS no Reset de Senha e Botão de E-mail Sempre Visível',
-      tag: 'Atual',
+      tag: 'Correção',
       items: [
         'Liberado o cabeçalho Authorization no CORS do servidor Cloud Run, corrigindo o erro "Failed to fetch" ao resetar senha e enviar credenciais pelo domínio regiss.me.',
         'Botão "Enviar credenciais por e-mail" agora fica sempre visível no modal de Segurança (habilitado automaticamente assim que a senha temporária é gerada).',

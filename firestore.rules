@@ -193,8 +193,8 @@ service cloud.firestore {
     }
 
     match /sent_emails/{emailId} {
-      allow get, list: if isAdmin();
-      allow create, update, delete: if false;
+      allow get, list, create: if isAdmin();
+      allow update, delete: if false;
     }
 
     match /{document=**} {

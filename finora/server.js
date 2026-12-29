@@ -414,35 +414,30 @@ async function handleAdminResetPassword(req, res) {
     sendJson(res, 400, { error: 'Corpo JSON inválido.' });
     return;
   }
-  const uid = String(body.uid || '').trim();
-  const tempPassword = String(body.tempPassword || '').trim();
-  if (!uid || tempPassword.length < 6) {
-    sendJson(res, 400, { error: 'UID e senha temporária (mínimo 6 caracteres) são obrigatórios.' });
+  const targetEmail = String(body.email || '').trim();
+  if (!targetEmail) {
+    sendJson(res, 400, { error: 'E-mail do usuário é obrigatório para redefinir a senha.' });
     return;
   }
   try {
-    const gcpToken = await getGcpAccessToken();
-    const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(FIREBASE_PROJECT_ID)}/accounts:update`, {
+    const resp = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${gcpToken}`,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        localId: uid,
-        password: tempPassword,
+        requestType: 'PASSWORD_RESET',
+        email: targetEmail,
       }),
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) {
-      console.error('Identity Toolkit reset error:', resp.status, data);
-      sendJson(res, 502, { error: (data.error && data.error.message) || `Erro ao resetar senha (HTTP ${resp.status})` });
+      console.error('Firebase sendOobCode error:', resp.status, data);
+      sendJson(res, 502, { error: (data.error && data.error.message) || `Erro ao enviar link de redefinição (HTTP ${resp.status})` });
       return;
     }
-    sendJson(res, 200, { ok: true, uid });
+    sendJson(res, 200, { ok: true, email: data.email || targetEmail });
   } catch (err) {
     console.error('Admin password reset failed:', err.message);
-    sendJson(res, 502, { error: err.message || 'Falha ao resetar senha do usuário.' });
+    sendJson(res, 502, { error: err.message || 'Falha ao enviar link de redefinição de senha.' });
   }
 }
 
@@ -468,30 +463,27 @@ async function handleAdminSendCredentials(req, res) {
   }
   const targetEmail = String(body.email || '').trim();
   const targetName = String(body.name || 'Usuário').trim();
-  const tempPassword = String(body.tempPassword || '').trim();
-  if (!targetEmail || !tempPassword) {
-    sendJson(res, 400, { error: 'E-mail de destino e senha temporária são obrigatórios.' });
+  if (!targetEmail) {
+    sendJson(res, 400, { error: 'E-mail de destino é obrigatório.' });
     return;
   }
 
-  const loginUrl = 'https://finora-868436472824.us-east1.run.app/login/';
+  const loginUrl = 'https://regiss.me/finora/login/';
   const htmlContent = `
     <div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#f8f8f9;color:#111114">
       <div style="background:#ffffff;border:1px solid #e5e7eb;border-radius:16px;padding:26px">
         <div style="font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#6b7280;margin-bottom:8px">Finora · Segurança da Conta</div>
-        <h2 style="margin:0 0 10px;font-size:19px;font-weight:700;color:#111114">Sua senha temporária de acesso</h2>
+        <h2 style="margin:0 0 10px;font-size:19px;font-weight:700;color:#111114">Redefinição de senha solicitada</h2>
         <p style="margin:0 0 16px;font-size:13.5px;line-height:1.55;color:#52525b">
-          Olá, <strong>${escHtml(targetName)}</strong>! Uma nova senha temporária foi gerada para sua conta no Finora. Use as credenciais abaixo para entrar:
+          Olá, <strong>${escHtml(targetName)}</strong>! A equipe do Finora iniciou uma redefinição de senha para a sua conta.
         </p>
         <div style="padding:16px;border-radius:12px;background:#f4f4f5;border:1px solid #e4e4e7;margin-bottom:16px">
-          <div style="font-size:11.5px;color:#71717a;margin-bottom:4px">E-mail de acesso</div>
-          <div style="font-size:14px;font-weight:600;color:#111114;margin-bottom:12px">${escHtml(targetEmail)}</div>
-          <div style="font-size:11.5px;color:#71717a;margin-bottom:4px">Senha temporária</div>
-          <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:700;letter-spacing:0.06em;color:#059669">${escHtml(tempPassword)}</div>
+          <div style="font-size:11.5px;color:#71717a;margin-bottom:4px">E-mail da conta</div>
+          <div style="font-size:14px;font-weight:600;color:#111114;margin-bottom:10px">${escHtml(targetEmail)}</div>
+          <div style="font-size:12px;line-height:1.5;color:#52525b">
+            Verifique sua caixa de entrada (e spam) pelo e-mail automático de <strong>redefinição de senha</strong> para cadastrar sua nova senha com segurança.
+          </div>
         </div>
-        <p style="margin:0 0 18px;font-size:12.5px;line-height:1.5;color:#52525b">
-          Por segurança, assim que você entrar com esta senha temporária, o Finora exibirá automaticamente uma tela para você definir sua nova senha pessoal.
-        </p>
         <div>
           <a href="${loginUrl}" style="display:inline-block;padding:11px 20px;border-radius:999px;background:#111114;color:#ffffff;text-decoration:none;font-size:13px;font-weight:600">Acessar o Finora</a>
         </div>
@@ -499,7 +491,7 @@ async function handleAdminSendCredentials(req, res) {
     </div>
   `;
 
-  const emailSubject = 'Finora: Suas credenciais temporárias de acesso';
+  const emailSubject = 'Finora: Instruções para redefinição de senha';
   try {
     const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
@@ -516,23 +508,7 @@ async function handleAdminSendCredentials(req, res) {
       }),
     });
     const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) {
-      console.error('Brevo credentials error:', resp.status, data);
-      await logSentEmailToFirestore({
-        type: 'credentials',
-        senderName,
-        senderEmail,
-        toEmail: targetEmail,
-        toName: targetName,
-        subject: emailSubject,
-        htmlContent,
-        status: 'error',
-        error: data.message || `HTTP ${resp.status}`,
-      });
-      sendJson(res, 502, { error: data.message || `Erro Brevo HTTP ${resp.status}` });
-      return;
-    }
-    await logSentEmailToFirestore({
+    const emailRecord = {
       type: 'credentials',
       senderName,
       senderEmail,
@@ -540,13 +516,20 @@ async function handleAdminSendCredentials(req, res) {
       toName: targetName,
       subject: emailSubject,
       htmlContent,
-      status: 'sent',
+      status: resp.ok ? 'sent' : 'error',
       messageId: data.messageId || '',
-    });
-    sendJson(res, 200, { ok: true, messageId: data.messageId || null });
+      error: resp.ok ? '' : (data.message || `HTTP ${resp.status}`),
+      sentAt: new Date().toISOString(),
+    };
+    if (!resp.ok) {
+      console.error('Brevo credentials error:', resp.status, data);
+      sendJson(res, 502, { error: data.message || `Erro Brevo HTTP ${resp.status}`, emailRecord });
+      return;
+    }
+    sendJson(res, 200, { ok: true, messageId: data.messageId || null, emailRecord });
   } catch (err) {
     console.error('Brevo credentials failed:', err.message);
-    sendJson(res, 502, { error: 'Falha ao enviar e-mail com credenciais.' });
+    sendJson(res, 502, { error: 'Falha ao enviar e-mail com instruções.' });
   }
 }
 
