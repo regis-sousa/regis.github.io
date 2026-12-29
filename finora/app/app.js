@@ -2172,10 +2172,15 @@
       const shortMonths = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 
       const monthsWithData = new Set();
+      const monthsWithFerias = new Set();
+      const isFeriasHol = (h) => h.folhaType === 'ferias' || h.kind === 'ferias' || /f[eé]rias/i.test(String(h.folhaLabel || ''));
       allHols.forEach((h) => {
         if (String(h.month || '').startsWith(`${holYear}-`)) {
           const m = Number(String(h.month).slice(5, 7));
-          if (m >= 1 && m <= 12) monthsWithData.add(m - 1);
+          if (m >= 1 && m <= 12) {
+            monthsWithData.add(m - 1);
+            if (isFeriasHol(h)) monthsWithFerias.add(m - 1);
+          }
         }
       });
 
@@ -2198,6 +2203,7 @@
           const isCurrent = holYear === curYear && mIdx === curMonthIdx;
           const isSelected = mIdx === holMonth;
           const hasData = monthsWithData.has(mIdx);
+          const hasFerias = monthsWithFerias.has(mIdx);
           let style = 'height:32px;padding:0 11px;border-radius:999px;font-size:12px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:all 0.15s ease;';
           if (isSelected && isCurrent) {
             style += 'background:#10b981;color:#fff;border:1px solid #10b981;font-weight:600;';
@@ -2208,10 +2214,12 @@
           } else {
             style += 'background:transparent;color:var(--text-secondary);border:1px solid var(--border-subtle);';
           }
-          const dot = hasData
-            ? `<span style="width:5px;height:5px;border-radius:50%;background:${isSelected ? 'currentColor' : '#10b981'};opacity:0.9"></span>`
-            : '';
-          return `<button type="button" data-hol-month="${mIdx}" style="${style}" title="${label}/${holYear}${isCurrent ? ' (Mês atual)' : ''}">${label}${dot}</button>`;
+          const indicator = hasFerias
+            ? '<span style="font-size:11.5px;line-height:1" title="Mês com Férias">🌴</span>'
+            : hasData
+              ? `<span style="width:5px;height:5px;border-radius:50%;background:${isSelected ? 'currentColor' : '#10b981'};opacity:0.9"></span>`
+              : '';
+          return `<button type="button" data-hol-month="${mIdx}" style="${style}" title="${label}/${holYear}${hasFerias ? ' · Férias' : ''}${isCurrent ? ' (Mês atual)' : ''}">${label}${indicator}</button>`;
         }).join('')}
         <button type="button" data-hol-month="-1" style="${annualBtnStyle}" title="Consolidado anual de Janeiro a Dezembro de ${holYear}">Resumo anual</button>
       `;
@@ -2268,6 +2276,7 @@
               mIdx,
               label,
               count: items.length,
+              hasFerias: items.some(isFeriasHol),
               prov: Store.round2(items.reduce((s, h) => s + calcAnnualProv(h), 0)),
               desc: Store.round2(items.reduce((s, h) => s + calcAnnualDesc(h), 0)),
               net: Store.round2(items.reduce((s, h) => s + (Number(h.net) || 0), 0)),
@@ -2306,6 +2315,7 @@
                   <div style="display:flex;align-items:center;gap:8px">
                     <strong style="font-size:13px;color:var(--foreground)">${row.label}/${holYear}</strong>
                     <span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px">${row.count} folha${row.count > 1 ? 's' : ''}</span>
+                    ${row.hasFerias ? '<span class="arc-badge" style="height:20px;font-size:10.5px;border-radius:999px;background:rgba(245,158,11,0.12);color:#d97706;border:1px solid rgba(245,158,11,0.28)">🌴 Férias</span>' : ''}
                   </div>
                   <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12.5px">
                     <span style="color:var(--text-secondary)">Proventos: <strong class="tabular" style="color:var(--foreground)">${fmt(row.prov)}</strong></span>

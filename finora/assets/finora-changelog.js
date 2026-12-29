@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.12',
+      date: '29/12/2026',
+      title: 'Ícone de Férias nos Meses com Folha de Férias',
+      tag: 'Atual',
+      items: [
+        'Adicionado ícone de férias (🌴) nos botões de meses e no Resumo anual sempre que o mês possuir folha de Férias registrada.',
+      ],
+    },
+    {
       version: 'v1.23.11',
       date: '29/12/2026',
       title: 'Correção de Proventos Zerados no Resumo Anual de Holerites',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Corrigido o cálculo de proventos no Resumo anual para nunca exibir R$ 0,00 quando houver líquido/descontos ou quando o mês não possuir desconto de adiantamento na folha mensal.',
       ],
