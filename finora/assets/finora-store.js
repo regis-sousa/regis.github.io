@@ -747,6 +747,36 @@
     return items.sort((a, b) => a.day - b.day);
   }
 
+  function splitHoleritePages(fullText) {
+    const norm = (s) =>
+      String(s || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+    const rawPages = String(fullText || '')
+      .split(/\n{2,}(?=(?:concentrix|recibo\s+de\s+pagamento|demonstrativo|folha))/i)
+      .map((p) => p.trim())
+      .filter((p) => p.length > 30);
+    const pages = rawPages.length > 1
+      ? rawPages
+      : String(fullText || '').split(/\f+/).map((p) => p.trim()).filter((p) => p.length > 30);
+
+    if (pages.length <= 1) return pages;
+
+    // Merge continuation pages (e.g., Pagina 2, Pagina 3 of the same Folha) into previous page
+    const merged = [];
+    for (const p of pages) {
+      const pn = norm(p);
+      const isContinuationPage = /\bpagina[\s:\n]+(?:[2-9]|\d{2,})\b/.test(pn);
+      if (isContinuationPage && merged.length > 0) {
+        merged[merged.length - 1] = `${merged[merged.length - 1]}\n${p}`;
+      } else {
+        merged.push(p);
+      }
+    }
+    return merged;
+  }
+
   function parseHoleriteText(rawText, incomes = []) {
     const fullText = String(rawText || '');
     const norm = (s) =>
@@ -755,14 +785,8 @@
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();
 
-    // Split multi-page PDFs (e.g., 13o, Mensal, Adiantamento) and pick the MENSAL page when present
-    const rawPages = fullText
-      .split(/\n{2,}(?=(?:concentrix|recibo\s+de\s+pagamento|demonstrativo|folha))/i)
-      .map((p) => p.trim())
-      .filter(Boolean);
-    const pages = rawPages.length > 1
-      ? rawPages
-      : fullText.split(/\f+/).map((p) => p.trim()).filter(Boolean);
+    // Split multi-page PDFs (merging continuation pages like Pagina 2) and pick the MENSAL page when present
+    const pages = splitHoleritePages(fullText);
 
     let text = fullText;
     let detectedMultiPages = pages.length > 1;
@@ -938,14 +962,7 @@
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();
 
-    const rawPages = fullText
-      .split(/\n{2,}(?=(?:concentrix|recibo\s+de\s+pagamento|demonstrativo|folha))/i)
-      .map((p) => p.trim())
-      .filter((p) => p.length > 30);
-    const pages = rawPages.length > 1
-      ? rawPages
-      : fullText.split(/\f+/).map((p) => p.trim()).filter((p) => p.length > 30);
-
+    const pages = splitHoleritePages(fullText);
     const list = pages.length ? pages : [fullText];
     return list.map((pageText) => {
       const pn = norm(pageText);

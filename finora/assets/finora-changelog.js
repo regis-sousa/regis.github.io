@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.5',
+      date: '29/12/2026',
+      title: 'Unificação de Folhas Multi-Página (Página 1 + Página 2) no Leitor de Holerite',
+      tag: 'Atual',
+      items: [
+        'Folhas extensas divididas em Página 1 e Página 2 (como meses com férias e múltiplas rubricas) agora são unificadas automaticamente antes da interpretação, garantindo totais exatos de Proventos, Descontos e Líquido.',
+      ],
+    },
+    {
       version: 'v1.23.4',
       date: '29/12/2026',
       title: 'Consolidado Anual de Holerites (Jan a Dez)',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Adicionado botão "Resumo [Ano]" após Dezembro na seção Holerites confirmados, exibindo o consolidado anual de Janeiro a Dezembro (Total de Proventos, Total de Descontos e Total Líquido Anual) com lista clicável mês a mês.',
       ],
