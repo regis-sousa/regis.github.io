@@ -429,6 +429,7 @@ async function handleAdminResetPassword(req, res) {
       body: JSON.stringify({
         requestType: 'PASSWORD_RESET',
         email: targetEmail,
+        continueUrl: 'https://regiss.me/finora/login/',
       }),
     });
     const data = await resp.json().catch(() => ({}));

@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.27.5',
+      date: '29/12/2026',
+      title: 'Redirecionamento Automático para o Login do Finora após Reset de Senha',
+      tag: 'Atual',
+      items: [
+        'Adicionado continueUrl (https://regiss.me/finora/login/) no link oficial de redefinição de senha do Firebase, redirecionando o usuário direto para o login do Finora assim que concluir a troca.',
+      ],
+    },
+    {
       version: 'v1.27.4',
       date: '29/12/2026',
       title: 'E-mail de Redefinição de Senha em Português (pt-BR)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Adicionado o cabeçalho X-Firebase-Locale: pt-BR no disparo do link oficial de redefinição de senha do Firebase Auth para que o e-mail chegue 100% em português.',
       ],
