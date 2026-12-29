@@ -8194,99 +8194,138 @@
         UI.toast(`Conciliação de ${formatYMName(ym)} desfeita.`, 'info');
       }
 
+      let recTabMode = 'pending'; // 'pending' | 'reconciled'
+
+      function getPendingMonths() {
+        return monthsList.filter((mObj) => Store.round2(mObj.totalLoan - getReconciledForMonth(mObj.month)) > 0.05);
+      }
+      function getReconciledMonths() {
+        return monthsList.filter((mObj) => getReconciledForMonth(mObj.month) > 0.05);
+      }
+
       function renderCltReconcileModal() {
+        const pendingMonths = getPendingMonths();
+        const reconciledMonths = getReconciledMonths();
+        const activeMonths = recTabMode === 'reconciled' ? reconciledMonths : pendingMonths;
+
+        if (!activeMonths.some((mObj) => mObj.month === selectedYm)) {
+          selectedYm = activeMonths[0] ? activeMonths[0].month : '';
+        }
+
         const curMonthObj = selectedYm ? monthMap.get(selectedYm) : null;
         const holLoanTotal = curMonthObj ? curMonthObj.totalLoan : 0;
         const recTotal = selectedYm ? getReconciledForMonth(selectedYm) : 0;
         const pendingVal = Store.round2(Math.max(0, holLoanTotal - recTotal));
         const pctDone = holLoanTotal > 0 ? Math.min(100, Math.round((recTotal / holLoanTotal) * 100)) : 0;
 
+        // Filter loans shown on the left according to active tab
+        const visibleLoans = cltDebts.filter((d) => {
+          const chosenInst = findInstForMonth(d, selectedYm);
+          const recMap = d.reconciledInstallments || {};
+          const isRecHere = Boolean(selectedYm && recMap[chosenInst] && recMap[chosenInst].month === selectedYm);
+          return recTabMode === 'reconciled' ? isRecHere : !isRecHere;
+        });
+
         showModal(`
-          <div class="arc-dialog-head">
+          <div class="arc-dialog-head" style="margin-bottom:12px">
             <div>
               <h3 class="arc-dialog-title">Conciliação de Consignado CLT</h3>
-              <p class="arc-dialog-sub">Começando pelos meses mais antigos: selecione o mês à direita e concilie ou desfaça cada parcela à esquerda.</p>
+              <p class="arc-dialog-sub">Concilie os meses mais antigos primeiro. Parcelas e meses conciliados saem automaticamente da fila de pendentes.</p>
             </div>
             <button class="arc-btn arc-btn-ghost arc-btn-icon" data-close-modal aria-label="Fechar">✕</button>
           </div>
-          ${monthsList.length === 0 ? `
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+            <div class="arc-tabs" style="width:fit-content">
+              <button type="button" class="arc-tab ${recTabMode === 'pending' ? 'is-active' : ''}" data-rec-tab="pending">Pendentes (${pendingMonths.length})</button>
+              <button type="button" class="arc-tab ${recTabMode === 'reconciled' ? 'is-active' : ''}" data-rec-tab="reconciled">Conciliados (${reconciledMonths.length})</button>
+            </div>
+            ${recTotal > 0 && curMonthObj ? `<button type="button" id="btn-clt-undo-month" class="arc-btn arc-btn-ghost arc-btn-sm" style="height:30px;font-size:12px;color:#ef4444;border:1px solid rgba(239,68,68,0.28);border-radius:999px">Desfazer mês (${esc(formatYMName(selectedYm))})</button>` : ''}
+          </div>
+
+          ${activeMonths.length === 0 ? `
             <div style="padding:36px 16px;text-align:center;color:var(--text-muted);font-size:13px;border:1px dashed var(--border-subtle);border-radius:14px">
-              Nenhum holerite com desconto de consignado encontrado ainda. Importe seus holerites na aba <strong>Renda</strong> para conciliar.
+              ${recTabMode === 'pending'
+                ? '🎉 Todos os meses com desconto de consignado já foram conciliados! Acesse a aba <strong>Conciliados</strong> para consultar ou desfazer.'
+                : 'Nenhum lançamento conciliado ainda.'}
             </div>
           ` : `
-            <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,0.95fr);gap:20px;align-items:start">
-              <!-- LEFT: Proposal & reconciliation controls for selected month -->
-              <div style="display:flex;flex-direction:column;gap:14px">
-                <div style="padding:14px 16px;border-radius:16px;background:var(--surface-subtle);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                    <div>
-                      <div style="font-size:11px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">Competência selecionada</div>
-                      <div style="font-size:15.5px;font-weight:700;color:var(--foreground);margin-top:2px">${esc(formatYMName(selectedYm))} · ${esc(curMonthObj.company)}</div>
-                    </div>
-                    ${recTotal > 0 ? `<button type="button" id="btn-clt-undo-month" class="arc-btn arc-btn-ghost arc-btn-sm" style="height:28px;font-size:11.5px;color:#ef4444;border:1px solid rgba(239,68,68,0.28);border-radius:999px">Desfazer mês</button>` : ''}
-                  </div>
-                  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px">
-                    <div style="padding:9px 11px;border-radius:10px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle)">
-                      <div style="font-size:10.5px;color:var(--text-muted)">Descontado no holerite</div>
-                      <div class="tabular" style="font-size:14.5px;font-weight:700;margin-top:2px">${fmt(holLoanTotal)}</div>
-                    </div>
-                    <div style="padding:9px 11px;border-radius:10px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle)">
-                      <div style="font-size:10.5px;color:var(--text-muted)">Já conciliado</div>
-                      <div class="tabular amount-pos" style="font-size:14.5px;font-weight:700;margin-top:2px">${fmt(recTotal)}</div>
-                    </div>
-                    <div style="padding:9px 11px;border-radius:10px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle)">
-                      <div style="font-size:10.5px;color:var(--text-muted)">Pendente de conciliação</div>
-                      <div class="tabular" style="font-size:14.5px;font-weight:700;margin-top:2px;color:${pendingVal <= 0.05 ? '#10b981' : '#d97706'}">${fmt(pendingVal)}</div>
-                    </div>
-                  </div>
-                  <div style="height:5px;border-radius:999px;background:var(--border-subtle);overflow:hidden">
-                    <div style="height:100%;width:${pctDone}%;background:#10b981;border-radius:999px;transition:width 0.2s ease"></div>
-                  </div>
+            <!-- Full-width summary bar so left (Consignados) and right (Meses) align horizontally -->
+            <div style="padding:14px 16px;border-radius:16px;background:var(--surface-subtle);border:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:10px;margin-bottom:16px">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <div>
+                  <div style="font-size:10.5px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">Competência selecionada</div>
+                  <div style="font-size:15.5px;font-weight:700;color:var(--foreground);margin-top:2px">${esc(formatYMName(selectedYm))} · ${esc(curMonthObj.company)}</div>
                 </div>
-
-                <div style="display:flex;flex-direction:column;gap:9px;max-height:48vh;overflow-y:auto;padding-right:2px">
-                  ${cltDebts.map((d) => {
-                    const totalInst = Math.max(1, Number(d.totalInstallments) || 1);
-                    const instVal = Number(d.monthlyInstallment) || 0;
-                    const chosenInst = findInstForMonth(d, selectedYm);
-                    const recMap = d.reconciledInstallments || {};
-                    const isRecHere = Boolean(recMap[chosenInst] && recMap[chosenInst].month === selectedYm);
-                    const opts = [];
-                    for (let i = 1; i <= totalInst; i += 1) {
-                      const info = addMonthsToIsoDate(d.firstInstallmentDate, i - 1);
-                      const recTag = recMap[i] ? ' ✓' : '';
-                      opts.push(`<option value="${i}" ${i === chosenInst ? 'selected' : ''}>Parcela #${i}/${totalInst}${info.label ? ` · ${info.label}` : ''}${recTag}</option>`);
-                    }
-                    return `
-                      <div style="padding:12px 14px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid ${isRecHere ? 'rgba(16,185,129,0.45)' : 'var(--border-subtle)'};display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                        <div style="min-width:0;flex:1">
-                          <div style="font-size:13.5px;font-weight:600;color:var(--foreground);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                            <span>${esc(d.name)}</span>
-                            ${isRecHere ? '<span class="arc-badge" style="height:19px;font-size:10px;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669">✓ Conciliada</span>' : ''}
-                          </div>
-                          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
-                            ${esc(d.creditor)} · Valor da parcela: <strong class="tabular" style="color:var(--foreground)">${fmt(instVal)}</strong>
-                          </div>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                          <select class="arc-select clt-rec-inst-sel" data-debt-id="${d.id}" style="width:auto;min-width:155px;height:32px;font-size:12px;border-radius:999px;padding:0 26px 0 11px">
-                            ${opts.join('')}
-                          </select>
-                          ${isRecHere
-                            ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm clt-rec-undo-btn" data-debt-id="${d.id}" style="height:32px;border-radius:999px;font-size:12px;color:#ef4444;border:1px solid rgba(239,68,68,0.3)">Desfazer</button>`
-                            : `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm clt-rec-toggle-btn" data-debt-id="${d.id}" style="height:32px;border-radius:999px;font-size:12px">Conciliar</button>`
-                          }
-                        </div>
-                      </div>
-                    `;
-                  }).join('')}
+                <div style="display:flex;gap:12px;flex-wrap:wrap">
+                  <div style="padding:7px 12px;border-radius:10px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle)">
+                    <div style="font-size:10px;color:var(--text-muted)">Holerite</div>
+                    <div class="tabular" style="font-size:14px;font-weight:700">${fmt(holLoanTotal)}</div>
+                  </div>
+                  <div style="padding:7px 12px;border-radius:10px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle)">
+                    <div style="font-size:10px;color:var(--text-muted)">Conciliado</div>
+                    <div class="tabular amount-pos" style="font-size:14px;font-weight:700">${fmt(recTotal)}</div>
+                  </div>
+                  <div style="padding:7px 12px;border-radius:10px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle)">
+                    <div style="font-size:10px;color:var(--text-muted)">Pendente</div>
+                    <div class="tabular" style="font-size:14px;font-weight:700;color:${pendingVal <= 0.05 ? '#10b981' : '#d97706'}">${fmt(pendingVal)}</div>
+                  </div>
                 </div>
               </div>
+              <div style="height:5px;border-radius:999px;background:var(--border-subtle);overflow:hidden">
+                <div style="height:100%;width:${pctDone}%;background:#10b981;border-radius:999px;transition:width 0.2s ease"></div>
+              </div>
+            </div>
 
-              <!-- RIGHT: Months from company holerites (oldest first) -->
-              <div style="display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;padding-right:2px">
-                <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">Meses com desconto (mais antigos primeiro)</div>
-                ${monthsList.map((mObj) => {
+            <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(250px,0.9fr);gap:18px;align-items:start">
+              <!-- LEFT: Consignados aligned at top with Meses -->
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">${recTabMode === 'reconciled' ? 'Parcelas conciliadas neste mês' : 'Consignados pendentes neste mês'}</div>
+                ${visibleLoans.length === 0 ? `
+                  <div style="padding:20px 14px;text-align:center;color:var(--text-muted);font-size:12.5px;border:1px dashed var(--border-subtle);border-radius:12px">
+                    Nenhuma parcela ${recTabMode === 'reconciled' ? 'conciliada' : 'pendente'} neste mês.
+                  </div>
+                ` : visibleLoans.map((d) => {
+                  const totalInst = Math.max(1, Number(d.totalInstallments) || 1);
+                  const instVal = Number(d.monthlyInstallment) || 0;
+                  const chosenInst = findInstForMonth(d, selectedYm);
+                  const recMap = d.reconciledInstallments || {};
+                  const isRecHere = Boolean(recMap[chosenInst] && recMap[chosenInst].month === selectedYm);
+                  const opts = [];
+                  for (let i = 1; i <= totalInst; i += 1) {
+                    const info = addMonthsToIsoDate(d.firstInstallmentDate, i - 1);
+                    const recTag = recMap[i] ? ' ✓' : '';
+                    opts.push(`<option value="${i}" ${i === chosenInst ? 'selected' : ''}>Parcela #${i}/${totalInst}${info.label ? ` · ${info.label}` : ''}${recTag}</option>`);
+                  }
+                  return `
+                    <div style="padding:12px 14px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid ${isRecHere ? 'rgba(16,185,129,0.45)' : 'var(--border-subtle)'};display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                      <div style="min-width:0;flex:1">
+                        <div style="font-size:13.5px;font-weight:600;color:var(--foreground);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                          <span>${esc(d.name)}</span>
+                          ${isRecHere ? '<span class="arc-badge" style="height:19px;font-size:10px;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669">✓ Conciliada</span>' : ''}
+                        </div>
+                        <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
+                          ${esc(d.creditor)} · <strong class="tabular" style="color:var(--foreground)">${fmt(instVal)}</strong>
+                        </div>
+                      </div>
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <select class="arc-select clt-rec-inst-sel" data-debt-id="${d.id}" style="width:auto;min-width:155px;height:32px;font-size:12px;border-radius:999px;padding:0 26px 0 11px">
+                          ${opts.join('')}
+                        </select>
+                        ${isRecHere
+                          ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm clt-rec-undo-btn" data-debt-id="${d.id}" style="height:32px;border-radius:999px;font-size:12px;color:#ef4444;border:1px solid rgba(239,68,68,0.3)">Desfazer</button>`
+                          : `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm clt-rec-toggle-btn" data-debt-id="${d.id}" style="height:32px;border-radius:999px;font-size:12px">Conciliar</button>`
+                        }
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+
+              <!-- RIGHT: Months aligned at top with Consignados -->
+              <div style="display:flex;flex-direction:column;gap:8px">
+                <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">${recTabMode === 'reconciled' ? 'Meses conciliados' : 'Meses pendentes (mais antigos)'}</div>
+                ${activeMonths.map((mObj) => {
                   const rSum = getReconciledForMonth(mObj.month);
                   const pend = Store.round2(Math.max(0, mObj.totalLoan - rSum));
                   const isDone = pend <= 0.05;
@@ -8311,13 +8350,18 @@
           </div>
         `, { wide: true });
 
-        // Expand modal dialog width for spacious 2-column reconciliation view
         const dlg = document.querySelector('.arc-dialog');
         if (dlg) {
-          dlg.style.maxWidth = '1020px';
+          dlg.style.maxWidth = '1040px';
           dlg.style.width = '94vw';
         }
 
+        document.querySelectorAll('[data-rec-tab]').forEach((tab) => {
+          tab.addEventListener('click', () => {
+            recTabMode = tab.dataset.recTab;
+            renderCltReconcileModal();
+          });
+        });
         const undoMonthBtn = document.getElementById('btn-clt-undo-month');
         if (undoMonthBtn) {
           undoMonthBtn.addEventListener('click', () => undoAllForMonth(selectedYm));

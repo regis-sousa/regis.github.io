@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.5',
+      date: '29/12/2026',
+      title: 'Fila Limpa de Pendentes/Conciliados e Alinhamento na Conciliação Consignado',
+      tag: 'Atual',
+      items: [
+        'Parcelas e meses já conciliados agora saem automaticamente da aba "Pendentes", deixando apenas o que falta conciliar.',
+        'Nova aba "Conciliados" dentro do modal para consultar todos os meses/parcelas já conciliados e desfazer quando necessário.',
+        'Removidas barras de rolagem internas e alinhadas as colunas de Consignados e Meses na mesma linha horizontal abaixo do resumo da competência.',
+      ],
+    },
+    {
       version: 'v1.25.4',
       date: '29/12/2026',
       title: 'Cards Compactos e Expansíveis na Aba Dívidas',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Empréstimos na aba Dívidas agora iniciam minimizados exibindo apenas nome, credor, progresso resumido e parcela mensal, com botão "▾ Detalhes" / "▴ Minimizar" para expandir todas as informações mantendo o controle independente de mostrar/ocultar parcelas.',
       ],
