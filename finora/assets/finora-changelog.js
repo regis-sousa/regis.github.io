@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.23.3',
+      date: '29/12/2026',
+      title: 'Correção de Duplicidade na Folha Mensal com Desconto Complementar',
+      tag: 'Atual',
+      items: [
+        'Priorizada a identificação explícita de "Folha MENSAL" antes de regras secundárias (como "Complementar"), evitando duplicidade quando a folha mensal contém a rubrica "Desconto Adiantamento Folha Complementar".',
+      ],
+    },
+    {
       version: 'v1.23.2',
       date: '29/12/2026',
       title: 'Atrasados na Visão Geral, Seletor de Ano Minimalista e Novos Tipos de Holerite',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Visão Geral ("Para hoje") agora exibe também receitas e saídas atrasadas com selo vermelho "Atrasado · DD/MM".',
         'Seletor de ano em Holerites confirmados redesenhado com menu suspenso minimalista no estilo Finora e criação automática de qualquer ano (ex.: 2019) assim que um holerite daquele ano for registrado.',

@@ -952,7 +952,10 @@
       const parsed = parseHoleriteText(pageText, incomes);
       let folhaType = 'mensal';
       let folhaLabel = 'Mensal';
-      if (/folha[\s:\n]+13/.test(pn) || (/\b13\s*salario\b/.test(pn) && !/folha[\s:\n]+mensal/.test(pn))) {
+      if (/folha[\s:\n]+mensal\b/.test(pn)) {
+        folhaType = 'mensal';
+        folhaLabel = 'Mensal';
+      } else if (/folha[\s:\n]+13/.test(pn) || (/\b13\s*salario\b/.test(pn) && !/folha[\s:\n]+mensal/.test(pn))) {
         folhaType = '13';
         folhaLabel = '13º Salário';
       } else if (/folha[\s:\n]+adiantamento|recibo\s+de\s+adiantamento/.test(pn)) {
