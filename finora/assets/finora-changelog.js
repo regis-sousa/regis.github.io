@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.21.2',
+      date: '29/12/2026',
+      title: 'Correção de Carregamento da Visão Geral (getMetrics)',
+      tag: 'Atual',
+      items: [
+        'Corrigido ReferenceError (computeMetrics -> getMetrics) na Previsão Financeira Inteligente que impedia o carregamento inicial da aba Visão Geral.',
+      ],
+    },
+    {
       version: 'v1.21.1',
       date: '29/12/2026',
       title: 'Correção na Visão Geral e Renomeação da Aba Contas',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Corrigido erro ao abrir a aba Visão Geral (formato YYYY-MM no motor de projeção de caixa de 7 a 90 dias).',
         'Seção Contas & Reservas renomeada para Contas no menu lateral e navegação mobile.',

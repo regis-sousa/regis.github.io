@@ -715,7 +715,7 @@
   let overviewForecastDays = 30;
 
   function buildCashflowProjection(horizonDays) {
-    const m = computeMetrics();
+    const m = getMetrics();
     const days = Math.max(7, Number(horizonDays) || 30);
     const today = new Date();
     today.setHours(0, 0, 0, 0);
