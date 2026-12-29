@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.7',
+      date: '29/12/2026',
+      title: 'Parcelas da Conciliação Consignado a Partir da Primeira',
+      tag: 'Atual',
+      items: [
+        'A conciliação de consignado agora sempre sugere a primeira parcela ainda não conciliada (em ordem crescente #1, #2, #3...) em vez da última.',
+        'Ao selecionar manualmente uma parcela e trocar de mês no modal, a parcela escolhida é mantida sem resetar.',
+      ],
+    },
+    {
       version: 'v1.25.6',
       date: '29/12/2026',
       title: 'Correção no Botão Detalhes dos Consignados',
-      tag: 'Atual',
+      tag: 'Correção',
       items: [
         'Corrigido o clique em "Detalhes" / nome do empréstimo consignado na aba Dívidas para expandir e minimizar os detalhes corretamente.',
       ],

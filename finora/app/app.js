@@ -8117,23 +8117,28 @@
         ? targetId
         : (firstPendingMonth ? firstPendingMonth.month : (monthsList[0] ? monthsList[0].month : ''));
 
+      const manualInstSelection = {};
+
       function findInstForMonth(debt, ym) {
         const totalInst = Math.max(1, Number(debt.totalInstallments) || 1);
         const rec = debt.reconciledInstallments || {};
         for (let i = 1; i <= totalInst; i += 1) {
           if (rec[i] && rec[i].month === ym) return i;
         }
+        const manualPick = manualInstSelection[debt.id];
+        if (manualPick && manualPick >= 1 && manualPick <= totalInst && !rec[manualPick]) {
+          return manualPick;
+        }
         if (debt.firstInstallmentDate && ym) {
           for (let i = 1; i <= totalInst; i += 1) {
             const info = addMonthsToIsoDate(debt.firstInstallmentDate, i - 1);
-            if (info.iso && info.iso.slice(0, 7) === ym) return i;
+            if (info.iso && info.iso.slice(0, 7) === ym && !rec[i]) return i;
           }
         }
-        const paidSet = getCltPaidSet(debt);
         for (let i = 1; i <= totalInst; i += 1) {
-          if (!paidSet.has(i)) return i;
+          if (!rec[i]) return i;
         }
-        return totalInst;
+        return 1;
       }
 
       function applyDebtRecalc(debt, paidSet) {
@@ -8168,6 +8173,7 @@
           paidSet.add(instNum);
         }
 
+        delete manualInstSelection[debtId];
         applyDebtRecalc(debt, paidSet);
         saveAndRender();
         renderCltReconcileModal();
@@ -8366,6 +8372,12 @@
         if (undoMonthBtn) {
           undoMonthBtn.addEventListener('click', () => undoAllForMonth(selectedYm));
         }
+        document.querySelectorAll('.clt-rec-inst-sel').forEach((sel) => {
+          sel.addEventListener('change', () => {
+            const did = sel.dataset.debtId;
+            if (did) manualInstSelection[did] = parseInt(sel.value, 10) || 1;
+          });
+        });
         document.querySelectorAll('.clt-rec-month-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             selectedYm = btn.dataset.ym;
