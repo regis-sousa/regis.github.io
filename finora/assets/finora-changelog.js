@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.9',
+      date: '29/12/2026',
+      title: 'Ordenação dos Consignados pela Data de Contrato',
+      tag: 'Atual',
+      items: [
+        'Empréstimos consignados CLT agora são ordenados pela data de contrato (mais antigos primeiro) tanto na aba Dívidas quanto na Conciliação de Consignado.',
+      ],
+    },
+    {
       version: 'v1.25.8',
       date: '29/12/2026',
       title: 'Consignados Sempre Visíveis por Ordem de Início na Conciliação',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Todos os consignados com parcelas não conciliadas agora aparecem sempre na aba "Pendentes", ordenados por quem começou a descontar primeiro e sem amarrar parcelas à data cadastrada.',
         'Parcelas já conciliadas somem automaticamente do seletor; na aba "Conciliados", cada parcela conciliada do mês aparece listada individualmente com botão de desfazer.',

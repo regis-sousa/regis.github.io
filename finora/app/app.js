@@ -3229,7 +3229,10 @@
 
   function renderDebts() {
     const allDebts = state.debts || [];
-    const allClt = allDebts.filter((d) => d.isCltLoan);
+    const allClt = allDebts
+      .filter((d) => d.isCltLoan)
+      .slice()
+      .sort((a, b) => (a.startDate || a.firstInstallmentDate || '9999-99-99').localeCompare(b.startDate || b.firstInstallmentDate || '9999-99-99'));
     const allExt = allDebts.filter((d) => !d.isCltLoan);
 
     const getDebtRemaining = (d) => {
@@ -8086,8 +8089,8 @@
         .filter((d) => d.isCltLoan)
         .slice()
         .sort((a, b) => {
-          const da = a.firstInstallmentDate || a.startDate || '9999-99-99';
-          const db = b.firstInstallmentDate || b.startDate || '9999-99-99';
+          const da = a.startDate || a.firstInstallmentDate || '9999-99-99';
+          const db = b.startDate || b.firstInstallmentDate || '9999-99-99';
           return da.localeCompare(db);
         });
       const holsWithLoan = (state.holerites || []).filter((h) => (Number(h.cltLoan) || 0) > 0 && h.month);
