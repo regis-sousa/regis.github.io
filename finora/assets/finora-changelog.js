@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.24.1',
+      date: '29/12/2026',
+      title: 'Correção de Carregamento na Aba Renda e Botão Férias no Lugar de Detalhamento',
+      tag: 'Atual',
+      items: [
+        'Corrigido erro ao recarregar a aba Renda na primeira inicialização de férias (substituída chamada inválida Store.save por Store.saveState).',
+        'Botão "Detalhamento" no topo da aba Renda substituído definitivamente pelo botão "🌴 Férias".',
+      ],
+    },
+    {
       version: 'v1.24.0',
       date: '29/12/2026',
       title: 'Gestão de Férias, Previsão Automática e Sombreamento Proporcional nos Meses',
-      tag: 'Atual',
+      tag: 'Destaque',
       items: [
         'Nova seção "Férias & Próxima Previsão" na aba Renda com dados da empresa (data de admissão e regime de férias compulsórias/flexíveis), registro de férias e previsão automática das próximas férias.',
         'Sombreamento proporcional nos botões de meses em Holerites confirmados acompanhando exatamente os dias de férias em cada mês (ex.: final de Abril + quase todo Maio) com ícone 🌴.',

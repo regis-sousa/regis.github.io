@@ -2015,7 +2015,7 @@
           </span>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.openHoleritesDetail()">Detalhamento${holCount > 0 ? ` (${holCount})` : ''}</button>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('vacation')" ${state.incomes.length === 0 ? 'disabled' : ''}>🌴 Férias</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('absence')" ${state.incomes.length === 0 ? 'disabled' : ''}>Registrar Falta (DSR)</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">Interpretar Holerite</button>
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Nova Renda</button>
@@ -2200,7 +2200,10 @@
         );
         seeded = true;
       }
-      if (seeded) Store.save(state);
+      if (seeded) {
+        if (typeof Store.saveState === 'function') Store.saveState(state);
+        if (typeof scheduleCloudSave === 'function') scheduleCloudSave();
+      }
     }
 
     // Helper: compute next compulsory/estimated vacation based on admissionDate & history
