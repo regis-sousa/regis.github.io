@@ -8082,7 +8082,14 @@
 
     // CLT CONSIGNADO RECONCILIATION WITH HOLERITES
     else if (type === 'cltReconcile') {
-      const cltDebts = (state.debts || []).filter((d) => d.isCltLoan);
+      const cltDebts = (state.debts || [])
+        .filter((d) => d.isCltLoan)
+        .slice()
+        .sort((a, b) => {
+          const da = a.firstInstallmentDate || a.startDate || '9999-99-99';
+          const db = b.firstInstallmentDate || b.startDate || '9999-99-99';
+          return da.localeCompare(db);
+        });
       const holsWithLoan = (state.holerites || []).filter((h) => (Number(h.cltLoan) || 0) > 0 && h.month);
 
       // Group holerite consignado discounts by YYYY-MM (oldest first)
@@ -8119,26 +8126,22 @@
 
       const manualInstSelection = {};
 
-      function findInstForMonth(debt, ym) {
+      function getUnreconciledInsts(debt) {
         const totalInst = Math.max(1, Number(debt.totalInstallments) || 1);
         const rec = debt.reconciledInstallments || {};
+        const list = [];
         for (let i = 1; i <= totalInst; i += 1) {
-          if (rec[i] && rec[i].month === ym) return i;
+          if (!rec[i]) list.push(i);
         }
+        return list;
+      }
+
+      function getChosenPendingInst(debt) {
+        const unrec = getUnreconciledInsts(debt);
+        if (unrec.length === 0) return null;
         const manualPick = manualInstSelection[debt.id];
-        if (manualPick && manualPick >= 1 && manualPick <= totalInst && !rec[manualPick]) {
-          return manualPick;
-        }
-        if (debt.firstInstallmentDate && ym) {
-          for (let i = 1; i <= totalInst; i += 1) {
-            const info = addMonthsToIsoDate(debt.firstInstallmentDate, i - 1);
-            if (info.iso && info.iso.slice(0, 7) === ym && !rec[i]) return i;
-          }
-        }
-        for (let i = 1; i <= totalInst; i += 1) {
-          if (!rec[i]) return i;
-        }
-        return 1;
+        if (manualPick && unrec.includes(manualPick)) return manualPick;
+        return unrec[0];
       }
 
       function applyDebtRecalc(debt, paidSet) {
@@ -8224,13 +8227,27 @@
         const pendingVal = Store.round2(Math.max(0, holLoanTotal - recTotal));
         const pctDone = holLoanTotal > 0 ? Math.min(100, Math.round((recTotal / holLoanTotal) * 100)) : 0;
 
-        // Filter loans shown on the left according to active tab
-        const visibleLoans = cltDebts.filter((d) => {
-          const chosenInst = findInstForMonth(d, selectedYm);
-          const recMap = d.reconciledInstallments || {};
-          const isRecHere = Boolean(selectedYm && recMap[chosenInst] && recMap[chosenInst].month === selectedYm);
-          return recTabMode === 'reconciled' ? isRecHere : !isRecHere;
-        });
+        // On Pendentes: always show ALL consignados that still have unreconciled installments (ordered by start date)
+        const pendingLoans = cltDebts.filter((d) => getUnreconciledInsts(d).length > 0);
+        // On Conciliados: show every individual installment reconciled in selectedYm
+        const reconciledRows = [];
+        if (selectedYm) {
+          cltDebts.forEach((d) => {
+            const recMap = d.reconciledInstallments || {};
+            Object.keys(recMap)
+              .map((k) => Number(k))
+              .sort((a, b) => a - b)
+              .forEach((instNum) => {
+                if (recMap[instNum] && recMap[instNum].month === selectedYm) {
+                  reconciledRows.push({
+                    debt: d,
+                    instNum,
+                    amount: Number(recMap[instNum].amount) || Number(d.monthlyInstallment) || 0,
+                  });
+                }
+              });
+          });
+        }
 
         showModal(`
           <div class="arc-dialog-head" style="margin-bottom:12px">
@@ -8286,46 +8303,64 @@
             <div style="display:grid;grid-template-columns:minmax(0,1.5fr) minmax(250px,0.9fr);gap:18px;align-items:start">
               <!-- LEFT: Consignados aligned at top with Meses -->
               <div style="display:flex;flex-direction:column;gap:8px">
-                <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">${recTabMode === 'reconciled' ? 'Parcelas conciliadas neste mês' : 'Consignados pendentes neste mês'}</div>
-                ${visibleLoans.length === 0 ? `
-                  <div style="padding:20px 14px;text-align:center;color:var(--text-muted);font-size:12.5px;border:1px dashed var(--border-subtle);border-radius:12px">
-                    Nenhuma parcela ${recTabMode === 'reconciled' ? 'conciliada' : 'pendente'} neste mês.
-                  </div>
-                ` : visibleLoans.map((d) => {
-                  const totalInst = Math.max(1, Number(d.totalInstallments) || 1);
-                  const instVal = Number(d.monthlyInstallment) || 0;
-                  const chosenInst = findInstForMonth(d, selectedYm);
-                  const recMap = d.reconciledInstallments || {};
-                  const isRecHere = Boolean(recMap[chosenInst] && recMap[chosenInst].month === selectedYm);
-                  const opts = [];
-                  for (let i = 1; i <= totalInst; i += 1) {
-                    const info = addMonthsToIsoDate(d.firstInstallmentDate, i - 1);
-                    const recTag = recMap[i] ? ' ✓' : '';
-                    opts.push(`<option value="${i}" ${i === chosenInst ? 'selected' : ''}>Parcela #${i}/${totalInst}${info.label ? ` · ${info.label}` : ''}${recTag}</option>`);
-                  }
-                  return `
-                    <div style="padding:12px 14px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid ${isRecHere ? 'rgba(16,185,129,0.45)' : 'var(--border-subtle)'};display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-                      <div style="min-width:0;flex:1">
-                        <div style="font-size:13.5px;font-weight:600;color:var(--foreground);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                          <span>${esc(d.name)}</span>
-                          ${isRecHere ? '<span class="arc-badge" style="height:19px;font-size:10px;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669">✓ Conciliada</span>' : ''}
-                        </div>
-                        <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
-                          ${esc(d.creditor)} · <strong class="tabular" style="color:var(--foreground)">${fmt(instVal)}</strong>
-                        </div>
-                      </div>
-                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-                        <select class="arc-select clt-rec-inst-sel" data-debt-id="${d.id}" style="width:auto;min-width:155px;height:32px;font-size:12px;border-radius:999px;padding:0 26px 0 11px">
-                          ${opts.join('')}
-                        </select>
-                        ${isRecHere
-                          ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm clt-rec-undo-btn" data-debt-id="${d.id}" style="height:32px;border-radius:999px;font-size:12px;color:#ef4444;border:1px solid rgba(239,68,68,0.3)">Desfazer</button>`
-                          : `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm clt-rec-toggle-btn" data-debt-id="${d.id}" style="height:32px;border-radius:999px;font-size:12px">Conciliar</button>`
-                        }
-                      </div>
+                <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em">${recTabMode === 'reconciled' ? 'Parcelas conciliadas neste mês' : 'Consignados com parcelas pendentes'}</div>
+                ${recTabMode === 'reconciled' ? (
+                  reconciledRows.length === 0 ? `
+                    <div style="padding:20px 14px;text-align:center;color:var(--text-muted);font-size:12.5px;border:1px dashed var(--border-subtle);border-radius:12px">
+                      Nenhuma parcela conciliada neste mês.
                     </div>
-                  `;
-                }).join('')}
+                  ` : reconciledRows.map(({ debt: d, instNum, amount }) => {
+                    const totalInst = Math.max(1, Number(d.totalInstallments) || 1);
+                    return `
+                      <div style="padding:12px 14px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid rgba(16,185,129,0.45);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                        <div style="min-width:0;flex:1">
+                          <div style="font-size:13.5px;font-weight:600;color:var(--foreground);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                            <span>${esc(d.name)}</span>
+                            <span class="arc-badge" style="height:19px;font-size:10px;border-radius:999px;background:rgba(16,185,129,0.14);color:#059669">✓ Parcela #${instNum}/${totalInst}</span>
+                          </div>
+                          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
+                            ${esc(d.creditor)} · <strong class="tabular" style="color:var(--foreground)">${fmt(amount)}</strong>
+                          </div>
+                        </div>
+                        <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm clt-rec-undo-btn" data-debt-id="${d.id}" data-inst="${instNum}" style="height:32px;border-radius:999px;font-size:12px;color:#ef4444;border:1px solid rgba(239,68,68,0.3)">Desfazer</button>
+                      </div>
+                    `;
+                  }).join('')
+                ) : (
+                  pendingLoans.length === 0 ? `
+                    <div style="padding:20px 14px;text-align:center;color:var(--text-muted);font-size:12.5px;border:1px dashed var(--border-subtle);border-radius:12px">
+                      Todas as parcelas de todos os consignados já foram conciliadas.
+                    </div>
+                  ` : pendingLoans.map((d) => {
+                    const totalInst = Math.max(1, Number(d.totalInstallments) || 1);
+                    const instVal = Number(d.monthlyInstallment) || 0;
+                    const unrecInsts = getUnreconciledInsts(d);
+                    const chosenInst = getChosenPendingInst(d);
+                    const opts = unrecInsts.map((i) => {
+                      const info = addMonthsToIsoDate(d.firstInstallmentDate, i - 1);
+                      return `<option value="${i}" ${i === chosenInst ? 'selected' : ''}>Parcela #${i}/${totalInst}${info.label ? ` · ${info.label}` : ''}</option>`;
+                    });
+                    return `
+                      <div style="padding:12px 14px;border-radius:14px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                        <div style="min-width:0;flex:1">
+                          <div style="font-size:13.5px;font-weight:600;color:var(--foreground);display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                            <span>${esc(d.name)}</span>
+                            <span style="font-size:11px;font-weight:500;color:var(--text-muted)">${unrecInsts.length} pendente${unrecInsts.length === 1 ? '' : 's'}</span>
+                          </div>
+                          <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
+                            ${esc(d.creditor)} · <strong class="tabular" style="color:var(--foreground)">${fmt(instVal)}</strong>
+                          </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                          <select class="arc-select clt-rec-inst-sel" data-debt-id="${d.id}" style="width:auto;min-width:155px;height:32px;font-size:12px;border-radius:999px;padding:0 26px 0 11px">
+                            ${opts.join('')}
+                          </select>
+                          <button type="button" class="arc-btn arc-btn-primary arc-btn-sm clt-rec-toggle-btn" data-debt-id="${d.id}" style="height:32px;border-radius:999px;font-size:12px">Conciliar</button>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')
+                )}
               </div>
 
               <!-- RIGHT: Months aligned at top with Consignados -->
@@ -8395,8 +8430,7 @@
         document.querySelectorAll('.clt-rec-undo-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             const did = btn.dataset.debtId;
-            const sel = document.querySelector(`.clt-rec-inst-sel[data-debt-id="${did}"]`);
-            const instNum = parseInt(sel ? sel.value : '1', 10) || 1;
+            const instNum = parseInt(btn.dataset.inst || '1', 10) || 1;
             toggleReconcileInstallment(did, instNum, selectedYm, true);
           });
         });

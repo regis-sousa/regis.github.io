@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.25.8',
+      date: '29/12/2026',
+      title: 'Consignados Sempre Visíveis por Ordem de Início na Conciliação',
+      tag: 'Atual',
+      items: [
+        'Todos os consignados com parcelas não conciliadas agora aparecem sempre na aba "Pendentes", ordenados por quem começou a descontar primeiro e sem amarrar parcelas à data cadastrada.',
+        'Parcelas já conciliadas somem automaticamente do seletor; na aba "Conciliados", cada parcela conciliada do mês aparece listada individualmente com botão de desfazer.',
+      ],
+    },
+    {
       version: 'v1.25.7',
       date: '29/12/2026',
       title: 'Parcelas da Conciliação Consignado a Partir da Primeira',
-      tag: 'Atual',
+      tag: 'Correção',
       items: [
         'A conciliação de consignado agora sempre sugere a primeira parcela ainda não conciliada (em ordem crescente #1, #2, #3...) em vez da última.',
         'Ao selecionar manualmente uma parcela e trocar de mês no modal, a parcela escolhida é mantida sem resetar.',
