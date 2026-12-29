@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.22.4',
+      date: '29/12/2026',
+      title: 'Novo Layout Minimalista da Seção Usuários (Admin)',
+      tag: 'Atual',
+      items: [
+        'Novo card de resumo no topo da aba Usuários com barra segmentada de distribuição (Vitalício, Pro/Essencial, Trial e Conta Teste), contador de pioneiros e resumo em linha única.',
+        'Nova barra superior na tabela com chips de filtro em borda tracejada, pílula elevada de ordenação (#1º, Recentes, Nome), cabeçalhos com ícones minimalistas, avatares circulares com iniciais, badges em pílula translúcida e datas com ícone de calendário.',
+      ],
+    },
+    {
       version: 'v1.22.3',
       date: '29/12/2026',
       title: 'Ícone de Configuração e Menu Alinhado à Esquerda na Aba Usuários (Admin)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Substituído o botão Gerenciar tags por um ícone compacto de configuração (⚙) na aba Usuários, com seções alinhadas à esquerda (Tag de Plano, Tags Administrativas e Conta Teste).',
       ],

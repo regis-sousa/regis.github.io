@@ -319,6 +319,237 @@
       }
     }
 
+    .usr-summary-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .usr-summary-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .usr-summary-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      letter-spacing: -0.01em;
+    }
+
+    .usr-seg-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 7px;
+      width: 100%;
+    }
+
+    .usr-seg {
+      height: 100%;
+      border-radius: 999px;
+      min-width: 6px;
+      transition: flex 0.25s ease, opacity 0.2s ease;
+    }
+
+    .usr-seg.is-vitalicio { background: #10b981; }
+    .usr-seg.is-pro { background: #3b82f6; }
+    .usr-seg.is-trial { background: #f59e0b; }
+    .usr-seg.is-teste { background: #71717a; }
+
+    .usr-summary-meta {
+      font-size: 12.5px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .usr-table-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      overflow: visible;
+    }
+
+    .usr-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .usr-filter-chips {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .usr-filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px dashed var(--border-default, var(--border-subtle));
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .usr-filter-chip:hover {
+      border-style: solid;
+      border-color: var(--text-muted);
+      color: var(--text-primary);
+      background: var(--surface-hover, rgba(128, 128, 128, 0.06));
+    }
+
+    .usr-filter-chip.is-active {
+      border-style: solid;
+      border-color: var(--text-primary);
+      background: var(--surface-subtle, rgba(128, 128, 128, 0.1));
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .usr-sort-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-default, var(--border-subtle));
+      background: var(--surface-subtle, rgba(128, 128, 128, 0.08));
+      color: var(--text-primary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: all 0.15s ease;
+    }
+
+    .usr-sort-pill:hover {
+      border-color: var(--text-muted);
+    }
+
+    .usr-table-head {
+      display: grid;
+      grid-template-columns: 1.35fr 1.45fr 0.95fr 1.45fr 0.85fr 52px;
+      gap: 14px;
+      align-items: center;
+      padding: 11px 20px;
+      background: var(--surface-subtle, rgba(128, 128, 128, 0.04));
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+
+    .usr-th {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .usr-th svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+      opacity: 0.78;
+    }
+
+    .usr-row {
+      display: grid;
+      grid-template-columns: 1.35fr 1.45fr 0.95fr 1.45fr 0.85fr 52px;
+      gap: 14px;
+      align-items: center;
+      min-height: 68px;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border-subtle);
+      transition: background 0.14s ease;
+    }
+
+    .usr-row:last-child {
+      border-bottom: none;
+    }
+
+    .usr-row:hover {
+      background: var(--surface-hover, rgba(128, 128, 128, 0.035));
+    }
+
+    .usr-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      letter-spacing: 0.02em;
+      border: 1px solid rgba(128, 128, 128, 0.18);
+    }
+
+    .usr-date-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .usr-date-cell svg {
+      width: 14px;
+      height: 14px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+
+    .usr-row .arc-badge,
+    .usr-row .finora-pioneer-badge {
+      border-radius: 999px;
+      padding: 0 10px;
+      height: 24px;
+      font-size: 11.5px;
+      font-weight: 500;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    }
+
+    @media (max-width: 920px) {
+      .usr-table-head {
+        display: none;
+      }
+      .usr-row {
+        grid-template-columns: 1fr auto;
+        gap: 10px;
+        padding: 14px 16px;
+      }
+    }
+
     .admin-body-layout {
       max-width: 1320px;
       margin: 0 auto;
@@ -528,33 +759,57 @@
           <div id="admin-roadmap-root" style="display:flex;flex-direction:column;gap:12px"></div>
         </div>
 
-        <div id="admin-sec-users" style="display:flex;flex-direction:column;gap:20px">
+        <div id="admin-sec-users" style="display:flex;flex-direction:column;gap:16px">
           <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
             <div>
               <h1 style="font-size:1.55rem">Usuários</h1>
-              <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Gerencie perfis cadastrados, planos e tags administrativas (Sócio e Suporte)</p>
+              <p style="font-size:13.5px;color:var(--text-secondary);margin-top:4px">Gerencie perfis cadastrados, planos e tags administrativas</p>
             </div>
             <span class="arc-badge" id="admin-users-count">0 perfil(is)</span>
           </div>
 
-          <section class="arc-card">
-            <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:14px">
-              <div>
-                <h2 style="font-size:1.05rem">Perfis cadastrados</h2>
-                <p style="font-size:12.5px;color:var(--text-secondary)">Filtre por tag de plano, pioneiro ou função administrativa</p>
-              </div>
+          <div class="usr-summary-card" id="admin-users-summary">
+            <div class="usr-summary-top">
+              <div class="usr-summary-title" id="admin-users-summary-title">0 usuários</div>
+              <span class="arc-badge" id="admin-users-pioneer-meta" style="height:24px;font-size:11.5px;border-radius:999px">0 / 100 pioneiros</span>
             </div>
-            <div id="admin-users-tag-filters" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--border-subtle)"></div>
-            <div class="admin-lic-head" style="grid-template-columns:1.15fr 1.5fr 0.95fr 1.5fr 0.75fr 60px">
-              <span>Usuário</span>
-              <span>E-mail</span>
-              <span>Telefone</span>
-              <span>Tags</span>
-              <span>Cadastro</span>
-              <span style="text-align:right">Ações</span>
+            <div class="usr-seg-bar" id="admin-users-seg-bar"></div>
+            <div class="usr-summary-meta" id="admin-users-summary-meta">Carregando distribuição...</div>
+          </div>
+
+          <section class="usr-table-card">
+            <div class="usr-toolbar">
+              <div class="usr-filter-chips" id="admin-users-tag-filters"></div>
+              <button type="button" class="usr-sort-pill" id="btn-users-sort" title="Alternar ordenação da lista">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg>
+                <span id="btn-users-sort-label">Ordem: #1º</span>
+              </button>
             </div>
-            <div class="admin-lic-list" id="users-list"></div>
-            <div id="admin-users-filtered-total" style="display:none;margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary)"></div>
+            <div class="usr-table-head">
+              <span class="usr-th">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                Usuário
+              </span>
+              <span class="usr-th">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                E-mail
+              </span>
+              <span class="usr-th">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                Telefone
+              </span>
+              <span class="usr-th">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2H2v10l9.29 9.29c.94.94 2.48.94 3.42 0l6.58-6.58c.94-.94.94-2.48 0-3.42L12 2Z"/><path d="M7 7h.01"/></svg>
+                Tags
+              </span>
+              <span class="usr-th">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                Cadastro
+              </span>
+              <span style="text-align:right"></span>
+            </div>
+            <div id="users-list"></div>
+            <div id="admin-users-filtered-total" style="display:none;padding:12px 20px;border-top:1px solid var(--border-subtle);font-size:12.5px;color:var(--text-secondary)"></div>
           </section>
         </div>
 
@@ -977,13 +1232,121 @@
       return true;
     }
 
+    let userSortMode = 'pioneer'; // 'pioneer' | 'recent' | 'name'
+
+    function getUserAvatarStyle(name) {
+      const palettes = [
+        { bg: 'rgba(16, 185, 129, 0.14)', color: '#10b981' },
+        { bg: 'rgba(59, 130, 246, 0.14)', color: '#3b82f6' },
+        { bg: 'rgba(245, 158, 11, 0.15)', color: '#d97706' },
+        { bg: 'rgba(168, 85, 247, 0.14)', color: '#a855f7' },
+        { bg: 'rgba(236, 72, 153, 0.14)', color: '#ec4899' },
+        { bg: 'rgba(20, 184, 166, 0.14)', color: '#14b8a6' },
+      ];
+      let hash = 0;
+      const str = String(name || 'U');
+      for (let i = 0; i < str.length; i++) hash = (hash * 31 + str.charCodeAt(i)) | 0;
+      const p = palettes[Math.abs(hash) % palettes.length];
+      return `background:${p.bg};color:${p.color}`;
+    }
+
+    function getUserInitials(name) {
+      const parts = String(name || 'U').trim().split(/\s+/).filter(Boolean);
+      if (!parts.length) return 'U';
+      if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+
+    function formatShortUserDate(ts) {
+      if (!ts) return 'Sem data';
+      const d = new Date(ts);
+      if (Number.isNaN(d.getTime())) return 'Sem data';
+      const months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+      return `${String(d.getDate()).padStart(2, '0')} ${months[d.getMonth()]} ${d.getFullYear()}`;
+    }
+
     function renderUsersList() {
       const countEl = document.getElementById('admin-users-count');
       const el = document.getElementById('users-list');
       const tagsEl = document.getElementById('admin-users-tag-filters');
       if (!el) return;
 
-      const filteredUsers = usersList.filter((u) => userMatchesTag(u, userTagFilter));
+      // Summary card with segmented bar
+      const sumTitle = document.getElementById('admin-users-summary-title');
+      const sumPioneer = document.getElementById('admin-users-pioneer-meta');
+      const segBar = document.getElementById('admin-users-seg-bar');
+      const sumMeta = document.getElementById('admin-users-summary-meta');
+      const totalUsers = usersList.length;
+      let cntVitalicio = 0;
+      let cntPro = 0;
+      let cntTrial = 0;
+      let cntTeste = 0;
+      let cntPioneers = 0;
+      usersList.forEach((u) => {
+        const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
+        const fn = Number(u.founderNumber) >= 1 && Number(u.founderNumber) <= 100 ? Number(u.founderNumber) : (isOwner ? 1 : null);
+        if (fn) cntPioneers++;
+        if ((u.testAccountStatus || 'none') === 'accepted') {
+          cntTeste++;
+          return;
+        }
+        const pn = String(u.plan || '').toLowerCase();
+        if (isLifetimePlan(u.plan)) cntVitalicio++;
+        else if (pn.includes('trial')) cntTrial++;
+        else cntPro++;
+      });
+      if (sumTitle) sumTitle.textContent = `${totalUsers} ${totalUsers === 1 ? 'usuário' : 'usuários'}`;
+      if (sumPioneer) sumPioneer.textContent = `${cntPioneers} / 100 pioneiros`;
+      if (segBar) {
+        const segs = [
+          { cls: 'is-vitalicio', count: cntVitalicio, label: 'Vitalício' },
+          { cls: 'is-pro', count: cntPro, label: 'Pro / Essencial' },
+          { cls: 'is-trial', count: cntTrial, label: 'Trial' },
+          { cls: 'is-teste', count: cntTeste, label: 'Conta Teste' },
+        ].filter((s) => s.count > 0);
+        segBar.innerHTML = segs.length
+          ? segs.map((s) => `<div class="usr-seg ${s.cls}" style="flex:${s.count}" title="${s.label}: ${s.count}"></div>`).join('')
+          : '<div class="usr-seg is-teste" style="flex:1;opacity:0.25"></div>';
+      }
+      if (sumMeta) {
+        const parts = [];
+        if (cntVitalicio) parts.push(`<span><strong style="color:var(--text-primary)">${cntVitalicio}</strong> vitalício${cntVitalicio > 1 ? 's' : ''}</span>`);
+        if (cntPro) parts.push(`<span><strong style="color:var(--text-primary)">${cntPro}</strong> pro/essencial</span>`);
+        if (cntTrial) parts.push(`<span><strong style="color:var(--text-primary)">${cntTrial}</strong> em trial</span>`);
+        if (cntTeste) parts.push(`<span><strong style="color:var(--text-primary)">${cntTeste}</strong> conta teste</span>`);
+        sumMeta.innerHTML = parts.length ? parts.join(' <span>·</span> ') : 'Nenhum perfil cadastrado ainda';
+      }
+
+      // Sort button binding
+      const sortBtn = document.getElementById('btn-users-sort');
+      const sortLabel = document.getElementById('btn-users-sort-label');
+      if (sortLabel) {
+        sortLabel.textContent = userSortMode === 'pioneer'
+          ? 'Ordem: #1º'
+          : userSortMode === 'recent'
+            ? 'Ordem: Recentes'
+            : 'Ordem: Nome';
+      }
+      if (sortBtn && !sortBtn.dataset.bound) {
+        sortBtn.dataset.bound = '1';
+        sortBtn.addEventListener('click', () => {
+          userSortMode = userSortMode === 'pioneer' ? 'recent' : userSortMode === 'recent' ? 'name' : 'pioneer';
+          renderUsersList();
+        });
+      }
+
+      const filteredUsers = usersList.filter((u) => userMatchesTag(u, userTagFilter)).slice().sort((a, b) => {
+        if (userSortMode === 'name') {
+          return String(a.preferredName || '').localeCompare(String(b.preferredName || ''), 'pt-BR');
+        }
+        if (userSortMode === 'recent') {
+          return (new Date(b.createdAt || 0).getTime() || 0) - (new Date(a.createdAt || 0).getTime() || 0);
+        }
+        const aFn = Number(a.founderNumber) || (Cloud && Cloud.isOwnerEmail(a.email) ? 1 : 9999);
+        const bFn = Number(b.founderNumber) || (Cloud && Cloud.isOwnerEmail(b.email) ? 1 : 9999);
+        return aFn - bFn;
+      });
+
       if (countEl) {
         countEl.textContent = userTagFilter === 'all'
           ? `${usersList.length} perfil(is)`
@@ -991,40 +1354,46 @@
       }
 
       if (!filteredUsers.length) {
-        el.innerHTML = `<div style="padding:18px 12px;font-size:13px;color:var(--text-muted)">Nenhum perfil encontrado para esta tag.</div>`;
+        el.innerHTML = `<div style="padding:28px 20px;font-size:13px;color:var(--text-muted);text-align:center">Nenhum perfil encontrado para esta tag.</div>`;
       } else {
         el.innerHTML = filteredUsers.map((u, idx) => {
           const isOwner = Cloud && Cloud.isOwnerEmail(u.email);
           const fn = Number(u.founderNumber) >= 1 && Number(u.founderNumber) <= 100 ? Number(u.founderNumber) : (isOwner ? 1 : null);
           const pLabel = u.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
           const socioLabel = u.pronoun === 'ela/dela' ? 'Sócia' : 'Sócio';
-          const pioneerBadge = fn ? `<span class="finora-pioneer-badge${fn <= 5 ? ' is-gold' : ''}" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
+          const pioneerBadge = fn ? `<span class="finora-pioneer-badge" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
           const adminTags = Array.isArray(u.adminTags) ? u.adminTags : [];
           const hasSocio = adminTags.includes('socio');
           const hasSuporte = adminTags.includes('suporte');
           const testSt = u.testAccountStatus || 'none';
           const testBadge = testSt === 'accepted'
-            ? '<span class="arc-badge" style="height:20px;font-size:10.5px;background:var(--surface-subtle);color:var(--text-secondary)">🧪 Conta Teste</span>'
+            ? '<span class="arc-badge" style="background:rgba(113,113,122,0.14);color:var(--text-secondary);border:1px solid rgba(113,113,122,0.28)">🧪 Conta Teste</span>'
             : testSt === 'pending'
-              ? '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">🧪 Teste (aguardando aceite)</span>'
+              ? '<span class="arc-badge arc-badge-warning">🧪 Teste (pendente)</span>'
               : '';
-          const allTagsHtml = `${renderPlanTag(u.plan)}${isOwner ? '<span class="arc-badge" style="height:22px;font-size:11px">Founder</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}${testBadge}`;
-          const created = u.createdAt ? new Date(u.createdAt).toLocaleDateString('pt-BR') : 'Sem data';
+          const allTagsHtml = `${renderPlanTag(u.plan)}${isOwner ? '<span class="arc-badge">Founder</span>' : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}${testBadge}`;
+          const created = formatShortUserDate(u.createdAt);
           const openUp = filteredUsers.length > 2 && idx >= filteredUsers.length - 2 ? 'open-up' : '';
           return `
-            <div class="admin-lic-row" style="grid-template-columns:1.15fr 1.5fr 0.95fr 1.5fr 0.75fr 60px">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">
-                <strong>${esc(u.preferredName)}</strong>
-                ${pioneerBadge}
+            <div class="usr-row">
+              <div style="display:flex;align-items:center;gap:11px;min-width:0">
+                <div class="usr-avatar" style="${getUserAvatarStyle(u.preferredName)}">${esc(getUserInitials(u.preferredName))}</div>
+                <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0">
+                  <strong style="font-size:13.5px;font-weight:600;color:var(--text-primary)">${esc(u.preferredName)}</strong>
+                  ${pioneerBadge}
+                </div>
               </div>
               <div style="font-size:12.5px;color:var(--text-secondary);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(u.email)}</div>
               <div class="mono" style="font-size:12px;color:var(--text-secondary)">${esc(u.phone || 'Sem telefone')}</div>
-              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap">${allTagsHtml}</div>
-              <div class="tabular" style="font-size:12px;color:var(--text-muted)">${created}</div>
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${allTagsHtml}</div>
+              <div class="usr-date-cell tabular">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span>${created}</span>
+              </div>
               <div class="lic-cell-actions" style="text-align:right">
                 <div class="arc-dropdown">
-                  <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false" title="Configurar usuário (planos, tags e teste)" aria-label="Configurar usuário" style="width:34px;height:34px;padding:0;justify-content:center">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:16px;height:16px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                  <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false" title="Configurar usuário (planos, tags e teste)" aria-label="Configurar usuário" style="width:32px;height:32px;padding:0;justify-content:center;border-radius:10px">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                   </button>
                   <div class="arc-dropdown-menu ${openUp}" role="menu" style="text-align:left;min-width:210px">
                     <div style="padding:5px 10px;font-size:10.5px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;text-align:left">Tag de Plano</div>
@@ -1062,33 +1431,32 @@
 
       if (tagsEl) {
         const tagDefs = [
-          { id: 'pioneer', html: `<span class="finora-pioneer-badge">#1º a #100º</span>` },
-          { id: 'vitalicio', html: renderPlanTag('Founder Lifetime') },
-          { id: 'pro', html: renderPlanTag('Pro + Nora') },
-          { id: 'essencial', html: renderPlanTag('Essencial') },
-          { id: 'trial', html: renderPlanTag('Trial') },
-          { id: 'socio', html: `<span class="arc-badge" style="height:22px;font-size:11px;background:rgba(217,119,6,0.14);color:#b45309;border:1px solid rgba(217,119,6,0.3)">★ Sócio(a)</span>` },
-          { id: 'suporte', html: `<span class="arc-badge arc-badge-info" style="height:22px;font-size:11px">🛡 Suporte</span>` },
-          { id: 'teste', html: `<span class="arc-badge" style="height:22px;font-size:11px">🧪 Conta Teste</span>` },
-          { id: 'principal', html: `<span class="arc-badge" style="height:22px;font-size:11px">Founder</span>` },
+          { id: 'pioneer', label: '#1º a #100º' },
+          { id: 'vitalicio', label: 'Vitalício' },
+          { id: 'pro', label: 'Pro + Nora' },
+          { id: 'essencial', label: 'Essencial' },
+          { id: 'trial', label: 'Trial' },
+          { id: 'socio', label: '★ Sócio(a)' },
+          { id: 'suporte', label: '🛡 Suporte' },
+          { id: 'teste', label: '🧪 Conta Teste' },
+          { id: 'principal', label: 'Founder' },
         ];
         tagsEl.innerHTML = `
           ${tagDefs.map((t) => {
             const active = userTagFilter === t.id;
             return `
-              <button type="button" data-user-tag="${t.id}" style="display:inline-flex;align-items:center;padding:2px;border-radius:999px;border:1.5px solid ${active ? 'var(--foreground)' : 'transparent'};background:transparent;cursor:pointer;transition:border-color 0.15s ease" title="Filtrar perfis com esta tag">
-                ${t.html}
+              <button type="button" class="usr-filter-chip${active ? ' is-active' : ''}" data-user-tag="${t.id}" title="Filtrar perfis com esta tag">
+                ${t.label}
               </button>
             `;
           }).join('')}
-          ${userTagFilter !== 'all' ? `<button type="button" id="btn-clear-user-tag" class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;font-size:11.5px;margin-left:auto">Mostrar todos</button>` : ''}
+          ${userTagFilter !== 'all' ? `<button type="button" id="btn-clear-user-tag" class="usr-filter-chip" style="border-style:solid">✕ Limpar</button>` : ''}
         `;
         tagsEl.querySelectorAll('[data-user-tag]').forEach((b) => {
           b.addEventListener('click', () => {
             const clicked = b.dataset.userTag;
             userTagFilter = userTagFilter === clicked ? 'all' : clicked;
             renderUsersList();
-            UI.initDropdowns();
           });
         });
         const clr = document.getElementById('btn-clear-user-tag');
