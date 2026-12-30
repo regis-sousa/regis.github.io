@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.2',
+      date: '30/12/2026',
+      title: 'Saudação Interativa com Olhinhos que Seguem o Mouse',
+      tag: 'Atual',
+      items: [
+        'Nova pílula interativa preta no topo da Visão Geral ("Bom dia/Boa tarde/Boa noite, NOME") com bolinha branca e olhinhos que acompanham o mouse em tempo real com perspectiva 3D.',
+        'Ao clicar, a pílula expande para digitar uma mensagem e os olhinhos viram a seta ↑ de envio; ao responder, exibe o balão acima e pisca feliz (⌒ ⌒).',
+      ],
+    },
+    {
       version: 'v1.33.1',
       date: '30/12/2026',
       title: 'Bot Telegram: Pergunta de Descrição e Edição Antes de Confirmar',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'O bot @finora_regis_bot agora pergunta automaticamente a descrição quando ela não for informada na mensagem e inclui o botão "Editar descrição" no card de confirmação antes de lançar.',
       ],
