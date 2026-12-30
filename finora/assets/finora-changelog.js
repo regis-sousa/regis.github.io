@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.6',
+      date: '30/12/2026',
+      title: 'Configurações: Opção de Movimento do Mascote Finora',
+      tag: 'Atual',
+      items: [
+        'Adicionada em Configurações a opção "Mascote Finora (olhinhos)" para alternar entre "Seguir o mouse" e "Movimento padrão" (olhando suavemente de um lado para o outro e piscando sem seguir o cursor).',
+      ],
+    },
+    {
       version: 'v1.33.5',
       date: '30/12/2026',
       title: 'Topo do Menu Lateral Minimalista (Apenas Finora)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Pílula interativa do menu lateral agora exibe apenas "Finora" junto aos olhinhos animados, sem o texto extra e sem a tag de versão abaixo.',
       ],

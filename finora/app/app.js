@@ -1793,7 +1793,10 @@
       eyeR.setAttribute('ry', ry.toFixed(2));
     };
 
+    const shouldFollowMouse = () => !(state && state.user && state.user.mascotFollowMouse === false);
+
     window.addEventListener('mousemove', (ev) => {
+      if (!shouldFollowMouse()) return;
       lastMouseMoveAt = Date.now();
       if (isExpanded || isHappy) return;
       const rect = greetOrb.getBoundingClientRect();
@@ -1808,11 +1811,11 @@
       targetLy = (dy / dist) * strength;
     }, { passive: true });
 
-    // Smooth animation loop: tracks mouse when moving, sways gaze side-to-side when idle
+    // Smooth animation loop: tracks mouse when enabled & moving, sways gaze side-to-side when idle or follow-mouse is off
     const tickEyes = (ts) => {
       if (!isExpanded && !isHappy) {
         const idleMs = Date.now() - lastMouseMoveAt;
-        if (idleMs > 2200) {
+        if (!shouldFollowMouse() || idleMs > 2200) {
           const t = ts / 1000;
           targetLx = Math.sin(t * 1.15) * 0.62;
           targetLy = Math.sin(t * 0.7) * 0.22 - 0.08;
@@ -6310,6 +6313,16 @@
             <span id="toast-pref-status" style="font-size:12.5px;color:var(--text-muted)">
               ${UI.getToastPref() === 'hidden' ? 'Notificações ocultas.' : UI.getToastPref() === 'top-right' ? 'Exibindo no canto superior direito.' : 'Exibindo no canto inferior direito.'}
             </span>
+            <div style="border-top:1px solid var(--border-subtle);padding-top:12px;margin-top:4px;display:flex;flex-direction:column;gap:8px">
+              <div style="font-size:13px;font-weight:600;color:var(--foreground)">Mascote Finora (olhinhos)</div>
+              <div class="arc-tabs" id="mascot-follow-tabs" role="radiogroup" aria-label="Movimento do mascote" style="flex-wrap:wrap">
+                <button class="arc-tab ${state.user.mascotFollowMouse !== false ? 'is-active' : ''}" data-mascot-follow="on" type="button">Seguir o mouse</button>
+                <button class="arc-tab ${state.user.mascotFollowMouse === false ? 'is-active' : ''}" data-mascot-follow="off" type="button">Movimento padrão</button>
+              </div>
+              <span id="mascot-follow-status" style="font-size:12px;color:var(--text-muted)">
+                ${state.user.mascotFollowMouse === false ? 'Não segue o mouse: fica olhando de um lado para o outro e piscando.' : 'Acompanha o cursor do mouse e faz movimentos suaves em repouso.'}
+              </span>
+            </div>
           </div>
         </section>
       </div>
@@ -6435,6 +6448,24 @@
         if (pref !== 'hidden') {
           UI.toast('Posição das notificações atualizada.', 'success');
         }
+      });
+    });
+
+    const mascotStatusEl = document.getElementById('mascot-follow-status');
+    document.querySelectorAll('#mascot-follow-tabs [data-mascot-follow]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const follow = btn.dataset.mascotFollow === 'on';
+        state.user.mascotFollowMouse = follow;
+        document.querySelectorAll('#mascot-follow-tabs [data-mascot-follow]').forEach((b) => {
+          b.classList.toggle('is-active', (b.dataset.mascotFollow === 'on') === follow);
+        });
+        if (mascotStatusEl) {
+          mascotStatusEl.textContent = follow
+            ? 'Acompanha o cursor do mouse e faz movimentos suaves em repouso.'
+            : 'Não segue o mouse: fica olhando de um lado para o outro e piscando.';
+        }
+        saveAndRender();
+        UI.toast(follow ? 'Mascote seguindo o mouse.' : 'Mascote em movimento padrão.', 'success');
       });
     });
 
