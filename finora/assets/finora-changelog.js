@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.2',
+      date: '30/12/2026',
+      title: 'Botão Editar Lançamento Direto no Extrato da Conta',
+      tag: 'Atual',
+      items: [
+        'Adicionado botão "Editar" em cada lançamento dentro da tela de Extrato da Conta, atualizando automaticamente o extrato e o saldo após cada movimentação ao salvar.',
+      ],
+    },
+    {
       version: 'v1.31.1',
       date: '30/12/2026',
       title: 'Correção na Abertura do Menu Suspenso de Marcação na Escala',
-      tag: 'Atual',
+      tag: 'Correção',
       items: [
         'Adicionada a reinicialização de dropdowns ao final de renderSchedule() para que o menu suspenso "Marcar Folga / Falta / Feriado" abra imediatamente ao selecionar qualquer empresa.',
       ],

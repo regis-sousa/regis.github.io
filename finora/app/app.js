@@ -1025,9 +1025,12 @@
                       <div style="font-size:13.5px;font-weight:600;color:var(--foreground)">${esc(t.description || badgeTxt)}</div>
                       <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${esc(badgeTxt)}</div>
                     </div>
-                    <div style="text-align:right;white-space:nowrap">
-                      <div class="tabular ${isIn ? 'amount-pos' : 'amount-neg'}" style="font-size:13.5px;font-weight:700">${isIn ? '+' : '-'} ${fmt(amt)}</div>
-                      <div class="tabular" style="font-size:11px;color:var(--text-muted);margin-top:2px">Saldo: <strong style="color:var(--text-secondary)">${fmt(balanceAfter)}</strong></div>
+                    <div style="display:flex;align-items:center;gap:10px;white-space:nowrap">
+                      <div style="text-align:right">
+                        <div class="tabular ${isIn ? 'amount-pos' : 'amount-neg'}" style="font-size:13.5px;font-weight:700">${isIn ? '+' : '-'} ${fmt(amt)}</div>
+                        <div class="tabular" style="font-size:11px;color:var(--text-muted);margin-top:2px">Saldo: <strong style="color:var(--text-secondary)">${fmt(balanceAfter)}</strong></div>
+                      </div>
+                      ${t.id ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="height:28px;font-size:11.5px" onclick="window.FinoraApp.openModal('editTx', '${esc(t.id)}')">Editar</button>` : ''}
                     </div>
                   </div>
                 `;
