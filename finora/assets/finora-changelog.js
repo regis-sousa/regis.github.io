@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.32.2',
+      date: '30/12/2026',
+      title: 'Lançamentos Padronizados em 2 Linhas com Logo do Banco',
+      tag: 'Atual',
+      items: [
+        'Seção de Lançamentos reorganizada em padrão visual de 2 linhas alinhadas: linha 1 com descrição e valor à direita; linha 2 com ícone + nome do banco, data (DD/MM/AAAA), categoria, selo de conciliação e ações (Editar / ×).',
+      ],
+    },
+    {
       version: 'v1.32.1',
       date: '30/12/2026',
       title: 'Menu Lateral Mais Limpo',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Removido o card/badge da Assistente Nora no rodapé do menu lateral.',
       ],

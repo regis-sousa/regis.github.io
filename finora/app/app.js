@@ -2262,20 +2262,30 @@
                             const t = entry.data;
                             const cls = t.type === 'income' ? 'amount-pos' : t.type === 'expense' ? 'amount-neg' : 'amount-neu';
                             const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '⇄';
+                            const accObj = (state.accounts || []).find((a) => a.id === t.accountId);
+                            const parentAccObj = accObj && accObj.isSubaccount ? (state.accounts || []).find((a) => a.id === accObj.parentId) : null;
+                            const bankLogoKey = accObj ? (accObj.bankId || accObj.bank || (parentAccObj && (parentAccObj.bankId || parentAccObj.bank))) : null;
                             const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
                             return `
-                              <div class="data-row">
-                                <div class="data-row-main">
-                                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                                    <span class="data-row-title">${fmtDescWithLogo(t.description)}</span>
+                              <div class="data-row" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%">
+                                  <span class="data-row-title" style="min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(t.description)}">${fmtDescWithLogo(t.description)}</span>
+                                  <span class="${cls} tabular" style="font-weight:600;font-size:14px;white-space:nowrap;flex-shrink:0">${sign} ${fmt(t.amount)}</span>
+                                </div>
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;flex-wrap:wrap">
+                                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-size:12px;color:var(--text-secondary)">
+                                    <span style="display:inline-flex;align-items:center;gap:5px;color:var(--foreground);font-weight:500">
+                                      ${bankLogoKey ? Store.renderBankLogo(bankLogoKey, 16) : ''}
+                                      <span>${esc(accLabel)}</span>
+                                    </span>
+                                    <span style="opacity:0.45">·</span>
+                                    <span>${esc(t.category || 'Geral')}</span>
                                     ${renderRecBadges(t.reconciledSources)}
                                   </div>
-                                  <span class="data-row-meta"><span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
-                                </div>
-                                <div class="data-row-right">
-                                  <span class="${cls} tabular">${sign} ${fmt(t.amount)}</span>
-                                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>
-                                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
+                                  <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                                    <button class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;padding:0 8px;font-size:11.5px" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>
+                                    <button class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;padding:0 6px;font-size:12px" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
+                                  </div>
                                 </div>
                               </div>
                             `;
@@ -2293,21 +2303,34 @@
                 ${predictedFiltered.map((p) => {
                   const isInc = p.type === 'income';
                   const srcId = getEffectiveSourceId(p);
+                  const srcAccObj = srcId ? (state.accounts || []).find((a) => a.id === srcId) : null;
+                  const srcParentObj = srcAccObj && srcAccObj.isSubaccount ? (state.accounts || []).find((a) => a.id === srcAccObj.parentId) : null;
+                  const srcLogoKey = srcAccObj ? (srcAccObj.bankId || srcAccObj.bank || (srcParentObj && (srcParentObj.bankId || srcParentObj.bank))) : null;
                   return `
-                    <div class="data-row is-predicted" data-flip-id="pred_${esc(p.id)}">
-                      <div class="data-row-main">
-                        <span class="data-row-title">${fmtDescWithLogo(p.description)}</span>
-                        <span class="data-row-meta">
-                          <span class="arc-badge" style="height:19px;font-size:10.5px">Previsto</span>
-                          <span>Dia ${p.day}</span> · <span>${esc(p.category)}</span>
-                          ${srcId ? `· <span>${esc(accountName(srcId))}</span>` : ''}
-                        </span>
+                    <div class="data-row is-predicted" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px" data-flip-id="pred_${esc(p.id)}">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%">
+                        <span class="data-row-title" style="min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(p.description)}">${fmtDescWithLogo(p.description)}</span>
+                        <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}" style="font-weight:600;font-size:14px;white-space:nowrap;flex-shrink:0">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
                       </div>
-                      <div class="data-row-right">
-                        <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
-                        <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}', '${txYM}')">
-                          ${isInc ? 'Marcar recebido' : 'Marcar pago'}
-                        </button>
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;flex-wrap:wrap">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-size:12px;color:var(--text-secondary)">
+                          ${srcId ? `
+                            <span style="display:inline-flex;align-items:center;gap:5px;color:var(--foreground);font-weight:500">
+                              ${srcLogoKey ? Store.renderBankLogo(srcLogoKey, 16) : ''}
+                              <span>${esc(accountName(srcId))}</span>
+                            </span>
+                            <span style="opacity:0.45">·</span>
+                          ` : ''}
+                          <span class="arc-badge" style="height:19px;font-size:10.5px">Previsto</span>
+                          <span>Dia ${p.day}</span>
+                          <span style="opacity:0.45">·</span>
+                          <span>${esc(p.category || 'Geral')}</span>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                          <button class="arc-btn arc-btn-secondary arc-btn-sm" style="height:26px;font-size:11.5px" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}', '${txYM}')">
+                            ${isInc ? 'Marcar recebido' : 'Marcar pago'}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   `;
@@ -2316,20 +2339,32 @@
                 ${confirmedFiltered.map((t) => {
                   const cls = t.type === 'income' ? 'amount-pos' : t.type === 'expense' ? 'amount-neg' : 'amount-neu';
                   const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '⇄';
+                  const accObj = (state.accounts || []).find((a) => a.id === t.accountId);
+                  const parentAccObj = accObj && accObj.isSubaccount ? (state.accounts || []).find((a) => a.id === accObj.parentId) : null;
+                  const bankLogoKey = accObj ? (accObj.bankId || accObj.bank || (parentAccObj && (parentAccObj.bankId || parentAccObj.bank))) : null;
                   const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
                   return `
-                    <div class="data-row" data-flip-id="tx_${esc(t.id)}">
-                      <div class="data-row-main">
-                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                          <span class="data-row-title">${fmtDescWithLogo(t.description)}</span>
+                    <div class="data-row" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px" data-flip-id="tx_${esc(t.id)}">
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%">
+                        <span class="data-row-title" style="min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(t.description)}">${fmtDescWithLogo(t.description)}</span>
+                        <span class="${cls} tabular" style="font-weight:600;font-size:14px;white-space:nowrap;flex-shrink:0">${sign} ${fmt(t.amount)}</span>
+                      </div>
+                      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;flex-wrap:wrap">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-size:12px;color:var(--text-secondary)">
+                          <span style="display:inline-flex;align-items:center;gap:5px;color:var(--foreground);font-weight:500">
+                            ${bankLogoKey ? Store.renderBankLogo(bankLogoKey, 16) : ''}
+                            <span>${esc(accLabel)}</span>
+                          </span>
+                          <span style="opacity:0.45">·</span>
+                          <span class="mono" style="font-size:11.5px">${esc(fmtIsoDateBr(t.date) || t.date)}</span>
+                          <span style="opacity:0.45">·</span>
+                          <span>${esc(t.category || 'Geral')}</span>
                           ${renderRecBadges(t.reconciledSources)}
                         </div>
-                        <span class="data-row-meta"><span>${esc(t.date)}</span> · <span>${esc(t.category)}</span> · <span>${esc(accLabel)}</span></span>
-                      </div>
-                      <div class="data-row-right">
-                        <span class="${cls} tabular">${sign} ${fmt(t.amount)}</span>
-                        <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>
-                        <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
+                        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                          <button class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;padding:0 8px;font-size:11.5px" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>
+                          <button class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;padding:0 6px;font-size:12px" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
+                        </div>
                       </div>
                     </div>
                   `;
