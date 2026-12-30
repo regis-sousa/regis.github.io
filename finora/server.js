@@ -742,24 +742,30 @@ function parseTelegramMessage(rawText, accounts) {
     if (matchedAcc.name) desc = desc.replace(new RegExp(`\\b${escRe(matchedAcc.name)}\\b`, 'i'), '').trim();
   }
   const type = hasIncomeWord && !hasExpenseWord ? 'income' : hasExpenseWord && !hasIncomeWord ? 'expense' : null;
+  const hasDesc = Boolean(desc);
   if (!desc) desc = type === 'income' ? 'Entrada via Telegram' : 'Saída via Telegram';
   desc = desc.charAt(0).toUpperCase() + desc.slice(1);
 
-  let category = type === 'income' ? 'Outros' : 'Geral';
-  if (/(uber|99|corrida|onibus|metro|combustivel|gasolina|estacionamento)/.test(lower)) category = 'Transporte';
-  else if (/(almoco|jantar|lanche|ifood|rappi|mercado|supermercado|padaria|cafe|restaurante|comida)/.test(lower)) category = 'Alimentação';
-  else if (/(farmacia|remedio|medico|consulta|exame|saude)/.test(lower)) category = 'Saúde';
-  else if (/(aluguel|energia|luz|agua|internet|condominio|gas)/.test(lower)) category = 'Moradia';
-  else if (/(netflix|spotify|prime|hbo|disney|apple|assinatura)/.test(lower)) category = 'Assinaturas';
-  else if (type === 'income' && /(salario|adiantamento|holerite)/.test(lower)) category = 'Salário';
-  else if (type === 'income' && /(freela|freelance|extra|venda)/.test(lower)) category = 'Renda Extra';
+  const inferCategory = (txt, txType) => {
+    const l = String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if (/(uber|99|corrida|onibus|metro|combustivel|gasolina|estacionamento)/.test(l)) return 'Transporte';
+    if (/(almoco|jantar|lanche|ifood|rappi|mercado|supermercado|padaria|cafe|restaurante|comida)/.test(l)) return 'Alimentação';
+    if (/(farmacia|remedio|medico|consulta|exame|saude)/.test(l)) return 'Saúde';
+    if (/(aluguel|energia|luz|agua|internet|condominio|gas)/.test(l)) return 'Moradia';
+    if (/(netflix|spotify|prime|hbo|disney|apple|assinatura)/.test(l)) return 'Assinaturas';
+    if (txType === 'income' && /(salario|adiantamento|holerite)/.test(l)) return 'Salário';
+    if (txType === 'income' && /(freela|freelance|extra|venda)/.test(l)) return 'Renda Extra';
+    return txType === 'income' ? 'Outros' : 'Geral';
+  };
 
   return {
     cmd: 'tx',
     type,
     amount: Math.round(amount * 100) / 100,
     description: desc,
-    category,
+    hasDescription: hasDesc,
+    awaitingDescription: false,
+    category: inferCategory(lower, type),
     accountId: matchedAcc ? matchedAcc.id : null,
   };
 }
@@ -851,6 +857,72 @@ async function handleTelegramWebhook(req, res) {
       });
     };
 
+    const sendConfirmOrNextStep = async (txDraft, editMsgId = null) => {
+      const sendOrEdit = async (text, reply_markup) => {
+        if (editMsgId) {
+          await tgApi('editMessageText', { chat_id: chatId, message_id: editMsgId, text, reply_markup });
+        } else {
+          await tgApi('sendMessage', { chat_id: chatId, text, reply_markup });
+        }
+      };
+
+      if (!txDraft.type) {
+        await sendOrEdit(
+          `Entendi ${fmtBr(txDraft.amount)}${txDraft.hasDescription ? ` (${txDraft.description})` : ''}.\n\nIsso é uma Saída ou Entrada?`,
+          {
+            inline_keyboard: [
+              [
+                { text: 'Saída', callback_data: 'tg_type:expense' },
+                { text: 'Entrada', callback_data: 'tg_type:income' },
+              ],
+              [{ text: 'Cancelar', callback_data: 'tg_cancel' }],
+            ],
+          }
+        );
+        return;
+      }
+
+      const tipoLabel = txDraft.type === 'income' ? 'Entrada' : 'Saída';
+      if (!txDraft.hasDescription) {
+        txDraft.awaitingDescription = true;
+        await savePending(txDraft);
+        await sendOrEdit(
+          `${tipoLabel} de ${fmtBr(txDraft.amount)}.\n\nQual é a descrição desse lançamento? (Digite e envie a mensagem)`,
+          {
+            inline_keyboard: [
+              [{ text: 'Cancelar', callback_data: 'tg_cancel' }],
+            ],
+          }
+        );
+        return;
+      }
+
+      if (!txDraft.accountId) {
+        await sendOrEdit(
+          `${tipoLabel} de ${fmtBr(txDraft.amount)} (${txDraft.description} · ${txDraft.category}).\n\nQual conta você usou?`,
+          buildAccountKeyboard(accounts, 'tg_acc')
+        );
+        return;
+      }
+
+      const acc = accounts.find((a) => a.id === txDraft.accountId);
+      await sendOrEdit(
+        `Confirmar lançamento no Finora?\n\nTipo: ${tipoLabel}\nValor: ${fmtBr(txDraft.amount)}\nDescrição: ${txDraft.description}\nCategoria: ${txDraft.category}\nConta: ${acc ? acc.name : 'Sem conta'}`,
+        {
+          inline_keyboard: [
+            [
+              { text: 'Confirmar', callback_data: 'tg_confirm' },
+              { text: 'Trocar conta', callback_data: 'tg_change_acc' },
+            ],
+            [
+              { text: 'Editar descrição', callback_data: 'tg_edit_desc' },
+              { text: 'Cancelar', callback_data: 'tg_cancel' },
+            ],
+          ],
+        }
+      );
+    };
+
     const commitPendingTx = async (txDraft, editMsgId = null) => {
       const nowBr = new Date(Date.now() - 3 * 60 * 60 * 1000);
       const todayIso = nowBr.toISOString().slice(0, 10);
@@ -907,22 +979,24 @@ async function handleTelegramWebhook(req, res) {
       if (data.startsWith('tg_type:')) {
         pending.type = data.split(':')[1] === 'income' ? 'income' : 'expense';
         await savePending(pending);
-        if (!pending.accountId) {
-          const tipoLabel = pending.type === 'income' ? 'Entrada' : 'Saída';
-          await tgApi('editMessageText', {
-            chat_id: chatId,
-            message_id: msgId,
-            text: `${tipoLabel} de ${fmtBr(pending.amount)} (${pending.description} · ${pending.category}).\n\nQual conta você usou?`,
-            reply_markup: buildAccountKeyboard(accounts, 'tg_acc'),
-          });
-        } else {
-          await commitPendingTx(pending, msgId);
-        }
+        await sendConfirmOrNextStep(pending, msgId);
+        return;
+      }
+      if (data === 'tg_edit_desc') {
+        pending.awaitingDescription = true;
+        await savePending(pending);
+        await tgApi('editMessageText', {
+          chat_id: chatId,
+          message_id: msgId,
+          text: `Digite a nova descrição para ${fmtBr(pending.amount)}:`,
+          reply_markup: { inline_keyboard: [[{ text: 'Cancelar', callback_data: 'tg_cancel' }]] },
+        });
         return;
       }
       if (data.startsWith('tg_acc:')) {
         pending.accountId = data.split(':')[1];
-        await commitPendingTx(pending, msgId);
+        await savePending(pending);
+        await sendConfirmOrNextStep(pending, msgId);
         return;
       }
       if (data === 'tg_change_acc') {
@@ -943,11 +1017,29 @@ async function handleTelegramWebhook(req, res) {
     }
 
     if (!textBody) return;
+
+    // If bot is waiting for the user to type the description
+    if (pending && pending.awaitingDescription && !textBody.startsWith('/')) {
+      const cleanDesc = textBody.charAt(0).toUpperCase() + textBody.slice(1);
+      pending.description = cleanDesc;
+      pending.hasDescription = true;
+      pending.awaitingDescription = false;
+      const l = cleanDesc.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      if (/(uber|99|corrida|onibus|metro|combustivel|gasolina|estacionamento)/.test(l)) pending.category = 'Transporte';
+      else if (/(almoco|jantar|lanche|ifood|rappi|mercado|supermercado|padaria|cafe|restaurante|comida)/.test(l)) pending.category = 'Alimentação';
+      else if (/(farmacia|remedio|medico|consulta|exame|saude)/.test(l)) pending.category = 'Saúde';
+      else if (/(aluguel|energia|luz|agua|internet|condominio|gas)/.test(l)) pending.category = 'Moradia';
+      else if (/(netflix|spotify|prime|hbo|disney|apple|assinatura)/.test(l)) pending.category = 'Assinaturas';
+      await savePending(pending);
+      await sendConfirmOrNextStep(pending, null);
+      return;
+    }
+
     const parsed = parseTelegramMessage(textBody, accounts);
     if (!parsed || parsed.cmd === 'help') {
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: 'Comandos do Finora:\n• "gastei 35,90 almoço itau"\n• "gastei 20 uber" (eu pergunto qual conta)\n• "recebi 250 freela nubank"\n• "saldo" (mostra o saldo de todas as contas)',
+        text: 'Comandos do Finora:\n• "gastei 35,90 almoço itau"\n• "gastei 20" (eu pergunto descrição e conta)\n• "recebi 250 freela nubank"\n• "saldo" (mostra o saldo de todas as contas)',
       });
       return;
     }
@@ -961,48 +1053,7 @@ async function handleTelegramWebhook(req, res) {
     }
 
     await savePending(parsed);
-
-    if (!parsed.type) {
-      await tgApi('sendMessage', {
-        chat_id: chatId,
-        text: `Entendi ${fmtBr(parsed.amount)} (${parsed.description}).\n\nIsso é uma Saída ou Entrada?`,
-        reply_markup: {
-          inline_keyboard: [
-            [
-              { text: 'Saída', callback_data: 'tg_type:expense' },
-              { text: 'Entrada', callback_data: 'tg_type:income' },
-            ],
-            [{ text: 'Cancelar', callback_data: 'tg_cancel' }],
-          ],
-        },
-      });
-      return;
-    }
-
-    const tipoLabel = parsed.type === 'income' ? 'Entrada' : 'Saída';
-    if (!parsed.accountId) {
-      await tgApi('sendMessage', {
-        chat_id: chatId,
-        text: `${tipoLabel} de ${fmtBr(parsed.amount)} (${parsed.description} · ${parsed.category}).\n\nQual conta você usou?`,
-        reply_markup: buildAccountKeyboard(accounts, 'tg_acc'),
-      });
-      return;
-    }
-
-    const acc = accounts.find((a) => a.id === parsed.accountId);
-    await tgApi('sendMessage', {
-      chat_id: chatId,
-      text: `Confirmar lançamento no Finora?\n\nTipo: ${tipoLabel}\nValor: ${fmtBr(parsed.amount)}\nDescrição: ${parsed.description}\nCategoria: ${parsed.category}\nConta: ${acc ? acc.name : 'Sem conta'}`,
-      reply_markup: {
-        inline_keyboard: [
-          [
-            { text: 'Confirmar', callback_data: 'tg_confirm' },
-            { text: 'Trocar conta', callback_data: 'tg_change_acc' },
-          ],
-          [{ text: 'Cancelar', callback_data: 'tg_cancel' }],
-        ],
-      },
-    });
+    await sendConfirmOrNextStep(parsed, null);
   } catch (err) {
     console.error('Telegram webhook error:', err.message);
   } finally {

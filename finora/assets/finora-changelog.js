@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.1',
+      date: '30/12/2026',
+      title: 'Bot Telegram: Pergunta de Descrição e Edição Antes de Confirmar',
+      tag: 'Atual',
+      items: [
+        'O bot @finora_regis_bot agora pergunta automaticamente a descrição quando ela não for informada na mensagem e inclui o botão "Editar descrição" no card de confirmação antes de lançar.',
+      ],
+    },
+    {
       version: 'v1.33.0',
       date: '30/12/2026',
       title: 'Bot Interativo do Telegram (@finora_regis_bot)',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Integração oficial com bot do Telegram (/api/telegram/webhook) para lançar entradas, saídas e consultar saldos em tempo real.',
         'Perguntas interativas com botões clicáveis quando faltar o tipo (Saída/Entrada) ou a conta, além de confirmação rápida antes de gravar no Finora.',
