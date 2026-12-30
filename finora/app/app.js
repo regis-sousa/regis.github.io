@@ -890,6 +890,8 @@
       predCountEl.style.display = pendingCount > 0 ? 'inline-flex' : 'none';
     }
 
+    syncSidebarGreetingPill();
+
     if (currentView === 'overview') renderOverview();
     else if (currentView === 'transactions') renderTransactions();
     else if (currentView === 'timeline') renderTimeline();
@@ -1638,6 +1640,168 @@
   }
 
   // 1. OVERVIEW
+  function syncSidebarGreetingPill() {
+    const greetWrap = document.getElementById('finora-greet-wrap');
+    const greetPill = document.getElementById('finora-greet-pill');
+    const greetLabel = document.getElementById('finora-greet-label');
+    const greetInput = document.getElementById('finora-greet-input');
+    const greetOrb = document.getElementById('finora-greet-orb');
+    const eyesOpenG = document.getElementById('finora-eyes-open');
+    const eyesHappyG = document.getElementById('finora-eyes-happy');
+    const orbArrowG = document.getElementById('finora-orb-arrow');
+    const eyeL = document.getElementById('finora-eye-l');
+    const eyeR = document.getElementById('finora-eye-r');
+    const bubbleEl = document.getElementById('finora-greet-bubble');
+    const bubbleUserEl = document.getElementById('finora-greet-bubble-user');
+    const bubbleReplyEl = document.getElementById('finora-greet-bubble-reply');
+    const bubbleCloseBtn = document.getElementById('finora-greet-bubble-close');
+    if (!greetPill || !greetOrb || !eyeL || !eyeR) return;
+
+    const hrNow = new Date().getHours();
+    const greetWord = hrNow >= 5 && hrNow < 12 ? 'Bom dia' : hrNow >= 12 && hrNow < 18 ? 'Boa tarde' : 'Boa noite';
+    const userFirstName = String((state && state.user && state.user.preferredName) || 'Usuário').trim().split(/\s+/)[0];
+    if (greetLabel) greetLabel.textContent = `${greetWord}, ${userFirstName}`;
+    if (greetInput) greetInput.placeholder = `Diga ${greetWord.toLowerCase()}...`;
+
+    if (greetPill.dataset.bound === '1') return;
+    greetPill.dataset.bound = '1';
+
+    let isExpanded = false;
+    let isHappy = false;
+    let happyTimer = null;
+
+    const syncOrbState = () => {
+      if (eyesOpenG) eyesOpenG.style.display = (!isExpanded && !isHappy) ? '' : 'none';
+      if (eyesHappyG) eyesHappyG.style.display = (!isExpanded && isHappy) ? '' : 'none';
+      if (orbArrowG) orbArrowG.style.display = isExpanded ? '' : 'none';
+    };
+
+    const expandPill = () => {
+      if (isExpanded) return;
+      isExpanded = true;
+      if (greetLabel) greetLabel.style.display = 'none';
+      if (greetInput) {
+        greetInput.style.display = 'block';
+        greetInput.focus();
+      }
+      syncOrbState();
+    };
+
+    const collapsePill = () => {
+      isExpanded = false;
+      if (greetInput) {
+        greetInput.style.display = 'none';
+        greetInput.value = '';
+      }
+      if (greetLabel) greetLabel.style.display = '';
+      syncOrbState();
+    };
+
+    const triggerHappyBlink = (ms = 1500) => {
+      isHappy = true;
+      syncOrbState();
+      clearTimeout(happyTimer);
+      happyTimer = setTimeout(() => {
+        isHappy = false;
+        syncOrbState();
+      }, ms);
+    };
+
+    const submitGreetMsg = () => {
+      const raw = (greetInput ? greetInput.value : '').trim();
+      if (!raw) {
+        collapsePill();
+        return;
+      }
+      const hr = new Date().getHours();
+      const gw = hr >= 5 && hr < 12 ? 'Bom dia' : hr >= 12 && hr < 18 ? 'Boa tarde' : 'Boa noite';
+      const fn = String((state && state.user && state.user.preferredName) || 'Usuário').trim().split(/\s+/)[0];
+      const mNow = Store.computeMetrics(state);
+      const low = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      let reply = `${gw}, ${fn}! Tudo certo por aqui. Seu saldo disponível hoje é ${fmt(mNow.availableBalance)}.`;
+      if (/(saldo|quanto tenho|conta)/.test(low)) {
+        const totalAll = Store.round2((state.accounts || []).reduce((s, a) => s + (Number(a.balance) || 0), 0));
+        reply = `Seu saldo disponível é ${fmt(mNow.availableBalance)} e o total somando subcontas é ${fmt(totalAll)}.`;
+      } else if (/(obrigad|valeu|show|top|perfeito)/.test(low)) {
+        reply = `Sempre às ordens, ${fn}!`;
+      }
+      if (bubbleUserEl) bubbleUserEl.textContent = raw;
+      if (bubbleReplyEl) bubbleReplyEl.textContent = reply;
+      if (bubbleEl) bubbleEl.style.display = 'block';
+      collapsePill();
+      triggerHappyBlink(1500);
+    };
+
+    greetPill.addEventListener('click', (ev) => {
+      if (!isExpanded) {
+        ev.stopPropagation();
+        expandPill();
+      }
+    });
+
+    greetOrb.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (isExpanded) submitGreetMsg();
+      else expandPill();
+    });
+
+    if (greetInput) {
+      greetInput.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          submitGreetMsg();
+        } else if (ev.key === 'Escape') {
+          collapsePill();
+        }
+      });
+    }
+
+    if (bubbleCloseBtn) {
+      bubbleCloseBtn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (bubbleEl) bubbleEl.style.display = 'none';
+      });
+    }
+
+    document.addEventListener('click', (ev) => {
+      if (isExpanded && greetWrap && !greetWrap.contains(ev.target)) {
+        collapsePill();
+      }
+    });
+
+    window.addEventListener('mousemove', (ev) => {
+      if (isExpanded || isHappy) return;
+      const rect = greetOrb.getBoundingClientRect();
+      if (!rect.width) return;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = ev.clientX - cx;
+      const dy = ev.clientY - cy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const strength = Math.min(1, dist / 220);
+      const lx = (dx / dist) * strength;
+      const ly = (dy / dist) * strength;
+
+      const maxShift = 20;
+      const gx = 50 + lx * maxShift;
+      const gy = 50 + ly * maxShift;
+      const persp = Math.sqrt(Math.max(0.4, 1 - 0.5 * lx * lx));
+      const gap = 8.2 * persp;
+      const rxL = 6.2 * (1 - 0.25 * Math.max(0, -lx));
+      const rxR = 6.2 * (1 - 0.25 * Math.max(0, lx));
+      const ry = 9.2 * (1 - 0.1 * Math.abs(ly));
+
+      eyeL.setAttribute('cx', (gx - gap).toFixed(2));
+      eyeL.setAttribute('cy', gy.toFixed(2));
+      eyeL.setAttribute('rx', rxL.toFixed(2));
+      eyeL.setAttribute('ry', ry.toFixed(2));
+      eyeR.setAttribute('cx', (gx + gap).toFixed(2));
+      eyeR.setAttribute('cy', gy.toFixed(2));
+      eyeR.setAttribute('rx', rxR.toFixed(2));
+      eyeR.setAttribute('ry', ry.toFixed(2));
+    }, { passive: true });
+  }
+
   function renderOverview() {
     const m = getMetrics();
     const totalCommitments = Store.round2(m.totalFixedBills + m.totalCardsInvoice);
@@ -1757,37 +1921,11 @@
       return `<span class="arc-badge">Trabalho · ${esc(label)}${esc(hours)}</span>`;
     });
 
-    const hrNow = new Date().getHours();
-    const greetWord = hrNow >= 5 && hrNow < 12 ? 'Bom dia' : hrNow >= 12 && hrNow < 18 ? 'Boa tarde' : 'Boa noite';
-    const userFirstName = String(state.user.preferredName || 'Usuário').trim().split(/\s+/)[0];
-
     contentEl.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-        <div id="finora-greet-wrap" style="position:relative;display:inline-flex;flex-direction:column;align-items:flex-start">
-          <div id="finora-greet-bubble" style="display:none;position:absolute;bottom:calc(100% + 10px);left:0;min-width:270px;max-width:360px;padding:12px 38px 12px 14px;border-radius:18px;background:var(--surface, #ffffff);border:1px solid var(--border-subtle);box-shadow:0 12px 32px rgba(0,0,0,0.14);z-index:30">
-            <div id="finora-greet-bubble-user" style="font-size:12px;color:var(--text-muted);margin-bottom:4px"></div>
-            <div id="finora-greet-bubble-reply" style="font-size:13.5px;font-weight:500;color:var(--foreground);line-height:1.4"></div>
-            <button type="button" id="finora-greet-bubble-close" aria-label="Fechar" style="position:absolute;top:10px;right:10px;width:24px;height:24px;border-radius:999px;border:none;background:var(--surface-muted);color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1">×</button>
-          </div>
-          <div id="finora-greet-pill" role="button" tabindex="0" aria-label="${esc(greetWord)}, ${esc(userFirstName)}" style="display:inline-flex;align-items:center;gap:12px;height:48px;padding:5px 5px 5px 20px;border-radius:9999px;background:#0F1012;color:#FFFFFF;box-shadow:0 8px 24px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.12);cursor:pointer;transition:all 0.28s cubic-bezier(0.22,1,0.36,1);max-width:100%">
-            <span id="finora-greet-label" style="font-size:14.5px;font-weight:600;letter-spacing:-0.01em;white-space:nowrap;user-select:none">${esc(greetWord)}, ${esc(userFirstName)}</span>
-            <input id="finora-greet-input" type="text" placeholder="Diga ${esc(greetWord.toLowerCase())} ou pergunte algo..." autocomplete="off" style="display:none;border:none;outline:none;background:transparent;color:#FFFFFF;font-family:inherit;font-size:13.5px;width:235px;max-width:58vw" />
-            <button type="button" id="finora-greet-orb" aria-label="Enviar mensagem" style="width:38px;height:38px;border-radius:999px;border:none;background:#FFFFFF;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.15)">
-              <svg id="finora-greet-svg" viewBox="0 0 100 100" width="38" height="38" style="display:block">
-                <g id="finora-eyes-open">
-                  <ellipse id="finora-eye-l" cx="42" cy="50" rx="6.2" ry="9.2" fill="#0F1012" />
-                  <ellipse id="finora-eye-r" cx="58" cy="50" rx="6.2" ry="9.2" fill="#0F1012" />
-                </g>
-                <g id="finora-eyes-happy" style="display:none">
-                  <path id="finora-arc-l" d="M 28 53 Q 38 38 48 53" fill="none" stroke="#0F1012" stroke-width="6.5" stroke-linecap="round" />
-                  <path id="finora-arc-r" d="M 52 53 Q 62 38 72 53" fill="none" stroke="#0F1012" stroke-width="6.5" stroke-linecap="round" />
-                </g>
-                <g id="finora-orb-arrow" style="display:none">
-                  <path d="M 50 68 L 50 34 M 36 47 L 50 33 L 64 47" fill="none" stroke="#0F1012" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round" />
-                </g>
-              </svg>
-            </button>
-          </div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+        <div>
+          <h2 style="font-size:1.35rem;font-weight:500">Olá, ${esc(state.user.preferredName)}</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Tudo interligado em tempo real · Conta ${esc(state.user.plan)}</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Fonte de Renda</button>
@@ -2029,170 +2167,7 @@
     }
     bindCashflowForecastHover();
 
-    // Interactive Greeting Pill (mouse-tracking 3D eyes + click-to-expand message + happy blink)
-    const greetWrap = document.getElementById('finora-greet-wrap');
-    const greetPill = document.getElementById('finora-greet-pill');
-    const greetLabel = document.getElementById('finora-greet-label');
-    const greetInput = document.getElementById('finora-greet-input');
-    const greetOrb = document.getElementById('finora-greet-orb');
-    const eyesOpenG = document.getElementById('finora-eyes-open');
-    const eyesHappyG = document.getElementById('finora-eyes-happy');
-    const orbArrowG = document.getElementById('finora-orb-arrow');
-    const eyeL = document.getElementById('finora-eye-l');
-    const eyeR = document.getElementById('finora-eye-r');
-    const bubbleEl = document.getElementById('finora-greet-bubble');
-    const bubbleUserEl = document.getElementById('finora-greet-bubble-user');
-    const bubbleReplyEl = document.getElementById('finora-greet-bubble-reply');
-    const bubbleCloseBtn = document.getElementById('finora-greet-bubble-close');
-
-    if (greetPill && greetOrb && eyeL && eyeR) {
-      let isExpanded = false;
-      let isHappy = false;
-      let happyTimer = null;
-
-      const syncOrbState = () => {
-        if (eyesOpenG) eyesOpenG.style.display = (!isExpanded && !isHappy) ? '' : 'none';
-        if (eyesHappyG) eyesHappyG.style.display = (!isExpanded && isHappy) ? '' : 'none';
-        if (orbArrowG) orbArrowG.style.display = isExpanded ? '' : 'none';
-      };
-
-      const expandPill = () => {
-        if (isExpanded) return;
-        isExpanded = true;
-        if (greetLabel) greetLabel.style.display = 'none';
-        if (greetInput) {
-          greetInput.style.display = 'block';
-          greetInput.focus();
-        }
-        syncOrbState();
-      };
-
-      const collapsePill = () => {
-        isExpanded = false;
-        if (greetInput) {
-          greetInput.style.display = 'none';
-          greetInput.value = '';
-        }
-        if (greetLabel) greetLabel.style.display = '';
-        syncOrbState();
-      };
-
-      const triggerHappyBlink = (ms = 1400) => {
-        isHappy = true;
-        syncOrbState();
-        clearTimeout(happyTimer);
-        happyTimer = setTimeout(() => {
-          isHappy = false;
-          syncOrbState();
-        }, ms);
-      };
-
-      const submitGreetMsg = () => {
-        const raw = (greetInput ? greetInput.value : '').trim();
-        if (!raw) {
-          collapsePill();
-          return;
-        }
-        const low = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-        let reply = `${greetWord}, ${userFirstName}! Tudo certo por aqui. Seu saldo disponível para pagamentos hoje é ${fmt(m.availableBalance)}.`;
-        if (/(saldo|quanto tenho|conta)/.test(low)) {
-          const totalAll = Store.round2((state.accounts || []).reduce((s, a) => s + (Number(a.balance) || 0), 0));
-          reply = `Seu saldo disponível é ${fmt(m.availableBalance)} e o total somando subcontas é ${fmt(totalAll)}.`;
-        } else if (/(hoje|pendente|pagar|venc)/.test(low)) {
-          reply = todayPredicted.length > 0
-            ? `Você tem ${todayPredicted.length} item(ns) previsto(s) ou em aberto para hoje.`
-            : `Tudo em dia por hoje! Nenhuma pendência aberta.`;
-        } else if (/(obrigad|valeu|show|top|perfeito)/.test(low)) {
-          reply = `Sempre às ordens, ${userFirstName}!`;
-        }
-        if (bubbleUserEl) bubbleUserEl.textContent = raw;
-        if (bubbleReplyEl) bubbleReplyEl.textContent = reply;
-        if (bubbleEl) bubbleEl.style.display = 'block';
-        collapsePill();
-        triggerHappyBlink(1500);
-      };
-
-      greetPill.addEventListener('click', (ev) => {
-        if (!isExpanded) {
-          ev.stopPropagation();
-          expandPill();
-        }
-      });
-
-      greetOrb.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (isExpanded) submitGreetMsg();
-        else expandPill();
-      });
-
-      if (greetInput) {
-        greetInput.addEventListener('keydown', (ev) => {
-          if (ev.key === 'Enter') {
-            ev.preventDefault();
-            submitGreetMsg();
-          } else if (ev.key === 'Escape') {
-            collapsePill();
-          }
-        });
-      }
-
-      if (bubbleCloseBtn) {
-        bubbleCloseBtn.addEventListener('click', (ev) => {
-          ev.stopPropagation();
-          if (bubbleEl) bubbleEl.style.display = 'none';
-        });
-      }
-
-      const onDocClick = (ev) => {
-        if (!document.body.contains(greetWrap)) {
-          document.removeEventListener('click', onDocClick);
-          return;
-        }
-        if (isExpanded && greetWrap && !greetWrap.contains(ev.target)) {
-          collapsePill();
-        }
-      };
-      document.addEventListener('click', onDocClick);
-
-      if (window.__finoraEyeMoveHandler) {
-        window.removeEventListener('mousemove', window.__finoraEyeMoveHandler);
-      }
-      window.__finoraEyeMoveHandler = (ev) => {
-        if (!document.body.contains(greetOrb)) {
-          window.removeEventListener('mousemove', window.__finoraEyeMoveHandler);
-          return;
-        }
-        if (isExpanded || isHappy) return;
-        const rect = greetOrb.getBoundingClientRect();
-        const cx = rect.left + rect.width / 2;
-        const cy = rect.top + rect.height / 2;
-        const dx = ev.clientX - cx;
-        const dy = ev.clientY - cy;
-        const dist = Math.hypot(dx, dy) || 1;
-        const strength = Math.min(1, dist / 220);
-        const lx = (dx / dist) * strength;
-        const ly = (dy / dist) * strength;
-
-        const maxShift = 20;
-        const gx = 50 + lx * maxShift;
-        const gy = 50 + ly * maxShift;
-        const persp = Math.sqrt(Math.max(0.4, 1 - 0.5 * lx * lx));
-        const gap = 8.2 * persp;
-        const rxL = 6.2 * (1 - 0.25 * Math.max(0, -lx));
-        const rxR = 6.2 * (1 - 0.25 * Math.max(0, lx));
-        const ry = 9.2 * (1 - 0.1 * Math.abs(ly));
-
-        eyeL.setAttribute('cx', (gx - gap).toFixed(2));
-        eyeL.setAttribute('cy', gy.toFixed(2));
-        eyeL.setAttribute('rx', rxL.toFixed(2));
-        eyeL.setAttribute('ry', ry.toFixed(2));
-        eyeR.setAttribute('cx', (gx + gap).toFixed(2));
-        eyeR.setAttribute('cy', gy.toFixed(2));
-        eyeR.setAttribute('rx', rxR.toFixed(2));
-        eyeR.setAttribute('ry', ry.toFixed(2));
-      };
-      window.addEventListener('mousemove', window.__finoraEyeMoveHandler, { passive: true });
-    }
+    syncSidebarGreetingPill();
 
     const todayToggleRow = document.getElementById('overview-today-toggle');
     const todayToggleBtn = document.getElementById('btn-overview-today-toggle');

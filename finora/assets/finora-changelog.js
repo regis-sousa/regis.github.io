@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.3',
+      date: '30/12/2026',
+      title: 'Pílula Interativa no Lugar da Logo + Balão de Resposta Abaixo',
+      tag: 'Atual',
+      items: [
+        'Pílula interativa preta ("Bom dia/Boa tarde/Boa noite, NOME") com olhinhos que seguem o mouse movida para o lugar da logo do Finora no topo do menu lateral, ficando acessível em todas as abas.',
+        'Popup de resposta posicionado abaixo da pílula para ficar 100% visível.',
+      ],
+    },
+    {
       version: 'v1.33.2',
       date: '30/12/2026',
       title: 'Saudação Interativa com Olhinhos que Seguem o Mouse',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Nova pílula interativa preta no topo da Visão Geral ("Bom dia/Boa tarde/Boa noite, NOME") com bolinha branca e olhinhos que acompanham o mouse em tempo real com perspectiva 3D.',
         'Ao clicar, a pílula expande para digitar uma mensagem e os olhinhos viram a seta ↑ de envio; ao responder, exibe o balão acima e pisca feliz (⌒ ⌒).',
