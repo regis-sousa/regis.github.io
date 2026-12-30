@@ -698,7 +698,6 @@
     else if (currentView === 'accounts') renderAccounts();
     else if (currentView === 'cards') renderCards();
     else if (currentView === 'debts') renderDebts();
-    else if (currentView === 'routine') renderRoutineHub();
     else if (currentView === 'profile') renderProfile();
     else if (currentView === 'settings') renderSettings();
     else if (currentView === 'support') renderSupport();
@@ -707,42 +706,6 @@
     UI.initDropdowns(contentEl);
     UI.initMoneyInputs(contentEl);
     syncTestAccountConsentBanner();
-    initModuleHubOnce();
-  }
-
-  let moduleHubInitialized = false;
-  let activeModule = 'finance';
-  function initModuleHubOnce() {
-    if (moduleHubInitialized) return;
-    const hub = document.getElementById('finora-module-hub');
-    if (!hub) return;
-    moduleHubInitialized = true;
-    const applyModule = (mod, autoSwitchView = true) => {
-      activeModule = mod || 'finance';
-      hub.querySelectorAll('.finora-mod-btn').forEach((btn) => {
-        const isAct = btn.dataset.module === activeModule;
-        btn.classList.toggle('is-active', isAct);
-        btn.style.background = isAct ? 'var(--bg-surface, var(--surface))' : 'transparent';
-        btn.style.color = isAct ? 'var(--foreground)' : 'var(--text-muted)';
-        btn.style.boxShadow = isAct ? '0 1px 2px rgba(0,0,0,0.06)' : 'none';
-      });
-      document.querySelectorAll('#sidebar-nav [data-mod-group]').forEach((grp) => {
-        const mods = String(grp.dataset.modGroup || '').split(/\s+/);
-        grp.style.display = mods.includes(activeModule) ? '' : 'none';
-      });
-      if (autoSwitchView) {
-        if (activeModule === 'finance' && (currentView === 'routine')) {
-          setView('overview');
-        } else if (activeModule === 'work' && !['income', 'schedule', 'settings', 'support', 'roadmap'].includes(currentView)) {
-          setView('income');
-        } else if (activeModule === 'routine' && !['routine', 'settings', 'support', 'roadmap'].includes(currentView)) {
-          setView('routine');
-        }
-      }
-    };
-    hub.querySelectorAll('.finora-mod-btn').forEach((btn) => {
-      btn.addEventListener('click', () => applyModule(btn.dataset.module, true));
-    });
   }
 
   let timelineFilter = 'all';
@@ -905,43 +868,6 @@
         renderTimeline();
       });
     });
-  }
-
-  function renderRoutineHub() {
-    contentEl.innerHTML = `
-      <div class="view-head">
-        <div>
-          <h1 class="view-title">Rotina &amp; Metas Pessoais</h1>
-          <p class="view-sub">Novo módulo do Hub Multi-Módulos Finora para acompanhar sua rotina diária e objetivos</p>
-        </div>
-      </div>
-      <div class="grid-2">
-        <article class="arc-card">
-          <div class="card-head">
-            <div>
-              <h3 class="card-title">Check-in Financeiro Diário</h3>
-              <p class="card-sub">Rotina de 2 minutos para conciliar e conferir o dia</p>
-            </div>
-            <span class="arc-badge arc-badge-info">Em breve</span>
-          </div>
-          <p style="font-size:13px;color:var(--text-secondary);line-height:1.5;margin:0">
-            Configure os dias da semana (incluindo dias úteis sem feriados) e receba lembretes automáticos para manter seu Finora sempre em dia.
-          </p>
-        </article>
-        <article class="arc-card">
-          <div class="card-head">
-            <div>
-              <h3 class="card-title">Metas &amp; Objetivos</h3>
-              <p class="card-sub">Reserva de emergência, viagens e projetos pessoais</p>
-            </div>
-            <span class="arc-badge">Planejado</span>
-          </div>
-          <p style="font-size:13px;color:var(--text-secondary);line-height:1.5;margin:0">
-            Vincule suas caixinhas e acompanhe o progresso de cada objetivo com prazo e aportes mensais.
-          </p>
-        </article>
-      </div>
-    `;
   }
 
   function syncTestAccountConsentBanner() {

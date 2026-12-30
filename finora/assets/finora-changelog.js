@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.29.1',
+      date: '30/12/2026',
+      title: 'Menu Lateral Restaurado no Modo Único (Controle Financeiro)',
+      tag: 'Atual',
+      items: [
+        'Removido o seletor Hub Multi-Módulos do menu lateral, restaurando o menu completo padrão mantendo a nova aba Linha do Tempo Financeira.',
+      ],
+    },
+    {
       version: 'v1.29.0',
       date: '30/12/2026',
       title: 'Linha do Tempo Financeira e Hub Multi-Módulos no Menu Lateral',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Novo Hub Multi-Módulos logo abaixo da marca Finora no menu lateral com 3 ícones (Controle Financeiro, Trabalho & CLT e Rotina & Metas), alternando a navegação de cada módulo.',
         'Nova aba "Linha do Tempo" com visão cronológica unificada de salários/holerites, compras, dívidas/consignados, quitações e transferências, com filtros rápidos e logos automáticas dos serviços.',
