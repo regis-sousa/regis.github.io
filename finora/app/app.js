@@ -5865,27 +5865,54 @@
             </div>
           ` : ''}
 
-          ${ofDrawerTab === 'config' ? `
+          ${ofDrawerTab === 'config' ? (() => {
+            const hasKeys = Boolean(cfg.clientId && cfg.clientSecret);
+            const validItemsCount = (cfg.items || []).filter((it) => it && String(it.itemId || '').trim()).length;
+            const mappedCount = (cfg.items || []).filter((it) => it && String(it.itemId || '').trim() && it.finoraAccountId).length;
+            const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+            const testInfo = window.__ofLastTestInfo || null;
+            return `
             <form id="of-config-form" style="display:flex;flex-direction:column;gap:12px">
+              <!-- Compact guided progress strip -->
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:9px 11px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle);font-size:11.5px">
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <span style="padding:2px 8px;border-radius:999px;font-weight:600;background:${hasKeys ? 'rgba(16,185,129,0.14)' : 'var(--bg-surface, var(--surface))'};color:${hasKeys ? '#059669' : 'var(--text-secondary)'};border:1px solid ${hasKeys ? 'rgba(16,185,129,0.35)' : 'var(--border-subtle)'}">${hasKeys ? '✓' : '1'} Chaves</span>
+                  <span style="padding:2px 8px;border-radius:999px;font-weight:600;background:${validItemsCount > 0 ? 'rgba(16,185,129,0.14)' : 'var(--bg-surface, var(--surface))'};color:${validItemsCount > 0 ? '#059669' : 'var(--text-secondary)'};border:1px solid ${validItemsCount > 0 ? 'rgba(16,185,129,0.35)' : 'var(--border-subtle)'}">${validItemsCount > 0 ? '✓' : '2'} Bancos (${mappedCount}/${Math.max(1, validItemsCount)})</span>
+                </div>
+                <a href="https://meu.pluggy.ai" target="_blank" rel="noopener noreferrer" style="font-size:11.5px;font-weight:600;color:var(--foreground);text-decoration:none">meu.pluggy.ai ↗</a>
+              </div>
+
               <div class="arc-field">
-                <label class="arc-label" for="of-client-id">Client ID (1º código da API)</label>
+                <label class="arc-label" for="of-client-id">Client ID</label>
                 <input class="arc-input mono" id="of-client-id" value="${esc(cfg.clientId)}" placeholder="Ex: 12345678-abcd-..." required />
               </div>
               <div class="arc-field">
-                <label class="arc-label" for="of-client-secret">Client Secret (2º código da API)</label>
+                <div style="display:flex;align-items:center;justify-content:space-between">
+                  <label class="arc-label" for="of-client-secret" style="margin:0">Client Secret</label>
+                  <button type="button" id="btn-of-toggle-secret" style="border:none;background:transparent;font-size:11px;font-weight:600;color:var(--text-secondary);cursor:pointer;padding:0">Mostrar</button>
+                </div>
                 <input class="arc-input mono" id="of-client-secret" type="password" value="${esc(cfg.clientSecret)}" placeholder="Cole seu Client Secret" required />
               </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-test-conn" style="border-radius:999px">Testar conexão e identificar bancos</button>
+                ${testInfo && testInfo.ok ? '<span style="font-size:11.5px;font-weight:600;color:#059669">✓ Conexão Pluggy válida</span>' : ''}
+              </div>
+
               <div style="display:flex;flex-direction:column;gap:8px">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-                  <label class="arc-label" style="margin:0">Vincular cada banco (Item ID → Finora) · ${cfg.items.length}/5</label>
+                  <label class="arc-label" style="margin:0">Bancos vinculados (Item ID → Finora) · ${cfg.items.length}/5</label>
                   <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-of-add-item" ${cfg.items.length >= 5 ? 'disabled' : ''}>+ Banco</button>
                 </div>
                 <div id="of-items-list" style="display:flex;flex-direction:column;gap:8px">
                   ${cfg.items.map((it, idx) => {
                     const mainAccs = state.accounts.filter((a) => !a.isSubaccount);
                     const selectedAccId = it.finoraAccountId || '';
+                    const trimmedId = String(it.itemId || '').trim();
+                    const isUuid = trimmedId ? uuidRe.test(trimmedId) : false;
+                    const detected = testInfo && Array.isArray(testInfo.items) ? testInfo.items.find((x) => x.itemId === trimmedId) : null;
                     return `
-                      <div class="of-item-row" style="display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+                      <div class="of-item-row" style="display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:12px;border:1px solid ${detected && detected.ok ? 'rgba(16,185,129,0.4)' : 'var(--border-subtle)'};background:var(--surface-subtle)">
                         <div style="display:flex;gap:6px;align-items:center">
                           <select class="arc-select of-item-account" style="height:32px;font-size:12.5px;flex:1">
                             <option value="">Selecionar banco no Finora...</option>
@@ -5893,40 +5920,55 @@
                           </select>
                           ${idx > 0 ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-remove-item" title="Remover">×</button>` : ''}
                         </div>
-                        <input class="arc-input mono of-item-id" value="${esc(it.itemId || '')}" placeholder="Código Item ID deste banco no Pluggy" style="height:32px;font-size:12px" />
+                        <div style="display:flex;align-items:center;gap:6px">
+                          <input class="arc-input mono of-item-id" value="${esc(trimmedId)}" placeholder="Cole o Item ID deste banco" style="height:32px;font-size:12px;flex:1" />
+                          ${detected && detected.ok
+                            ? `<span class="arc-badge arc-badge-success" style="height:22px;font-size:10.5px;white-space:nowrap">✓ ${esc(detected.bankName)}</span>`
+                            : detected && !detected.ok
+                              ? `<span class="arc-badge arc-badge-danger" style="height:22px;font-size:10.5px;white-space:nowrap" title="${esc(detected.error || 'Erro')}">Erro</span>`
+                              : trimmedId
+                                ? `<span style="font-size:10.5px;font-weight:600;color:${isUuid ? '#059669' : '#d97706'};white-space:nowrap">${isUuid ? '✓ UUID' : 'Inválido'}</span>`
+                                : ''}
+                        </div>
                       </div>
                     `;
                   }).join('')}
                 </div>
               </div>
-              <div style="display:flex;flex-direction:column;gap:10px;padding:12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;color:var(--foreground);font-weight:500">
-                  <input type="checkbox" id="of-force-refresh" ${localStorage.getItem('finora_of_force_refresh_v1') === 'true' ? 'checked' : ''} />
-                  <span>Forçar atualização direto no banco (API paga Pluggy)</span>
-                </label>
-                <div style="font-size:11px;color:var(--text-muted);line-height:1.4">
-                  No MeuPluggy gratuito (Passport), a Pluggy bloqueia atualização forçada via API. Deixe desmarcado para evitar avisos e sincronize pelo portal MeuPluggy quando precisar de saldo na hora.
+
+              <details style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+                <summary style="cursor:pointer;font-size:12px;font-weight:600;color:var(--text-secondary);user-select:none">Opções avançadas (auto-consulta e atualização)</summary>
+                <div style="display:flex;flex-direction:column;gap:10px;margin-top:10px">
+                  <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12.5px;color:var(--foreground);font-weight:500">
+                    <input type="checkbox" id="of-force-refresh" ${localStorage.getItem('finora_of_force_refresh_v1') === 'true' ? 'checked' : ''} />
+                    <span>Forçar atualização direto no banco (API paga Pluggy)</span>
+                  </label>
+                  <div style="font-size:11px;color:var(--text-muted);line-height:1.4">
+                    No MeuPluggy gratuito (Passport), deixe desmarcado para evitar avisos e sincronize pelo portal MeuPluggy quando precisar de saldo na hora.
+                  </div>
+                  <div class="arc-field" style="gap:4px">
+                    <label class="arc-label" for="of-auto-sync-min" style="margin:0">Auto-consulta automática</label>
+                    <select class="arc-select" id="of-auto-sync-min" style="height:32px;font-size:12.5px">
+                      ${[
+                        { v: '0', l: 'Desativado' },
+                        { v: '30', l: 'A cada 30 min' },
+                        { v: '60', l: 'A cada 1 hora' },
+                        { v: '120', l: 'A cada 2 horas' },
+                        { v: '360', l: 'A cada 6 horas' },
+                        { v: '720', l: 'A cada 12 horas' },
+                      ].map((opt) => `<option value="${opt.v}" ${(localStorage.getItem('finora_of_auto_sync_min_v1') || '0') === opt.v ? 'selected' : ''}>${opt.l}</option>`).join('')}
+                    </select>
+                  </div>
                 </div>
-                <div class="arc-field" style="gap:4px">
-                  <label class="arc-label" for="of-auto-sync-min" style="margin:0">Auto-consulta automática</label>
-                  <select class="arc-select" id="of-auto-sync-min" style="height:32px;font-size:12.5px">
-                    ${[
-                      { v: '0', l: 'Desativado' },
-                      { v: '30', l: 'A cada 30 min' },
-                      { v: '60', l: 'A cada 1 hora' },
-                      { v: '120', l: 'A cada 2 horas' },
-                      { v: '360', l: 'A cada 6 horas' },
-                      { v: '720', l: 'A cada 12 horas' },
-                    ].map((opt) => `<option value="${opt.v}" ${(localStorage.getItem('finora_of_auto_sync_min_v1') || '0') === opt.v ? 'selected' : ''}>${opt.l}</option>`).join('')}
-                  </select>
-                </div>
-              </div>
+              </details>
+
               <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px">
                 <button type="submit" class="arc-btn arc-btn-secondary arc-btn-sm">Salvar na nuvem</button>
                 <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-of-save-and-sync">Salvar e consultar agora</button>
               </div>
             </form>
-          ` : ''}
+          `;
+          })() : ''}
         </div>
       </aside>
     `;
@@ -6018,6 +6060,86 @@
         saveOfConfig(next);
         UI.toast('Credenciais e vínculos dos bancos salvos na nuvem.', 'success');
       });
+
+      const toggleSecretBtn = document.getElementById('btn-of-toggle-secret');
+      const secretInput = document.getElementById('of-client-secret');
+      if (toggleSecretBtn && secretInput) {
+        toggleSecretBtn.addEventListener('click', () => {
+          const isHidden = secretInput.type === 'password';
+          secretInput.type = isHidden ? 'text' : 'password';
+          toggleSecretBtn.textContent = isHidden ? 'Ocultar' : 'Mostrar';
+        });
+      }
+
+      const testConnBtn = document.getElementById('btn-of-test-conn');
+      if (testConnBtn) {
+        testConnBtn.addEventListener('click', async () => {
+          const next = readConfigFromForm(true);
+          if (!next.clientId || !next.clientSecret) {
+            UI.toast('Informe o Client ID e o Client Secret antes de testar.', 'warning');
+            return;
+          }
+          const origTxt = testConnBtn.textContent;
+          testConnBtn.disabled = true;
+          testConnBtn.textContent = 'Testando...';
+          try {
+            const testUrl = getOpenFinanceEndpoint().replace('/api/openfinance/sync', '/api/openfinance/test');
+            const itemIds = next.items.map((x) => x.itemId).filter(Boolean);
+            const resp = await fetch(testUrl, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                clientId: next.clientId,
+                clientSecret: next.clientSecret,
+                itemIds,
+              }),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.ok) {
+              window.__ofLastTestInfo = null;
+              throw new Error(data.error || `Erro HTTP ${resp.status}`);
+            }
+            window.__ofLastTestInfo = data;
+            // Auto-match unmapped Finora bank accounts by detected bank name
+            const mainAccs = state.accounts.filter((a) => !a.isSubaccount);
+            const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            let autoMatched = 0;
+            if (Array.isArray(data.items)) {
+              next.items.forEach((it) => {
+                if (it.finoraAccountId || !it.itemId) return;
+                const det = data.items.find((x) => x.itemId === it.itemId && x.ok && x.bankName);
+                if (!det) return;
+                const bn = norm(det.bankName);
+                const matchAcc = mainAccs.find((a) => {
+                  const an = norm(`${a.name || ''} ${a.bank || ''}`);
+                  return an.includes(bn) || bn.includes(norm(a.name || '')) || (bn.includes('nubank') && an.includes('nu')) || (bn.includes('mercado pago') && an.includes('mercado'));
+                });
+                if (matchAcc) {
+                  it.finoraAccountId = matchAcc.id;
+                  it.label = formatAccountOption(matchAcc);
+                  autoMatched += 1;
+                }
+              });
+            }
+            saveOfConfig(next);
+            const okCount = Array.isArray(data.items) ? data.items.filter((x) => x.ok).length : 0;
+            UI.toast(
+              autoMatched > 0
+                ? `Conexão Pluggy válida! ${okCount} banco(s) identificado(s) e ${autoMatched} vinculado(s) automaticamente.`
+                : okCount > 0
+                  ? `Conexão Pluggy válida! ${okCount} banco(s) identificado(s).`
+                  : 'Conexão Pluggy válida! Agora cole os Item IDs dos seus bancos.',
+              'success'
+            );
+            renderReconciliation();
+          } catch (err) {
+            console.error(err);
+            UI.toast(err.message || 'Falha ao testar conexão com a Pluggy.', 'warning');
+            testConnBtn.disabled = false;
+            testConnBtn.textContent = origTxt;
+          }
+        });
+      }
 
       const saveAndSyncBtn = document.getElementById('btn-of-save-and-sync');
       if (saveAndSyncBtn) {

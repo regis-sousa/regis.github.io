@@ -579,6 +579,67 @@ async function logSentEmailToFirestore(entry) {
   }
 }
 
+async function handlePluggyTest(req, res) {
+  let body;
+  try {
+    body = await readJsonBody(req);
+  } catch (err) {
+    sendJson(res, 400, { error: err.message || 'Corpo inválido.' });
+    return;
+  }
+  const clientId = String(body.clientId || '').trim();
+  const clientSecret = String(body.clientSecret || '').trim();
+  const rawItems = Array.isArray(body.itemIds) ? body.itemIds : [];
+  const itemIds = rawItems.map((x) => String(x || '').trim()).filter(Boolean).slice(0, 10);
+
+  if (!clientId || !clientSecret) {
+    sendJson(res, 400, { error: 'Informe seu Client ID e Client Secret do Pluggy Passport.' });
+    return;
+  }
+
+  try {
+    const authRes = await fetch('https://api.pluggy.ai/auth', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId, clientSecret }),
+    });
+    const authData = await authRes.json().catch(() => ({}));
+    if (!authRes.ok || !authData.apiKey) {
+      sendJson(res, 401, {
+        error: authData.message || 'Credenciais inválidas no Pluggy. Confira seu Client ID e Client Secret.',
+      });
+      return;
+    }
+
+    const headers = { 'X-API-KEY': authData.apiKey, Accept: 'application/json' };
+    const items = [];
+    for (const itemId of itemIds) {
+      try {
+        const itRes = await fetch(`https://api.pluggy.ai/items/${encodeURIComponent(itemId)}`, { headers });
+        const itData = await itRes.json().catch(() => ({}));
+        if (!itRes.ok) {
+          items.push({ itemId, ok: false, error: itData.message || `HTTP ${itRes.status}` });
+        } else {
+          items.push({
+            itemId,
+            ok: true,
+            bankName: (itData.connector && itData.connector.name) || 'Banco conectado',
+            status: itData.status || 'UPDATED',
+            lastUpdatedAt: itData.lastUpdatedAt || itData.updatedAt || null,
+          });
+        }
+      } catch (err) {
+        items.push({ itemId, ok: false, error: err.message || 'Erro de rede' });
+      }
+    }
+
+    sendJson(res, 200, { ok: true, items });
+  } catch (err) {
+    console.error('Pluggy test error:', err.message);
+    sendJson(res, 502, { error: 'Falha ao conectar na API da Pluggy.' });
+  }
+}
+
 const server = http.createServer((req, res) => {
   setCorsHeaders(req, res);
   const urlObj = new URL(req.url || '/', 'http://localhost');
@@ -596,6 +657,11 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && reqPath === '/api/openfinance/sync') {
     handlePluggySync(req, res);
+    return;
+  }
+
+  if (req.method === 'POST' && reqPath === '/api/openfinance/test') {
+    handlePluggyTest(req, res);
     return;
   }
 
