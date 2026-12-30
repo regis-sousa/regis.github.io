@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.1',
+      date: '30/12/2026',
+      title: 'Correção na Abertura do Menu Suspenso de Marcação na Escala',
+      tag: 'Atual',
+      items: [
+        'Adicionada a reinicialização de dropdowns ao final de renderSchedule() para que o menu suspenso "Marcar Folga / Falta / Feriado" abra imediatamente ao selecionar qualquer empresa.',
+      ],
+    },
+    {
       version: 'v1.31.0',
       date: '30/12/2026',
       title: 'Extrato Bancário Completo por Dia com Saldo Após Cada Lançamento',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Ao clicar em qualquer conta ou subconta (em Contas ou na Visão Geral), abre uma tela dedicada de Extrato da Conta (sem poluir o menu lateral) com botão Voltar e seletor de mês (‹ ›).',
         'Lançamentos agrupados por dia em formato de extrato real, exibindo o saldo exato após cada entrada ou saída e o saldo de fechamento de cada dia.',

@@ -3353,6 +3353,7 @@
         </div>
       </section>
     `;
+    UI.initDropdowns(contentEl);
   }
 
   // 4. ACCOUNTS & SUBACCOUNTS
