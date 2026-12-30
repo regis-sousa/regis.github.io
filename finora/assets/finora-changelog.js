@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.9',
+      date: '30/12/2026',
+      title: 'Conciliação: Detalhes do Lançamento Casado via Ícone "?"',
+      tag: 'Atual',
+      items: [
+        'Adicionado botão circular "?" ao lado do selo de lançamento casado/previsto na conciliação para abrir os detalhes completos daquele lançamento no Finora (descrição, valor, data, tipo, categoria, conta e status de conciliação).',
+      ],
+    },
+    {
       version: 'v1.31.8',
       date: '30/12/2026',
       title: 'Cartões: Avanço Automático para a Próxima Fatura em Aberto',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Na aba Cartões, quando a fatura do mês atual já estiver paga, o cartão agora avança automaticamente para exibir a próxima fatura em aberto (com seus lançamentos e botões de Acessar fatura / + Compra já apontando para ela).',
       ],

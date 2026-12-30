@@ -6343,9 +6343,12 @@
                     <span class="arc-badge ${isCredit ? 'arc-badge-warning' : ''}" style="height:19px;font-size:10.5px">${isCredit ? 'Cartão de Crédito' : 'Conta'}</span>
                     ${recBadgesHtml}
                     ${isIgn ? '<span class="arc-badge">Ignorado</span>' : ''}
-                    ${alreadyReconciledInOF ? '<span class="arc-badge arc-badge-warning" style="height:19px;font-size:10.5px">Já conciliado no Open Finance · Sugestão: Ignorar</span>' : ''}
+                    ${alreadyReconciledInOF ? `<span class="arc-badge arc-badge-warning" style="height:19px;font-size:10.5px">Já conciliado no Open Finance · Sugestão: Ignorar</span>` : ''}
                     ${!isRec && !alreadyReconciledInOF && match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
                     ${!isRec && match && match.kind === 'pred' ? `<span class="arc-badge arc-badge-warning">Previsto: ${esc(match.item.description)}</span>` : ''}
+                    ${!isRec && match && match.item ? `
+                      <button type="button" class="of-match-info-btn" data-match-kind="${esc(match.kind)}" data-match-id="${esc(match.item.id)}" data-match-ym="${esc(match.ym || '')}" title="Ver detalhes do lançamento casado no Finora" aria-label="Ver detalhes do lançamento casado" style="width:19px;height:19px;border-radius:999px;border:1px solid var(--border-strong, var(--border-subtle));background:var(--surface-muted);color:var(--text-secondary);font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;line-height:1;flex-shrink:0">?</button>
+                    ` : ''}
                   </div>
                   <span class="data-row-meta" style="text-align:left">${esc(fmtIsoDateBr(t.date) || t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
                 </div>
@@ -7651,6 +7654,95 @@
             UI.toast(`Transferência lançada e conciliada via ${currentRecLabel}.`, 'success');
           }
         });
+      });
+    });
+
+    document.querySelectorAll('.of-match-info-btn').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const kind = btn.dataset.matchKind;
+        const matchId = btn.dataset.matchId;
+        const matchYm = btn.dataset.matchYm || null;
+        let item = null;
+        if (kind === 'tx') {
+          item = (state.transactions || []).find((x) => x.id === matchId) || null;
+        } else if (kind === 'pred') {
+          item = (Store.getPredictedItems(state, matchYm) || []).find((x) => x.id === matchId) || null;
+        }
+        if (!item) {
+          UI.toast('Não foi possível localizar os detalhes deste lançamento.', 'warning');
+          return;
+        }
+        const isInc = item.type === 'income';
+        const isTr = item.type === 'transfer';
+        const typeLabel = kind === 'pred'
+          ? (isInc ? 'Previsto (Entrada)' : 'Previsto (Saída)')
+          : (isInc ? 'Entrada' : isTr ? 'Transferência' : 'Saída');
+        const fromAcc = item.accountId ? (state.accounts || []).find((a) => a.id === item.accountId) : null;
+        const toAcc = item.toAccountId ? (state.accounts || []).find((a) => a.id === item.toAccountId) : null;
+        const accLabel = isTr
+          ? `${fromAcc ? formatAccountOption(fromAcc) : 'Origem'} → ${toAcc ? formatAccountOption(toAcc) : 'Destino'}`
+          : (fromAcc ? formatAccountOption(fromAcc) : 'Sem conta vinculada');
+        const srcLabels = {
+          openfinance: 'Open Finance',
+          ofx: 'Extrato OFX',
+          csv: 'Extrato CSV',
+          pdf: 'Extrato PDF',
+        };
+        const recText = Array.isArray(item.reconciledSources) && item.reconciledSources.length > 0
+          ? item.reconciledSources.map((s) => srcLabels[s] || s).join(', ')
+          : 'Ainda não conciliado';
+
+        showModal(`
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">Detalhes do lançamento casado</h3>
+              <p class="arc-dialog-desc">${kind === 'pred' ? 'Lançamento previsto no Finora' : 'Lançamento já registrado no Finora'}</p>
+            </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:10px;padding:4px 0 8px">
+            <div style="padding:12px 14px;border-radius:12px;background:var(--surface-muted);border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <div style="min-width:0">
+                <div style="font-size:11.5px;color:var(--text-muted);margin-bottom:2px">Descrição</div>
+                <div style="font-size:14px;font-weight:600;color:var(--foreground);word-break:break-word">${esc(item.description || 'Sem descrição')}</div>
+              </div>
+              <div class="tabular ${isInc ? 'amount-pos' : isTr ? 'amount-neu' : 'amount-neg'}" style="font-size:1.05rem;font-weight:700;white-space:nowrap">
+                ${isInc ? '+' : isTr ? '⇄' : '-'} ${fmt(item.amount)}
+              </div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+              <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle)">
+                <div style="font-size:11px;color:var(--text-muted)">Data</div>
+                <div class="mono" style="font-size:13px;font-weight:600;margin-top:2px">${esc(fmtIsoDateBr(item.date) || item.date || 'Sem data')}</div>
+              </div>
+              <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle)">
+                <div style="font-size:11px;color:var(--text-muted)">Tipo</div>
+                <div style="font-size:13px;font-weight:600;margin-top:2px">${esc(typeLabel)}</div>
+              </div>
+              <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle)">
+                <div style="font-size:11px;color:var(--text-muted)">Categoria</div>
+                <div style="font-size:13px;font-weight:500;margin-top:2px">${esc(item.category || 'Geral')}</div>
+              </div>
+              <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle)">
+                <div style="font-size:11px;color:var(--text-muted)">Conta</div>
+                <div style="font-size:13px;font-weight:500;margin-top:2px">${esc(accLabel)}</div>
+              </div>
+            </div>
+            <div style="padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+              <span style="font-size:11.5px;color:var(--text-muted)">Conciliação</span>
+              <span style="font-size:12.5px;font-weight:600;color:var(--foreground)">${esc(recText)}</span>
+            </div>
+            ${item.excludedFromBalance ? `
+              <div style="padding:8px 12px;border-radius:10px;background:var(--surface-muted);font-size:12px;color:var(--text-secondary)">
+                Salvo apenas no histórico (anterior à data de início, não altera o saldo atual).
+              </div>
+            ` : ''}
+          </div>
+          <div class="arc-dialog-foot">
+            <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" data-close-modal>Fechar</button>
+          </div>
+        `);
       });
     });
 
