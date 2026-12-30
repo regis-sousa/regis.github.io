@@ -932,7 +932,7 @@
       const isIncomingTransfer = t.type === 'transfer' && t.toAccountId === acc.id && t.accountId !== acc.id;
       const isOutgoingTransfer = t.type === 'transfer' && t.accountId === acc.id;
       const isIn = t.type === 'income' || isIncomingTransfer;
-      const delta = isIn ? amt : -amt;
+      const delta = t.excludedFromBalance ? 0 : (isIn ? amt : -amt);
       const balanceAfter = Store.round2(runningBal);
 
       if (String(t.date).startsWith(ym)) {
@@ -7214,6 +7214,15 @@
         ? 'Open Finance'
         : `Extrato ${currentRecSource.toUpperCase()}`;
 
+    const isBeforeStartDate = (isoDate) => {
+      const rawStart = String((state.user && state.user.startMonth) || '').trim();
+      if (!rawStart || !isoDate) return false;
+      const startIso = rawStart.length === 7 ? `${rawStart}-01` : rawStart.slice(0, 10);
+      const txIso = String(isoDate).slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(startIso) || !/^\d{4}-\d{2}-\d{2}$/.test(txIso)) return false;
+      return txIso < startIso;
+    };
+
     const bulkImportBtn = document.getElementById('btn-of-bulk-import');
     if (bulkImportBtn) {
       bulkImportBtn.addEventListener('click', () => {
@@ -7221,17 +7230,21 @@
         if (ids.length === 0) return;
         const nextCfg = loadOfConfig();
         let count = 0;
+        let historicalCount = 0;
         ids.forEach((id) => {
           const row = (ofSyncResult.transactions || []).find((x) => x.id === id);
           if (!row) return;
           const mappedAccId = nextCfg.accountMap[row.accountId] || (state.accounts.find((a) => !a.isSubaccount)?.id || null);
-          if (mappedAccId) {
+          const beforeStart = isBeforeStartDate(row.date);
+          if (beforeStart) {
+            historicalCount += 1;
+          } else if (mappedAccId) {
             const acc = state.accounts.find((a) => a.id === mappedAccId);
             if (acc) {
               acc.balance = Store.round2((Number(acc.balance) || 0) + (row.type === 'income' ? row.amount : -row.amount));
             }
           }
-          state.transactions.unshift({
+          const newTx = {
             id: Store.uid('tx'),
             type: row.type,
             description: row.description,
@@ -7240,14 +7253,20 @@
             date: row.date,
             accountId: mappedAccId,
             reconciledSources: [currentRecSource],
-          });
+          };
+          if (beforeStart) newTx.excludedFromBalance = true;
+          state.transactions.unshift(newTx);
           nextCfg.reconciledIds[row.id] = currentRecSource;
           ofSelectedIds.delete(id);
           count += 1;
         });
         saveOfConfig(nextCfg);
         saveAndRender();
-        UI.toast(`${count} transação(ões) importada(s) e conciliada(s) via ${currentRecLabel}.`, 'success');
+        if (historicalCount > 0) {
+          UI.toast(`${count} transação(ões) importada(s) (${historicalCount} anterior(es) à data de início salva(s) apenas no histórico, sem alterar o saldo atual).`, 'info');
+        } else {
+          UI.toast(`${count} transação(ões) importada(s) e conciliada(s) via ${currentRecLabel}.`, 'success');
+        }
       });
     }
 
@@ -7374,11 +7393,12 @@
           const cat = document.getElementById('m-of-l-cat').value.trim() || 'Geral';
           const dt = document.getElementById('m-of-l-date').value || todayISO();
           const accId = document.getElementById('m-of-l-acc').value || null;
-          if (accId) {
+          const beforeStart = isBeforeStartDate(dt);
+          if (!beforeStart && accId) {
             const acc = state.accounts.find((a) => a.id === accId);
             if (acc) acc.balance = Store.round2((Number(acc.balance) || 0) + (txType === 'income' ? val : -val));
           }
-          state.transactions.unshift({
+          const newTx = {
             id: Store.uid('tx'),
             type: txType,
             description: desc,
@@ -7387,13 +7407,19 @@
             date: dt,
             accountId: accId,
             reconciledSources: [currentRecSource],
-          });
+          };
+          if (beforeStart) newTx.excludedFromBalance = true;
+          state.transactions.unshift(newTx);
           nextCfg.reconciledIds[row.id] = currentRecSource;
           ofSelectedIds.delete(row.id);
           saveOfConfig(nextCfg);
           closeModal();
           saveAndRender();
-          UI.toast(`Lançado manualmente e conciliado via ${currentRecLabel}.`, 'success');
+          if (beforeStart) {
+            UI.toast('Lançamento anterior à data de início salvo no histórico (não altera o saldo atual).', 'info');
+          } else {
+            UI.toast(`Lançado manualmente e conciliado via ${currentRecLabel}.`, 'success');
+          }
         });
 
         matchForm.addEventListener('submit', (ev) => {
@@ -7467,11 +7493,14 @@
             UI.toast('Escolha contas diferentes para origem e destino.', 'warning');
             return;
           }
-          const fromAcc = state.accounts.find((a) => a.id === fromId);
-          const toAcc = state.accounts.find((a) => a.id === toId);
-          if (fromAcc) fromAcc.balance = Store.round2((Number(fromAcc.balance) || 0) - row.amount);
-          if (toAcc) toAcc.balance = Store.round2((Number(toAcc.balance) || 0) + row.amount);
-          state.transactions.unshift({
+          const beforeStart = isBeforeStartDate(row.date);
+          if (!beforeStart) {
+            const fromAcc = state.accounts.find((a) => a.id === fromId);
+            const toAcc = state.accounts.find((a) => a.id === toId);
+            if (fromAcc) fromAcc.balance = Store.round2((Number(fromAcc.balance) || 0) - row.amount);
+            if (toAcc) toAcc.balance = Store.round2((Number(toAcc.balance) || 0) + row.amount);
+          }
+          const newTr = {
             id: Store.uid('tx'),
             type: 'transfer',
             description: row.description,
@@ -7481,13 +7510,19 @@
             accountId: fromId,
             toAccountId: toId,
             reconciledSources: [currentRecSource],
-          });
+          };
+          if (beforeStart) newTr.excludedFromBalance = true;
+          state.transactions.unshift(newTr);
           nextCfg.reconciledIds[row.id] = currentRecSource;
           ofSelectedIds.delete(row.id);
           saveOfConfig(nextCfg);
           closeModal();
           saveAndRender();
-          UI.toast(`Transferência lançada e conciliada via ${currentRecLabel}.`, 'success');
+          if (beforeStart) {
+            UI.toast('Transferência anterior à data de início salva no histórico (não altera o saldo atual).', 'info');
+          } else {
+            UI.toast(`Transferência lançada e conciliada via ${currentRecLabel}.`, 'success');
+          }
         });
       });
     });
@@ -7527,13 +7562,14 @@
         if (!row) return;
         const nextCfg = loadOfConfig();
         const mappedAccId = nextCfg.accountMap[row.accountId] || (state.accounts.find((a) => !a.isSubaccount)?.id || null);
-        if (mappedAccId) {
+        const beforeStart = isBeforeStartDate(row.date);
+        if (!beforeStart && mappedAccId) {
           const acc = state.accounts.find((a) => a.id === mappedAccId);
           if (acc) {
             acc.balance = Store.round2((Number(acc.balance) || 0) + (row.type === 'income' ? row.amount : -row.amount));
           }
         }
-        state.transactions.unshift({
+        const newTx = {
           id: Store.uid('tx'),
           type: row.type,
           description: row.description,
@@ -7542,11 +7578,17 @@
           date: row.date,
           accountId: mappedAccId,
           reconciledSources: [currentRecSource],
-        });
+        };
+        if (beforeStart) newTx.excludedFromBalance = true;
+        state.transactions.unshift(newTx);
         nextCfg.reconciledIds[row.id] = currentRecSource;
         saveOfConfig(nextCfg);
         saveAndRender();
-        UI.toast(`Lançamento importado e conciliado via ${currentRecLabel}.`, 'success');
+        if (beforeStart) {
+          UI.toast('Lançamento anterior à data de início salvo no histórico (não altera o saldo atual).', 'info');
+        } else {
+          UI.toast(`Lançamento importado e conciliado via ${currentRecLabel}.`, 'success');
+        }
       });
     });
 

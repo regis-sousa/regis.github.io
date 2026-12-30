@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.6',
+      date: '30/12/2026',
+      title: 'Trava de Saldo para Importações Anteriores à Data de Início',
+      tag: 'Atual',
+      items: [
+        'Lançamentos importados ou registrados pela conciliação (Open Finance, OFX, CSV e PDF) com data anterior à data de início configurada no Finora agora são salvos apenas no histórico (excludedFromBalance) sem alterar o saldo atual das contas.',
+        'Extrato da Conta ajustado para desconsiderar o impacto no saldo corrente de lançamentos históricos anteriores à data de início.',
+      ],
+    },
+    {
       version: 'v1.31.5',
       date: '30/12/2026',
       title: 'Descrição Automática em Todas as Transferências de Saldo',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'A descrição de toda transferência entre contas/subcontas agora é gerada e atualizada automaticamente conforme origem e destino (ex.: Transferência, Guardar ou Resgate: Conta A → Conta B).',
       ],
