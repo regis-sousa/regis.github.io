@@ -6,12 +6,12 @@
 (function () {
   const RELEASES = [
     {
-      version: 'v1.32.8',
+      version: 'v1.32.9',
       date: '30/12/2026',
-      title: 'Integração WhatsApp: Webhook para Lançamentos Automáticos',
+      title: 'Limpeza de Integração WhatsApp (Movido para o Roadmap)',
       tag: 'Atual',
       items: [
-        'Adicionada rota /api/whatsapp/webhook no servidor do Finora compatível com a WhatsApp Cloud API da Meta para receber mensagens de entradas, saídas e consulta de saldo e registrar automaticamente na nuvem.',
+        'Removida temporariamente a rota de webhook do WhatsApp no servidor do Finora; a integração de lançamentos automáticos via WhatsApp/Telegram foi registrada no Roadmap para implementação futura.',
       ],
     },
     {
