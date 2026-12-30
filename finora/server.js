@@ -690,7 +690,7 @@ async function sendWhatsAppReply(toPhone, text) {
   const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '1448298738376661';
   if (!waToken || !phoneNumberId || !toPhone) return;
   try {
-    await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+    const resp = await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${waToken}`,
@@ -703,6 +703,12 @@ async function sendWhatsAppReply(toPhone, text) {
         text: { body: text },
       }),
     });
+    if (!resp.ok) {
+      const errTxt = await resp.text();
+      console.error('WhatsApp reply HTTP error:', resp.status, errTxt);
+    } else {
+      console.log('WhatsApp reply sent to:', toPhone);
+    }
   } catch (e) {
     console.error('WhatsApp reply error:', e.message);
   }
@@ -796,10 +802,6 @@ async function handleWhatsAppWebhook(req, res, urlObj) {
     return;
   }
 
-  // Acknowledge Meta immediately
-  res.writeHead(200, { 'Content-Type': 'text/plain' });
-  res.end('EVENT_RECEIVED');
-
   try {
     const entry = body?.entry?.[0];
     const change = entry?.changes?.[0]?.value;
@@ -809,17 +811,24 @@ async function handleWhatsAppWebhook(req, res, urlObj) {
     const fromRaw = String(msg.from || '').replace(/\D/g, '');
     const fromTail = fromRaw.slice(-8);
     const textBody = String(msg.text.body || '').trim();
+    console.log('WhatsApp incoming:', fromRaw, textBody);
     if (!fromTail || !textBody) return;
 
     const gcpToken = await getGcpAccessToken();
-    if (!gcpToken) return;
+    if (!gcpToken) {
+      console.error('WhatsApp webhook: failed to obtain GCP access token');
+      return;
+    }
 
     const projectId = process.env.GOOGLE_CLOUD_PROJECT || 'responsible-decoder-2c43l';
     const baseFs = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/finora-db/documents`;
     const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
       headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
     });
-    if (!listResp.ok) return;
+    if (!listResp.ok) {
+      console.error('WhatsApp webhook: Firestore list users failed', listResp.status);
+      return;
+    }
     const listData = await listResp.json();
     const userDoc = (listData.documents || []).find((d) => {
       const ph = String(fromFsVal(d.fields?.phone) || '').replace(/\D/g, '');
@@ -890,6 +899,11 @@ async function handleWhatsAppWebhook(req, res, urlObj) {
     );
   } catch (err) {
     console.error('WhatsApp webhook processing error:', err.message);
+  } finally {
+    if (!res.writableEnded) {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end('EVENT_RECEIVED');
+    }
   }
 }
 
