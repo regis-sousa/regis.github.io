@@ -958,45 +958,7 @@ async function handleTelegramWebhook(req, res) {
       await Promise.all([cbAckPromise, reqPromise]);
     };
 
-    const sendFormMenu = async (txDraft, editMsgId = null, notice = '') => {
-      const acc = accounts.find((a) => a.id === txDraft.accountId);
-      const tipoLabel = txDraft.type === 'income' ? 'Entrada' : txDraft.type === 'expense' ? 'Saída' : 'Não definido';
-      const valLabel = txDraft.amount > 0 ? fmtBr(txDraft.amount) : 'Não informado';
-      const descLabel = txDraft.hasDescription && txDraft.description ? txDraft.description : 'Não informada';
-      const accLabel = acc ? acc.name : 'Não selecionada';
-      const dateLabel = fmtIsoToBr(txDraft.date || getBrTodayIso(0));
-      const catLabel = txDraft.category || (txDraft.type === 'income' ? 'Outros' : 'Geral');
-      const ready = Boolean(txDraft.type && txDraft.amount > 0 && txDraft.hasDescription && txDraft.accountId);
-
-      const header = notice ? `${notice}\n\n` : '';
-      const text = `${header}Novo lançamento no Finora\n\nTipo: ${tipoLabel}\nConta: ${accLabel}\nValor: ${valLabel}\nDescrição: ${descLabel}\nData: ${dateLabel}\nCategoria: ${catLabel}\n\nToque nos botões abaixo para preencher ou editar:`;
-
-      const keyboard = [
-        [
-          { text: `Tipo: ${tipoLabel}`, callback_data: 'tg_toggle_type' },
-          { text: `Conta: ${acc ? acc.name : 'Escolher'}`, callback_data: 'tg_change_acc' },
-        ],
-        [
-          { text: `Valor: ${txDraft.amount > 0 ? fmtBr(txDraft.amount) : 'Informar'}`, callback_data: 'tg_edit_amount' },
-          { text: 'Descrição', callback_data: 'tg_edit_desc' },
-        ],
-        [
-          { text: `Data: ${dateLabel}`, callback_data: 'tg_edit_date' },
-        ],
-        [
-          ...(ready ? [{ text: 'Confirmar lançamento', callback_data: 'tg_confirm' }] : []),
-          { text: 'Cancelar', callback_data: 'tg_cancel' },
-        ],
-      ];
-      await sendOrEditMsg(editMsgId, text, { inline_keyboard: keyboard });
-    };
-
     const sendConfirmOrNextStep = async (txDraft, editMsgId = null) => {
-      if (txDraft.mode === 'form') {
-        await sendFormMenu(txDraft, editMsgId);
-        return;
-      }
-
       if (!txDraft.type) {
         await sendOrEditMsg(
           editMsgId,
@@ -1039,7 +1001,24 @@ async function handleTelegramWebhook(req, res) {
         return;
       }
 
-      await sendFormMenu(txDraft, editMsgId);
+      const acc = accounts.find((a) => a.id === txDraft.accountId);
+      const dateLabel = fmtIsoToBr(txDraft.date || getBrTodayIso(0));
+      await sendOrEditMsg(
+        editMsgId,
+        `Confirmar lançamento no Finora?\n\nTipo: ${tipoLabel}\nValor: ${fmtBr(txDraft.amount)}\nDescrição: ${txDraft.description}\nData: ${dateLabel}\nCategoria: ${txDraft.category}\nConta: ${acc ? acc.name : 'Sem conta'}`,
+        {
+          inline_keyboard: [
+            [
+              { text: 'Confirmar', callback_data: 'tg_confirm' },
+              { text: 'Trocar conta', callback_data: 'tg_change_acc' },
+            ],
+            [
+              { text: 'Editar descrição', callback_data: 'tg_edit_desc' },
+              { text: 'Cancelar', callback_data: 'tg_cancel' },
+            ],
+          ],
+        }
+      );
     };
 
     const commitPendingTx = async (txDraft, editMsgId = null) => {
@@ -1099,14 +1078,14 @@ async function handleTelegramWebhook(req, res) {
       if (data === 'tg_menu') {
         pending.awaitingField = null;
         await savePending(pending);
-        await sendFormMenu(pending, msgId);
+        await sendConfirmOrNextStep(pending, msgId);
         return;
       }
       if (data === 'tg_toggle_type') {
         pending.type = pending.type === 'income' ? 'expense' : 'income';
         pending.category = inferTelegramCategory(pending.description, pending.type);
         await savePending(pending);
-        await sendFormMenu(pending, msgId);
+        await sendConfirmOrNextStep(pending, msgId);
         return;
       }
       if (data.startsWith('tg_type:')) {
@@ -1157,7 +1136,7 @@ async function handleTelegramWebhook(req, res) {
         pending.date = data.split(':')[1];
         pending.awaitingField = null;
         await savePending(pending);
-        await sendFormMenu(pending, msgId);
+        await sendConfirmOrNextStep(pending, msgId);
         return;
       }
       if (data === 'tg_date_custom') {
@@ -1186,7 +1165,7 @@ async function handleTelegramWebhook(req, res) {
       }
       if (data === 'tg_confirm') {
         if (!pending.type || !(pending.amount > 0) || !pending.hasDescription || !pending.accountId) {
-          await sendFormMenu(pending, msgId, 'Preencha Conta, Valor e Descrição antes de confirmar.');
+          await sendConfirmOrNextStep(pending, msgId);
           return;
         }
         await commitPendingTx(pending, msgId);
@@ -1233,16 +1212,16 @@ async function handleTelegramWebhook(req, res) {
         pending.date = parsedIso;
         pending.awaitingField = null;
         await savePending(pending);
-        await sendFormMenu(pending, null);
+        await sendConfirmOrNextStep(pending, null);
         return;
       }
     }
 
     const parsed = parseTelegramMessage(textBody, accounts);
-    if (!parsed || parsed.cmd === 'help') {
+    if (!parsed || parsed.cmd === 'help' || parsed.cmd === 'form') {
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: 'Comandos do Finora:\n• /lancar (abre o menu interativo para preencher conta, valor, descrição e data)\n• Ou digite direto: "gastei 35,90 almoço itau" ou "recebi 250 freela nubank"\n• /saldo (mostra o saldo de todas as contas)',
+        text: 'Envie o lançamento em texto direto:\n• "gastei 35,90 almoço itau"\n• "gastei 20 ontem uber"\n• "gastei 50" (eu pergunto descrição e conta)\n• "recebi 250 freela nubank"\n• /saldo (mostra o saldo de todas as contas)',
       });
       return;
     }
@@ -1255,24 +1234,6 @@ async function handleTelegramWebhook(req, res) {
       const lines = mainAccs.map((a) => `• ${a.name}: ${fmtBr(a.balance)}`);
       const total = mainAccs.reduce((s, a) => s + (Number(a.balance) || 0), 0);
       await tgApi('sendMessage', { chat_id: chatId, text: `Saldos atuais no Finora:\n${lines.join('\n')}\n\nTotal: ${fmtBr(total)}` });
-      return;
-    }
-
-    if (parsed.cmd === 'form') {
-      const draft = {
-        cmd: 'tx',
-        mode: 'form',
-        type: 'expense',
-        amount: 0,
-        description: '',
-        hasDescription: false,
-        date: getBrTodayIso(0),
-        awaitingField: null,
-        category: 'Geral',
-        accountId: null,
-      };
-      await savePending(draft);
-      await sendFormMenu(draft, null);
       return;
     }
 
