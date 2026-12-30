@@ -3650,8 +3650,30 @@
     }
 
     const cardYM = `${cardYear}-${String(cardMonth + 1).padStart(2, '0')}`;
+    const nowCal = new Date();
+    const currentCalendarYM = `${nowCal.getFullYear()}-${String(nowCal.getMonth() + 1).padStart(2, '0')}`;
+    const resolveCardDisplayInvoice = (card) => {
+      let dispYM = cardYM;
+      let dispInv = Store.getCardInvoiceForMonth(card, dispYM, state.receivedSchedules);
+      if (cardYM === currentCalendarYM && dispInv.isPaid) {
+        let [y, m] = dispYM.split('-').map(Number);
+        for (let step = 0; step < 12; step += 1) {
+          m += 1;
+          if (m > 12) { m = 1; y += 1; }
+          const nextYM = `${y}-${String(m).padStart(2, '0')}`;
+          const nextInv = Store.getCardInvoiceForMonth(card, nextYM, state.receivedSchedules);
+          dispYM = nextYM;
+          dispInv = nextInv;
+          if (!nextInv.isPaid) break;
+        }
+      }
+      const [dy, dm] = dispYM.split('-').map(Number);
+      const dispShort = `${MONTH_NAMES[(dm || 1) - 1].slice(0, 3)}/${String(dy || cardYear).slice(2)}`;
+      const dispFull = `${MONTH_NAMES[(dm || 1) - 1]} ${dy || cardYear}`;
+      return { dispYM, dispInv, dispShort, dispFull };
+    };
     const totalMonthInvoices = Store.round2(
-      state.cards.reduce((s, c) => s + Store.getCardInvoiceForMonth(c, cardYM, state.receivedSchedules).total, 0)
+      state.cards.reduce((s, c) => s + resolveCardDisplayInvoice(c).dispInv.total, 0)
     );
 
     contentEl.innerHTML = `
@@ -3692,7 +3714,7 @@
       ` : `
         <div class="grid-2">
           ${state.cards.map((card) => {
-            const inv = Store.getCardInvoiceForMonth(card, cardYM, state.receivedSchedules);
+            const { dispYM, dispInv: inv, dispShort, dispFull } = resolveCardDisplayInvoice(card);
             const { committedTotal, unpaidMonthsCount } = Store.getCardCommittedLimit(card, state.receivedSchedules);
             const used = inv.total;
             const baseLimit = Number(card.limit) || 0;
@@ -3717,8 +3739,8 @@
                 </div>
 
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-bottom:14px">
-                  <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openCardInvoice('${card.id}')">Acessar fatura</button>
-                  <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openModal('cardPurchase', '${card.id}', '${cardYM}')">+ Compra</button>
+                  <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openCardInvoice('${card.id}', '${dispYM}')">Acessar fatura</button>
+                  <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openModal('cardPurchase', '${card.id}', '${dispYM}')">+ Compra</button>
                   <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" style="white-space:nowrap;margin-left:auto" onclick="window.FinoraApp.openModal('editCard', '${card.id}')" title="Configurar cartão">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                     <span>Configurar</span>
@@ -3727,7 +3749,7 @@
 
                 <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:10px">
                   <div>
-                    <div style="font-size:11.5px;color:var(--text-muted)">Fatura ${MONTH_NAMES[cardMonth].slice(0, 3)}/${String(cardYear).slice(2)}</div>
+                    <div style="font-size:11.5px;color:var(--text-muted)">Fatura ${dispShort}</div>
                     <div class="tabular" style="font-weight:600;font-size:1rem">${fmt(used)}</div>
                   </div>
                   <div>
@@ -3753,7 +3775,7 @@
 
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
                   <span style="font-size:12px;font-weight:500;color:var(--text-secondary)">Lançamentos desta fatura (${inv.items.length})</span>
-                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="height:26px;font-size:12px" onclick="window.FinoraApp.openCardInvoice('${card.id}')">Ver detalhamento ›</button>
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="height:26px;font-size:12px" onclick="window.FinoraApp.openCardInvoice('${card.id}', '${dispYM}')">Ver detalhamento ›</button>
                 </div>
 
                 <div class="data-list">
@@ -3777,12 +3799,12 @@
                   `).join('') || `
                     <p style="font-size:13px;color:var(--text-muted);padding:8px 0">
                       ${totalAllPurchases > 0
-                        ? `Nenhuma compra cai na fatura de ${MONTH_NAMES[cardMonth]} ${cardYear}. Clique em Acessar fatura para navegar pelos outros meses.`
+                        ? `Nenhuma compra cai na fatura de ${dispFull}. Clique em Acessar fatura para navegar pelos outros meses.`
                         : 'Nenhuma compra lançada neste cartão ainda.'}
                     </p>
                   `}
                   ${inv.items.length > 4 ? `
-                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="width:100%;margin-top:4px" onclick="window.FinoraApp.openCardInvoice('${card.id}')">Ver todos os ${inv.items.length} lançamentos da fatura</button>
+                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="width:100%;margin-top:4px" onclick="window.FinoraApp.openCardInvoice('${card.id}', '${dispYM}')">Ver todos os ${inv.items.length} lançamentos da fatura</button>
                   ` : ''}
                 </div>
               </article>
@@ -12098,8 +12120,15 @@
       saveCollapsedSubMap(map);
       renderAccounts();
     },
-    openCardInvoice(id) {
+    openCardInvoice(id, targetYm = null) {
       selectedCardId = id;
+      if (targetYm) {
+        const [y, m] = String(targetYm).split('-').map(Number);
+        if (y && m) {
+          cardYear = y;
+          cardMonth = m - 1;
+        }
+      }
       renderCards();
       UI.initDropdowns(contentEl);
     },

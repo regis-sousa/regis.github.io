@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.8',
+      date: '30/12/2026',
+      title: 'Cartões: Avanço Automático para a Próxima Fatura em Aberto',
+      tag: 'Atual',
+      items: [
+        'Na aba Cartões, quando a fatura do mês atual já estiver paga, o cartão agora avança automaticamente para exibir a próxima fatura em aberto (com seus lançamentos e botões de Acessar fatura / + Compra já apontando para ela).',
+      ],
+    },
+    {
       version: 'v1.31.7',
       date: '30/12/2026',
       title: 'Conciliação: Sugestão de Ignorar e Período Manual no Open Finance',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Lançamentos na conciliação que casam com movimentações já conciliadas via Open Finance no Finora agora exibem orientação clara e destacam o botão Ignorar como ação principal.',
         'Calendário de consulta do Open Finance atualizado com campos manuais De DD/MM/AAAA a DD/MM/AAAA acima do mês e seletores diretos de Mês e Ano.',
