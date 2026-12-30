@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.29.3',
+      date: '30/12/2026',
+      title: 'Correção na Navegação da Aba Linha do Tempo',
+      tag: 'Atual',
+      items: [
+        'Registrada a rota "timeline" em VIEW_TITLES e no menu mobile para que o clique em "Linha do Tempo" abra a tela corretamente.',
+      ],
+    },
+    {
       version: 'v1.29.2',
       date: '30/12/2026',
       title: 'Remoção das Logos Automáticas nos Lançamentos',
-      tag: 'Atual',
+      tag: 'Ajuste',
       items: [
         'Removida a exibição automática de logos de serviços e lojas nas descrições de lançamentos, Visão Geral, Cartões e Linha do Tempo.',
       ],

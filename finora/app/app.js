@@ -64,6 +64,7 @@
   const VIEW_TITLES = {
     overview: 'Visão Geral',
     transactions: 'Lançamentos',
+    timeline: 'Linha do Tempo',
     reconciliation: 'Conciliação & Open Finance',
     income: 'Renda',
     schedule: 'Escala',
@@ -192,6 +193,7 @@
       views: [
         { id: 'overview', label: 'Visão Geral' },
         { id: 'transactions', label: 'Lançamentos' },
+        { id: 'timeline', label: 'Linha do Tempo' },
         { id: 'reconciliation', label: 'Conciliação' },
       ],
     },
