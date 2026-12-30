@@ -640,13 +640,21 @@ async function handlePluggyTest(req, res) {
   }
 }
 
+let _cachedGcpToken = null;
+let _cachedGcpTokenExp = 0;
+
 async function getGcpAccessToken() {
+  if (_cachedGcpToken && Date.now() < _cachedGcpTokenExp) return _cachedGcpToken;
   try {
     const r = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token', {
       headers: { 'Metadata-Flavor': 'Google' },
     });
     if (!r.ok) return null;
     const d = await r.json();
+    if (d.access_token) {
+      _cachedGcpToken = d.access_token;
+      _cachedGcpTokenExp = Date.now() + Math.max(60, (Number(d.expires_in) || 3600) - 300) * 1000;
+    }
     return d.access_token || null;
   } catch (e) {
     return null;
@@ -838,6 +846,8 @@ function buildAccountKeyboard(accounts, prefix, includeBack = false) {
   return { inline_keyboard: rows };
 }
 
+const tgSessionCache = new Map();
+
 async function handleTelegramWebhook(req, res) {
   let update = {};
   try {
@@ -854,22 +864,32 @@ async function handleTelegramWebhook(req, res) {
     const chatId = cb ? String(cb.message?.chat?.id || '') : msg ? String(msg.chat?.id || '') : '';
     if (!chatId) return;
 
-    const gcpToken = await getGcpAccessToken();
-    if (!gcpToken) return;
     const projectId = process.env.GOOGLE_CLOUD_PROJECT || 'responsible-decoder-2c43l';
     const baseFs = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/finora-db/documents`;
-    const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
-      headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
-    });
-    if (!listResp.ok) return;
-    const listData = await listResp.json();
-    const docs = listData.documents || [];
-
     const textBody = msg && msg.text ? String(msg.text).trim() : '';
+
+    // Fire answerCallbackQuery immediately in parallel so Telegram removes the loading spinner right away
+    const cbAckPromise = cb ? tgApi('answerCallbackQuery', { callback_query_id: cb.id }) : Promise.resolve();
+
+    const fetchUserDocByName = async (docName) => {
+      const gcpToken = await getGcpAccessToken();
+      if (!gcpToken) return null;
+      const r = await fetch(`https://firestore.googleapis.com/v1/${docName}`, {
+        headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
+      });
+      return r.ok ? await r.json() : null;
+    };
 
     // Handle /vincular email@exemplo.com
     const linkMatch = textBody.match(/^\/vincular\s+(\S+@\S+\.\S+)$/i);
     if (linkMatch) {
+      const gcpToken = await getGcpAccessToken();
+      if (!gcpToken) return;
+      const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
+        headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
+      });
+      if (!listResp.ok) return;
+      const docs = (await listResp.json()).documents || [];
       const targetEmail = linkMatch[1].trim().toLowerCase();
       const targetDoc = docs.find((d) => String(fromFsVal(d.fields?.email) || '').trim().toLowerCase() === targetEmail);
       if (!targetDoc) {
@@ -881,6 +901,12 @@ async function handleTelegramWebhook(req, res) {
         headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId, 'Content-Type': 'application/json' },
         body: JSON.stringify({ fields: { telegramChatId: toFsVal(chatId) } }),
       });
+      tgSessionCache.set(chatId, {
+        docName: targetDoc.name,
+        accounts: fromFsVal(targetDoc.fields?.accounts) || [],
+        pending: null,
+        accountsLoadedAt: Date.now(),
+      });
       await tgApi('sendMessage', {
         chat_id: chatId,
         text: `Conta vinculada com sucesso (${targetEmail})!\n\nAgora você pode:\n• Usar /lancar para abrir o menu passo a passo\n• Ou digitar direto: "gastei 35,90 almoço itau"\n• Usar /saldo para ver seus saldos`,
@@ -888,34 +914,48 @@ async function handleTelegramWebhook(req, res) {
       return;
     }
 
-    const userDoc = docs.find((d) => String(fromFsVal(d.fields?.telegramChatId) || '') === chatId);
-    if (!userDoc) {
-      await tgApi('sendMessage', {
-        chat_id: chatId,
-        text: 'Olá! Para conectar este bot à sua conta do Finora, envie:\n\n/vincular seu-email@exemplo.com',
+    let session = tgSessionCache.get(chatId) || null;
+    if (!session) {
+      const gcpToken = await getGcpAccessToken();
+      if (!gcpToken) return;
+      const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
+        headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
       });
-      return;
+      if (!listResp.ok) return;
+      const docs = (await listResp.json()).documents || [];
+      const userDoc = docs.find((d) => String(fromFsVal(d.fields?.telegramChatId) || '') === chatId);
+      if (!userDoc) {
+        await Promise.all([
+          cbAckPromise,
+          tgApi('sendMessage', {
+            chat_id: chatId,
+            text: 'Olá! Para conectar este bot à sua conta do Finora, envie:\n\n/vincular seu-email@exemplo.com',
+          }),
+        ]);
+        return;
+      }
+      session = {
+        docName: userDoc.name,
+        accounts: fromFsVal(userDoc.fields?.accounts) || [],
+        pending: fromFsVal(userDoc.fields?.telegramPending) || null,
+        accountsLoadedAt: Date.now(),
+      };
+      tgSessionCache.set(chatId, session);
     }
 
-    const accounts = fromFsVal(userDoc.fields?.accounts) || [];
-    const transactions = fromFsVal(userDoc.fields?.transactions) || [];
-    const pending = fromFsVal(userDoc.fields?.telegramPending) || null;
+    const accounts = session.accounts || [];
+    const pending = session.pending || null;
     const fmtBr = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
     const savePending = async (obj) => {
-      await fetch(`https://firestore.googleapis.com/v1/${userDoc.name}?updateMask.fieldPaths=telegramPending`, {
-        method: 'PATCH',
-        headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fields: { telegramPending: toFsVal(obj) } }),
-      });
+      session.pending = obj;
     };
 
     const sendOrEditMsg = async (editMsgId, text, reply_markup) => {
-      if (editMsgId) {
-        await tgApi('editMessageText', { chat_id: chatId, message_id: editMsgId, text, reply_markup });
-      } else {
-        await tgApi('sendMessage', { chat_id: chatId, text, reply_markup });
-      }
+      const reqPromise = editMsgId
+        ? tgApi('editMessageText', { chat_id: chatId, message_id: editMsgId, text, reply_markup })
+        : tgApi('sendMessage', { chat_id: chatId, text, reply_markup });
+      await Promise.all([cbAckPromise, reqPromise]);
     };
 
     const sendFormMenu = async (txDraft, editMsgId = null, notice = '') => {
@@ -1003,12 +1043,16 @@ async function handleTelegramWebhook(req, res) {
     };
 
     const commitPendingTx = async (txDraft, editMsgId = null) => {
+      const freshDoc = await fetchUserDocByName(session.docName);
+      if (!freshDoc) return;
+      const freshAccounts = fromFsVal(freshDoc.fields?.accounts) || [];
+      const freshTransactions = fromFsVal(freshDoc.fields?.transactions) || [];
       const txDate = txDraft.date || getBrTodayIso(0);
-      const acc = accounts.find((a) => a.id === txDraft.accountId) || null;
+      const acc = freshAccounts.find((a) => a.id === txDraft.accountId) || null;
       if (acc) {
         acc.balance = Math.round(((Number(acc.balance) || 0) + (txDraft.type === 'income' ? txDraft.amount : -txDraft.amount)) * 100) / 100;
       }
-      transactions.unshift({
+      freshTransactions.unshift({
         id: `tx_tg_${Date.now().toString(36)}`,
         type: txDraft.type,
         description: txDraft.description,
@@ -1018,36 +1062,34 @@ async function handleTelegramWebhook(req, res) {
         accountId: acc ? acc.id : null,
         source: 'telegram',
       });
-      await fetch(`https://firestore.googleapis.com/v1/${userDoc.name}?updateMask.fieldPaths=accounts&updateMask.fieldPaths=transactions&updateMask.fieldPaths=telegramPending`, {
+      const gcpToken = await getGcpAccessToken();
+      await fetch(`https://firestore.googleapis.com/v1/${session.docName}?updateMask.fieldPaths=accounts&updateMask.fieldPaths=transactions&updateMask.fieldPaths=telegramPending`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId, 'Content-Type': 'application/json' },
         body: JSON.stringify({
           fields: {
-            accounts: toFsVal(accounts),
-            transactions: toFsVal(transactions),
+            accounts: toFsVal(freshAccounts),
+            transactions: toFsVal(freshTransactions),
             telegramPending: toFsVal(null),
           },
         }),
       });
+      session.accounts = freshAccounts;
+      session.pending = null;
       const tipoLabel = txDraft.type === 'income' ? 'Entrada' : 'Saída';
       const accInfo = acc ? `${acc.name} (novo saldo: ${fmtBr(acc.balance)})` : 'Sem conta';
       const doneText = `Lançado no Finora!\n${tipoLabel}: ${fmtBr(txDraft.amount)}\nDescrição: ${txDraft.description}\nData: ${fmtIsoToBr(txDate)}\nCategoria: ${txDraft.category}\nConta: ${accInfo}`;
-      if (editMsgId) {
-        await tgApi('editMessageText', { chat_id: chatId, message_id: editMsgId, text: doneText });
-      } else {
-        await tgApi('sendMessage', { chat_id: chatId, text: doneText });
-      }
+      await sendOrEditMsg(editMsgId, doneText, undefined);
     };
 
     // Handle inline button click
     if (cb) {
       const data = String(cb.data || '');
       const msgId = cb.message?.message_id;
-      await tgApi('answerCallbackQuery', { callback_query_id: cb.id });
 
       if (data === 'tg_cancel') {
         await savePending(null);
-        await tgApi('editMessageText', { chat_id: chatId, message_id: msgId, text: 'Lançamento cancelado.' });
+        await sendOrEditMsg(msgId, 'Lançamento cancelado.', undefined);
         return;
       }
       if (!pending) {
@@ -1206,7 +1248,10 @@ async function handleTelegramWebhook(req, res) {
     }
 
     if (parsed.cmd === 'balance') {
-      const mainAccs = accounts.filter((a) => !a.isSubaccount);
+      const freshDoc = await fetchUserDocByName(session.docName);
+      const freshAccounts = freshDoc ? (fromFsVal(freshDoc.fields?.accounts) || []) : accounts;
+      if (freshDoc) session.accounts = freshAccounts;
+      const mainAccs = freshAccounts.filter((a) => !a.isSubaccount);
       const lines = mainAccs.map((a) => `• ${a.name}: ${fmtBr(a.balance)}`);
       const total = mainAccs.reduce((s, a) => s + (Number(a.balance) || 0), 0);
       await tgApi('sendMessage', { chat_id: chatId, text: `Saldos atuais no Finora:\n${lines.join('\n')}\n\nTotal: ${fmtBr(total)}` });

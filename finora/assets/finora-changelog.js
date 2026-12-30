@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.8',
+      date: '30/12/2026',
+      title: 'Bot Telegram: Resposta Instantânea nos Botões do Menu',
+      tag: 'Atual',
+      items: [
+        'Adicionado cache em memória de sessão e token do GCP no servidor para eliminar consultas repetidas ao Firestore em cada clique de botão do menu /lancar.',
+        'Resposta de callback (answerCallbackQuery) e atualização da mensagem agora rodam em paralelo, e /saldo + confirmação leem apenas o documento do próprio usuário.',
+      ],
+    },
+    {
       version: 'v1.33.7',
       date: '30/12/2026',
       title: 'Bot Telegram: Menu Interativo /lancar (Conta, Valor, Descrição e Data)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Comando /lancar no bot do Telegram agora abre um menu interativo com botões para escolher Tipo (Saída/Entrada), Conta, Valor, Descrição e Data (Hoje, Ontem ou DD/MM/AAAA).',
         'Mantido o reconhecimento automático de mensagens digitadas em linguagem natural (incluindo suporte a "ontem" ou data DD/MM/AAAA no texto).',
