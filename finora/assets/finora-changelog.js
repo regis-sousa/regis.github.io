@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.0',
+      date: '30/12/2026',
+      title: 'Bot Interativo do Telegram (@finora_regis_bot)',
+      tag: 'Atual',
+      items: [
+        'Integração oficial com bot do Telegram (/api/telegram/webhook) para lançar entradas, saídas e consultar saldos em tempo real.',
+        'Perguntas interativas com botões clicáveis quando faltar o tipo (Saída/Entrada) ou a conta, além de confirmação rápida antes de gravar no Finora.',
+      ],
+    },
+    {
       version: 'v1.32.9',
       date: '30/12/2026',
       title: 'Limpeza de Integração WhatsApp (Movido para o Roadmap)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Removida temporariamente a rota de webhook do WhatsApp no servidor do Finora; a integração de lançamentos automáticos via WhatsApp/Telegram foi registrada no Roadmap para implementação futura.',
       ],
