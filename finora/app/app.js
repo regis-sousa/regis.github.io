@@ -3061,10 +3061,13 @@
       if (selectedInc) {
         const isOff = Store.isIncomeDayOff(selectedInc, calYear, calMonth, day);
         const hasAbs = state.absences.some((a) => a.incomeId === selectedInc.id && a.date === iso);
-        cellDayOff = isOff && !hasAbs;
+        const isHoliday = Array.isArray(selectedInc.holidaysByMonth && selectedInc.holidaysByMonth[ym]) && selectedInc.holidaysByMonth[ym].includes(day);
+        cellDayOff = (isOff || isHoliday) && !hasAbs;
 
         if (hasAbs) {
           tagsHtml += `<span class="cal-tag cal-tag-absence">Falta (DSR)</span>`;
+        } else if (isHoliday) {
+          tagsHtml += `<span class="cal-tag" style="background:rgba(245,158,11,0.16);color:#b45309;border:1px solid rgba(245,158,11,0.35)">Feriado</span>`;
         } else if (isOff) {
           tagsHtml += `<span class="cal-tag cal-tag-off">Folga</span>`;
         } else {
@@ -3075,14 +3078,20 @@
           }
         }
       } else {
-        const allOff = targetIncomes.every((inc) => Store.isIncomeDayOff(inc, calYear, calMonth, day));
+        const allOff = targetIncomes.every((inc) => {
+          const hol = Array.isArray(inc.holidaysByMonth && inc.holidaysByMonth[ym]) && inc.holidaysByMonth[ym].includes(day);
+          return Store.isIncomeDayOff(inc, calYear, calMonth, day) || hol;
+        });
         cellDayOff = allOff;
         targetIncomes.forEach((inc) => {
           const isOff = Store.isIncomeDayOff(inc, calYear, calMonth, day);
           const hasAbs = state.absences.some((a) => a.incomeId === inc.id && a.date === iso);
+          const isHoliday = Array.isArray(inc.holidaysByMonth && inc.holidaysByMonth[ym]) && inc.holidaysByMonth[ym].includes(day);
           const label = inc.company || inc.name;
           if (hasAbs) {
             tagsHtml += `<span class="cal-tag cal-tag-absence">Falta · ${esc(label)}</span>`;
+          } else if (isHoliday) {
+            tagsHtml += `<span class="cal-tag" style="background:rgba(245,158,11,0.16);color:#b45309;border:1px solid rgba(245,158,11,0.35)">Feriado · ${esc(label)}</span>`;
           } else if (isOff) {
             tagsHtml += `<span class="cal-tag cal-tag-off">Folga · ${esc(label)}</span>`;
           } else {
@@ -3103,6 +3112,8 @@
       `;
     }
 
+    const calModeLabel = calClickMode === 'absence' ? 'Marcar Falta' : calClickMode === 'holiday' ? 'Marcar Feriado' : 'Marcar Folga';
+
     contentEl.innerHTML = `
       <div class="cal-toolbar">
         <div class="cal-month-nav">
@@ -3113,9 +3124,22 @@
 
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           ${selectedInc ? `
-            <div class="arc-tabs" role="tablist" aria-label="Modo de marcação">
-              <button type="button" class="arc-tab ${calClickMode === 'dayoff' ? 'is-active' : ''}" onclick="window.FinoraApp.setCalClickMode('dayoff')">Marcar Folga</button>
-              <button type="button" class="arc-tab ${calClickMode === 'absence' ? 'is-active' : ''}" onclick="window.FinoraApp.setCalClickMode('absence')">Marcar Falta (DSR)</button>
+            <div class="arc-dropdown">
+              <button type="button" class="arc-dropdown-trigger arc-btn arc-btn-primary arc-btn-sm" aria-haspopup="menu" aria-expanded="false" style="height:34px;border-radius:999px;padding:0 13px;gap:6px">
+                <span>${calModeLabel}</span>
+                <svg class="arc-dropdown-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:13px;height:13px"><path d="m6 9 6 6 6-6"/></svg>
+              </button>
+              <div class="arc-dropdown-menu" role="menu" style="min-width:190px;padding:6px;border-radius:14px">
+                <button type="button" class="arc-dropdown-item" style="border-radius:9px;justify-content:space-between;font-weight:${calClickMode === 'dayoff' ? '600' : '500'}" onclick="window.FinoraApp.setCalClickMode('dayoff')">
+                  <span>Marcar Folga</span>${calClickMode === 'dayoff' ? '<span style="color:#10b981;font-weight:700">✓</span>' : ''}
+                </button>
+                <button type="button" class="arc-dropdown-item" style="border-radius:9px;justify-content:space-between;font-weight:${calClickMode === 'absence' ? '600' : '500'}" onclick="window.FinoraApp.setCalClickMode('absence')">
+                  <span>Marcar Falta (DSR)</span>${calClickMode === 'absence' ? '<span style="color:#10b981;font-weight:700">✓</span>' : ''}
+                </button>
+                <button type="button" class="arc-dropdown-item" style="border-radius:9px;justify-content:space-between;font-weight:${calClickMode === 'holiday' ? '600' : '500'}" onclick="window.FinoraApp.setCalClickMode('holiday')">
+                  <span>Marcar Feriado</span>${calClickMode === 'holiday' ? '<span style="color:#10b981;font-weight:700">✓</span>' : ''}
+                </button>
+              </div>
             </div>
             <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('schedule', '${selectedInc.id}')">Configurar escala</button>
           ` : `
@@ -11636,6 +11660,7 @@
     setCalClickMode(mode) {
       calClickMode = mode;
       renderSchedule();
+      UI.initDropdowns(contentEl);
     },
     shiftCalMonth(delta) {
       calMonth += delta;
@@ -11674,6 +11699,24 @@
           });
           saveAndRender();
           UI.toast('Falta (Dia + DSR) marcada e holerite recalculado.', 'warning');
+        }
+        return;
+      }
+
+      if (calClickMode === 'holiday') {
+        inc.holidaysByMonth = inc.holidaysByMonth && typeof inc.holidaysByMonth === 'object' ? inc.holidaysByMonth : {};
+        const list = Array.isArray(inc.holidaysByMonth[ym]) ? inc.holidaysByMonth[ym].slice() : [];
+        const idx = list.indexOf(day);
+        if (idx >= 0) {
+          list.splice(idx, 1);
+          inc.holidaysByMonth[ym] = list;
+          saveAndRender();
+          UI.toast(`Feriado removido de ${String(day).padStart(2, '0')}/${String(calMonth + 1).padStart(2, '0')}.`);
+        } else {
+          list.push(day);
+          inc.holidaysByMonth[ym] = list.sort((a, b) => a - b);
+          saveAndRender();
+          UI.toast(`Feriado marcado em ${String(day).padStart(2, '0')}/${String(calMonth + 1).padStart(2, '0')}.`, 'success');
         }
         return;
       }

@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.30.6',
+      date: '30/12/2026',
+      title: 'Menu Suspenso na Escala (Marcar Folga, Falta e Feriado)',
+      tag: 'Atual',
+      items: [
+        'Substituídos os botões de marcação na aba Escala por um menu suspenso unificado com as opções: Marcar Folga, Marcar Falta (DSR) e Marcar Feriado.',
+        'Ao clicar em qualquer dia no calendário com a empresa selecionada, o dia é marcado/desmarcado conforme o modo escolhido (incluindo badge "Feriado").',
+      ],
+    },
+    {
       version: 'v1.30.5',
       date: '30/12/2026',
       title: 'Seleção de Data Sempre Visível ao Lançar Entrada ou Saída',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'O campo "Data" agora aparece sempre visível ao criar um novo lançamento de entrada ou saída (já preenchido com a data de hoje, podendo alterar para qualquer data).',
       ],
