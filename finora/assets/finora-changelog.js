@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.11',
+      date: '30/12/2026',
+      title: 'Conciliação: Sugestão de Ignorar Apenas na Mesma Data Exata',
+      tag: 'Atual',
+      items: [
+        'A sugestão "Já conciliado no Open Finance · Sugestão: Ignorar" agora só é exibida quando o lançamento casado tem exatamente a mesma data, evitando falsos positivos em transações de mesmo valor em dias diferentes.',
+      ],
+    },
+    {
       version: 'v1.31.10',
       date: '30/12/2026',
       title: 'Conciliação: Todos os Botões de Ação Sempre Disponíveis',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Todos os botões de ação (Importar, Lançar, ⇄ Transf., Conciliar e Ignorar) agora permanecem sempre disponíveis nos itens pendentes da conciliação, destacando em preto apenas a ação recomendada pelo Finora.',
       ],

@@ -6324,11 +6324,19 @@
                 return `<span class="arc-badge ${meta.cls}">${meta.label}</span>`;
               })
               .join('');
+            const sameExactDate = Boolean(
+              t.date &&
+              match &&
+              match.item &&
+              match.item.date &&
+              String(t.date).slice(0, 10) === String(match.item.date).slice(0, 10)
+            );
             const alreadyReconciledInOF = Boolean(
               !isRec &&
               !isIgn &&
               match &&
               match.kind === 'tx' &&
+              sameExactDate &&
               Array.isArray(match.item.reconciledSources) &&
               match.item.reconciledSources.includes('openfinance')
             );
