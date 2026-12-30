@@ -921,9 +921,7 @@
   }
 
   function fmtDescWithLogo(text) {
-    const logo = Store && typeof Store.renderServiceLogo === 'function' ? Store.renderServiceLogo(text, 20) : '';
-    if (!logo) return esc(text);
-    return `<span style="display:inline-flex;align-items:center;gap:7px;vertical-align:middle">${logo}<span>${esc(text)}</span></span>`;
+    return esc(text);
   }
 
   let overviewForecastDays = 30;

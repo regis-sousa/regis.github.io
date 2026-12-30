@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.29.2',
+      date: '30/12/2026',
+      title: 'Remoção das Logos Automáticas nos Lançamentos',
+      tag: 'Atual',
+      items: [
+        'Removida a exibição automática de logos de serviços e lojas nas descrições de lançamentos, Visão Geral, Cartões e Linha do Tempo.',
+      ],
+    },
+    {
       version: 'v1.29.1',
       date: '30/12/2026',
       title: 'Menu Lateral Restaurado no Modo Único (Controle Financeiro)',
-      tag: 'Atual',
+      tag: 'Ajuste',
       items: [
         'Removido o seletor Hub Multi-Módulos do menu lateral, restaurando o menu completo padrão mantendo a nova aba Linha do Tempo Financeira.',
       ],
