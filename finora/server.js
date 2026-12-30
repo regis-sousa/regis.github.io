@@ -640,6 +640,259 @@ async function handlePluggyTest(req, res) {
   }
 }
 
+async function getGcpAccessToken() {
+  try {
+    const r = await fetch('http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token', {
+      headers: { 'Metadata-Flavor': 'Google' },
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    return d.access_token || null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function fromFsVal(v) {
+  if (!v || typeof v !== 'object') return null;
+  if ('stringValue' in v) return v.stringValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('booleanValue' in v) return Boolean(v.booleanValue);
+  if ('nullValue' in v) return null;
+  if ('arrayValue' in v) return (v.arrayValue.values || []).map(fromFsVal);
+  if ('mapValue' in v) {
+    const out = {};
+    for (const [k, val] of Object.entries(v.mapValue.fields || {})) out[k] = fromFsVal(val);
+    return out;
+  }
+  return null;
+}
+
+function toFsVal(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'string') return { stringValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toFsVal) } };
+  if (typeof v === 'object') {
+    const fields = {};
+    for (const [k, val] of Object.entries(v)) {
+      if (val !== undefined) fields[k] = toFsVal(val);
+    }
+    return { mapValue: { fields } };
+  }
+  return { stringValue: String(v) };
+}
+
+async function sendWhatsAppReply(toPhone, text) {
+  const waToken = process.env.WHATSAPP_ACCESS_TOKEN || '';
+  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || '1448298738376661';
+  if (!waToken || !phoneNumberId || !toPhone) return;
+  try {
+    await fetch(`https://graph.facebook.com/v21.0/${phoneNumberId}/messages`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${waToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        messaging_product: 'whatsapp',
+        to: toPhone,
+        type: 'text',
+        text: { body: text },
+      }),
+    });
+  } catch (e) {
+    console.error('WhatsApp reply error:', e.message);
+  }
+}
+
+function parseWhatsAppTxMessage(rawText, accounts) {
+  const text = String(rawText || '').trim();
+  const lower = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  if (/^(saldo|saldos|quanto tenho|extrato)$/i.test(lower)) {
+    return { cmd: 'balance' };
+  }
+
+  const isIncome = /\b(recebi|ganhei|entrada|entrou|salario|freela|reembolso|pix recebido)\b/.test(lower);
+  const isExpense = /\b(gastei|paguei|comprei|saida|saiu|despesa|pix enviado|conta|uber|99|ifood|mercado|almoco|jantar|lanche)\b/.test(lower);
+  const valMatch = text.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:[.,]\d{1,2})?)/i);
+  if (!valMatch) return null;
+
+  const rawNum = valMatch[1];
+  const amount = rawNum.includes(',')
+    ? Number(rawNum.replace(/\./g, '').replace(',', '.'))
+    : Number(rawNum);
+  if (!amount || amount <= 0) return null;
+
+  const mainAccs = (accounts || []).filter((a) => !a.isSubaccount);
+  let matchedAcc = null;
+  for (const a of mainAccs) {
+    const nm = String(a.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const bk = String(a.bank || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    if ((nm && nm.length >= 2 && lower.includes(nm)) || (bk && bk.length >= 3 && lower.includes(bk))) {
+      matchedAcc = a;
+      break;
+    }
+  }
+  if (!matchedAcc && mainAccs.length > 0) matchedAcc = mainAccs[0];
+
+  let desc = text
+    .replace(valMatch[0], '')
+    .replace(/\b(gastei|paguei|comprei|recebi|ganhei|entrada|saida|saída|reais|r\$|no|na|do|da|pelo|pela|via|em|com)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (matchedAcc) {
+    const escRe = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    if (matchedAcc.name) desc = desc.replace(new RegExp(`\\b${escRe(matchedAcc.name)}\\b`, 'i'), '').trim();
+  }
+  if (!desc) desc = isIncome ? 'Entrada via WhatsApp' : 'Saída via WhatsApp';
+  desc = desc.charAt(0).toUpperCase() + desc.slice(1);
+
+  let category = isIncome ? 'Outros' : 'Geral';
+  if (/(uber|99|corrida|onibus|metro|combustivel|gasolina|estacionamento)/.test(lower)) category = 'Transporte';
+  else if (/(almoco|jantar|lanche|ifood|rappi|mercado|supermercado|padaria|cafe|restaurante|comida)/.test(lower)) category = 'Alimentação';
+  else if (/(farmacia|remedio|medico|consulta|exame|saude)/.test(lower)) category = 'Saúde';
+  else if (/(aluguel|energia|luz|agua|internet|condominio|gas)/.test(lower)) category = 'Moradia';
+  else if (/(netflix|spotify|prime|hbo|disney|apple|assinatura)/.test(lower)) category = 'Assinaturas';
+  else if (isIncome && /(salario|adiantamento|holerite)/.test(lower)) category = 'Salário';
+  else if (isIncome && /(freela|freelance|extra|venda)/.test(lower)) category = 'Renda Extra';
+
+  return {
+    cmd: 'tx',
+    type: isIncome && !isExpense ? 'income' : 'expense',
+    amount: Math.round(amount * 100) / 100,
+    description: desc,
+    category,
+    account: matchedAcc,
+  };
+}
+
+async function handleWhatsAppWebhook(req, res, urlObj) {
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || 'finora_whatsapp_2026';
+
+  if (req.method === 'GET') {
+    const mode = urlObj.searchParams.get('hub.mode');
+    const token = urlObj.searchParams.get('hub.verify_token');
+    const challenge = urlObj.searchParams.get('hub.challenge');
+    if (mode === 'subscribe' && token === verifyToken && challenge) {
+      res.writeHead(200, { 'Content-Type': 'text/plain' });
+      res.end(challenge);
+      return;
+    }
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden');
+    return;
+  }
+
+  let body = {};
+  try {
+    body = await readJsonBody(req);
+  } catch (e) {
+    res.writeHead(200);
+    res.end('OK');
+    return;
+  }
+
+  // Acknowledge Meta immediately
+  res.writeHead(200, { 'Content-Type': 'text/plain' });
+  res.end('EVENT_RECEIVED');
+
+  try {
+    const entry = body?.entry?.[0];
+    const change = entry?.changes?.[0]?.value;
+    const msg = change?.messages?.[0];
+    if (!msg || msg.type !== 'text' || !msg.text?.body) return;
+
+    const fromRaw = String(msg.from || '').replace(/\D/g, '');
+    const fromTail = fromRaw.slice(-8);
+    const textBody = String(msg.text.body || '').trim();
+    if (!fromTail || !textBody) return;
+
+    const gcpToken = await getGcpAccessToken();
+    if (!gcpToken) return;
+
+    const projectId = process.env.GOOGLE_CLOUD_PROJECT || 'responsible-decoder-2c43l';
+    const baseFs = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/finora-db/documents`;
+    const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
+      headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
+    });
+    if (!listResp.ok) return;
+    const listData = await listResp.json();
+    const userDoc = (listData.documents || []).find((d) => {
+      const ph = String(fromFsVal(d.fields?.phone) || '').replace(/\D/g, '');
+      return ph.length >= 8 && ph.slice(-8) === fromTail;
+    });
+    if (!userDoc) {
+      await sendWhatsAppReply(fromRaw, 'Seu número ainda não está cadastrado no Finora. Cadastre seu telefone em Meu Perfil no Finora.');
+      return;
+    }
+
+    const accounts = fromFsVal(userDoc.fields?.accounts) || [];
+    const transactions = fromFsVal(userDoc.fields?.transactions) || [];
+    const parsed = parseWhatsAppTxMessage(textBody, accounts);
+    if (!parsed) {
+      await sendWhatsAppReply(fromRaw, 'Não entendi o lançamento. Exemplo:\n"gastei 35,90 almoço itau"\n"recebi 250 freela nubank"\nou envie "saldo".');
+      return;
+    }
+
+    const fmtBr = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    if (parsed.cmd === 'balance') {
+      const mainAccs = accounts.filter((a) => !a.isSubaccount);
+      const lines = mainAccs.map((a) => `• ${a.name}: ${fmtBr(a.balance)}`);
+      const total = mainAccs.reduce((s, a) => s + (Number(a.balance) || 0), 0);
+      await sendWhatsAppReply(fromRaw, `Saldos atuais no Finora:\n${lines.join('\n')}\n\nTotal: ${fmtBr(total)}`);
+      return;
+    }
+
+    const nowBr = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    const todayIso = nowBr.toISOString().slice(0, 10);
+    const acc = parsed.account;
+    if (acc) {
+      acc.balance = Math.round(((Number(acc.balance) || 0) + (parsed.type === 'income' ? parsed.amount : -parsed.amount)) * 100) / 100;
+    }
+
+    transactions.unshift({
+      id: `tx_wa_${Date.now().toString(36)}`,
+      type: parsed.type,
+      description: parsed.description,
+      category: parsed.category,
+      amount: parsed.amount,
+      date: todayIso,
+      accountId: acc ? acc.id : null,
+      source: 'whatsapp',
+    });
+
+    const docUrl = `https://firestore.googleapis.com/v1/${userDoc.name}?updateMask.fieldPaths=accounts&updateMask.fieldPaths=transactions`;
+    await fetch(docUrl, {
+      method: 'PATCH',
+      headers: {
+        Authorization: `Bearer ${gcpToken}`,
+        'x-goog-user-project': projectId,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        fields: {
+          accounts: toFsVal(accounts),
+          transactions: toFsVal(transactions),
+        },
+      }),
+    });
+
+    const tipoLabel = parsed.type === 'income' ? 'Entrada' : 'Saída';
+    const accInfo = acc ? `${acc.name} (saldo: ${fmtBr(acc.balance)})` : 'Sem conta';
+    await sendWhatsAppReply(
+      fromRaw,
+      `Registrado no Finora!\n${tipoLabel}: ${fmtBr(parsed.amount)}\nDescrição: ${parsed.description}\nCategoria: ${parsed.category}\nConta: ${accInfo}`
+    );
+  } catch (err) {
+    console.error('WhatsApp webhook processing error:', err.message);
+  }
+}
+
 const server = http.createServer((req, res) => {
   setCorsHeaders(req, res);
   const urlObj = new URL(req.url || '/', 'http://localhost');
@@ -677,6 +930,11 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && reqPath === '/api/admin/send-credentials') {
     handleAdminSendCredentials(req, res);
+    return;
+  }
+
+  if ((req.method === 'GET' || req.method === 'POST') && reqPath === '/api/whatsapp/webhook') {
+    handleWhatsAppWebhook(req, res, urlObj);
     return;
   }
 

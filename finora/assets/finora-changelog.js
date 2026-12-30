@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.32.8',
+      date: '30/12/2026',
+      title: 'Integração WhatsApp: Webhook para Lançamentos Automáticos',
+      tag: 'Atual',
+      items: [
+        'Adicionada rota /api/whatsapp/webhook no servidor do Finora compatível com a WhatsApp Cloud API da Meta para receber mensagens de entradas, saídas e consulta de saldo e registrar automaticamente na nuvem.',
+      ],
+    },
+    {
       version: 'v1.32.7',
       date: '30/12/2026',
       title: 'Extrato da Conta: Botão Voltar à Direita do Seletor de Mês',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Botão ‹ Voltar no Extrato da Conta movido para a direita do seletor de mês.',
       ],
