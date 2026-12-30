@@ -691,12 +691,14 @@
 
     if (currentView === 'overview') renderOverview();
     else if (currentView === 'transactions') renderTransactions();
+    else if (currentView === 'timeline') renderTimeline();
     else if (currentView === 'reconciliation') renderReconciliation();
     else if (currentView === 'income') renderIncome();
     else if (currentView === 'schedule') renderSchedule();
     else if (currentView === 'accounts') renderAccounts();
     else if (currentView === 'cards') renderCards();
     else if (currentView === 'debts') renderDebts();
+    else if (currentView === 'routine') renderRoutineHub();
     else if (currentView === 'profile') renderProfile();
     else if (currentView === 'settings') renderSettings();
     else if (currentView === 'support') renderSupport();
@@ -705,6 +707,241 @@
     UI.initDropdowns(contentEl);
     UI.initMoneyInputs(contentEl);
     syncTestAccountConsentBanner();
+    initModuleHubOnce();
+  }
+
+  let moduleHubInitialized = false;
+  let activeModule = 'finance';
+  function initModuleHubOnce() {
+    if (moduleHubInitialized) return;
+    const hub = document.getElementById('finora-module-hub');
+    if (!hub) return;
+    moduleHubInitialized = true;
+    const applyModule = (mod, autoSwitchView = true) => {
+      activeModule = mod || 'finance';
+      hub.querySelectorAll('.finora-mod-btn').forEach((btn) => {
+        const isAct = btn.dataset.module === activeModule;
+        btn.classList.toggle('is-active', isAct);
+        btn.style.background = isAct ? 'var(--bg-surface, var(--surface))' : 'transparent';
+        btn.style.color = isAct ? 'var(--foreground)' : 'var(--text-muted)';
+        btn.style.boxShadow = isAct ? '0 1px 2px rgba(0,0,0,0.06)' : 'none';
+      });
+      document.querySelectorAll('#sidebar-nav [data-mod-group]').forEach((grp) => {
+        const mods = String(grp.dataset.modGroup || '').split(/\s+/);
+        grp.style.display = mods.includes(activeModule) ? '' : 'none';
+      });
+      if (autoSwitchView) {
+        if (activeModule === 'finance' && (currentView === 'routine')) {
+          setView('overview');
+        } else if (activeModule === 'work' && !['income', 'schedule', 'settings', 'support', 'roadmap'].includes(currentView)) {
+          setView('income');
+        } else if (activeModule === 'routine' && !['routine', 'settings', 'support', 'roadmap'].includes(currentView)) {
+          setView('routine');
+        }
+      }
+    };
+    hub.querySelectorAll('.finora-mod-btn').forEach((btn) => {
+      btn.addEventListener('click', () => applyModule(btn.dataset.module, true));
+    });
+  }
+
+  let timelineFilter = 'all';
+  function renderTimeline() {
+    const events = [];
+    // 1. Confirmed transactions
+    (state.transactions || []).forEach((t) => {
+      if (!t || !t.date) return;
+      const isTransfer = t.type === 'transfer';
+      const isIncome = t.type === 'income';
+      events.push({
+        date: String(t.date).slice(0, 10),
+        kind: isTransfer ? 'transfer' : isIncome ? 'income' : 'expense',
+        title: t.description || (isTransfer ? 'Transferência' : isIncome ? 'Receita' : 'Despesa'),
+        subtitle: t.category || (isTransfer ? 'Entre contas' : 'Lançamento'),
+        amount: Number(t.amount) || 0,
+        sign: isIncome ? '+' : isTransfer ? '' : '-',
+        badge: isTransfer ? 'Transferência' : isIncome ? 'Entrada' : 'Saída',
+        color: isTransfer ? '#3b82f6' : isIncome ? '#10b981' : '#ef4444',
+        useLogo: true,
+      });
+    });
+    // 2. Holerites (salários, 13º, PLR, férias)
+    (state.holerites || []).forEach((h) => {
+      if (!h || !h.month) return;
+      const dt = `${String(h.month).slice(0, 7)}-28`;
+      events.push({
+        date: dt,
+        kind: 'salary',
+        title: `${h.label || h.kindLabel || 'Holerite'} · ${h.company || 'Empresa CLT'}`,
+        subtitle: `Líquido em folha (${String(h.month).slice(0, 7)})`,
+        amount: Number(h.net) || 0,
+        sign: '+',
+        badge: 'Salário / Holerite',
+        color: '#10b981',
+        useLogo: false,
+      });
+    });
+    // 3. Debt payments & CLT reconciliations
+    (state.debts || []).forEach((d) => {
+      (d.payments || []).forEach((p) => {
+        if (!p || !p.date) return;
+        events.push({
+          date: String(p.date).slice(0, 10),
+          kind: 'debt',
+          title: `Pagamento · ${d.name || 'Dívida'}`,
+          subtitle: d.creditor || 'Dívida',
+          amount: Number(p.amount) || 0,
+          sign: '-',
+          badge: d.status === 'Quitada' ? 'Quitação' : 'Dívida',
+          color: '#f59e0b',
+          useLogo: false,
+        });
+      });
+      if (d.isCltLoan && d.reconciledInstallments) {
+        Object.keys(d.reconciledInstallments).forEach((instNum) => {
+          const rec = d.reconciledInstallments[instNum];
+          if (!rec || !rec.month) return;
+          events.push({
+            date: `${String(rec.month).slice(0, 7)}-28`,
+            kind: 'debt',
+            title: `${d.name || 'Consignado'} · Parcela #${instNum}/${d.totalInstallments || '?'}`,
+            subtitle: `${d.creditor || 'Consignado CLT'} · Conciliada na folha`,
+            amount: Number(rec.amount) || Number(d.monthlyInstallment) || 0,
+            sign: '-',
+            badge: 'Consignado',
+            color: '#f59e0b',
+            useLogo: false,
+          });
+        });
+      }
+    });
+
+    const filtered = events
+      .filter((ev) => {
+        if (timelineFilter === 'all') return true;
+        if (timelineFilter === 'salary') return ev.kind === 'salary' || ev.kind === 'income';
+        if (timelineFilter === 'expense') return ev.kind === 'expense';
+        if (timelineFilter === 'debt') return ev.kind === 'debt';
+        if (timelineFilter === 'transfer') return ev.kind === 'transfer';
+        return true;
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+
+    // Group by YYYY-MM
+    const groups = new Map();
+    filtered.forEach((ev) => {
+      const ym = ev.date.slice(0, 7);
+      if (!groups.has(ym)) groups.set(ym, []);
+      groups.get(ym).push(ev);
+    });
+
+    const totalIn = Store.round2(filtered.filter((e) => e.sign === '+').reduce((s, e) => s + e.amount, 0));
+    const totalOut = Store.round2(filtered.filter((e) => e.sign === '-').reduce((s, e) => s + e.amount, 0));
+
+    contentEl.innerHTML = `
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Linha do Tempo Financeira</h1>
+          <p class="view-sub">Visão cronológica de salários, compras, dívidas, quitações e transferências</p>
+        </div>
+        <div class="arc-tabs" id="tl-filter-tabs" style="width:fit-content">
+          <button type="button" class="arc-tab ${timelineFilter === 'all' ? 'is-active' : ''}" data-tl-filter="all">Tudo (${events.length})</button>
+          <button type="button" class="arc-tab ${timelineFilter === 'salary' ? 'is-active' : ''}" data-tl-filter="salary">Entradas &amp; Salários</button>
+          <button type="button" class="arc-tab ${timelineFilter === 'expense' ? 'is-active' : ''}" data-tl-filter="expense">Compras &amp; Saídas</button>
+          <button type="button" class="arc-tab ${timelineFilter === 'debt' ? 'is-active' : ''}" data-tl-filter="debt">Dívidas &amp; Quitações</button>
+          <button type="button" class="arc-tab ${timelineFilter === 'transfer' ? 'is-active' : ''}" data-tl-filter="transfer">Transferências</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:18px">
+        <div class="arc-card" style="padding:14px 16px">
+          <div style="font-size:11px;color:var(--text-muted)">Eventos no filtro</div>
+          <div class="tabular" style="font-size:1.3rem;font-weight:700;margin-top:4px">${filtered.length}</div>
+        </div>
+        <div class="arc-card" style="padding:14px 16px">
+          <div style="font-size:11px;color:var(--text-muted)">Total de entradas</div>
+          <div class="tabular amount-pos" style="font-size:1.3rem;font-weight:700;margin-top:4px">+ ${fmt(totalIn)}</div>
+        </div>
+        <div class="arc-card" style="padding:14px 16px">
+          <div style="font-size:11px;color:var(--text-muted)">Total de saídas</div>
+          <div class="tabular amount-neg" style="font-size:1.3rem;font-weight:700;margin-top:4px">- ${fmt(totalOut)}</div>
+        </div>
+      </div>
+
+      ${groups.size === 0 ? `
+        <div class="arc-card" style="padding:36px 20px;text-align:center;color:var(--text-muted);font-size:13px">
+          Nenhum evento encontrado na linha do tempo para este filtro.
+        </div>
+      ` : Array.from(groups.entries()).map(([ym, items]) => `
+        <section style="margin-bottom:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+            <h2 style="font-size:14px;font-weight:700;color:var(--foreground);margin:0">${esc(formatYMName(ym))}</h2>
+            <span style="font-size:11.5px;color:var(--text-muted)">${items.length} evento${items.length === 1 ? '' : 's'}</span>
+          </div>
+          <div style="border-left:2px solid var(--border-subtle);margin-left:8px;padding-left:18px;display:flex;flex-direction:column;gap:8px">
+            ${items.slice(0, 60).map((ev) => `
+              <div style="position:relative;padding:11px 14px;border-radius:13px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+                <span style="position:absolute;left:-25px;top:50%;transform:translateY(-50%);width:10px;height:10px;border-radius:50%;background:${ev.color};border:2px solid var(--bg-canvas, #fff)"></span>
+                <div style="min-width:0;flex:1">
+                  <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                    <span class="data-row-title" style="font-size:13.5px">${ev.useLogo ? fmtDescWithLogo(ev.title) : esc(ev.title)}</span>
+                    <span class="arc-badge" style="height:19px;font-size:10px">${esc(ev.badge)}</span>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${esc(fmtIsoDateBr(ev.date) || ev.date)} · ${esc(ev.subtitle)}</div>
+                </div>
+                <div class="tabular ${ev.sign === '+' ? 'amount-pos' : ev.sign === '-' ? 'amount-neg' : ''}" style="font-size:13.5px;font-weight:700;white-space:nowrap">
+                  ${ev.sign ? `${ev.sign} ` : ''}${fmt(ev.amount)}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </section>
+      `).join('')}
+    `;
+
+    contentEl.querySelectorAll('#tl-filter-tabs [data-tl-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        timelineFilter = btn.dataset.tlFilter || 'all';
+        renderTimeline();
+      });
+    });
+  }
+
+  function renderRoutineHub() {
+    contentEl.innerHTML = `
+      <div class="view-head">
+        <div>
+          <h1 class="view-title">Rotina &amp; Metas Pessoais</h1>
+          <p class="view-sub">Novo módulo do Hub Multi-Módulos Finora para acompanhar sua rotina diária e objetivos</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <article class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Check-in Financeiro Diário</h3>
+              <p class="card-sub">Rotina de 2 minutos para conciliar e conferir o dia</p>
+            </div>
+            <span class="arc-badge arc-badge-info">Em breve</span>
+          </div>
+          <p style="font-size:13px;color:var(--text-secondary);line-height:1.5;margin:0">
+            Configure os dias da semana (incluindo dias úteis sem feriados) e receba lembretes automáticos para manter seu Finora sempre em dia.
+          </p>
+        </article>
+        <article class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Metas &amp; Objetivos</h3>
+              <p class="card-sub">Reserva de emergência, viagens e projetos pessoais</p>
+            </div>
+            <span class="arc-badge">Planejado</span>
+          </div>
+          <p style="font-size:13px;color:var(--text-secondary);line-height:1.5;margin:0">
+            Vincule suas caixinhas e acompanhe o progresso de cada objetivo com prazo e aportes mensais.
+          </p>
+        </article>
+      </div>
+    `;
   }
 
   function syncTestAccountConsentBanner() {

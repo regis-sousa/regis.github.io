@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.29.0',
+      date: '30/12/2026',
+      title: 'Linha do Tempo Financeira e Hub Multi-Módulos no Menu Lateral',
+      tag: 'Atual',
+      items: [
+        'Novo Hub Multi-Módulos logo abaixo da marca Finora no menu lateral com 3 ícones (Controle Financeiro, Trabalho & CLT e Rotina & Metas), alternando a navegação de cada módulo.',
+        'Nova aba "Linha do Tempo" com visão cronológica unificada de salários/holerites, compras, dívidas/consignados, quitações e transferências, com filtros rápidos e logos automáticas dos serviços.',
+      ],
+    },
+    {
       version: 'v1.28.0',
       date: '30/12/2026',
       title: 'Configuração Otimizada do Open Finance (Pluggy)',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Novo endpoint /api/openfinance/test e botão "Testar conexão e identificar bancos" que valida Client ID/Secret em tempo real, identifica o nome real de cada banco conectado na Pluggy e vincula automaticamente à conta correspondente no Finora.',
         'Barra de progresso guiada (Chaves + Bancos vinculados), atalho direto para meu.pluggy.ai, validação visual de UUID, botão Mostrar/Ocultar no Client Secret e opções avançadas recolhidas para deixar a tela mais limpa.',

@@ -25,11 +25,23 @@
           </span>
           <span>Finora</span>
         </a>
-        <span class="arc-badge" id="app-version-badge" style="height:20px;font-size:10.5px">v1.28.0</span>
+        <span class="arc-badge" id="app-version-badge" style="height:20px;font-size:10.5px">v1.29.0</span>
+      </div>
+
+      <div id="finora-module-hub" aria-label="Módulos do Finora" style="display:grid;grid-template-columns:repeat(3,1fr);gap:5px;padding:4px;margin:0 12px 10px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+        <button type="button" class="finora-mod-btn is-active" data-module="finance" title="Controle Financeiro" style="height:32px;border-radius:9px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:600;background:var(--bg-surface, var(--surface));color:var(--foreground);box-shadow:0 1px 2px rgba(0,0,0,0.06);transition:all 0.15s ease">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>
+        </button>
+        <button type="button" class="finora-mod-btn" data-module="work" title="Trabalho & CLT (Holerites, Férias e Escala)" style="height:32px;border-radius:9px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:600;background:transparent;color:var(--text-muted);transition:all 0.15s ease">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+        </button>
+        <button type="button" class="finora-mod-btn" data-module="routine" title="Rotina & Metas Pessoais" style="height:32px;border-radius:9px;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:5px;font-size:11px;font-weight:600;background:transparent;color:var(--text-muted);transition:all 0.15s ease">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+        </button>
       </div>
 
       <nav class="sidebar-nav" id="sidebar-nav" aria-label="Menu do portal">
-        <div class="nav-group">
+        <div class="nav-group" data-mod-group="finance">
           <div class="nav-group-label">Geral</div>
           <button class="nav-item is-active" data-view="overview" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
@@ -42,13 +54,18 @@
             <span class="nav-pill-count" id="nav-pred-count" style="display:none">0</span>
           </button>
 
+          <button class="nav-item" data-view="timeline" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+            <span>Linha do Tempo</span>
+          </button>
+
           <button class="nav-item" data-view="reconciliation" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
             <span>Conciliação</span>
           </button>
         </div>
 
-        <div class="nav-group">
+        <div class="nav-group" data-mod-group="finance work">
           <div class="nav-group-label">Trabalho &amp; Renda</div>
           <button class="nav-item" data-view="income" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
@@ -61,7 +78,7 @@
           </button>
         </div>
 
-        <div class="nav-group">
+        <div class="nav-group" data-mod-group="finance">
           <div class="nav-group-label">Carteira</div>
           <button class="nav-item" data-view="accounts" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M8 14v3"/><path d="M12 14v3"/><path d="M16 14v3"/></svg>
@@ -79,7 +96,15 @@
           </button>
         </div>
 
-        <div class="nav-group">
+        <div class="nav-group" data-mod-group="routine" style="display:none">
+          <div class="nav-group-label">Rotina &amp; Metas</div>
+          <button class="nav-item" data-view="routine" type="button">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+            <span>Check-in &amp; Metas</span>
+          </button>
+        </div>
+
+        <div class="nav-group" data-mod-group="finance work routine">
           <div class="nav-group-label">Sistema</div>
           <button class="nav-item" data-view="settings" type="button">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
