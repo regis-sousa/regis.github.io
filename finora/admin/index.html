@@ -220,7 +220,7 @@
 
     .admin-lic-head {
       display: grid;
-      grid-template-columns: 1.3fr 1.6fr 1fr 0.85fr 0.85fr 0.8fr 110px;
+      grid-template-columns: 1.25fr 1.35fr 88px 0.95fr 0.8fr 0.85fr 0.75fr 105px;
       gap: 10px;
       padding: 10px 12px;
       font-size: 12px;
@@ -236,7 +236,7 @@
 
     .admin-lic-row {
       display: grid;
-      grid-template-columns: 1.3fr 1.6fr 1fr 0.85fr 0.85fr 0.8fr 110px;
+      grid-template-columns: 1.25fr 1.35fr 88px 0.95fr 0.8fr 0.85fr 0.75fr 105px;
       gap: 10px;
       align-items: center;
       padding: 13px 12px;
@@ -902,6 +902,7 @@
             <div class="admin-lic-head" id="admin-lic-head">
               <span>Chave</span>
               <span>Usuário</span>
+              <span>Contatos</span>
               <span>Plano</span>
               <span>Status</span>
               <span>Validade</span>
@@ -1792,12 +1793,42 @@
           : (isProtected ? 1 : null);
         const pLabel = matchedUser && matchedUser.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
         const pioneerBadge = fn ? `<span class="finora-pioneer-badge${fn <= 5 ? ' is-gold' : ''}" style="margin-left:6px" title="${pLabel} Finora #${fn}º de 100">#${fn}º</span>` : '';
+        const displayName = (matchedUser && matchedUser.preferredName)
+          || String(l.user || '').replace(/\s*\([^)]*\)\s*/g, '').trim()
+          || l.user;
+        const contactEmail = String(l.email || (matchedUser && matchedUser.email) || '').trim();
+        const contactPhone = String((matchedUser && matchedUser.phone) || l.phone || '').trim();
         const openUp = filtered.length > 2 && idx >= filtered.length - 2 ? 'open-up' : '';
         const validityText = isLifetimePlan(l.plan) || isLifetimePlan(l.expiresAt) ? 'Sem expiração' : esc(l.expiresAt);
         return `
           <div class="admin-lic-row" data-flip-id="${l.id}">
             <div class="mono" style="font-size:12.5px"><span class="lic-cell-label">Chave:</span>${esc(l.key)}</div>
-            <div><span class="lic-cell-label">Usuário:</span>${esc(l.user)}${pioneerBadge}${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Founder</span>' : ''}</div>
+            <div style="font-weight:500"><span class="lic-cell-label">Usuário:</span>${esc(displayName)}${pioneerBadge}${isProtected ? '<span class="arc-badge" style="margin-left:6px;height:19px;font-size:10.5px">Founder</span>' : ''}</div>
+            <div style="display:flex;align-items:center;gap:6px">
+              <span class="lic-cell-label">Contatos:</span>
+              <div class="arc-dropdown">
+                <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false" title="${contactEmail ? 'Ver e-mail' : 'Sem e-mail cadastrado'}" style="width:30px;height:30px;padding:0;justify-content:center;border-radius:9px;${contactEmail ? '' : 'opacity:0.4'}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+                </button>
+                <div class="arc-dropdown-menu ${openUp}" role="menu" style="min-width:220px;padding:8px;border-radius:12px">
+                  <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;padding:2px 6px 5px">E-mail (clique para copiar)</div>
+                  ${contactEmail
+                    ? `<button class="arc-dropdown-item mono" type="button" style="font-size:12px;border-radius:8px" onclick="copyContactValue('${esc(contactEmail)}', 'E-mail')">${esc(contactEmail)}</button>`
+                    : `<div style="font-size:12px;color:var(--text-muted);padding:4px 6px">Sem e-mail cadastrado</div>`}
+                </div>
+              </div>
+              <div class="arc-dropdown">
+                <button class="arc-dropdown-trigger" type="button" aria-haspopup="menu" aria-expanded="false" title="${contactPhone ? 'Ver telefone' : 'Sem telefone cadastrado'}" style="width:30px;height:30px;padding:0;justify-content:center;border-radius:9px;${contactPhone ? '' : 'opacity:0.4'}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                </button>
+                <div class="arc-dropdown-menu ${openUp}" role="menu" style="min-width:190px;padding:8px;border-radius:12px">
+                  <div style="font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em;padding:2px 6px 5px">Telefone (clique para copiar)</div>
+                  ${contactPhone
+                    ? `<button class="arc-dropdown-item mono" type="button" style="font-size:12px;border-radius:8px" onclick="copyContactValue('${esc(contactPhone)}', 'Telefone')">${esc(contactPhone)}</button>`
+                    : `<div style="font-size:12px;color:var(--text-muted);padding:4px 6px">Sem telefone cadastrado</div>`}
+                </div>
+              </div>
+            </div>
             <div><span class="lic-cell-label">Plano:</span>${renderPlanTag(l.plan)}</div>
             <div><span class="lic-cell-label">Status:</span><span class="arc-badge ${badge}">${esc(l.status)}</span></div>
             <div class="tabular"><span class="lic-cell-label">Validade:</span>${validityText}</div>
@@ -1870,6 +1901,12 @@
     window.copyKey = function (key) {
       navigator.clipboard?.writeText(key);
       UI.toast(`Chave ${key} copiada.`, 'success');
+    };
+
+    window.copyContactValue = function (val, label) {
+      if (!val) return;
+      navigator.clipboard?.writeText(val);
+      UI.toast(`${label || 'Contato'} copiado: ${val}`, 'success');
     };
 
     window.deleteLic = async function (id) {

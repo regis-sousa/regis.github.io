@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.29.4',
+      date: '30/12/2026',
+      title: 'Coluna Contatos (E-mail e Telefone com Cópia) em Licenças',
+      tag: 'Atual',
+      items: [
+        'Na aba Licenças do Portal Admin, a coluna Usuário agora exibe apenas o nome da pessoa.',
+        'Nova coluna Contatos com ícones de e-mail e telefone: clique no ícone para visualizar o dado e clique no dado para copiar.',
+      ],
+    },
+    {
       version: 'v1.29.3',
       date: '30/12/2026',
       title: 'Correção na Navegação da Aba Linha do Tempo',
-      tag: 'Atual',
+      tag: 'Correção',
       items: [
         'Registrada a rota "timeline" em VIEW_TITLES e no menu mobile para que o clique em "Linha do Tempo" abra a tela corretamente.',
       ],
