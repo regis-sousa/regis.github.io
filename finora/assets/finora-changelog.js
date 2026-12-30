@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.7',
+      date: '30/12/2026',
+      title: 'Bot Telegram: Menu Interativo /lancar (Conta, Valor, Descrição e Data)',
+      tag: 'Atual',
+      items: [
+        'Comando /lancar no bot do Telegram agora abre um menu interativo com botões para escolher Tipo (Saída/Entrada), Conta, Valor, Descrição e Data (Hoje, Ontem ou DD/MM/AAAA).',
+        'Mantido o reconhecimento automático de mensagens digitadas em linguagem natural (incluindo suporte a "ontem" ou data DD/MM/AAAA no texto).',
+      ],
+    },
+    {
       version: 'v1.33.6',
       date: '30/12/2026',
       title: 'Configurações: Opção de Movimento do Mascote Finora',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Adicionada em Configurações a opção "Mascote Finora (olhinhos)" para alternar entre "Seguir o mouse" e "Movimento padrão" (olhando suavemente de um lado para o outro e piscando sem seguir o cursor).',
       ],

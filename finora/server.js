@@ -703,16 +703,72 @@ async function tgApi(method, payload) {
   }
 }
 
+function getBrTodayIso(offsetDays = 0) {
+  const nowBr = new Date(Date.now() - 3 * 60 * 60 * 1000 + offsetDays * 86400000);
+  return nowBr.toISOString().slice(0, 10);
+}
+
+function fmtIsoToBr(iso) {
+  const s = String(iso || '').slice(0, 10);
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : s;
+}
+
+function parseBrDateToIso(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s || s === 'hoje') return getBrTodayIso(0);
+  if (s === 'ontem') return getBrTodayIso(-1);
+  const m = s.match(/^(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?$/);
+  if (!m) return null;
+  const dd = String(Number(m[1])).padStart(2, '0');
+  const mm = String(Number(m[2])).padStart(2, '0');
+  let yyyy = m[3] ? String(m[3]) : getBrTodayIso(0).slice(0, 4);
+  if (yyyy.length === 2) yyyy = `20${yyyy}`;
+  const dt = new Date(`${yyyy}-${mm}-${dd}T12:00:00Z`);
+  if (Number.isNaN(dt.getTime()) || dt.toISOString().slice(0, 10) !== `${yyyy}-${mm}-${dd}`) return null;
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function inferTelegramCategory(txt, txType) {
+  const l = String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  if (/(uber|99|corrida|onibus|metro|combustivel|gasolina|estacionamento)/.test(l)) return 'Transporte';
+  if (/(almoco|jantar|lanche|ifood|rappi|mercado|supermercado|padaria|cafe|restaurante|comida)/.test(l)) return 'Alimentação';
+  if (/(farmacia|remedio|medico|consulta|exame|saude)/.test(l)) return 'Saúde';
+  if (/(aluguel|energia|luz|agua|internet|condominio|gas)/.test(l)) return 'Moradia';
+  if (/(netflix|spotify|prime|hbo|disney|apple|assinatura)/.test(l)) return 'Assinaturas';
+  if (txType === 'income' && /(salario|adiantamento|holerite)/.test(l)) return 'Salário';
+  if (txType === 'income' && /(freela|freelance|extra|venda)/.test(l)) return 'Renda Extra';
+  return txType === 'income' ? 'Outros' : 'Geral';
+}
+
 function parseTelegramMessage(rawText, accounts) {
   const text = String(rawText || '').trim();
   const lower = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
   if (/^(\/start|\/ajuda|ajuda|oi|ola)$/i.test(lower)) return { cmd: 'help' };
   if (/^(\/saldo|saldo|saldos|quanto tenho)$/i.test(lower)) return { cmd: 'balance' };
+  if (/^\/lancar(@\S+)?$/i.test(lower)) return { cmd: 'form' };
 
-  const hasIncomeWord = /\b(recebi|ganhei|entrada|entrou|salario|freela|reembolso|pix recebido)\b/.test(lower);
-  const hasExpenseWord = /\b(gastei|paguei|comprei|saida|saiu|despesa|pix enviado|conta|uber|99|ifood|mercado|almoco|jantar|lanche)\b/.test(lower);
-  const valMatch = text.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:[.,]\d{1,2})?)/i);
+  const cleanText = text.replace(/^\/lancar(@\S+)?\s+/i, '').trim();
+  const cleanLower = cleanText.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  let txDate = getBrTodayIso(0);
+  let textWithoutDate = cleanText;
+  const dateMatch = cleanText.match(/\b(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)\b/);
+  if (dateMatch) {
+    const parsedDt = parseBrDateToIso(dateMatch[1]);
+    if (parsedDt) {
+      txDate = parsedDt;
+      textWithoutDate = textWithoutDate.replace(dateMatch[0], ' ').replace(/\s+/g, ' ').trim();
+    }
+  } else if (/\bontem\b/.test(cleanLower)) {
+    txDate = getBrTodayIso(-1);
+    textWithoutDate = textWithoutDate.replace(/\bontem\b/gi, ' ').replace(/\s+/g, ' ').trim();
+  }
+
+  const hasIncomeWord = /\b(recebi|ganhei|entrada|entrou|salario|freela|reembolso|pix recebido)\b/.test(cleanLower);
+  const hasExpenseWord = /\b(gastei|paguei|comprei|saida|saiu|despesa|pix enviado|conta|uber|99|ifood|mercado|almoco|jantar|lanche)\b/.test(cleanLower);
+  const valMatch = textWithoutDate.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:[.,]\d{1,2})?)/i);
   if (!valMatch) return null;
 
   const rawNum = valMatch[1];
@@ -726,15 +782,15 @@ function parseTelegramMessage(rawText, accounts) {
   for (const a of mainAccs) {
     const nm = String(a.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const bk = String(a.bank || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    if ((nm && nm.length >= 2 && lower.includes(nm)) || (bk && bk.length >= 3 && lower.includes(bk))) {
+    if ((nm && nm.length >= 2 && cleanLower.includes(nm)) || (bk && bk.length >= 3 && cleanLower.includes(bk))) {
       matchedAcc = a;
       break;
     }
   }
 
-  let desc = text
+  let desc = textWithoutDate
     .replace(valMatch[0], '')
-    .replace(/\b(gastei|paguei|comprei|recebi|ganhei|entrada|saida|saída|reais|r\$|no|na|do|da|pelo|pela|via|em|com)\b/gi, ' ')
+    .replace(/\b(gastei|paguei|comprei|recebi|ganhei|entrada|saida|saída|reais|r\$|no|na|do|da|pelo|pela|via|em|com|hoje)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   if (matchedAcc) {
@@ -746,31 +802,21 @@ function parseTelegramMessage(rawText, accounts) {
   if (!desc) desc = type === 'income' ? 'Entrada via Telegram' : 'Saída via Telegram';
   desc = desc.charAt(0).toUpperCase() + desc.slice(1);
 
-  const inferCategory = (txt, txType) => {
-    const l = String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-    if (/(uber|99|corrida|onibus|metro|combustivel|gasolina|estacionamento)/.test(l)) return 'Transporte';
-    if (/(almoco|jantar|lanche|ifood|rappi|mercado|supermercado|padaria|cafe|restaurante|comida)/.test(l)) return 'Alimentação';
-    if (/(farmacia|remedio|medico|consulta|exame|saude)/.test(l)) return 'Saúde';
-    if (/(aluguel|energia|luz|agua|internet|condominio|gas)/.test(l)) return 'Moradia';
-    if (/(netflix|spotify|prime|hbo|disney|apple|assinatura)/.test(l)) return 'Assinaturas';
-    if (txType === 'income' && /(salario|adiantamento|holerite)/.test(l)) return 'Salário';
-    if (txType === 'income' && /(freela|freelance|extra|venda)/.test(l)) return 'Renda Extra';
-    return txType === 'income' ? 'Outros' : 'Geral';
-  };
-
   return {
     cmd: 'tx',
+    mode: 'quick',
     type,
     amount: Math.round(amount * 100) / 100,
     description: desc,
     hasDescription: hasDesc,
-    awaitingDescription: false,
-    category: inferCategory(lower, type),
+    date: txDate,
+    awaitingField: null,
+    category: inferTelegramCategory(cleanLower, type),
     accountId: matchedAcc ? matchedAcc.id : null,
   };
 }
 
-function buildAccountKeyboard(accounts, prefix) {
+function buildAccountKeyboard(accounts, prefix, includeBack = false) {
   const mainAccs = (accounts || []).filter((a) => !a.isSubaccount);
   const rows = [];
   for (let i = 0; i < mainAccs.length; i += 2) {
@@ -781,7 +827,14 @@ function buildAccountKeyboard(accounts, prefix) {
       }))
     );
   }
-  rows.push([{ text: 'Cancelar', callback_data: 'tg_cancel' }]);
+  if (includeBack) {
+    rows.push([
+      { text: 'Voltar ao menu', callback_data: 'tg_menu' },
+      { text: 'Cancelar', callback_data: 'tg_cancel' },
+    ]);
+  } else {
+    rows.push([{ text: 'Cancelar', callback_data: 'tg_cancel' }]);
+  }
   return { inline_keyboard: rows };
 }
 
@@ -830,7 +883,7 @@ async function handleTelegramWebhook(req, res) {
       });
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: `Conta vinculada com sucesso (${targetEmail})!\n\nAgora você pode enviar:\n• "gastei 35,90 almoço itau"\n• "gastei 20 uber" (eu pergunto a conta)\n• "recebi 250 freela nubank"\n• "saldo"`,
+        text: `Conta vinculada com sucesso (${targetEmail})!\n\nAgora você pode:\n• Usar /lancar para abrir o menu passo a passo\n• Ou digitar direto: "gastei 35,90 almoço itau"\n• Usar /saldo para ver seus saldos`,
       });
       return;
     }
@@ -857,17 +910,56 @@ async function handleTelegramWebhook(req, res) {
       });
     };
 
+    const sendOrEditMsg = async (editMsgId, text, reply_markup) => {
+      if (editMsgId) {
+        await tgApi('editMessageText', { chat_id: chatId, message_id: editMsgId, text, reply_markup });
+      } else {
+        await tgApi('sendMessage', { chat_id: chatId, text, reply_markup });
+      }
+    };
+
+    const sendFormMenu = async (txDraft, editMsgId = null, notice = '') => {
+      const acc = accounts.find((a) => a.id === txDraft.accountId);
+      const tipoLabel = txDraft.type === 'income' ? 'Entrada' : txDraft.type === 'expense' ? 'Saída' : 'Não definido';
+      const valLabel = txDraft.amount > 0 ? fmtBr(txDraft.amount) : 'Não informado';
+      const descLabel = txDraft.hasDescription && txDraft.description ? txDraft.description : 'Não informada';
+      const accLabel = acc ? acc.name : 'Não selecionada';
+      const dateLabel = fmtIsoToBr(txDraft.date || getBrTodayIso(0));
+      const catLabel = txDraft.category || (txDraft.type === 'income' ? 'Outros' : 'Geral');
+      const ready = Boolean(txDraft.type && txDraft.amount > 0 && txDraft.hasDescription && txDraft.accountId);
+
+      const header = notice ? `${notice}\n\n` : '';
+      const text = `${header}Novo lançamento no Finora\n\nTipo: ${tipoLabel}\nConta: ${accLabel}\nValor: ${valLabel}\nDescrição: ${descLabel}\nData: ${dateLabel}\nCategoria: ${catLabel}\n\nToque nos botões abaixo para preencher ou editar:`;
+
+      const keyboard = [
+        [
+          { text: `Tipo: ${tipoLabel}`, callback_data: 'tg_toggle_type' },
+          { text: `Conta: ${acc ? acc.name : 'Escolher'}`, callback_data: 'tg_change_acc' },
+        ],
+        [
+          { text: `Valor: ${txDraft.amount > 0 ? fmtBr(txDraft.amount) : 'Informar'}`, callback_data: 'tg_edit_amount' },
+          { text: 'Descrição', callback_data: 'tg_edit_desc' },
+        ],
+        [
+          { text: `Data: ${dateLabel}`, callback_data: 'tg_edit_date' },
+        ],
+        [
+          ...(ready ? [{ text: 'Confirmar lançamento', callback_data: 'tg_confirm' }] : []),
+          { text: 'Cancelar', callback_data: 'tg_cancel' },
+        ],
+      ];
+      await sendOrEditMsg(editMsgId, text, { inline_keyboard: keyboard });
+    };
+
     const sendConfirmOrNextStep = async (txDraft, editMsgId = null) => {
-      const sendOrEdit = async (text, reply_markup) => {
-        if (editMsgId) {
-          await tgApi('editMessageText', { chat_id: chatId, message_id: editMsgId, text, reply_markup });
-        } else {
-          await tgApi('sendMessage', { chat_id: chatId, text, reply_markup });
-        }
-      };
+      if (txDraft.mode === 'form') {
+        await sendFormMenu(txDraft, editMsgId);
+        return;
+      }
 
       if (!txDraft.type) {
-        await sendOrEdit(
+        await sendOrEditMsg(
+          editMsgId,
           `Entendi ${fmtBr(txDraft.amount)}${txDraft.hasDescription ? ` (${txDraft.description})` : ''}.\n\nIsso é uma Saída ou Entrada?`,
           {
             inline_keyboard: [
@@ -884,9 +976,10 @@ async function handleTelegramWebhook(req, res) {
 
       const tipoLabel = txDraft.type === 'income' ? 'Entrada' : 'Saída';
       if (!txDraft.hasDescription) {
-        txDraft.awaitingDescription = true;
+        txDraft.awaitingField = 'description';
         await savePending(txDraft);
-        await sendOrEdit(
+        await sendOrEditMsg(
+          editMsgId,
           `${tipoLabel} de ${fmtBr(txDraft.amount)}.\n\nQual é a descrição desse lançamento? (Digite e envie a mensagem)`,
           {
             inline_keyboard: [
@@ -898,34 +991,19 @@ async function handleTelegramWebhook(req, res) {
       }
 
       if (!txDraft.accountId) {
-        await sendOrEdit(
+        await sendOrEditMsg(
+          editMsgId,
           `${tipoLabel} de ${fmtBr(txDraft.amount)} (${txDraft.description} · ${txDraft.category}).\n\nQual conta você usou?`,
-          buildAccountKeyboard(accounts, 'tg_acc')
+          buildAccountKeyboard(accounts, 'tg_acc', false)
         );
         return;
       }
 
-      const acc = accounts.find((a) => a.id === txDraft.accountId);
-      await sendOrEdit(
-        `Confirmar lançamento no Finora?\n\nTipo: ${tipoLabel}\nValor: ${fmtBr(txDraft.amount)}\nDescrição: ${txDraft.description}\nCategoria: ${txDraft.category}\nConta: ${acc ? acc.name : 'Sem conta'}`,
-        {
-          inline_keyboard: [
-            [
-              { text: 'Confirmar', callback_data: 'tg_confirm' },
-              { text: 'Trocar conta', callback_data: 'tg_change_acc' },
-            ],
-            [
-              { text: 'Editar descrição', callback_data: 'tg_edit_desc' },
-              { text: 'Cancelar', callback_data: 'tg_cancel' },
-            ],
-          ],
-        }
-      );
+      await sendFormMenu(txDraft, editMsgId);
     };
 
     const commitPendingTx = async (txDraft, editMsgId = null) => {
-      const nowBr = new Date(Date.now() - 3 * 60 * 60 * 1000);
-      const todayIso = nowBr.toISOString().slice(0, 10);
+      const txDate = txDraft.date || getBrTodayIso(0);
       const acc = accounts.find((a) => a.id === txDraft.accountId) || null;
       if (acc) {
         acc.balance = Math.round(((Number(acc.balance) || 0) + (txDraft.type === 'income' ? txDraft.amount : -txDraft.amount)) * 100) / 100;
@@ -936,7 +1014,7 @@ async function handleTelegramWebhook(req, res) {
         description: txDraft.description,
         category: txDraft.category || (txDraft.type === 'income' ? 'Outros' : 'Geral'),
         amount: txDraft.amount,
-        date: todayIso,
+        date: txDate,
         accountId: acc ? acc.id : null,
         source: 'telegram',
       });
@@ -953,7 +1031,7 @@ async function handleTelegramWebhook(req, res) {
       });
       const tipoLabel = txDraft.type === 'income' ? 'Entrada' : 'Saída';
       const accInfo = acc ? `${acc.name} (novo saldo: ${fmtBr(acc.balance)})` : 'Sem conta';
-      const doneText = `Lançado no Finora!\n${tipoLabel}: ${fmtBr(txDraft.amount)}\nDescrição: ${txDraft.description}\nCategoria: ${txDraft.category}\nConta: ${accInfo}`;
+      const doneText = `Lançado no Finora!\n${tipoLabel}: ${fmtBr(txDraft.amount)}\nDescrição: ${txDraft.description}\nData: ${fmtIsoToBr(txDate)}\nCategoria: ${txDraft.category}\nConta: ${accInfo}`;
       if (editMsgId) {
         await tgApi('editMessageText', { chat_id: chatId, message_id: editMsgId, text: doneText });
       } else {
@@ -973,24 +1051,81 @@ async function handleTelegramWebhook(req, res) {
         return;
       }
       if (!pending) {
-        await tgApi('editMessageText', { chat_id: chatId, message_id: msgId, text: 'Este rascunho expirou. Envie a mensagem novamente.' });
+        await tgApi('editMessageText', { chat_id: chatId, message_id: msgId, text: 'Este rascunho expirou. Envie /lancar ou digite seu lançamento novamente.' });
+        return;
+      }
+      if (data === 'tg_menu') {
+        pending.awaitingField = null;
+        await savePending(pending);
+        await sendFormMenu(pending, msgId);
+        return;
+      }
+      if (data === 'tg_toggle_type') {
+        pending.type = pending.type === 'income' ? 'expense' : 'income';
+        pending.category = inferTelegramCategory(pending.description, pending.type);
+        await savePending(pending);
+        await sendFormMenu(pending, msgId);
         return;
       }
       if (data.startsWith('tg_type:')) {
         pending.type = data.split(':')[1] === 'income' ? 'income' : 'expense';
+        pending.category = inferTelegramCategory(pending.description, pending.type);
         await savePending(pending);
         await sendConfirmOrNextStep(pending, msgId);
         return;
       }
-      if (data === 'tg_edit_desc') {
-        pending.awaitingDescription = true;
+      if (data === 'tg_edit_amount') {
+        pending.awaitingField = 'amount';
         await savePending(pending);
-        await tgApi('editMessageText', {
-          chat_id: chatId,
-          message_id: msgId,
-          text: `Digite a nova descrição para ${fmtBr(pending.amount)}:`,
-          reply_markup: { inline_keyboard: [[{ text: 'Cancelar', callback_data: 'tg_cancel' }]] },
-        });
+        await sendOrEditMsg(
+          msgId,
+          'Digite o valor do lançamento (ex: 35,90 ou 120):',
+          { inline_keyboard: [[{ text: 'Voltar ao menu', callback_data: 'tg_menu' }, { text: 'Cancelar', callback_data: 'tg_cancel' }]] }
+        );
+        return;
+      }
+      if (data === 'tg_edit_desc') {
+        pending.awaitingField = 'description';
+        await savePending(pending);
+        await sendOrEditMsg(
+          msgId,
+          'Digite a descrição do lançamento (ex: Almoço, Uber, Mercado):',
+          { inline_keyboard: [[{ text: 'Voltar ao menu', callback_data: 'tg_menu' }, { text: 'Cancelar', callback_data: 'tg_cancel' }]] }
+        );
+        return;
+      }
+      if (data === 'tg_edit_date') {
+        await sendOrEditMsg(
+          msgId,
+          `Escolha a data do lançamento (atual: ${fmtIsoToBr(pending.date || getBrTodayIso(0))}):`,
+          {
+            inline_keyboard: [
+              [
+                { text: `Hoje (${fmtIsoToBr(getBrTodayIso(0))})`, callback_data: `tg_date:${getBrTodayIso(0)}` },
+                { text: `Ontem (${fmtIsoToBr(getBrTodayIso(-1))})`, callback_data: `tg_date:${getBrTodayIso(-1)}` },
+              ],
+              [{ text: 'Digitar outra data (DD/MM/AAAA)', callback_data: 'tg_date_custom' }],
+              [{ text: 'Voltar ao menu', callback_data: 'tg_menu' }, { text: 'Cancelar', callback_data: 'tg_cancel' }],
+            ],
+          }
+        );
+        return;
+      }
+      if (data.startsWith('tg_date:')) {
+        pending.date = data.split(':')[1];
+        pending.awaitingField = null;
+        await savePending(pending);
+        await sendFormMenu(pending, msgId);
+        return;
+      }
+      if (data === 'tg_date_custom') {
+        pending.awaitingField = 'date';
+        await savePending(pending);
+        await sendOrEditMsg(
+          msgId,
+          'Digite a data no formato DD/MM/AAAA (ex: 28/12/2026):',
+          { inline_keyboard: [[{ text: 'Voltar ao menu', callback_data: 'tg_menu' }, { text: 'Cancelar', callback_data: 'tg_cancel' }]] }
+        );
         return;
       }
       if (data.startsWith('tg_acc:')) {
@@ -1000,16 +1135,18 @@ async function handleTelegramWebhook(req, res) {
         return;
       }
       if (data === 'tg_change_acc') {
-        const tipoLabel = pending.type === 'income' ? 'Entrada' : 'Saída';
-        await tgApi('editMessageText', {
-          chat_id: chatId,
-          message_id: msgId,
-          text: `${tipoLabel} de ${fmtBr(pending.amount)} (${pending.description}).\n\nEscolha a conta:`,
-          reply_markup: buildAccountKeyboard(accounts, 'tg_acc'),
-        });
+        await sendOrEditMsg(
+          msgId,
+          'Escolha a conta para este lançamento:',
+          buildAccountKeyboard(accounts, 'tg_acc', true)
+        );
         return;
       }
       if (data === 'tg_confirm') {
+        if (!pending.type || !(pending.amount > 0) || !pending.hasDescription || !pending.accountId) {
+          await sendFormMenu(pending, msgId, 'Preencha Conta, Valor e Descrição antes de confirmar.');
+          return;
+        }
         await commitPendingTx(pending, msgId);
         return;
       }
@@ -1018,28 +1155,52 @@ async function handleTelegramWebhook(req, res) {
 
     if (!textBody) return;
 
-    // If bot is waiting for the user to type the description
-    if (pending && pending.awaitingDescription && !textBody.startsWith('/')) {
-      const cleanDesc = textBody.charAt(0).toUpperCase() + textBody.slice(1);
-      pending.description = cleanDesc;
-      pending.hasDescription = true;
-      pending.awaitingDescription = false;
-      const l = cleanDesc.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-      if (/(uber|99|corrida|onibus|metro|combustivel|gasolina|estacionamento)/.test(l)) pending.category = 'Transporte';
-      else if (/(almoco|jantar|lanche|ifood|rappi|mercado|supermercado|padaria|cafe|restaurante|comida)/.test(l)) pending.category = 'Alimentação';
-      else if (/(farmacia|remedio|medico|consulta|exame|saude)/.test(l)) pending.category = 'Saúde';
-      else if (/(aluguel|energia|luz|agua|internet|condominio|gas)/.test(l)) pending.category = 'Moradia';
-      else if (/(netflix|spotify|prime|hbo|disney|apple|assinatura)/.test(l)) pending.category = 'Assinaturas';
-      await savePending(pending);
-      await sendConfirmOrNextStep(pending, null);
-      return;
+    // Handle awaiting field input (amount, description, date)
+    const awaiting = pending && (pending.awaitingField || (pending.awaitingDescription ? 'description' : null));
+    if (awaiting && !textBody.startsWith('/')) {
+      if (awaiting === 'amount') {
+        const m = textBody.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:[.,]\d{1,2})?)/i);
+        const val = m ? (m[1].includes(',') ? Number(m[1].replace(/\./g, '').replace(',', '.')) : Number(m[1])) : 0;
+        if (!val || val <= 0) {
+          await tgApi('sendMessage', { chat_id: chatId, text: 'Valor inválido. Digite apenas o número, ex: 35,90' });
+          return;
+        }
+        pending.amount = Math.round(val * 100) / 100;
+        pending.awaitingField = null;
+        await savePending(pending);
+        await sendConfirmOrNextStep(pending, null);
+        return;
+      }
+      if (awaiting === 'description') {
+        const cleanDesc = textBody.charAt(0).toUpperCase() + textBody.slice(1);
+        pending.description = cleanDesc;
+        pending.hasDescription = true;
+        pending.awaitingField = null;
+        pending.awaitingDescription = false;
+        pending.category = inferTelegramCategory(cleanDesc, pending.type || 'expense');
+        await savePending(pending);
+        await sendConfirmOrNextStep(pending, null);
+        return;
+      }
+      if (awaiting === 'date') {
+        const parsedIso = parseBrDateToIso(textBody);
+        if (!parsedIso) {
+          await tgApi('sendMessage', { chat_id: chatId, text: 'Data inválida. Digite no formato DD/MM/AAAA (ex: 28/12/2026) ou "ontem".' });
+          return;
+        }
+        pending.date = parsedIso;
+        pending.awaitingField = null;
+        await savePending(pending);
+        await sendFormMenu(pending, null);
+        return;
+      }
     }
 
     const parsed = parseTelegramMessage(textBody, accounts);
     if (!parsed || parsed.cmd === 'help') {
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: 'Comandos do Finora:\n• "gastei 35,90 almoço itau"\n• "gastei 20" (eu pergunto descrição e conta)\n• "recebi 250 freela nubank"\n• "saldo" (mostra o saldo de todas as contas)',
+        text: 'Comandos do Finora:\n• /lancar (abre o menu interativo para preencher conta, valor, descrição e data)\n• Ou digite direto: "gastei 35,90 almoço itau" ou "recebi 250 freela nubank"\n• /saldo (mostra o saldo de todas as contas)',
       });
       return;
     }
@@ -1049,6 +1210,24 @@ async function handleTelegramWebhook(req, res) {
       const lines = mainAccs.map((a) => `• ${a.name}: ${fmtBr(a.balance)}`);
       const total = mainAccs.reduce((s, a) => s + (Number(a.balance) || 0), 0);
       await tgApi('sendMessage', { chat_id: chatId, text: `Saldos atuais no Finora:\n${lines.join('\n')}\n\nTotal: ${fmtBr(total)}` });
+      return;
+    }
+
+    if (parsed.cmd === 'form') {
+      const draft = {
+        cmd: 'tx',
+        mode: 'form',
+        type: 'expense',
+        amount: 0,
+        description: '',
+        hasDescription: false,
+        date: getBrTodayIso(0),
+        awaitingField: null,
+        category: 'Geral',
+        accountId: null,
+      };
+      await savePending(draft);
+      await sendFormMenu(draft, null);
       return;
     }
 
