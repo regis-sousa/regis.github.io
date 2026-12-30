@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.3',
+      date: '30/12/2026',
+      title: 'Alinhamento de Saldos e Botão Resgatar nas Subcontas',
+      tag: 'Atual',
+      items: [
+        'O botão "Resgatar" agora permanece visível (desativado em cinza) nas subcontas sem saldo, mantendo todos os saldos perfeitamente alinhados na coluna.',
+      ],
+    },
+    {
       version: 'v1.31.2',
       date: '30/12/2026',
       title: 'Botão Editar Lançamento Direto no Extrato da Conta',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Adicionado botão "Editar" em cada lançamento dentro da tela de Extrato da Conta, atualizando automaticamente o extrato e o saldo após cada movimentação ao salvar.',
       ],

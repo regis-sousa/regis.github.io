@@ -3475,7 +3475,7 @@
                             <div class="tabular" style="font-weight:600;font-size:13.5px" title="Disponível para retirar">${fmt(bal)}</div>
                             ${sub.goal ? `<div style="font-size:11px;color:var(--text-muted)">Meta ${fmt(sub.goal)}</div>` : `<div style="font-size:10.5px;color:var(--text-muted)">Disponível</div>`}
                           </div>
-                          ${bal > 0 ? `<button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openModal('redeemSub', '${sub.id}')">Resgatar</button>` : ''}
+                          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" style="white-space:nowrap;${bal > 0 ? '' : 'opacity:0.45;cursor:not-allowed;color:var(--text-muted)'}" ${bal > 0 ? `onclick="window.FinoraApp.openModal('redeemSub', '${sub.id}')"` : 'disabled title="Sem saldo disponível para resgatar"'}>Resgatar</button>
                           <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" style="white-space:nowrap" onclick="window.FinoraApp.openModal('editAccount', '${sub.id}')">Editar</button>
                         </div>
                       </div>
