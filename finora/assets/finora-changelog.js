@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.9',
+      date: '30/12/2026',
+      title: 'Bot Telegram: Consultas Rápidas (/hoje, /mes, /faturas e /ultimos)',
+      tag: 'Atual',
+      items: [
+        'Adicionadas consultas rápidas no bot do Telegram: /hoje (movimentações do dia), /mes (resumo mensal + top 3 categorias), /faturas (faturas em aberto dos cartões) e /ultimos (últimos 5 lançamentos com botões de apagar e estorno automático no saldo).',
+        'Mantido o fluxo direto de lançamento por texto com cache rápido em memória.',
+      ],
+    },
+    {
       version: 'v1.33.8',
       date: '30/12/2026',
       title: 'Bot Telegram: Resposta Instantânea nos Botões do Menu',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Adicionado cache em memória de sessão e token do GCP no servidor para eliminar consultas repetidas ao Firestore em cada clique de botão do menu /lancar.',
         'Resposta de callback (answerCallbackQuery) e atualização da mensagem agora rodam em paralelo, e /saldo + confirmação leem apenas o documento do próprio usuário.',

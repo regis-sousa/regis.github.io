@@ -755,6 +755,10 @@ function parseTelegramMessage(rawText, accounts) {
 
   if (/^(\/start|\/ajuda|ajuda|oi|ola)$/i.test(lower)) return { cmd: 'help' };
   if (/^(\/saldo|saldo|saldos|quanto tenho)$/i.test(lower)) return { cmd: 'balance' };
+  if (/^(\/hoje|hoje|quanto gastei hoje|gastos hoje|gastos de hoje)$/i.test(lower)) return { cmd: 'today' };
+  if (/^(\/mes|mes|resumo do mes|resumo mes|gastos do mes)$/i.test(lower)) return { cmd: 'month' };
+  if (/^(\/faturas|\/fatura|faturas|fatura|cartoes)$/i.test(lower)) return { cmd: 'invoices' };
+  if (/^(\/ultimos|ultimos|ultimos lancamentos)$/i.test(lower)) return { cmd: 'recent' };
   if (/^\/lancar(@\S+)?$/i.test(lower)) return { cmd: 'form' };
 
   const cleanText = text.replace(/^\/lancar(@\S+)?\s+/i, '').trim();
@@ -1071,8 +1075,47 @@ async function handleTelegramWebhook(req, res) {
         await sendOrEditMsg(msgId, 'Lançamento cancelado.', undefined);
         return;
       }
+      if (data.startsWith('tg_del:')) {
+        const txId = data.slice(7);
+        const freshDoc = await fetchUserDocByName(session.docName);
+        if (!freshDoc) return;
+        const freshAccounts = fromFsVal(freshDoc.fields?.accounts) || [];
+        const freshTransactions = fromFsVal(freshDoc.fields?.transactions) || [];
+        const idx = freshTransactions.findIndex((t) => String(t.id) === txId);
+        if (idx === -1) {
+          await sendOrEditMsg(msgId, 'Esse lançamento já foi removido.', undefined);
+          return;
+        }
+        const removed = freshTransactions[idx];
+        freshTransactions.splice(idx, 1);
+        if (!removed.excludedFromBalance && removed.accountId) {
+          const acc = freshAccounts.find((a) => a.id === removed.accountId);
+          if (acc) {
+            const delta = removed.type === 'income' ? -Number(removed.amount || 0) : Number(removed.amount || 0);
+            acc.balance = Math.round(((Number(acc.balance) || 0) + delta) * 100) / 100;
+          }
+        }
+        const gcpToken = await getGcpAccessToken();
+        await fetch(`https://firestore.googleapis.com/v1/${session.docName}?updateMask.fieldPaths=accounts&updateMask.fieldPaths=transactions`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              accounts: toFsVal(freshAccounts),
+              transactions: toFsVal(freshTransactions),
+            },
+          }),
+        });
+        session.accounts = freshAccounts;
+        await sendOrEditMsg(
+          msgId,
+          `Lançamento apagado!\n${removed.description} (${fmtBr(removed.amount)}) em ${fmtIsoToBr(removed.date)}.`,
+          undefined
+        );
+        return;
+      }
       if (!pending) {
-        await tgApi('editMessageText', { chat_id: chatId, message_id: msgId, text: 'Este rascunho expirou. Envie /lancar ou digite seu lançamento novamente.' });
+        await sendOrEditMsg(msgId, 'Este rascunho expirou. Digite seu lançamento novamente.', undefined);
         return;
       }
       if (data === 'tg_menu') {
@@ -1221,7 +1264,7 @@ async function handleTelegramWebhook(req, res) {
     if (!parsed || parsed.cmd === 'help' || parsed.cmd === 'form') {
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: 'Envie o lançamento em texto direto:\n• "gastei 35,90 almoço itau"\n• "gastei 20 ontem uber"\n• "gastei 50" (eu pergunto descrição e conta)\n• "recebi 250 freela nubank"\n• /saldo (mostra o saldo de todas as contas)',
+        text: 'Finora no Telegram:\n\nLançar em texto direto:\n• "gastei 35,90 almoço itau"\n• "gastei 20 ontem uber"\n• "recebi 250 freela nubank"\n\nConsultas rápidas:\n• /saldo (saldo de todas as contas)\n• /hoje (movimentações de hoje)\n• /mes (resumo do mês e top categorias)\n• /faturas (faturas dos cartões)\n• /ultimos (últimos 5 lançamentos com opção de apagar)',
       });
       return;
     }
@@ -1234,6 +1277,153 @@ async function handleTelegramWebhook(req, res) {
       const lines = mainAccs.map((a) => `• ${a.name}: ${fmtBr(a.balance)}`);
       const total = mainAccs.reduce((s, a) => s + (Number(a.balance) || 0), 0);
       await tgApi('sendMessage', { chat_id: chatId, text: `Saldos atuais no Finora:\n${lines.join('\n')}\n\nTotal: ${fmtBr(total)}` });
+      return;
+    }
+
+    if (parsed.cmd === 'today') {
+      const freshDoc = await fetchUserDocByName(session.docName);
+      const freshTransactions = freshDoc ? (fromFsVal(freshDoc.fields?.transactions) || []) : [];
+      const freshAccounts = freshDoc ? (fromFsVal(freshDoc.fields?.accounts) || []) : accounts;
+      if (freshDoc) session.accounts = freshAccounts;
+      const todayIso = getBrTodayIso(0);
+      const todayTxs = freshTransactions.filter((t) => String(t.date || '').slice(0, 10) === todayIso);
+      if (!todayTxs.length) {
+        await tgApi('sendMessage', { chat_id: chatId, text: `Hoje (${fmtIsoToBr(todayIso)}): nenhum lançamento registrado ainda.` });
+        return;
+      }
+      let totalIn = 0;
+      let totalOut = 0;
+      const lines = todayTxs.slice(0, 15).map((t) => {
+        const val = Number(t.amount || 0);
+        const isInc = t.type === 'income';
+        if (isInc) totalIn += val;
+        else totalOut += val;
+        const acc = freshAccounts.find((a) => a.id === t.accountId);
+        return `• ${isInc ? '+' : '-'}${fmtBr(val)} ${t.description || 'Sem descrição'}${acc ? ` (${acc.name})` : ''}`;
+      });
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: `Movimentações de hoje (${fmtIsoToBr(todayIso)}):\n${lines.join('\n')}\n\nEntradas: ${fmtBr(totalIn)}\nSaídas: ${fmtBr(totalOut)}`,
+      });
+      return;
+    }
+
+    if (parsed.cmd === 'month') {
+      const freshDoc = await fetchUserDocByName(session.docName);
+      const freshTransactions = freshDoc ? (fromFsVal(freshDoc.fields?.transactions) || []) : [];
+      const todayIso = getBrTodayIso(0);
+      const ym = todayIso.slice(0, 7);
+      const monthTxs = freshTransactions.filter((t) => String(t.date || '').startsWith(ym) && !t.excludedFromBalance && !t.isTransfer);
+      let totalIn = 0;
+      let totalOut = 0;
+      const byCat = {};
+      for (const t of monthTxs) {
+        const val = Number(t.amount || 0);
+        if (t.type === 'income') totalIn += val;
+        else {
+          totalOut += val;
+          const cat = t.category || 'Geral';
+          byCat[cat] = (byCat[cat] || 0) + val;
+        }
+      }
+      const topCats = Object.entries(byCat)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 3)
+        .map(([c, v]) => `• ${c}: ${fmtBr(v)}`);
+      const diff = totalIn - totalOut;
+      const ymBr = `${ym.slice(5, 7)}/${ym.slice(0, 4)}`;
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: `Resumo do mês (${ymBr}):\n\nEntradas: ${fmtBr(totalIn)}\nSaídas: ${fmtBr(totalOut)}\nResultado: ${diff >= 0 ? '+' : ''}${fmtBr(diff)}${topCats.length ? `\n\nMaiores gastos:\n${topCats.join('\n')}` : ''}`,
+      });
+      return;
+    }
+
+    if (parsed.cmd === 'invoices') {
+      const freshDoc = await fetchUserDocByName(session.docName);
+      const cards = freshDoc ? (fromFsVal(freshDoc.fields?.cards) || []) : [];
+      const received = freshDoc ? (fromFsVal(freshDoc.fields?.receivedSchedules) || {}) : {};
+      if (!cards.length) {
+        await tgApi('sendMessage', { chat_id: chatId, text: 'Nenhum cartão de crédito cadastrado no Finora.' });
+        return;
+      }
+      const todayIso = getBrTodayIso(0);
+      const currentYm = todayIso.slice(0, 7);
+      const nextYmDate = new Date(`${currentYm}-15T12:00:00Z`);
+      nextYmDate.setUTCMonth(nextYmDate.getUTCMonth() + 1);
+      const nextYm = nextYmDate.toISOString().slice(0, 7);
+      const diffMonths = (ymA, ymB) => {
+        const [yA, mA] = String(ymA || '').split('-').map(Number);
+        const [yB, mB] = String(ymB || '').split('-').map(Number);
+        return (yB - yA) * 12 + (mB - mA);
+      };
+      const calcInvoiceTotal = (card, targetYm) => {
+        let total = 0;
+        for (const p of card.purchases || []) {
+          const startYm = p.billingMonth || String(p.date || '').slice(0, 7);
+          const diff = diffMonths(startYm, targetYm);
+          if (p.recurring) {
+            if (diff >= 0) total += Number(p.amount || 0);
+            continue;
+          }
+          let startInst = 1;
+          let totalInst = Number(p.totalInstallments) || 1;
+          if (totalInst <= 1 && typeof p.installments === 'string' && p.installments.includes('/')) {
+            const [a, b] = p.installments.split('/').map((n) => parseInt(n, 10));
+            if (a > 0 && b > 1) { startInst = a; totalInst = b; }
+          }
+          const instNum = startInst + diff;
+          if (diff >= 0 && instNum <= totalInst) {
+            total += Number(p.amount || 0);
+          }
+        }
+        return Math.round(total * 100) / 100;
+      };
+
+      let grandTotal = 0;
+      const lines = cards.map((c) => {
+        const isCurrentPaid = Boolean(received[`card_inv_${c.id}_${currentYm}`]);
+        const targetYm = isCurrentPaid ? nextYm : currentYm;
+        const total = calcInvoiceTotal(c, targetYm);
+        grandTotal += total;
+        const ymBr = `${targetYm.slice(5, 7)}/${targetYm.slice(0, 4)}`;
+        return `• ${c.name} (${ymBr}): ${fmtBr(total)}`;
+      });
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: `Faturas dos cartões:\n${lines.join('\n')}\n\nTotal: ${fmtBr(grandTotal)}`,
+      });
+      return;
+    }
+
+    if (parsed.cmd === 'recent') {
+      const freshDoc = await fetchUserDocByName(session.docName);
+      const freshTransactions = freshDoc ? (fromFsVal(freshDoc.fields?.transactions) || []) : [];
+      const freshAccounts = freshDoc ? (fromFsVal(freshDoc.fields?.accounts) || []) : accounts;
+      if (freshDoc) session.accounts = freshAccounts;
+      const latest = freshTransactions.slice(0, 5);
+      if (!latest.length) {
+        await tgApi('sendMessage', { chat_id: chatId, text: 'Nenhum lançamento registrado no Finora.' });
+        return;
+      }
+      const lines = latest.map((t, i) => {
+        const isInc = t.type === 'income';
+        const acc = freshAccounts.find((a) => a.id === t.accountId);
+        return `${i + 1}. ${fmtIsoToBr(t.date)} · ${isInc ? '+' : '-'}${fmtBr(t.amount)} · ${t.description || 'Sem descrição'}${acc ? ` (${acc.name})` : ''}`;
+      });
+      const delButtons = latest.map((t, i) => ({
+        text: `Apagar #${i + 1}`,
+        callback_data: `tg_del:${t.id}`,
+      }));
+      const kbRows = [];
+      for (let i = 0; i < delButtons.length; i += 3) {
+        kbRows.push(delButtons.slice(i, i + 3));
+      }
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: `Últimos 5 lançamentos:\n\n${lines.join('\n')}`,
+        reply_markup: { inline_keyboard: kbRows },
+      });
       return;
     }
 
