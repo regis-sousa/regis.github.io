@@ -1090,6 +1090,7 @@
     { id: 'caixa', name: 'Caixa', aliases: ['caixa economica', 'caixa econômica', 'cef'], bg: '#005CA9', fg: '#FFFFFF', mark: 'CX' },
     { id: 'c6', name: 'C6 Bank', aliases: ['c6', 'c6 bank'], bg: '#18181B', fg: '#FFFFFF', mark: 'C6' },
     { id: 'picpay', name: 'PicPay', aliases: ['picpay', 'pic pay'], bg: '#21C25E', fg: '#FFFFFF', mark: 'PP' },
+    { id: '99pay', name: '99Pay', aliases: ['99pay', '99 pay', '99'], bg: '#FFCC00', fg: '#111114', mark: '99' },
     { id: 'btg', name: 'BTG Pactual', aliases: ['btg', 'btg pactual'], bg: '#0A2240', fg: '#FFFFFF', mark: 'BTG' },
     { id: 'xp', name: 'XP', aliases: ['xp investimentos', 'xp'], bg: '#18181B', fg: '#F5C400', mark: 'XP' },
     { id: 'sicoob', name: 'Sicoob', aliases: ['sicoob'], bg: '#003641', fg: '#7AB800', mark: 'SC' },
@@ -1126,6 +1127,7 @@
     mercadopago: ['Cofrinho', 'Conta de Investimento', 'Reserva Separada'],
     c6: ['CDB Cartão de Crédito', 'Conta de Investimento', 'Reserva Separada'],
     picpay: ['Cofrinho', 'Conta de Investimento', 'Reserva Separada'],
+    '99pay': ['Cofrinho', 'Conta de Investimento', 'Reserva Separada'],
   };
 
   function getSubaccountModelsForBank(bankIdOrName) {

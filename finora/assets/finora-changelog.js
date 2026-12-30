@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.4',
+      date: '30/12/2026',
+      title: '99Pay Adicionado ao Catálogo de Bancos',
+      tag: 'Atual',
+      items: [
+        'Adicionada a instituição 99Pay (com logo oficial e tipos de subconta) disponível para cadastro de contas e cartões no Finora.',
+      ],
+    },
+    {
       version: 'v1.31.3',
       date: '30/12/2026',
       title: 'Alinhamento de Saldos e Botão Resgatar nas Subcontas',
-      tag: 'Atual',
+      tag: 'Ajuste',
       items: [
         'O botão "Resgatar" agora permanece visível (desativado em cinza) nas subcontas sem saldo, mantendo todos os saldos perfeitamente alinhados na coluna.',
       ],
