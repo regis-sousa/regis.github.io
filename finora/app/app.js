@@ -6214,6 +6214,7 @@
   let ofSyncingItemId = null;
   let ofSyncing = false;
   let ofParsingFile = false;
+  let ofBanksOffset = 0;
   let ofFromDate = (() => {
     try {
       const saved = JSON.parse(localStorage.getItem(OF_DATES_KEY) || '{}');
@@ -6700,9 +6701,22 @@
               <h3>Nenhum banco configurado no Open Finance</h3>
               <p>Clique em <strong>Configurar Open Finance</strong> no topo para inserir suas chaves da Pluggy e vincular até 5 bancos.</p>
             </div>
-          ` : `
-            <div class="grid-2">
-              ${validItems.map((it) => {
+          ` : (() => {
+            const maxOffset = Math.max(0, validItems.length - 3);
+            if (ofBanksOffset > maxOffset) ofBanksOffset = maxOffset;
+            if (ofBanksOffset < 0) ofBanksOffset = 0;
+            const visibleBankItems = validItems.slice(ofBanksOffset, ofBanksOffset + 3);
+            const showNav = validItems.length > 3;
+            return `
+            ${showNav ? `
+              <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-bottom:-4px">
+                <span style="font-size:12px;color:var(--text-muted)">Bancos ${ofBanksOffset + 1}-${Math.min(ofBanksOffset + 3, validItems.length)} de ${validItems.length}</span>
+                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" id="btn-of-banks-prev" ${ofBanksOffset <= 0 ? 'disabled' : ''} aria-label="Bancos anteriores" title="Anterior">‹</button>
+                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" id="btn-of-banks-next" ${ofBanksOffset >= maxOffset ? 'disabled' : ''} aria-label="Próximos bancos" title="Próximo">›</button>
+              </div>
+            ` : ''}
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px">
+              ${visibleBankItems.map((it) => {
                 const iid = String(it.itemId).trim();
                 const finAcc = it.finoraAccountId ? state.accounts.find((a) => a.id === it.finoraAccountId) : null;
                 const displayName = finAcc ? formatAccountOption(finAcc) : (it.label || 'Banco conectado');
@@ -6713,21 +6727,21 @@
                 const itemPluggyAccs = (ofSyncResult.accounts || []).filter((a) => String(a.itemId || '').trim() === iid);
                 const hasPluggyCredit = itemPluggyAccs.some((a) => String(a.type || '').toUpperCase() === 'CREDIT');
                 return `
-                  <article class="arc-card" style="padding:14px;background:var(--surface-subtle);display:flex;flex-direction:column;gap:10px">
+                  <article class="arc-card" style="padding:14px;background:var(--surface-subtle);display:flex;flex-direction:column;gap:10px;min-width:0">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
                       <div style="display:flex;align-items:center;gap:10px;min-width:0">
                         ${finAcc ? Store.renderBankLogo(finAcc.bankId || finAcc.bank, 32) : ''}
                         <div style="min-width:0">
-                          <div style="font-size:14px;font-weight:600;color:var(--foreground)">${esc(displayName)}</div>
+                          <div style="font-size:14px;font-weight:600;color:var(--foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(displayName)}">${esc(displayName)}</div>
                           <div class="mono" style="font-size:11px;color:var(--text-muted)">Item ${esc(iid.slice(0, 10))}...</div>
                         </div>
                       </div>
-                      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0">
+                      <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
                         <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm arc-btn-icon of-bank-cfg-btn" data-item-id="${esc(iid)}" title="Vincular conta e cartão deste banco ao Finora" aria-label="Configurar vínculos deste banco">
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         </button>
                         <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-sync-one ${isThisSyncing ? 'btn-loading' : ''}" data-item-id="${esc(iid)}" ${ofSyncing ? 'disabled' : ''}>
-                          <span>${isThisSyncing ? 'Consultando...' : 'Consultar banco'}</span>
+                          <span>${isThisSyncing ? 'Consultando...' : 'Consultar'}</span>
                         </button>
                       </div>
                     </div>
@@ -6748,7 +6762,8 @@
                 `;
               }).join('')}
             </div>
-          `}
+          `;
+          })()}
 
           ${ofSyncResult.warnings && ofSyncResult.warnings.length > 0 ? `
             <div style="padding:10px 12px;border-radius:10px;background:var(--warning-subtle, oklch(95% 0.05 85));color:var(--warning, oklch(45% 0.14 75));font-size:12.5px">
@@ -7336,6 +7351,21 @@
           await runOpenFinanceSync(defaultFrom, defaultTo);
         });
       }
+    }
+
+    const banksPrevBtn = document.getElementById('btn-of-banks-prev');
+    const banksNextBtn = document.getElementById('btn-of-banks-next');
+    if (banksPrevBtn) {
+      banksPrevBtn.addEventListener('click', () => {
+        ofBanksOffset = Math.max(0, ofBanksOffset - 1);
+        renderReconciliation();
+      });
+    }
+    if (banksNextBtn) {
+      banksNextBtn.addEventListener('click', () => {
+        ofBanksOffset += 1;
+        renderReconciliation();
+      });
     }
 
     // Open Finance sync button

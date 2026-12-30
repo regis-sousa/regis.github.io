@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.32.3',
+      date: '30/12/2026',
+      title: 'Conciliação: Bancos em Linha Única (3 por Vez)',
+      tag: 'Atual',
+      items: [
+        'Bancos conectados no Open Finance agora são exibidos em uma única linha com 3 bancos por vez, com setas ‹ e › para avançar pelos demais bancos sem ocupar várias linhas.',
+      ],
+    },
+    {
       version: 'v1.32.2',
       date: '30/12/2026',
       title: 'Lançamentos Padronizados em 2 Linhas com Logo do Banco',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Seção de Lançamentos reorganizada em padrão visual de 2 linhas alinhadas: linha 1 com descrição e valor à direita; linha 2 com ícone + nome do banco, data (DD/MM/AAAA), categoria, selo de conciliação e ações (Editar / ×).',
       ],
