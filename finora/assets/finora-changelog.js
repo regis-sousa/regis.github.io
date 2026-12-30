@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.30.2',
+      date: '30/12/2026',
+      title: 'Card "Hoje" na Visão Geral Sempre Minimizado por Padrão',
+      tag: 'Atual',
+      items: [
+        'O card "Hoje" (o que temos para hoje e atrasados) na Visão Geral agora começa sempre minimizado, com contador de itens e botão "Mostrar / Minimizar" para expandir quando desejar.',
+      ],
+    },
+    {
       version: 'v1.30.1',
       date: '30/12/2026',
       title: 'Extrato Mensal por Conta ao Clicar na Conta',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Ao clicar em qualquer conta ou subconta (na aba Contas ou nos chips da Visão Geral), abre o modal de Extrato exclusivo daquela conta no mês atual, com setas (‹ ›) para avançar ou voltar os meses e resumo de entradas, saídas e saldo do mês.',
       ],

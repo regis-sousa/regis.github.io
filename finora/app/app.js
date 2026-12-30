@@ -1575,17 +1575,22 @@
         </div>
       </div>
 
-      <!-- Today Summary Card (Date + Schedule + Today's Predicted & Realized Items) -->
-      <section class="arc-card" style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <!-- Today Summary Card (Always starts minimized) -->
+      <section class="arc-card" style="padding:14px 20px;display:flex;flex-direction:column;gap:0">
+        <div id="overview-today-toggle" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;cursor:pointer;user-select:none">
           <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
             <span class="arc-badge arc-badge-info">Hoje</span>
             <strong style="font-size:14px;font-weight:500">${esc(todayFormatted)}</strong>
+            ${(todayPredicted.length + todayRealized.length) > 0
+              ? `<span style="font-size:12px;color:var(--text-muted)">(${todayPredicted.length + todayRealized.length} item${(todayPredicted.length + todayRealized.length) === 1 ? '' : 's'})</span>`
+              : ''}
           </div>
-          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
             ${todayScheduleTags.length > 0 ? todayScheduleTags.join('') : '<span style="font-size:12px;color:var(--text-muted)">Sem escala cadastrada</span>'}
+            <button type="button" id="btn-overview-today-toggle" class="arc-btn arc-btn-ghost arc-btn-sm" style="height:28px;font-size:12px;color:var(--text-secondary);border-radius:999px">▾ Mostrar</button>
           </div>
         </div>
+        <div id="overview-today-body" style="display:none;margin-top:12px">
         ${(todayPredicted.length > 0 || todayRealized.length > 0) ? `
           <div class="data-list" style="border-top:1px solid var(--border-subtle);padding-top:8px">
             ${todayPredicted.map((p) => {
@@ -1633,6 +1638,7 @@
             Nenhum pagamento ou recebimento previsto para hoje.
           </div>
         `}
+        </div>
       </section>
 
       <section class="grid-2">
@@ -1761,6 +1767,17 @@
       });
     }
     bindCashflowForecastHover();
+
+    const todayToggleRow = document.getElementById('overview-today-toggle');
+    const todayToggleBtn = document.getElementById('btn-overview-today-toggle');
+    const todayBody = document.getElementById('overview-today-body');
+    if (todayToggleRow && todayBody) {
+      todayToggleRow.addEventListener('click', () => {
+        const isOpen = todayBody.style.display !== 'none';
+        todayBody.style.display = isOpen ? 'none' : 'block';
+        if (todayToggleBtn) todayToggleBtn.textContent = isOpen ? '▾ Mostrar' : '▴ Minimizar';
+      });
+    }
 
     const toggleAccsBtn = document.getElementById('btn-toggle-kpi-accs');
     const accsPanel = document.getElementById('kpi-main-accs-panel');
