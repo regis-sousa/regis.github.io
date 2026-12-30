@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.5',
+      date: '30/12/2026',
+      title: 'Topo do Menu Lateral Minimalista (Apenas Finora)',
+      tag: 'Atual',
+      items: [
+        'Pílula interativa do menu lateral agora exibe apenas "Finora" junto aos olhinhos animados, sem o texto extra e sem a tag de versão abaixo.',
+      ],
+    },
+    {
       version: 'v1.33.4',
       date: '30/12/2026',
       title: 'Olhinhos Animados em Repouso (Piscada e Olhar Suave)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Quando o mouse fica parado, os olhinhos da pílula do Finora agora balançam suavemente de um lado para o outro e piscam naturalmente a cada poucos segundos, retomando o rastreamento do cursor assim que você move o mouse.',
       ],

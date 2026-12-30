@@ -15,11 +15,11 @@
   <div class="app-layout">
     <!-- SIDEBAR -->
     <aside class="app-sidebar" id="app-sidebar">
-      <div class="sidebar-head" style="flex-direction:column;align-items:stretch;gap:6px;padding:14px 14px 10px">
+      <div class="sidebar-head" style="padding:14px 14px 10px">
         <div id="finora-greet-wrap" style="position:relative;width:100%">
-          <div id="finora-greet-pill" role="button" tabindex="0" aria-label="Finora" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:44px;padding:4px 4px 4px 16px;border-radius:9999px;background:#0F1012;color:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.12);cursor:pointer;transition:all 0.25s cubic-bezier(0.22,1,0.36,1)">
-            <span id="finora-greet-label" style="font-size:13px;font-weight:600;letter-spacing:-0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none">Olá, Finora</span>
-            <input id="finora-greet-input" type="text" placeholder="Diga bom dia..." autocomplete="off" style="display:none;border:none;outline:none;background:transparent;color:#FFFFFF;font-family:inherit;font-size:12.5px;width:100%;min-width:0" />
+          <div id="finora-greet-pill" role="button" tabindex="0" aria-label="Finora" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:44px;padding:4px 4px 4px 18px;border-radius:9999px;background:#0F1012;color:#FFFFFF;box-shadow:0 6px 18px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.12);cursor:pointer;transition:all 0.25s cubic-bezier(0.22,1,0.36,1)">
+            <span id="finora-greet-label" style="font-size:14.5px;font-weight:600;letter-spacing:-0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;user-select:none">Finora</span>
+            <input id="finora-greet-input" type="text" placeholder="Pergunte algo ao Finora..." autocomplete="off" style="display:none;border:none;outline:none;background:transparent;color:#FFFFFF;font-family:inherit;font-size:12.5px;width:100%;min-width:0" />
             <button type="button" id="finora-greet-orb" aria-label="Enviar mensagem" style="width:36px;height:36px;border-radius:999px;border:none;background:#FFFFFF;padding:0;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;cursor:pointer;box-shadow:0 2px 6px rgba(0,0,0,0.15)">
               <svg id="finora-greet-svg" viewBox="0 0 100 100" width="36" height="36" style="display:block">
                 <g id="finora-eyes-open">
@@ -41,10 +41,6 @@
             <div id="finora-greet-bubble-reply" style="font-size:13px;font-weight:500;color:var(--foreground);line-height:1.4"></div>
             <button type="button" id="finora-greet-bubble-close" aria-label="Fechar" style="position:absolute;top:9px;right:9px;width:22px;height:22px;border-radius:999px;border:none;background:var(--surface-muted);color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px;line-height:1">×</button>
           </div>
-        </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:0 4px">
-          <span style="font-size:11px;font-weight:600;color:var(--text-muted);letter-spacing:0.02em">FINORA</span>
-          <span class="arc-badge" id="app-version-badge" style="height:18px;font-size:10px">v1.33.4</span>
         </div>
       </div>
 

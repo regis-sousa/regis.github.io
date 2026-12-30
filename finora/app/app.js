@@ -1657,11 +1657,8 @@
     const bubbleCloseBtn = document.getElementById('finora-greet-bubble-close');
     if (!greetPill || !greetOrb || !eyeL || !eyeR) return;
 
-    const hrNow = new Date().getHours();
-    const greetWord = hrNow >= 5 && hrNow < 12 ? 'Bom dia' : hrNow >= 12 && hrNow < 18 ? 'Boa tarde' : 'Boa noite';
-    const userFirstName = String((state && state.user && state.user.preferredName) || 'Usuário').trim().split(/\s+/)[0];
-    if (greetLabel) greetLabel.textContent = `${greetWord}, ${userFirstName}`;
-    if (greetInput) greetInput.placeholder = `Diga ${greetWord.toLowerCase()}...`;
+    if (greetLabel) greetLabel.textContent = 'Finora';
+    if (greetInput) greetInput.placeholder = 'Pergunte algo ao Finora...';
 
     if (greetPill.dataset.bound === '1') return;
     greetPill.dataset.bound = '1';
