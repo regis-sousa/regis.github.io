@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.30.5',
+      date: '30/12/2026',
+      title: 'Seleção de Data Sempre Visível ao Lançar Entrada ou Saída',
+      tag: 'Atual',
+      items: [
+        'O campo "Data" agora aparece sempre visível ao criar um novo lançamento de entrada ou saída (já preenchido com a data de hoje, podendo alterar para qualquer data).',
+      ],
+    },
+    {
       version: 'v1.30.4',
       date: '30/12/2026',
       title: 'Correção na Abertura de Subcontas no Seletor de Contas',
-      tag: 'Atual',
+      tag: 'Correção',
       items: [
         'Corrigida a propagação de clique no menu do seletor de contas em 2 níveis: agora ao clicar em um banco com subcontas (ex.: Itaú), o menu permanece aberto exibindo a conta corrente em 1º lugar e todas as subcontas logo abaixo.',
       ],

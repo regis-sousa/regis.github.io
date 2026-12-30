@@ -7564,9 +7564,9 @@
               <label class="arc-label">Data agendada</label>
               <input class="arc-input" id="m-tx-sched-date" type="date" value="${todayISO()}" />
             </div>
-            <div class="arc-field" id="m-tx-rec-date-wrap" style="display:none">
-              <label class="arc-label">Data da 1ª parcela / pagamento</label>
-              <input class="arc-input" id="m-tx-date" type="date" value="${todayISO()}" />
+            <div class="arc-field form-span-2" id="m-tx-rec-date-wrap">
+              <label class="arc-label" id="m-tx-date-label">Data</label>
+              <input class="arc-input" id="m-tx-date" type="date" value="${todayISO()}" required />
             </div>
             <div class="arc-field" id="m-tx-rec-count-wrap" style="display:none">
               <label class="arc-label">Parcelas / Repetições</label>
@@ -7785,10 +7785,15 @@
         const statusWrap = document.getElementById('m-tx-status-wrap');
         const schedDateWrap = document.getElementById('m-tx-sched-date-wrap');
         const recDateWrap = document.getElementById('m-tx-rec-date-wrap');
+        const dateLbl = document.getElementById('m-tx-date-label');
         const recCountWrap = document.getElementById('m-tx-rec-count-wrap');
         if (statusWrap) statusWrap.style.display = txIsRecurring ? 'none' : '';
         if (schedDateWrap) schedDateWrap.style.display = (!txIsRecurring && txIsScheduled) ? '' : 'none';
-        if (recDateWrap) recDateWrap.style.display = txIsRecurring ? '' : 'none';
+        if (recDateWrap) {
+          recDateWrap.style.display = (txIsRecurring || !txIsScheduled) ? '' : 'none';
+          recDateWrap.classList.toggle('form-span-2', !txIsRecurring);
+        }
+        if (dateLbl) dateLbl.textContent = txIsRecurring ? 'Data da 1ª parcela / pagamento' : 'Data';
         if (recCountWrap) recCountWrap.style.display = txIsRecurring ? '' : 'none';
         renderTxInstallments();
       };
