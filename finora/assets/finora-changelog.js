@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.32.7',
+      date: '30/12/2026',
+      title: 'Extrato da Conta: Botão Voltar à Direita do Seletor de Mês',
+      tag: 'Atual',
+      items: [
+        'Botão ‹ Voltar no Extrato da Conta movido para a direita do seletor de mês.',
+      ],
+    },
+    {
       version: 'v1.32.6',
       date: '30/12/2026',
       title: 'Extrato da Conta: Seletor de Mês Alinhado à Direita',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Seletor de mês (‹ Mês Ano ›) no Extrato da Conta alinhado na mesma linha do nome do banco, à direita.',
       ],

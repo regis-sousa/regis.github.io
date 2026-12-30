@@ -984,27 +984,27 @@
 
     contentEl.innerHTML = `
       <div class="view-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
-        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
-          <button type="button" id="btn-stmt-back" class="arc-btn arc-btn-secondary arc-btn-sm" style="border-radius:999px">‹ Voltar</button>
-          <div style="display:flex;align-items:center;gap:10px">
-            ${Store.renderBankLogo(acc.bankId || acc.bank || (parentAcc && (parentAcc.bankId || parentAcc.bank)), 34)}
-            <div>
-              <h1 class="view-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0">
-                <span>${esc(acc.name)}</span>
-                <span class="arc-badge" style="height:21px;font-size:11px">${acc.isSubaccount ? 'Subconta' : 'Conta corrente'}</span>
-              </h1>
-              <p class="view-sub" style="margin:2px 0 0">Extrato mensal detalhado · Saldo atual: <strong class="tabular" style="color:var(--foreground)">${fmt(acc.balance)}</strong></p>
-            </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          ${Store.renderBankLogo(acc.bankId || acc.bank || (parentAcc && (parentAcc.bankId || parentAcc.bank)), 34)}
+          <div>
+            <h1 class="view-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0">
+              <span>${esc(acc.name)}</span>
+              <span class="arc-badge" style="height:21px;font-size:11px">${acc.isSubaccount ? 'Subconta' : 'Conta corrente'}</span>
+            </h1>
+            <p class="view-sub" style="margin:2px 0 0">Extrato mensal detalhado · Saldo atual: <strong class="tabular" style="color:var(--foreground)">${fmt(acc.balance)}</strong></p>
           </div>
         </div>
-        <div style="display:inline-flex;align-items:center;height:36px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 4px;gap:4px">
-          <button type="button" id="btn-stmt-prev" aria-label="Mês anterior" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="15 18 9 12 15 6"/></svg>
-          </button>
-          <span style="min-width:140px;text-align:center;font-size:13px;font-weight:700;color:var(--foreground)">${esc(MONTH_NAMES[statementMonth])} ${statementYear}</span>
-          <button type="button" id="btn-stmt-next" aria-label="Próximo mês" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="9 18 15 12 9 6"/></svg>
-          </button>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <div style="display:inline-flex;align-items:center;height:36px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 4px;gap:4px">
+            <button type="button" id="btn-stmt-prev" aria-label="Mês anterior" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span style="min-width:140px;text-align:center;font-size:13px;font-weight:700;color:var(--foreground)">${esc(MONTH_NAMES[statementMonth])} ${statementYear}</span>
+            <button type="button" id="btn-stmt-next" aria-label="Próximo mês" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+          <button type="button" id="btn-stmt-back" class="arc-btn arc-btn-secondary arc-btn-sm" style="border-radius:999px;height:36px">‹ Voltar</button>
         </div>
       </div>
 
