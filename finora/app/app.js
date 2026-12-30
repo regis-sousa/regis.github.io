@@ -1454,7 +1454,7 @@
             .slice(0, 6)
             .map(
               (a) => `
-          <span class="buoyant-chip" title="${esc(a.name)}: ${fmt(a.balance)}">
+          <span class="buoyant-chip" style="cursor:pointer" title="${esc(a.name)}: ${fmt(a.balance)} (clique para ver extrato)" onclick="window.FinoraApp.openModal('accountStatement', '${a.id}')">
             ${Store.renderBankLogo(a.bankId || a.bank, 20)}
             <span>${esc(a.name)}</span>
             <span class="tabular" style="opacity:0.72">${fmtCompactBRL(a.balance)}</span>
@@ -3168,7 +3168,7 @@
             return `
               <article class="arc-card">
                 <div class="card-head" style="margin-bottom:8px">
-                  <div style="display:flex;align-items:center;gap:12px;min-width:0">
+                  <div style="display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer" title="Clique para ver o extrato desta conta" onclick="window.FinoraApp.openModal('accountStatement', '${acc.id}')">
                     ${Store.renderBankLogo(acc.bankId || acc.bank, 34)}
                     <div style="min-width:0">
                       <h3 class="card-title">${esc(acc.name)}</h3>
@@ -3176,7 +3176,7 @@
                     </div>
                   </div>
                   <div style="display:flex;align-items:center;gap:10px">
-                    <div style="text-align:right">
+                    <div style="text-align:right;cursor:pointer" title="Ver extrato" onclick="window.FinoraApp.openModal('accountStatement', '${acc.id}')">
                       <div class="tabular" style="font-family:var(--font-display);font-size:1.25rem;font-weight:500">${fmt(acc.balance)}</div>
                     </div>
                     <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editAccount', '${acc.id}')">Editar</button>
@@ -3203,7 +3203,7 @@
                       const yieldAmt = Store.round2(bal - invested);
                       return `
                       <div class="subaccount-pill" style="gap:10px;align-items:center">
-                        <div style="min-width:0;flex:1">
+                        <div style="min-width:0;flex:1;cursor:pointer" title="Clique para ver o extrato desta subconta" onclick="window.FinoraApp.openModal('accountStatement', '${sub.id}')">
                           <div style="font-size:13px;font-weight:500">${esc(sub.name)}</div>
                           <div style="font-size:11.5px;color:var(--text-muted)">
                             ${esc(sub.type)}${yieldAmt > 0 ? ` · Guardado ${fmt(invested)}` : ''}
@@ -8557,6 +8557,122 @@
         saveAndRender();
         UI.toast('Férias registradas e previsão atualizada!', 'success');
       });
+    }
+
+    // ACCOUNT MONTHLY STATEMENT
+    else if (type === 'accountStatement') {
+      const acc = (state.accounts || []).find((a) => a.id === targetId);
+      if (!acc) return;
+      let stYear = nowDate.getFullYear();
+      let stMonth = nowDate.getMonth();
+
+      function renderAccountStatementModal() {
+        const ym = `${stYear}-${String(stMonth + 1).padStart(2, '0')}`;
+        const txs = (state.transactions || [])
+          .filter((t) => {
+            if (!t || !t.date || !String(t.date).startsWith(ym)) return false;
+            return t.accountId === acc.id || t.toAccountId === acc.id;
+          })
+          .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+
+        let totalIn = 0;
+        let totalOut = 0;
+        const rowsHtml = txs.map((t) => {
+          const amt = Number(t.amount) || 0;
+          const isIncomingTransfer = t.type === 'transfer' && t.toAccountId === acc.id && t.accountId !== acc.id;
+          const isOutgoingTransfer = t.type === 'transfer' && t.accountId === acc.id;
+          const isIn = t.type === 'income' || isIncomingTransfer;
+          if (isIn) totalIn = Store.round2(totalIn + amt);
+          else totalOut = Store.round2(totalOut + amt);
+          const sign = isIn ? '+' : '-';
+          const cls = isIn ? 'amount-pos' : 'amount-neg';
+          const badgeTxt = isIncomingTransfer ? 'Transf. recebida' : isOutgoingTransfer ? 'Transf. enviada' : (t.category || (isIn ? 'Entrada' : 'Saída'));
+          return `
+            <div style="padding:10px 12px;border-radius:12px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:12px">
+              <div style="min-width:0;flex:1">
+                <div style="font-size:13px;font-weight:600;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.description || badgeTxt)}</div>
+                <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${esc(fmtIsoDateBr(t.date) || t.date)} · ${esc(badgeTxt)}</div>
+              </div>
+              <div class="tabular ${cls}" style="font-size:13px;font-weight:700;white-space:nowrap">${sign} ${fmt(amt)}</div>
+            </div>
+          `;
+        }).join('');
+
+        const monthNet = Store.round2(totalIn - totalOut);
+        const parentAcc = acc.isSubaccount ? (state.accounts || []).find((a) => a.id === acc.parentId) : null;
+
+        showModal(`
+          <div class="arc-dialog-head" style="margin-bottom:12px">
+            <div style="display:flex;align-items:center;gap:10px;min-width:0">
+              ${Store.renderBankLogo(acc.bankId || acc.bank || (parentAcc && (parentAcc.bankId || parentAcc.bank)), 32)}
+              <div style="min-width:0">
+                <h3 class="arc-dialog-title" style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                  <span>${esc(acc.name)}</span>
+                  <span class="arc-badge" style="height:20px;font-size:10.5px">${acc.isSubaccount ? 'Subconta' : 'Conta corrente'}</span>
+                </h3>
+                <p class="arc-dialog-sub">Saldo atual: <strong class="tabular" style="color:var(--foreground)">${fmt(acc.balance)}</strong></p>
+              </div>
+            </div>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-icon" data-close-modal aria-label="Fechar">✕</button>
+          </div>
+
+          <!-- Month stepper -->
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <div style="display:inline-flex;align-items:center;height:34px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 4px;gap:4px">
+              <button type="button" id="btn-acc-st-prev" aria-label="Mês anterior" style="width:26px;height:26px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <span style="min-width:130px;text-align:center;font-size:12.5px;font-weight:700;color:var(--foreground)">${esc(MONTH_NAMES[stMonth])} ${stYear}</span>
+              <button type="button" id="btn-acc-st-next" aria-label="Próximo mês" style="width:26px;height:26px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+            </div>
+            <span style="font-size:12px;color:var(--text-muted)">${txs.length} lançamento${txs.length === 1 ? '' : 's'} no mês</span>
+          </div>
+
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
+            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              <div style="font-size:10.5px;color:var(--text-muted)">Entradas</div>
+              <div class="tabular amount-pos" style="font-size:14px;font-weight:700;margin-top:2px">+ ${fmt(totalIn)}</div>
+            </div>
+            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              <div style="font-size:10.5px;color:var(--text-muted)">Saídas</div>
+              <div class="tabular amount-neg" style="font-size:14px;font-weight:700;margin-top:2px">- ${fmt(totalOut)}</div>
+            </div>
+            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              <div style="font-size:10.5px;color:var(--text-muted)">Resultado do mês</div>
+              <div class="tabular ${monthNet >= 0 ? 'amount-pos' : 'amount-neg'}" style="font-size:14px;font-weight:700;margin-top:2px">${monthNet >= 0 ? '+' : ''} ${fmt(monthNet)}</div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:7px">
+            ${txs.length === 0 ? `
+              <div style="padding:28px 16px;text-align:center;color:var(--text-muted);font-size:13px;border:1px dashed var(--border-subtle);border-radius:12px">
+                Nenhuma movimentação registrada nesta conta em <strong>${esc(MONTH_NAMES[stMonth])} ${stYear}</strong>.
+              </div>
+            ` : rowsHtml}
+          </div>
+
+          <div class="arc-dialog-foot" style="margin-top:16px">
+            <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" data-close-modal>Fechar</button>
+          </div>
+        `, true);
+
+        document.getElementById('btn-acc-st-prev')?.addEventListener('click', () => {
+          const d = new Date(stYear, stMonth - 1, 1);
+          stYear = d.getFullYear();
+          stMonth = d.getMonth();
+          renderAccountStatementModal();
+        });
+        document.getElementById('btn-acc-st-next')?.addEventListener('click', () => {
+          const d = new Date(stYear, stMonth + 1, 1);
+          stYear = d.getFullYear();
+          stMonth = d.getMonth();
+          renderAccountStatementModal();
+        });
+      }
+
+      renderAccountStatementModal();
     }
 
     // CLT CONSIGNADO RECONCILIATION WITH HOLERITES

@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.30.1',
+      date: '30/12/2026',
+      title: 'Extrato Mensal por Conta ao Clicar na Conta',
+      tag: 'Atual',
+      items: [
+        'Ao clicar em qualquer conta ou subconta (na aba Contas ou nos chips da Visão Geral), abre o modal de Extrato exclusivo daquela conta no mês atual, com setas (‹ ›) para avançar ou voltar os meses e resumo de entradas, saídas e saldo do mês.',
+      ],
+    },
+    {
       version: 'v1.30.0',
       date: '30/12/2026',
       title: 'Seletor de Contas em 2 Níveis (Corrente → Subcontas) e Novo Card de Saldo Total',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Todos os seletores de conta do Finora agora exibem primeiro apenas as contas correntes cadastradas; ao clicar em uma conta com subcontas, abre dentro do mesmo menu a opção "Conta corrente" em primeiro lugar e as subcontas logo abaixo.',
         'Visão Geral atualizada: removida a lista de contas de dentro do card "Saldo p/ pagamentos" e adicionado o novo card "Saldo de todas as contas" exibindo o saldo total e o saldo reservado em subcontas.',
