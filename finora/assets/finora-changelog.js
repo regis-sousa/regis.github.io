@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.30.0',
+      date: '30/12/2026',
+      title: 'Seletor de Contas em 2 Níveis (Corrente → Subcontas) e Novo Card de Saldo Total',
+      tag: 'Atual',
+      items: [
+        'Todos os seletores de conta do Finora agora exibem primeiro apenas as contas correntes cadastradas; ao clicar em uma conta com subcontas, abre dentro do mesmo menu a opção "Conta corrente" em primeiro lugar e as subcontas logo abaixo.',
+        'Visão Geral atualizada: removida a lista de contas de dentro do card "Saldo p/ pagamentos" e adicionado o novo card "Saldo de todas as contas" exibindo o saldo total e o saldo reservado em subcontas.',
+      ],
+    },
+    {
       version: 'v1.29.4',
       date: '30/12/2026',
       title: 'Coluna Contatos (E-mail e Telefone com Cópia) em Licenças',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Na aba Licenças do Portal Admin, a coluna Usuário agora exibe apenas o nome da pessoa.',
         'Nova coluna Contatos com ícones de e-mail e telefone: clique no ícone para visualizar o dado e clique no dado para copiar.',

@@ -401,6 +401,181 @@
     modalBackdrop.classList.add('is-open');
     modalBox.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', closeModal));
     UI.initMoneyInputs(modalBox);
+    enhanceAccountSelects(modalBox);
+  }
+
+  let accPickerDocListenerAdded = false;
+  function enhanceAccountSelects(root) {
+    if (!root || !state || !Array.isArray(state.accounts) || state.accounts.length === 0) return;
+    if (!accPickerDocListenerAdded) {
+      accPickerDocListenerAdded = true;
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.finora-acc-picker')) {
+          document.querySelectorAll('.finora-acc-picker.is-open').forEach((el) => {
+            el.classList.remove('is-open');
+            const m = el.querySelector('div');
+            if (m) m.style.display = 'none';
+          });
+        }
+      });
+    }
+
+    const accById = new Map(state.accounts.map((a) => [a.id, a]));
+    const subIds = new Set(state.accounts.filter((a) => a.isSubaccount).map((a) => a.id));
+
+    root.querySelectorAll('select').forEach((sel) => {
+      if (sel.dataset.accPickerEnhanced || sel.hasAttribute('data-no-acc-picker')) return;
+      const opts = Array.from(sel.options || []);
+      const hasSubOption = opts.some((o) => subIds.has(o.value));
+      const hasMainOption = opts.some((o) => {
+        const a = accById.get(o.value);
+        return a && !a.isSubaccount;
+      });
+      if (!hasMainOption || !hasSubOption) return;
+
+      sel.dataset.accPickerEnhanced = '1';
+      sel.style.display = 'none';
+
+      const optValSet = new Set(opts.map((o) => o.value));
+      const extraOpts = opts.filter((o) => !accById.has(o.value));
+      const mainAccs = state.accounts.filter((a) => !a.isSubaccount && optValSet.has(a.id));
+      const getSubsFor = (mainAcc) => state.accounts.filter((a) => (
+        a.isSubaccount
+        && optValSet.has(a.id)
+        && (a.parentId === mainAcc.id || (!a.parentId && a.bank && a.bank === mainAcc.bank))
+      ));
+
+      const wrap = document.createElement('div');
+      wrap.className = 'finora-acc-picker';
+      wrap.style.cssText = 'position:relative;width:100%;';
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'arc-select';
+      trigger.style.cssText = 'width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;cursor:pointer;background-image:none;padding-right:12px;';
+
+      const menu = document.createElement('div');
+      menu.style.cssText = 'display:none;position:absolute;left:0;right:0;top:calc(100% + 5px);z-index:1200;background:var(--bg-surface, var(--surface, #fff));border:1px solid var(--border-default, var(--border-subtle));border-radius:14px;padding:6px;box-shadow:0 12px 32px rgba(0,0,0,0.14);max-height:260px;overflow-y:auto;';
+
+      let levelParent = null;
+
+      const updateTrigger = () => {
+        const curVal = sel.value;
+        const curAcc = accById.get(curVal);
+        let labelText = '';
+        if (curAcc) {
+          if (curAcc.isSubaccount) {
+            const parent = state.accounts.find((a) => !a.isSubaccount && (a.id === curAcc.parentId || a.bank === curAcc.bank));
+            labelText = parent ? `${parent.name} · ${curAcc.name} (Subconta)` : `${curAcc.name} (Subconta)`;
+          } else {
+            labelText = `${curAcc.name} (Conta corrente)`;
+          }
+        } else {
+          const matchedOpt = opts.find((o) => o.value === curVal);
+          labelText = matchedOpt ? matchedOpt.textContent : 'Selecionar conta...';
+        }
+        trigger.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(labelText)}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:13px;height:13px;flex-shrink:0;opacity:0.65"><polyline points="6 9 12 15 18 9"/></svg>`;
+      };
+
+      const selectValue = (val) => {
+        sel.value = val;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+        updateTrigger();
+        wrap.classList.remove('is-open');
+        menu.style.display = 'none';
+        levelParent = null;
+      };
+
+      const renderMenu = () => {
+        const curVal = sel.value;
+        if (!levelParent) {
+          menu.innerHTML = `
+            ${extraOpts.map((o) => `
+              <button type="button" data-pick-val="${esc(o.value)}" style="width:100%;text-align:left;padding:7px 10px;border:none;border-radius:9px;background:${curVal === o.value ? 'var(--surface-subtle)' : 'transparent'};color:var(--text-secondary);font-size:12.5px;cursor:pointer;display:flex;align-items:center;justify-content:space-between">
+                <span>${esc(o.textContent)}</span>
+                ${curVal === o.value ? '<span style="color:#10b981;font-weight:700">✓</span>' : ''}
+              </button>
+            `).join('')}
+            ${mainAccs.map((acc) => {
+              const subs = getSubsFor(acc);
+              const isSelectedBranch = curVal === acc.id || subs.some((s) => s.id === curVal);
+              return `
+                <button type="button" data-pick-main="${esc(acc.id)}" style="width:100%;text-align:left;padding:8px 10px;border:none;border-radius:9px;background:${isSelectedBranch ? 'var(--surface-subtle)' : 'transparent'};color:var(--foreground);font-size:12.5px;font-weight:${isSelectedBranch ? '600' : '500'};cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px">
+                  <span style="display:flex;align-items:center;gap:7px;min-width:0">
+                    ${Store.renderBankLogo(acc.bankId || acc.bank, 18)}
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(acc.name)}</span>
+                  </span>
+                  <span style="font-size:11px;color:var(--text-muted);white-space:nowrap">${subs.length > 0 ? `${subs.length} subconta${subs.length > 1 ? 's' : ''} ›` : (curVal === acc.id ? '✓' : '')}</span>
+                </button>
+              `;
+            }).join('')}
+          `;
+          menu.querySelectorAll('[data-pick-val]').forEach((b) => {
+            b.addEventListener('click', () => selectValue(b.dataset.pickVal));
+          });
+          menu.querySelectorAll('[data-pick-main]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const acc = accById.get(b.dataset.pickMain);
+              if (!acc) return;
+              const subs = getSubsFor(acc);
+              if (subs.length === 0) {
+                selectValue(acc.id);
+              } else {
+                levelParent = acc;
+                renderMenu();
+              }
+            });
+          });
+        } else {
+          const subs = getSubsFor(levelParent);
+          menu.innerHTML = `
+            <button type="button" data-pick-back="1" style="width:100%;text-align:left;padding:6px 10px;border:none;border-radius:8px;background:transparent;color:var(--text-muted);font-size:11.5px;font-weight:600;cursor:pointer;margin-bottom:4px">
+              ‹ Voltar para contas
+            </button>
+            <button type="button" data-pick-val="${esc(levelParent.id)}" style="width:100%;text-align:left;padding:8px 10px;border:none;border-radius:9px;background:${curVal === levelParent.id ? 'var(--surface-subtle)' : 'transparent'};color:var(--foreground);font-size:12.5px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:space-between">
+              <span>${esc(levelParent.name)} · Conta corrente</span>
+              ${curVal === levelParent.id ? '<span style="color:#10b981;font-weight:700">✓</span>' : ''}
+            </button>
+            <div style="height:1px;background:var(--border-subtle);margin:5px 4px"></div>
+            <div style="padding:2px 10px 4px;font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.05em">Subcontas</div>
+            ${subs.map((sub) => `
+              <button type="button" data-pick-val="${esc(sub.id)}" style="width:100%;text-align:left;padding:7px 10px;border:none;border-radius:9px;background:${curVal === sub.id ? 'var(--surface-subtle)' : 'transparent'};color:var(--foreground);font-size:12.5px;cursor:pointer;display:flex;align-items:center;justify-content:space-between">
+                <span>${esc(sub.name)}</span>
+                ${curVal === sub.id ? '<span style="color:#10b981;font-weight:700">✓</span>' : ''}
+              </button>
+            `).join('')}
+          `;
+          menu.querySelector('[data-pick-back]')?.addEventListener('click', () => {
+            levelParent = null;
+            renderMenu();
+          });
+          menu.querySelectorAll('[data-pick-val]').forEach((b) => {
+            b.addEventListener('click', () => selectValue(b.dataset.pickVal));
+          });
+        }
+      };
+
+      trigger.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const willOpen = !wrap.classList.contains('is-open');
+        document.querySelectorAll('.finora-acc-picker.is-open').forEach((el) => {
+          el.classList.remove('is-open');
+          const m = el.querySelector('div');
+          if (m) m.style.display = 'none';
+        });
+        if (willOpen) {
+          levelParent = null;
+          renderMenu();
+          wrap.classList.add('is-open');
+          menu.style.display = 'block';
+        }
+      });
+
+      updateTrigger();
+      wrap.appendChild(trigger);
+      wrap.appendChild(menu);
+      sel.parentNode.insertBefore(wrap, sel.nextSibling);
+    });
   }
 
   // =========================================================================
@@ -707,6 +882,7 @@
 
     UI.initDropdowns(contentEl);
     UI.initMoneyInputs(contentEl);
+    enhanceAccountSelects(contentEl);
     syncTestAccountConsentBanner();
   }
 
@@ -1489,19 +1665,16 @@
         </section>
       </section>
 
-      <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
+      <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr))">
         <div class="kpi-card" id="kpi-card-available">
           <div class="kpi-label"><span>Saldo p/ pagamentos</span><span class="arc-badge">Livre</span></div>
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px">
-            <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
-              <div class="kpi-value tabular">${fmt(m.availableBalance)}</div>
-              <button type="button" id="btn-toggle-kpi-accs" style="display:inline-flex;align-items:center;gap:5px;padding:0;border:none;background:transparent;color:var(--text-muted);font-family:inherit;font-size:12px;cursor:pointer;text-align:left;width:fit-content" title="Clique para ver o saldo de cada conta principal">
-                <span>${m.mainAccounts.length} conta(s) principal(is)</span>
-                ${m.mainAccounts.length > 0 ? '<svg id="kpi-accs-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="transition:transform 0.18s ease"><path d="m6 9 6 6 6-6"/></svg>' : ''}
-              </button>
-            </div>
-            <div id="kpi-main-accs-panel" style="display:none;flex-direction:column;gap:5px;padding-left:12px;border-left:1px solid var(--border-subtle);flex-shrink:0"></div>
-          </div>
+          <div class="kpi-value tabular">${fmt(m.availableBalance)}</div>
+          <div class="kpi-sub">${m.mainAccounts.length} conta(s) corrente(s)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Saldo de todas as contas</span><span class="arc-badge">Total</span></div>
+          <div class="kpi-value tabular">${fmt(Store.round2((m.availableBalance || 0) + (m.subBalance || 0)))}</div>
+          <div class="kpi-sub">Reservado (subcontas): <strong class="tabular" style="color:var(--foreground)">${fmt(m.subBalance || 0)}</strong></div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label"><span>Renda líquida prevista</span><span class="arc-badge">Mês</span></div>
