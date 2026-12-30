@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.4',
+      date: '30/12/2026',
+      title: 'Olhinhos Animados em Repouso (Piscada e Olhar Suave)',
+      tag: 'Atual',
+      items: [
+        'Quando o mouse fica parado, os olhinhos da pílula do Finora agora balançam suavemente de um lado para o outro e piscam naturalmente a cada poucos segundos, retomando o rastreamento do cursor assim que você move o mouse.',
+      ],
+    },
+    {
       version: 'v1.33.3',
       date: '30/12/2026',
       title: 'Pílula Interativa no Lugar da Logo + Balão de Resposta Abaixo',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Pílula interativa preta ("Bom dia/Boa tarde/Boa noite, NOME") com olhinhos que seguem o mouse movida para o lugar da logo do Finora no topo do menu lateral, ficando acessível em todas as abas.',
         'Popup de resposta posicionado abaixo da pílula para ficar 100% visível.',

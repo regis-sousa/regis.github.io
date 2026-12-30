@@ -1769,19 +1769,14 @@
       }
     });
 
-    window.addEventListener('mousemove', (ev) => {
-      if (isExpanded || isHappy) return;
-      const rect = greetOrb.getBoundingClientRect();
-      if (!rect.width) return;
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dx = ev.clientX - cx;
-      const dy = ev.clientY - cy;
-      const dist = Math.hypot(dx, dy) || 1;
-      const strength = Math.min(1, dist / 220);
-      const lx = (dx / dist) * strength;
-      const ly = (dy / dist) * strength;
+    let targetLx = 0;
+    let targetLy = 0;
+    let curLx = 0;
+    let curLy = 0;
+    let lastMouseMoveAt = 0;
+    let isBlinking = false;
 
+    const applyEyes = (lx, ly, blinkScaleY = 1) => {
       const maxShift = 20;
       const gx = 50 + lx * maxShift;
       const gy = 50 + ly * maxShift;
@@ -1789,7 +1784,7 @@
       const gap = 8.2 * persp;
       const rxL = 6.2 * (1 - 0.25 * Math.max(0, -lx));
       const rxR = 6.2 * (1 - 0.25 * Math.max(0, lx));
-      const ry = 9.2 * (1 - 0.1 * Math.abs(ly));
+      const ry = Math.max(0.8, 9.2 * (1 - 0.1 * Math.abs(ly)) * blinkScaleY);
 
       eyeL.setAttribute('cx', (gx - gap).toFixed(2));
       eyeL.setAttribute('cy', gy.toFixed(2));
@@ -1799,7 +1794,48 @@
       eyeR.setAttribute('cy', gy.toFixed(2));
       eyeR.setAttribute('rx', rxR.toFixed(2));
       eyeR.setAttribute('ry', ry.toFixed(2));
+    };
+
+    window.addEventListener('mousemove', (ev) => {
+      lastMouseMoveAt = Date.now();
+      if (isExpanded || isHappy) return;
+      const rect = greetOrb.getBoundingClientRect();
+      if (!rect.width) return;
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = ev.clientX - cx;
+      const dy = ev.clientY - cy;
+      const dist = Math.hypot(dx, dy) || 1;
+      const strength = Math.min(1, dist / 220);
+      targetLx = (dx / dist) * strength;
+      targetLy = (dy / dist) * strength;
     }, { passive: true });
+
+    // Smooth animation loop: tracks mouse when moving, sways gaze side-to-side when idle
+    const tickEyes = (ts) => {
+      if (!isExpanded && !isHappy) {
+        const idleMs = Date.now() - lastMouseMoveAt;
+        if (idleMs > 2200) {
+          const t = ts / 1000;
+          targetLx = Math.sin(t * 1.15) * 0.62;
+          targetLy = Math.sin(t * 0.7) * 0.22 - 0.08;
+        }
+        curLx += (targetLx - curLx) * 0.12;
+        curLy += (targetLy - curLy) * 0.12;
+        applyEyes(curLx, curLy, isBlinking ? 0.12 : 1);
+      }
+      requestAnimationFrame(tickEyes);
+    };
+    requestAnimationFrame(tickEyes);
+
+    // Periodic natural blink every ~3.8s when idle/open
+    setInterval(() => {
+      if (isExpanded || isHappy) return;
+      isBlinking = true;
+      setTimeout(() => {
+        isBlinking = false;
+      }, 150);
+    }, 3800);
   }
 
   function renderOverview() {
