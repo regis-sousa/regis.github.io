@@ -8220,8 +8220,8 @@
             <input class="arc-input" id="m-tr-date" type="date" value="${todayISO()}" required />
           </div>
           <div class="arc-field form-span-2">
-            <label class="arc-label">Descrição</label>
-            <input class="arc-input" id="m-tr-desc" placeholder="Ex: Guardar na Caixinha" required />
+            <label class="arc-label">Descrição (automática)</label>
+            <input class="arc-input" id="m-tr-desc" readonly style="background:var(--surface-subtle);color:var(--text-secondary)" />
           </div>
           <div class="arc-dialog-foot form-span-2">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
@@ -8229,6 +8229,34 @@
           </div>
         </form>
       `);
+      const buildAutoTransferDesc = (fromId, toId) => {
+        const fAcc = state.accounts.find((a) => a.id === fromId);
+        const tAcc = state.accounts.find((a) => a.id === toId);
+        const accLbl = (a) => {
+          if (!a) return 'Conta';
+          if (a.isSubaccount) {
+            const p = state.accounts.find((x) => !x.isSubaccount && (x.id === a.parentId || x.bank === a.bank));
+            return p ? `${p.name} (${a.name})` : a.name;
+          }
+          return a.name;
+        };
+        const prefix = fAcc && tAcc && !fAcc.isSubaccount && tAcc.isSubaccount
+          ? 'Guardar'
+          : fAcc && tAcc && fAcc.isSubaccount && !tAcc.isSubaccount
+            ? 'Resgate'
+            : 'Transferência';
+        return `${prefix}: ${accLbl(fAcc)} → ${accLbl(tAcc)}`;
+      };
+      const syncTransferDesc = () => {
+        const descEl = document.getElementById('m-tr-desc');
+        const fId = document.getElementById('m-tr-from')?.value;
+        const tId = document.getElementById('m-tr-to')?.value;
+        if (descEl) descEl.value = buildAutoTransferDesc(fId, tId);
+      };
+      document.getElementById('m-tr-from')?.addEventListener('change', syncTransferDesc);
+      document.getElementById('m-tr-to')?.addEventListener('change', syncTransferDesc);
+      syncTransferDesc();
+
       document.getElementById('m-tr-form').addEventListener('submit', (e) => {
         e.preventDefault();
         const fromId = document.getElementById('m-tr-from').value;
@@ -8237,6 +8265,7 @@
           UI.toast('Escolha contas diferentes.', 'warning');
           return;
         }
+        syncTransferDesc();
         const amount = UI.parseMoney(document.getElementById('m-tr-amount').value);
         const fromAcc = state.accounts.find((a) => a.id === fromId);
         const toAcc = state.accounts.find((a) => a.id === toId);

@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.5',
+      date: '30/12/2026',
+      title: 'Descrição Automática em Todas as Transferências de Saldo',
+      tag: 'Atual',
+      items: [
+        'A descrição de toda transferência entre contas/subcontas agora é gerada e atualizada automaticamente conforme origem e destino (ex.: Transferência, Guardar ou Resgate: Conta A → Conta B).',
+      ],
+    },
+    {
       version: 'v1.31.4',
       date: '30/12/2026',
       title: '99Pay Adicionado ao Catálogo de Bancos',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Adicionada a instituição 99Pay (com logo oficial e tipos de subconta) disponível para cadastro de contas e cartões no Finora.',
       ],
