@@ -69,6 +69,7 @@
     income: 'Renda',
     schedule: 'Escala',
     accounts: 'Contas',
+    accountStatement: 'Extrato da Conta',
     cards: 'Cartões',
     debts: 'Dívidas',
     profile: 'Meu Perfil',
@@ -875,6 +876,7 @@
     else if (currentView === 'income') renderIncome();
     else if (currentView === 'schedule') renderSchedule();
     else if (currentView === 'accounts') renderAccounts();
+    else if (currentView === 'accountStatement') renderAccountStatement();
     else if (currentView === 'cards') renderCards();
     else if (currentView === 'debts') renderDebts();
     else if (currentView === 'profile') renderProfile();
@@ -886,6 +888,171 @@
     UI.initMoneyInputs(contentEl);
     enhanceAccountSelects(contentEl);
     syncTestAccountConsentBanner();
+  }
+
+  let statementAccId = null;
+  let statementReturnView = 'accounts';
+  let statementYear = nowDate.getFullYear();
+  let statementMonth = nowDate.getMonth();
+
+  function openAccountStatement(accId) {
+    if (!accId) return;
+    if (currentView !== 'accountStatement') statementReturnView = currentView || 'accounts';
+    statementAccId = accId;
+    statementYear = nowDate.getFullYear();
+    statementMonth = nowDate.getMonth();
+    navigate('accountStatement');
+  }
+
+  function renderAccountStatement() {
+    const acc = (state.accounts || []).find((a) => a.id === statementAccId);
+    if (!acc) {
+      navigate(statementReturnView || 'accounts');
+      return;
+    }
+    const ym = `${statementYear}-${String(statementMonth + 1).padStart(2, '0')}`;
+    const parentAcc = acc.isSubaccount ? (state.accounts || []).find((a) => a.id === acc.parentId) : null;
+
+    // Collect ALL transactions for this account, sorted newest-first, to compute exact running balance backwards from current real balance
+    const allAccTxs = (state.transactions || [])
+      .map((t, idx) => ({ t, idx }))
+      .filter(({ t }) => t && t.date && (t.accountId === acc.id || t.toAccountId === acc.id))
+      .sort((a, b) => {
+        const cmp = String(b.t.date).localeCompare(String(a.t.date));
+        return cmp !== 0 ? cmp : b.idx - a.idx;
+      });
+
+    let runningBal = Number(acc.balance) || 0;
+    const monthEntries = [];
+    let totalIn = 0;
+    let totalOut = 0;
+
+    allAccTxs.forEach(({ t }) => {
+      const amt = Number(t.amount) || 0;
+      const isIncomingTransfer = t.type === 'transfer' && t.toAccountId === acc.id && t.accountId !== acc.id;
+      const isOutgoingTransfer = t.type === 'transfer' && t.accountId === acc.id;
+      const isIn = t.type === 'income' || isIncomingTransfer;
+      const delta = isIn ? amt : -amt;
+      const balanceAfter = Store.round2(runningBal);
+
+      if (String(t.date).startsWith(ym)) {
+        if (isIn) totalIn = Store.round2(totalIn + amt);
+        else totalOut = Store.round2(totalOut + amt);
+        monthEntries.push({
+          t,
+          amt,
+          isIn,
+          isIncomingTransfer,
+          isOutgoingTransfer,
+          balanceAfter,
+        });
+      }
+      runningBal = Store.round2(runningBal - delta);
+    });
+
+    // Group month entries by day (YYYY-MM-DD), newest day first
+    const byDay = new Map();
+    monthEntries.forEach((entry) => {
+      const dayKey = String(entry.t.date).slice(0, 10);
+      if (!byDay.has(dayKey)) byDay.set(dayKey, []);
+      byDay.get(dayKey).push(entry);
+    });
+
+    const monthEndBal = monthEntries.length > 0 ? monthEntries[0].balanceAfter : Store.round2(runningBal);
+
+    contentEl.innerHTML = `
+      <div class="view-head" style="align-items:center">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <button type="button" id="btn-stmt-back" class="arc-btn arc-btn-secondary arc-btn-sm" style="border-radius:999px">‹ Voltar</button>
+          <div style="display:flex;align-items:center;gap:10px">
+            ${Store.renderBankLogo(acc.bankId || acc.bank || (parentAcc && (parentAcc.bankId || parentAcc.bank)), 34)}
+            <div>
+              <h1 class="view-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0">
+                <span>${esc(acc.name)}</span>
+                <span class="arc-badge" style="height:21px;font-size:11px">${acc.isSubaccount ? 'Subconta' : 'Conta corrente'}</span>
+              </h1>
+              <p class="view-sub" style="margin:2px 0 0">Extrato mensal detalhado · Saldo atual: <strong class="tabular" style="color:var(--foreground)">${fmt(acc.balance)}</strong></p>
+            </div>
+          </div>
+        </div>
+        <div style="display:inline-flex;align-items:center;height:36px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 4px;gap:4px">
+          <button type="button" id="btn-stmt-prev" aria-label="Mês anterior" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+          <span style="min-width:140px;text-align:center;font-size:13px;font-weight:700;color:var(--foreground)">${esc(MONTH_NAMES[statementMonth])} ${statementYear}</span>
+          <button type="button" id="btn-stmt-next" aria-label="Próximo mês" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <section class="kpi-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:18px">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Entradas no mês</span><span class="arc-badge arc-badge-success">+</span></div>
+          <div class="kpi-value tabular amount-pos">+ ${fmt(totalIn)}</div>
+          <div class="kpi-sub">${monthEntries.filter((e) => e.isIn).length} crédito(s)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Saídas no mês</span><span class="arc-badge arc-badge-danger">-</span></div>
+          <div class="kpi-value tabular amount-neg">- ${fmt(totalOut)}</div>
+          <div class="kpi-sub">${monthEntries.filter((e) => !e.isIn).length} débito(s)</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Saldo ao fim do mês</span><span class="arc-badge">${esc(MONTH_NAMES[statementMonth])}</span></div>
+          <div class="kpi-value tabular">${fmt(monthEndBal)}</div>
+          <div class="kpi-sub">${monthEntries.length} lançamento(s) no extrato</div>
+        </div>
+      </section>
+
+      ${byDay.size === 0 ? `
+        <div class="arc-card" style="padding:40px 20px;text-align:center;color:var(--text-muted);font-size:13.5px">
+          Nenhuma movimentação registrada nesta conta em <strong>${esc(MONTH_NAMES[statementMonth])} ${statementYear}</strong>.
+        </div>
+      ` : Array.from(byDay.entries()).map(([dayKey, items]) => {
+        const dayCloseBal = items[0].balanceAfter;
+        return `
+          <section class="arc-card" style="padding:14px 18px;margin-bottom:12px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;margin-bottom:8px;border-bottom:1px solid var(--border-subtle);flex-wrap:wrap">
+              <strong style="font-size:13.5px;color:var(--foreground)">${esc(fmtIsoDateBr(dayKey) || dayKey)}</strong>
+              <span style="font-size:12px;color:var(--text-secondary)">Saldo do dia: <strong class="tabular" style="color:var(--foreground)">${fmt(dayCloseBal)}</strong></span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              ${items.map(({ t, amt, isIn, isIncomingTransfer, isOutgoingTransfer, balanceAfter }) => {
+                const badgeTxt = isIncomingTransfer ? 'Transf. recebida' : isOutgoingTransfer ? 'Transf. enviada' : (t.category || (isIn ? 'Entrada' : 'Saída'));
+                return `
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 10px;border-radius:10px;background:var(--surface-subtle);flex-wrap:wrap">
+                    <div style="min-width:0;flex:1">
+                      <div style="font-size:13.5px;font-weight:600;color:var(--foreground)">${esc(t.description || badgeTxt)}</div>
+                      <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${esc(badgeTxt)}</div>
+                    </div>
+                    <div style="text-align:right;white-space:nowrap">
+                      <div class="tabular ${isIn ? 'amount-pos' : 'amount-neg'}" style="font-size:13.5px;font-weight:700">${isIn ? '+' : '-'} ${fmt(amt)}</div>
+                      <div class="tabular" style="font-size:11px;color:var(--text-muted);margin-top:2px">Saldo: <strong style="color:var(--text-secondary)">${fmt(balanceAfter)}</strong></div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `;
+      }).join('')}
+    `;
+
+    document.getElementById('btn-stmt-back')?.addEventListener('click', () => {
+      navigate(statementReturnView || 'accounts');
+    });
+    document.getElementById('btn-stmt-prev')?.addEventListener('click', () => {
+      const d = new Date(statementYear, statementMonth - 1, 1);
+      statementYear = d.getFullYear();
+      statementMonth = d.getMonth();
+      renderAccountStatement();
+    });
+    document.getElementById('btn-stmt-next')?.addEventListener('click', () => {
+      const d = new Date(statementYear, statementMonth + 1, 1);
+      statementYear = d.getFullYear();
+      statementMonth = d.getMonth();
+      renderAccountStatement();
+    });
   }
 
   let timelineFilter = 'all';
@@ -8648,120 +8815,9 @@
       });
     }
 
-    // ACCOUNT MONTHLY STATEMENT
+    // ACCOUNT MONTHLY STATEMENT (opens full-page view)
     else if (type === 'accountStatement') {
-      const acc = (state.accounts || []).find((a) => a.id === targetId);
-      if (!acc) return;
-      let stYear = nowDate.getFullYear();
-      let stMonth = nowDate.getMonth();
-
-      function renderAccountStatementModal() {
-        const ym = `${stYear}-${String(stMonth + 1).padStart(2, '0')}`;
-        const txs = (state.transactions || [])
-          .filter((t) => {
-            if (!t || !t.date || !String(t.date).startsWith(ym)) return false;
-            return t.accountId === acc.id || t.toAccountId === acc.id;
-          })
-          .sort((a, b) => String(b.date).localeCompare(String(a.date)));
-
-        let totalIn = 0;
-        let totalOut = 0;
-        const rowsHtml = txs.map((t) => {
-          const amt = Number(t.amount) || 0;
-          const isIncomingTransfer = t.type === 'transfer' && t.toAccountId === acc.id && t.accountId !== acc.id;
-          const isOutgoingTransfer = t.type === 'transfer' && t.accountId === acc.id;
-          const isIn = t.type === 'income' || isIncomingTransfer;
-          if (isIn) totalIn = Store.round2(totalIn + amt);
-          else totalOut = Store.round2(totalOut + amt);
-          const sign = isIn ? '+' : '-';
-          const cls = isIn ? 'amount-pos' : 'amount-neg';
-          const badgeTxt = isIncomingTransfer ? 'Transf. recebida' : isOutgoingTransfer ? 'Transf. enviada' : (t.category || (isIn ? 'Entrada' : 'Saída'));
-          return `
-            <div style="padding:10px 12px;border-radius:12px;background:var(--bg-surface, var(--surface));border:1px solid var(--border-subtle);display:flex;align-items:center;justify-content:space-between;gap:12px">
-              <div style="min-width:0;flex:1">
-                <div style="font-size:13px;font-weight:600;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.description || badgeTxt)}</div>
-                <div style="font-size:11.5px;color:var(--text-muted);margin-top:2px">${esc(fmtIsoDateBr(t.date) || t.date)} · ${esc(badgeTxt)}</div>
-              </div>
-              <div class="tabular ${cls}" style="font-size:13px;font-weight:700;white-space:nowrap">${sign} ${fmt(amt)}</div>
-            </div>
-          `;
-        }).join('');
-
-        const monthNet = Store.round2(totalIn - totalOut);
-        const parentAcc = acc.isSubaccount ? (state.accounts || []).find((a) => a.id === acc.parentId) : null;
-
-        showModal(`
-          <div class="arc-dialog-head" style="margin-bottom:12px">
-            <div style="display:flex;align-items:center;gap:10px;min-width:0">
-              ${Store.renderBankLogo(acc.bankId || acc.bank || (parentAcc && (parentAcc.bankId || parentAcc.bank)), 32)}
-              <div style="min-width:0">
-                <h3 class="arc-dialog-title" style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
-                  <span>${esc(acc.name)}</span>
-                  <span class="arc-badge" style="height:20px;font-size:10.5px">${acc.isSubaccount ? 'Subconta' : 'Conta corrente'}</span>
-                </h3>
-                <p class="arc-dialog-sub">Saldo atual: <strong class="tabular" style="color:var(--foreground)">${fmt(acc.balance)}</strong></p>
-              </div>
-            </div>
-            <button type="button" class="arc-btn arc-btn-ghost arc-btn-icon" data-close-modal aria-label="Fechar">✕</button>
-          </div>
-
-          <!-- Month stepper -->
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px">
-            <div style="display:inline-flex;align-items:center;height:34px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 4px;gap:4px">
-              <button type="button" id="btn-acc-st-prev" aria-label="Mês anterior" style="width:26px;height:26px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="15 18 9 12 15 6"/></svg>
-              </button>
-              <span style="min-width:130px;text-align:center;font-size:12.5px;font-weight:700;color:var(--foreground)">${esc(MONTH_NAMES[stMonth])} ${stYear}</span>
-              <button type="button" id="btn-acc-st-next" aria-label="Próximo mês" style="width:26px;height:26px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-            </div>
-            <span style="font-size:12px;color:var(--text-muted)">${txs.length} lançamento${txs.length === 1 ? '' : 's'} no mês</span>
-          </div>
-
-          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px">
-            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-              <div style="font-size:10.5px;color:var(--text-muted)">Entradas</div>
-              <div class="tabular amount-pos" style="font-size:14px;font-weight:700;margin-top:2px">+ ${fmt(totalIn)}</div>
-            </div>
-            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-              <div style="font-size:10.5px;color:var(--text-muted)">Saídas</div>
-              <div class="tabular amount-neg" style="font-size:14px;font-weight:700;margin-top:2px">- ${fmt(totalOut)}</div>
-            </div>
-            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
-              <div style="font-size:10.5px;color:var(--text-muted)">Resultado do mês</div>
-              <div class="tabular ${monthNet >= 0 ? 'amount-pos' : 'amount-neg'}" style="font-size:14px;font-weight:700;margin-top:2px">${monthNet >= 0 ? '+' : ''} ${fmt(monthNet)}</div>
-            </div>
-          </div>
-
-          <div style="display:flex;flex-direction:column;gap:7px">
-            ${txs.length === 0 ? `
-              <div style="padding:28px 16px;text-align:center;color:var(--text-muted);font-size:13px;border:1px dashed var(--border-subtle);border-radius:12px">
-                Nenhuma movimentação registrada nesta conta em <strong>${esc(MONTH_NAMES[stMonth])} ${stYear}</strong>.
-              </div>
-            ` : rowsHtml}
-          </div>
-
-          <div class="arc-dialog-foot" style="margin-top:16px">
-            <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" data-close-modal>Fechar</button>
-          </div>
-        `, true);
-
-        document.getElementById('btn-acc-st-prev')?.addEventListener('click', () => {
-          const d = new Date(stYear, stMonth - 1, 1);
-          stYear = d.getFullYear();
-          stMonth = d.getMonth();
-          renderAccountStatementModal();
-        });
-        document.getElementById('btn-acc-st-next')?.addEventListener('click', () => {
-          const d = new Date(stYear, stMonth + 1, 1);
-          stYear = d.getFullYear();
-          stMonth = d.getMonth();
-          renderAccountStatementModal();
-        });
-      }
-
-      renderAccountStatementModal();
+      openAccountStatement(targetId);
     }
 
     // CLT CONSIGNADO RECONCILIATION WITH HOLERITES
