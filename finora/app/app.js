@@ -6357,14 +6357,19 @@
                   ${!isRec && !isIgn ? `
                     ${alreadyReconciledInOF ? `
                       <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-ignore" data-tx-id="${esc(t.id)}" title="Já conciliado no Open Finance - clique para ignorar">Ignorar</button>
+                      <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}" title="Importar como novo lançamento">Importar</button>
+                      <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-launch" data-tx-id="${esc(t.id)}" title="Abrir popup para lançar manualmente ou conciliar com existente">Lançar</button>
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-transfer" data-tx-id="${esc(t.id)}" title="Lançar como transferência entre bancos">⇄ Transf.</button>
                       <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}" data-match-tx-id="${esc(match.item.id)}">Conciliar</button>
                     ` : `
                       ${match && match.kind === 'tx' ? `
                         <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}" data-match-tx-id="${esc(match.item.id)}">Conciliar</button>
+                        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}" title="Importar como novo lançamento">Importar</button>
                       ` : match && match.kind === 'pred' ? `
                         <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-pred" data-tx-id="${esc(t.id)}" data-pred-id="${esc(match.item.id)}" data-pred-ym="${esc(match.ym || '')}">Confirmar previsto</button>
+                        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}" title="Importar como novo lançamento">Importar</button>
                       ` : `
-                        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}">Importar</button>
+                        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}">Importar</button>
                       `}
                       <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-launch" data-tx-id="${esc(t.id)}" title="Abrir popup para lançar manualmente ou conciliar com existente">Lançar</button>
                       <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-transfer" data-tx-id="${esc(t.id)}" title="Lançar como transferência entre bancos">⇄ Transf.</button>

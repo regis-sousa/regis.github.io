@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.10',
+      date: '30/12/2026',
+      title: 'Conciliação: Todos os Botões de Ação Sempre Disponíveis',
+      tag: 'Atual',
+      items: [
+        'Todos os botões de ação (Importar, Lançar, ⇄ Transf., Conciliar e Ignorar) agora permanecem sempre disponíveis nos itens pendentes da conciliação, destacando em preto apenas a ação recomendada pelo Finora.',
+      ],
+    },
+    {
       version: 'v1.31.9',
       date: '30/12/2026',
       title: 'Conciliação: Detalhes do Lançamento Casado via Ícone "?"',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Adicionado botão circular "?" ao lado do selo de lançamento casado/previsto na conciliação para abrir os detalhes completos daquele lançamento no Finora (descrição, valor, data, tipo, categoria, conta e status de conciliação).',
       ],
