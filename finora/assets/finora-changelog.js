@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.31.7',
+      date: '30/12/2026',
+      title: 'Conciliação: Sugestão de Ignorar e Período Manual no Open Finance',
+      tag: 'Atual',
+      items: [
+        'Lançamentos na conciliação que casam com movimentações já conciliadas via Open Finance no Finora agora exibem orientação clara e destacam o botão Ignorar como ação principal.',
+        'Calendário de consulta do Open Finance atualizado com campos manuais De DD/MM/AAAA a DD/MM/AAAA acima do mês e seletores diretos de Mês e Ano.',
+      ],
+    },
+    {
       version: 'v1.31.6',
       date: '30/12/2026',
       title: 'Trava de Saldo para Importações Anteriores à Data de Início',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Lançamentos importados ou registrados pela conciliação (Open Finance, OFX, CSV e PDF) com data anterior à data de início configurada no Finora agora são salvos apenas no histórico (excludedFromBalance) sem alterar o saldo atual das contas.',
         'Extrato da Conta ajustado para desconsiderar o impacto no saldo corrente de lançamentos históricos anteriores à data de início.',

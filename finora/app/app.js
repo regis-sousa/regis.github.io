@@ -6302,6 +6302,14 @@
                 return `<span class="arc-badge ${meta.cls}">${meta.label}</span>`;
               })
               .join('');
+            const alreadyReconciledInOF = Boolean(
+              !isRec &&
+              !isIgn &&
+              match &&
+              match.kind === 'tx' &&
+              Array.isArray(match.item.reconciledSources) &&
+              match.item.reconciledSources.includes('openfinance')
+            );
             return `
               <div class="data-row" style="justify-content:flex-start;text-align:left">
                 ${!isRec && !isIgn ? `
@@ -6313,7 +6321,8 @@
                     <span class="arc-badge ${isCredit ? 'arc-badge-warning' : ''}" style="height:19px;font-size:10.5px">${isCredit ? 'Cartão de Crédito' : 'Conta'}</span>
                     ${recBadgesHtml}
                     ${isIgn ? '<span class="arc-badge">Ignorado</span>' : ''}
-                    ${!isRec && match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
+                    ${alreadyReconciledInOF ? '<span class="arc-badge arc-badge-warning" style="height:19px;font-size:10.5px">Já conciliado no Open Finance · Sugestão: Ignorar</span>' : ''}
+                    ${!isRec && !alreadyReconciledInOF && match && match.kind === 'tx' ? `<span class="arc-badge arc-badge-info">Casou: ${esc(match.item.description)}</span>` : ''}
                     ${!isRec && match && match.kind === 'pred' ? `<span class="arc-badge arc-badge-warning">Previsto: ${esc(match.item.description)}</span>` : ''}
                   </div>
                   <span class="data-row-meta" style="text-align:left">${esc(fmtIsoDateBr(t.date) || t.date)} · ${esc(t.accountName)} · ${esc(t.category)}</span>
@@ -6321,16 +6330,21 @@
                 <div class="data-row-right" style="flex-wrap:wrap;justify-content:flex-end;margin-left:auto">
                   <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}" style="font-weight:600">${isInc ? '+' : '-'} ${fmt(t.amount)}</span>
                   ${!isRec && !isIgn ? `
-                    ${match && match.kind === 'tx' ? `
-                      <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}" data-match-tx-id="${esc(match.item.id)}">Conciliar</button>
-                    ` : match && match.kind === 'pred' ? `
-                      <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-pred" data-tx-id="${esc(t.id)}" data-pred-id="${esc(match.item.id)}" data-pred-ym="${esc(match.ym || '')}">Confirmar previsto</button>
+                    ${alreadyReconciledInOF ? `
+                      <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-ignore" data-tx-id="${esc(t.id)}" title="Já conciliado no Open Finance - clique para ignorar">Ignorar</button>
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}" data-match-tx-id="${esc(match.item.id)}">Conciliar</button>
                     ` : `
-                      <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}">Importar</button>
+                      ${match && match.kind === 'tx' ? `
+                        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-reconcile" data-tx-id="${esc(t.id)}" data-match-tx-id="${esc(match.item.id)}">Conciliar</button>
+                      ` : match && match.kind === 'pred' ? `
+                        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm of-act-pred" data-tx-id="${esc(t.id)}" data-pred-id="${esc(match.item.id)}" data-pred-ym="${esc(match.ym || '')}">Confirmar previsto</button>
+                      ` : `
+                        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-import" data-tx-id="${esc(t.id)}">Importar</button>
+                      `}
+                      <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-launch" data-tx-id="${esc(t.id)}" title="Abrir popup para lançar manualmente ou conciliar com existente">Lançar</button>
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-transfer" data-tx-id="${esc(t.id)}" title="Lançar como transferência entre bancos">⇄ Transf.</button>
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-ignore" data-tx-id="${esc(t.id)}" title="Ignorar">Ignorar</button>
                     `}
-                    <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm of-act-launch" data-tx-id="${esc(t.id)}" title="Abrir popup para lançar manualmente ou conciliar com existente">Lançar</button>
-                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-transfer" data-tx-id="${esc(t.id)}" title="Lançar como transferência entre bancos">⇄ Transf.</button>
-                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-ignore" data-tx-id="${esc(t.id)}" title="Ignorar">Ignorar</button>
                   ` : `
                     <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm of-act-undo" data-tx-id="${esc(t.id)}">Desfazer</button>
                   `}
@@ -6952,6 +6966,12 @@
             cells.push({ iso: toIso(d), day: d.getDate(), out: true });
           }
 
+          const curYr = new Date().getFullYear();
+          const minYr = Math.min(2018, viewYear - 2);
+          const maxYr = Math.max(curYr + 1, viewYear + 1);
+          const yrOpts = [];
+          for (let y = maxYr; y >= minYr; y -= 1) yrOpts.push(y);
+
           pop.innerHTML = `
             <div class="finora-drp-sidebar">
               ${presets.map((p) => {
@@ -6961,9 +6981,22 @@
               }).join('')}
             </div>
             <div class="finora-drp-cal">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+              <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border-subtle)">
+                <span style="font-size:11px;color:var(--text-muted);font-weight:500">De</span>
+                <input type="text" id="finora-drp-manual-from" class="arc-input mono" value="${fmtIsoDateBr(draftFrom)}" placeholder="DD/MM/AAAA" maxlength="10" inputmode="numeric" style="height:28px;padding:0 7px;font-size:11.5px;width:94px;text-align:center" />
+                <span style="font-size:11px;color:var(--text-muted);font-weight:500">a</span>
+                <input type="text" id="finora-drp-manual-to" class="arc-input mono" value="${fmtIsoDateBr(draftTo)}" placeholder="DD/MM/AAAA" maxlength="10" inputmode="numeric" style="height:28px;padding:0 7px;font-size:11.5px;width:94px;text-align:center" />
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px">
                 <button type="button" class="finora-dp-nav" data-nav="-1" aria-label="Mês anterior">&lsaquo;</button>
-                <span style="font-size:13px;font-weight:600;color:var(--foreground)">${monthNames[viewMonth]} ${viewYear}</span>
+                <div style="display:flex;align-items:center;gap:4px">
+                  <select id="finora-drp-month-sel" style="height:26px;padding:0 6px;font-size:12.5px;font-weight:600;color:var(--foreground);background:var(--surface-muted);border:1px solid var(--border-subtle);border-radius:7px;cursor:pointer">
+                    ${monthNames.map((mn, idx) => `<option value="${idx}" ${idx === viewMonth ? 'selected' : ''}>${mn}</option>`).join('')}
+                  </select>
+                  <select id="finora-drp-year-sel" class="mono" style="height:26px;padding:0 6px;font-size:12px;font-weight:600;color:var(--foreground);background:var(--surface-muted);border:1px solid var(--border-subtle);border-radius:7px;cursor:pointer">
+                    ${yrOpts.map((y) => `<option value="${y}" ${y === viewYear ? 'selected' : ''}>${y}</option>`).join('')}
+                  </select>
+                </div>
                 <button type="button" class="finora-dp-nav" data-nav="1" aria-label="Próximo mês">&rsaquo;</button>
               </div>
               <div class="finora-dp-weekdays">
@@ -6991,6 +7024,78 @@
               </div>
             </div>
           `;
+
+          const maskBrDate = (raw) => {
+            const digits = String(raw || '').replace(/\D/g, '').slice(0, 8);
+            if (digits.length <= 2) return digits;
+            if (digits.length <= 4) return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+            return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+          };
+          const parseBrToIso = (brStr) => {
+            const m = String(brStr || '').trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+            if (!m) return null;
+            const d = Number(m[1]);
+            const mo = Number(m[2]);
+            const y = Number(m[3]);
+            if (mo < 1 || mo > 12 || d < 1 || d > 31 || y < 1990 || y > 2100) return null;
+            const dt = new Date(y, mo - 1, d);
+            if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return null;
+            return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+          };
+
+          const mFromEl = pop.querySelector('#finora-drp-manual-from');
+          const mToEl = pop.querySelector('#finora-drp-manual-to');
+          const applyManualInput = (isFrom, el) => {
+            const iso = parseBrToIso(el.value);
+            if (!iso) return;
+            if (isFrom) {
+              draftFrom = iso;
+              if (draftTo && draftFrom > draftTo) draftTo = draftFrom;
+            } else {
+              draftTo = iso;
+              if (draftFrom && draftTo < draftFrom) draftFrom = draftTo;
+            }
+            selectingEnd = false;
+            hoverIso = '';
+            const ref = parseIso(iso);
+            viewYear = ref.getFullYear();
+            viewMonth = ref.getMonth();
+            syncTriggerAndSave();
+            renderPop();
+          };
+          if (mFromEl) {
+            mFromEl.addEventListener('input', () => {
+              mFromEl.value = maskBrDate(mFromEl.value);
+              if (mFromEl.value.length === 10) applyManualInput(true, mFromEl);
+            });
+            mFromEl.addEventListener('keydown', (ev) => {
+              if (ev.key === 'Enter') { ev.preventDefault(); applyManualInput(true, mFromEl); }
+            });
+          }
+          if (mToEl) {
+            mToEl.addEventListener('input', () => {
+              mToEl.value = maskBrDate(mToEl.value);
+              if (mToEl.value.length === 10) applyManualInput(false, mToEl);
+            });
+            mToEl.addEventListener('keydown', (ev) => {
+              if (ev.key === 'Enter') { ev.preventDefault(); applyManualInput(false, mToEl); }
+            });
+          }
+
+          const monthSelEl = pop.querySelector('#finora-drp-month-sel');
+          const yearSelEl = pop.querySelector('#finora-drp-year-sel');
+          if (monthSelEl) {
+            monthSelEl.addEventListener('change', () => {
+              viewMonth = Number(monthSelEl.value);
+              renderPop();
+            });
+          }
+          if (yearSelEl) {
+            yearSelEl.addEventListener('change', () => {
+              viewYear = Number(yearSelEl.value);
+              renderPop();
+            });
+          }
 
           pop.querySelectorAll('.finora-drp-preset').forEach((btn) => {
             btn.addEventListener('click', () => {
