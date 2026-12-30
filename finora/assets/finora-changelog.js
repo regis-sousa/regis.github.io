@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.32.5',
+      date: '30/12/2026',
+      title: 'Lançamentos: Filtro por Banco, Correção de Edição e Logo nas Faturas',
+      tag: 'Atual',
+      items: [
+        'Adicionado seletor de banco/cartão ao lado dos filtros de Lançamentos para visualizar apenas movimentações da conta escolhida.',
+        'Corrigido o botão Editar (e + Lançamento) que não abria devido a referência incorreta no seletor de categoria.',
+        'Lançamentos de fatura agora exibem o logo do banco vinculado ao cartão, e o botão no topo exibe apenas "Contas fixas".',
+      ],
+    },
+    {
       version: 'v1.32.4',
       date: '30/12/2026',
       title: 'Lançamentos em Tela Cheia + Contas Fixas em Popup + Correção de Cartão Open Finance',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Seção de Lançamentos agora ocupa 100% da largura da tela; Contas fixas & recorrentes foi movida para o botão Contas fixas no topo, abrindo em popup.',
         'Corrigida a exibição de "Conta removida" nos lançamentos importados de cartões via Open Finance: agora exibem automaticamente o nome do cartão vinculado e o logo do banco (inclusive para lançamentos já importados).',

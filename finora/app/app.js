@@ -30,6 +30,7 @@
     }
   })();
   let txFilter = 'all';
+  let txAccountFilter = 'all';
   let debtStatusFilter = 'all';
   let txViewMode = 'list'; // 'list' | 'cards'
   let txSpacious = false;
@@ -2095,7 +2096,21 @@
   function renderTransactions() {
     const txYM = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
     const monthPredicted = Store.getPredictedItems(state, txYM);
+    const matchesTxAccount = (accId, toAccId = null, cardId = null) => {
+      if (!txAccountFilter || txAccountFilter === 'all') return true;
+      if (txAccountFilter.startsWith('card:')) {
+        const targetCardId = txAccountFilter.slice(5);
+        return accId === txAccountFilter || cardId === targetCardId;
+      }
+      if (accId === txAccountFilter || toAccId === txAccountFilter) return true;
+      // Also include subaccounts whose parentId is the selected main account
+      const subA = accId ? (state.accounts || []).find((a) => a.id === accId && a.parentId === txAccountFilter) : null;
+      const subB = toAccId ? (state.accounts || []).find((a) => a.id === toAccId && a.parentId === txAccountFilter) : null;
+      return Boolean(subA || subB);
+    };
     const predictedFiltered = monthPredicted.filter((p) => {
+      const srcId = (state.receivedSchedules && state.receivedSchedules[`src_${p.id}`]) || p.accountId || null;
+      if (!matchesTxAccount(srcId, null, p.cardId || null)) return false;
       if (txFilter === 'all' || txFilter === 'predicted') return true;
       return p.type === txFilter;
     });
@@ -2103,8 +2118,12 @@
       if (txFilter === 'predicted') return false;
       const inMonth = !t.date || t.date.startsWith(txYM);
       if (!inMonth) return false;
+      if (!matchesTxAccount(t.accountId, t.toAccountId, t.cardId || null)) return false;
       return txFilter === 'all' || t.type === txFilter;
     });
+
+    const filterMainAccounts = (state.accounts || []).filter((a) => !a.isSubaccount);
+    const filterCards = state.cards || [];
 
     contentEl.innerHTML = `
       <div class="cal-toolbar">
@@ -2114,19 +2133,34 @@
           <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(1)" aria-label="Próximo mês">›</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-fixed-bills-modal" type="button">Contas fixas (${(state.recurringBills || []).filter((b) => !b.oneOffDate).length})</button>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-fixed-bills-modal" type="button">Contas fixas</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('transfer')">Transferência</button>
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
         </div>
       </div>
 
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
-        <div class="arc-tabs" role="tablist">
-          <button class="arc-tab ${txFilter === 'all' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('all')">Todos</button>
-          <button class="arc-tab ${txFilter === 'predicted' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('predicted')">Previstos (${monthPredicted.length})</button>
-          <button class="arc-tab ${txFilter === 'income' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('income')">Entradas</button>
-          <button class="arc-tab ${txFilter === 'expense' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('expense')">Saídas</button>
-          <button class="arc-tab ${txFilter === 'transfer' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('transfer')">Transferências</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <div class="arc-tabs" role="tablist">
+            <button class="arc-tab ${txFilter === 'all' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('all')">Todos</button>
+            <button class="arc-tab ${txFilter === 'predicted' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('predicted')">Previstos (${predictedFiltered.length})</button>
+            <button class="arc-tab ${txFilter === 'income' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('income')">Entradas</button>
+            <button class="arc-tab ${txFilter === 'expense' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('expense')">Saídas</button>
+            <button class="arc-tab ${txFilter === 'transfer' ? 'is-active' : ''}" onclick="window.FinoraApp.setTxFilter('transfer')">Transferências</button>
+          </div>
+          <select class="arc-select" id="tx-account-filter" aria-label="Filtrar por banco ou cartão" style="height:34px;font-size:12.5px;min-width:165px;width:auto">
+            <option value="all" ${txAccountFilter === 'all' ? 'selected' : ''}>Todas as contas</option>
+            ${filterMainAccounts.length > 0 ? `
+              <optgroup label="Contas bancárias">
+                ${filterMainAccounts.map((a) => `<option value="${esc(a.id)}" ${txAccountFilter === a.id ? 'selected' : ''}>${esc(formatAccountOption(a))}</option>`).join('')}
+              </optgroup>
+            ` : ''}
+            ${filterCards.length > 0 ? `
+              <optgroup label="Cartões de crédito">
+                ${filterCards.map((c) => `<option value="card:${esc(c.id)}" ${txAccountFilter === `card:${c.id}` ? 'selected' : ''}>${esc(c.name)} (Cartão)</option>`).join('')}
+              </optgroup>
+            ` : ''}
+          </select>
         </div>
 
         <div class="morph-toolbar">
@@ -2320,9 +2354,11 @@
                 ${predictedFiltered.map((p) => {
                   const isInc = p.type === 'income';
                   const srcId = getEffectiveSourceId(p);
-                  const srcAccObj = srcId ? (state.accounts || []).find((a) => a.id === srcId) : null;
-                  const srcParentObj = srcAccObj && srcAccObj.isSubaccount ? (state.accounts || []).find((a) => a.id === srcAccObj.parentId) : null;
-                  const srcLogoKey = srcAccObj ? (srcAccObj.bankId || srcAccObj.bank || (srcParentObj && (srcParentObj.bankId || srcParentObj.bank))) : null;
+                  const predCard = p.cardId ? (state.cards || []).find((c) => c.id === p.cardId) : null;
+                  const srcLogoKey = srcId
+                    ? getAccountOrCardLogo(srcId)
+                    : (predCard ? (predCard.bankId || predCard.bank || (predCard.linkedAccountId ? getAccountOrCardLogo(predCard.linkedAccountId) : null)) : null);
+                  const srcLabel = srcId ? accountName(srcId) : (predCard ? predCard.name : '');
                   return `
                     <div class="data-row is-predicted" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px" data-flip-id="pred_${esc(p.id)}">
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%">
@@ -2331,10 +2367,10 @@
                       </div>
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;flex-wrap:wrap">
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;font-size:12px;color:var(--text-secondary)">
-                          ${srcId ? `
+                          ${srcLabel ? `
                             <span style="display:inline-flex;align-items:center;gap:5px;color:var(--foreground);font-weight:500">
                               ${srcLogoKey ? Store.renderBankLogo(srcLogoKey, 16) : ''}
-                              <span>${esc(accountName(srcId))}</span>
+                              <span>${esc(srcLabel)}</span>
                             </span>
                             <span style="opacity:0.45">·</span>
                           ` : ''}
@@ -2397,6 +2433,14 @@
         </section>
       </div>
     `;
+
+    const txAccFilterEl = document.getElementById('tx-account-filter');
+    if (txAccFilterEl) {
+      txAccFilterEl.addEventListener('change', () => {
+        txAccountFilter = txAccFilterEl.value || 'all';
+        renderTransactions();
+      });
+    }
 
     const openBillsBtn = document.getElementById('btn-open-fixed-bills-modal');
     if (openBillsBtn) {
@@ -8590,7 +8634,7 @@
           <div class="arc-field">
             <label class="arc-label">Categoria</label>
             <select class="arc-select" id="m-tx-cat" required>
-              ${renderCategoryOptionsHtml(existing?.category || (isInc ? 'Salário' : 'Geral'), isInc ? 'income' : 'expense')}
+              ${renderCategoryOptionsHtml(existing?.category || (existing?.type === 'income' ? 'Salário' : 'Geral'), existing?.type === 'income' ? 'income' : 'expense')}
             </select>
           </div>
           <div class="arc-field">
