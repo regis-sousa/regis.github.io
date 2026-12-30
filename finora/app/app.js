@@ -983,7 +983,7 @@
     const monthEndBal = monthEntries.length > 0 ? monthEntries[0].balanceAfter : Store.round2(runningBal);
 
     contentEl.innerHTML = `
-      <div class="view-head" style="align-items:center">
+      <div class="view-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
         <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
           <button type="button" id="btn-stmt-back" class="arc-btn arc-btn-secondary arc-btn-sm" style="border-radius:999px">‹ Voltar</button>
           <div style="display:flex;align-items:center;gap:10px">

@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.32.6',
+      date: '30/12/2026',
+      title: 'Extrato da Conta: Seletor de Mês Alinhado à Direita',
+      tag: 'Atual',
+      items: [
+        'Seletor de mês (‹ Mês Ano ›) no Extrato da Conta alinhado na mesma linha do nome do banco, à direita.',
+      ],
+    },
+    {
       version: 'v1.32.5',
       date: '30/12/2026',
       title: 'Lançamentos: Filtro por Banco, Correção de Edição e Logo nas Faturas',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Adicionado seletor de banco/cartão ao lado dos filtros de Lançamentos para visualizar apenas movimentações da conta escolhida.',
         'Corrigido o botão Editar (e + Lançamento) que não abria devido a referência incorreta no seletor de categoria.',
