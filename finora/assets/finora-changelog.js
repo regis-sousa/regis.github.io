@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.32.0',
+      date: '30/12/2026',
+      title: 'Gestão de Categorias em Sistema + Edição em Massa',
+      tag: 'Atual',
+      items: [
+        'Nova aba Categorias em Sistema no menu lateral, mapeando automaticamente todas as categorias cadastradas e encontradas nos lançamentos (incluindo extratos e Open Finance em inglês).',
+        'Renomeação global de categorias (atualiza automaticamente lançamentos, contas fixas e cartões) e botão Painel de lançamentos para filtrar por categoria e recategorizar lançamentos em massa.',
+        'Menu suspenso com as categorias cadastradas em todos os lançamentos (Novo/Editar Lançamento, Conciliação e Compra no Cartão).',
+      ],
+    },
+    {
       version: 'v1.31.11',
       date: '30/12/2026',
       title: 'Conciliação: Sugestão de Ignorar Apenas na Mesma Data Exata',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'A sugestão "Já conciliado no Open Finance · Sugestão: Ignorar" agora só é exibida quando o lançamento casado tem exatamente a mesma data, evitando falsos positivos em transações de mesmo valor em dias diferentes.',
       ],

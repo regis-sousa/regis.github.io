@@ -73,6 +73,7 @@
     cards: 'Cartões',
     debts: 'Dívidas',
     profile: 'Meu Perfil',
+    categories: 'Categorias',
     settings: 'Configurações',
     support: 'Suporte',
     roadmap: 'Roadmap',
@@ -880,6 +881,7 @@
     else if (currentView === 'cards') renderCards();
     else if (currentView === 'debts') renderDebts();
     else if (currentView === 'profile') renderProfile();
+    else if (currentView === 'categories') renderCategories();
     else if (currentView === 'settings') renderSettings();
     else if (currentView === 'support') renderSupport();
     else if (currentView === 'roadmap') renderRoadmap();
@@ -5328,6 +5330,38 @@
     }
   }
 
+  function getAllRegisteredCategories() {
+    const exp = getCategoriesForType('expense');
+    const inc = getCategoriesForType('income');
+    const seen = new Set();
+    const out = [];
+    [...exp, ...inc].forEach((c) => {
+      const clean = String(c || '').trim();
+      if (!clean) return;
+      const k = clean.toLowerCase();
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(clean);
+      }
+    });
+    return out.sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  }
+
+  function renderCategoryOptionsHtml(selectedVal, type = 'all') {
+    const list = type === 'all' ? getAllRegisteredCategories() : getCategoriesForType(type);
+    const cur = String(selectedVal || '').trim();
+    const hasCur = cur && list.some((c) => c.toLowerCase() === cur.toLowerCase());
+    const opts = [];
+    if (cur && !hasCur) {
+      opts.push(`<option value="${esc(cur)}" selected>${esc(cur)} (atual)</option>`);
+    }
+    list.forEach((c) => {
+      const isSel = cur && c.toLowerCase() === cur.toLowerCase();
+      opts.push(`<option value="${esc(c)}" ${isSel ? 'selected' : ''}>${esc(c)}</option>`);
+    });
+    return opts.join('');
+  }
+
   function openCategoriesManagerModal(initialTab = 'expense') {
     let tab = initialTab === 'income' ? 'income' : 'expense';
     let editingIdx = -1;
@@ -5458,6 +5492,476 @@
       });
     };
     renderCatModal();
+  }
+
+  let catPanelMode = 'overview'; // 'overview' | 'bulk'
+  let catFilterType = 'all'; // 'all' | 'unregistered' | 'registered'
+  let catSearchQuery = '';
+  let catSelectedCategory = '__all__';
+  let catTxSearchQuery = '';
+  let catSelectedTxIds = new Set();
+
+  function renderCategories() {
+    const regExp = getCategoriesForType('expense');
+    const regInc = getCategoriesForType('income');
+    const regExpSet = new Set(regExp.map((c) => c.toLowerCase()));
+    const regIncSet = new Set(regInc.map((c) => c.toLowerCase()));
+
+    // Map all categories across registered lists + transactions + recurringBills + card purchases
+    const catMap = new Map();
+    const touchCat = (rawName, isExpReg = false, isIncReg = false) => {
+      const clean = String(rawName || '').trim() || 'Sem categoria';
+      const key = clean.toLowerCase();
+      if (!catMap.has(key)) {
+        catMap.set(key, {
+          key,
+          name: clean,
+          txCount: 0,
+          txTotal: 0,
+          registered: isExpReg || isIncReg || regExpSet.has(key) || regIncSet.has(key),
+          inExpense: isExpReg || regExpSet.has(key),
+          inIncome: isIncReg || regIncSet.has(key),
+        });
+      } else {
+        const entry = catMap.get(key);
+        if (isExpReg) { entry.inExpense = true; entry.registered = true; }
+        if (isIncReg) { entry.inIncome = true; entry.registered = true; }
+      }
+      return catMap.get(key);
+    };
+
+    regExp.forEach((c) => touchCat(c, true, false));
+    regInc.forEach((c) => touchCat(c, false, true));
+
+    (state.transactions || []).forEach((t) => {
+      const entry = touchCat(t.category);
+      entry.txCount += 1;
+      entry.txTotal = Store.round2(entry.txTotal + (Number(t.amount) || 0));
+    });
+    (state.recurringBills || []).forEach((b) => {
+      if (b.category) touchCat(b.category);
+    });
+    (state.cards || []).forEach((card) => {
+      (card.purchases || []).forEach((p) => {
+        if (p.category) touchCat(p.category);
+      });
+    });
+
+    const allMapped = Array.from(catMap.values()).sort((a, b) => {
+      if (a.registered !== b.registered) return a.registered ? 1 : -1;
+      if (b.txCount !== a.txCount) return b.txCount - a.txCount;
+      return a.name.localeCompare(b.name, 'pt-BR');
+    });
+
+    const unregisteredCount = allMapped.filter((c) => !c.registered).length;
+    const registeredCount = allMapped.filter((c) => c.registered).length;
+
+    const filteredCats = allMapped.filter((c) => {
+      if (catFilterType === 'unregistered' && c.registered) return false;
+      if (catFilterType === 'registered' && !c.registered) return false;
+      if (catSearchQuery && !c.name.toLowerCase().includes(catSearchQuery.toLowerCase())) return false;
+      return true;
+    });
+
+    // Filtered transactions for bulk panel
+    const filteredTxs = (state.transactions || [])
+      .filter((t) => {
+        const tCat = String(t.category || '').trim() || 'Sem categoria';
+        if (catSelectedCategory !== '__all__' && tCat.toLowerCase() !== catSelectedCategory.toLowerCase()) return false;
+        if (catTxSearchQuery) {
+          const q = catTxSearchQuery.toLowerCase();
+          const hay = `${t.description || ''} ${tCat} ${t.date || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .slice()
+      .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+    const visibleTxIds = filteredTxs.map((t) => t.id);
+    const selectedVisibleCount = visibleTxIds.filter((id) => catSelectedTxIds.has(id)).length;
+    const allVisibleSelected = visibleTxIds.length > 0 && selectedVisibleCount === visibleTxIds.length;
+    const allRegOptions = getAllRegisteredCategories();
+
+    const renameCategoryGlobally = (oldName, newName) => {
+      const oldClean = String(oldName || '').trim();
+      const newClean = String(newName || '').trim();
+      if (!oldClean || !newClean) return 0;
+      const oldKey = oldClean.toLowerCase();
+      let updatedTxs = 0;
+
+      (state.transactions || []).forEach((t) => {
+        const cur = String(t.category || '').trim() || 'Sem categoria';
+        if (cur.toLowerCase() === oldKey) {
+          t.category = newClean;
+          updatedTxs += 1;
+        }
+      });
+      (state.recurringBills || []).forEach((b) => {
+        if (String(b.category || '').trim().toLowerCase() === oldKey) b.category = newClean;
+      });
+      (state.cards || []).forEach((card) => {
+        (card.purchases || []).forEach((p) => {
+          if (String(p.category || '').trim().toLowerCase() === oldKey) p.category = newClean;
+        });
+      });
+
+      if (state.categories && typeof state.categories === 'object') {
+        ['expense', 'income'].forEach((k) => {
+          if (!Array.isArray(state.categories[k])) return;
+          const idx = state.categories[k].findIndex((c) => String(c || '').trim().toLowerCase() === oldKey);
+          if (idx !== -1) {
+            const dupIdx = state.categories[k].findIndex((c, i) => i !== idx && String(c || '').trim().toLowerCase() === newClean.toLowerCase());
+            if (dupIdx !== -1) state.categories[k].splice(idx, 1);
+            else state.categories[k][idx] = newClean;
+          }
+        });
+      }
+      ensureCategoryExists('expense', newClean);
+      return updatedTxs;
+    };
+
+    contentEl.innerHTML = `
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+        <div>
+          <h2 style="font-size:1.25rem;font-weight:500">Categorias</h2>
+          <p style="font-size:13px;color:var(--text-secondary)">Mapeamento completo das categorias cadastradas e encontradas nos seus lançamentos (incluindo extratos e Open Finance).</p>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="arc-btn ${catPanelMode === 'bulk' ? 'arc-btn-primary' : 'arc-btn-secondary'} arc-btn-sm" id="btn-cat-toggle-panel">
+            ${catPanelMode === 'bulk' ? '‹ Voltar às categorias' : 'Painel de lançamentos'}
+          </button>
+          <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-cat-new">+ Nova categoria</button>
+        </div>
+      </div>
+
+      <section class="kpi-grid" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Categorias mapeadas</span></div>
+          <div class="kpi-value tabular">${allMapped.length}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Cadastradas no Finora</span><span class="arc-badge arc-badge-success">Padrão</span></div>
+          <div class="kpi-value tabular">${registeredCount}</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><span>Só em lançamentos</span><span class="arc-badge ${unregisteredCount > 0 ? 'arc-badge-warning' : ''}">${unregisteredCount > 0 ? 'Ajustar' : 'OK'}</span></div>
+          <div class="kpi-value tabular">${unregisteredCount}</div>
+        </div>
+      </section>
+
+      ${catPanelMode === 'overview' ? `
+        <section class="arc-card" style="display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div class="arc-tabs">
+              <button type="button" class="arc-tab ${catFilterType === 'all' ? 'is-active' : ''}" data-cat-filter="all">Todas (${allMapped.length})</button>
+              <button type="button" class="arc-tab ${catFilterType === 'unregistered' ? 'is-active' : ''}" data-cat-filter="unregistered">Só em lançamentos (${unregisteredCount})</button>
+              <button type="button" class="arc-tab ${catFilterType === 'registered' ? 'is-active' : ''}" data-cat-filter="registered">Cadastradas (${registeredCount})</button>
+            </div>
+            <input type="text" id="cat-search-input" class="arc-input" value="${esc(catSearchQuery)}" placeholder="Buscar categoria..." style="max-width:240px;height:34px;font-size:12.5px" />
+          </div>
+
+          <div class="data-list">
+            ${filteredCats.map((c) => `
+              <div class="data-row">
+                <div class="data-row-main">
+                  <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                    <span class="data-row-title">${esc(c.name)}</span>
+                    ${c.registered
+                      ? '<span class="arc-badge arc-badge-success" style="height:19px;font-size:10.5px">Cadastrada</span>'
+                      : '<span class="arc-badge arc-badge-warning" style="height:19px;font-size:10.5px">Encontrada em lançamentos</span>'}
+                  </div>
+                  <span class="data-row-meta">${c.txCount} lançamento(s) · Total movimentado: ${fmt(c.txTotal)}</span>
+                </div>
+                <div class="data-row-right" style="flex-wrap:wrap;justify-content:flex-end">
+                  ${c.txCount > 0 ? `
+                    <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm cat-act-view" data-cat-name="${esc(c.name)}">Ver lançamentos (${c.txCount})</button>
+                  ` : ''}
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm cat-act-rename" data-cat-name="${esc(c.name)}">Renomear</button>
+                  ${!c.registered ? `
+                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm cat-act-register" data-cat-name="${esc(c.name)}">+ Cadastrar</button>
+                  ` : `
+                    <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm cat-act-delete" data-cat-name="${esc(c.name)}" title="Remover da lista cadastrada">✕</button>
+                  `}
+                </div>
+              </div>
+            `).join('') || `
+              <div class="empty-state" style="padding:24px 14px">
+                <h3>Nenhuma categoria encontrada</h3>
+                <p>Altere o filtro acima ou clique em + Nova categoria.</p>
+              </div>
+            `}
+          </div>
+        </section>
+      ` : `
+        <section class="arc-card" style="display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px">
+            <div style="display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;flex:1">
+              <div class="arc-field" style="min-width:220px;margin:0">
+                <label class="arc-label">Filtrar por categoria</label>
+                <select class="arc-select" id="cat-bulk-filter-sel">
+                  <option value="__all__" ${catSelectedCategory === '__all__' ? 'selected' : ''}>Todas as categorias (${(state.transactions || []).length})</option>
+                  ${allMapped.filter((c) => c.txCount > 0 || c.name.toLowerCase() === catSelectedCategory.toLowerCase()).map((c) => `
+                    <option value="${esc(c.name)}" ${catSelectedCategory.toLowerCase() === c.name.toLowerCase() ? 'selected' : ''}>${esc(c.name)} (${c.txCount})${c.registered ? '' : ' *'}</option>
+                  `).join('')}
+                </select>
+              </div>
+              <div class="arc-field" style="min-width:200px;flex:1;margin:0">
+                <label class="arc-label">Buscar lançamento</label>
+                <input type="text" id="cat-bulk-tx-search" class="arc-input" value="${esc(catTxSearchQuery)}" placeholder="Descrição ou data..." />
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;border-radius:10px;background:var(--surface-muted);border:1px solid var(--border-subtle)">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:500;cursor:pointer;margin:0">
+              <input type="checkbox" id="cat-bulk-select-all" ${allVisibleSelected ? 'checked' : ''} style="cursor:pointer" />
+              <span>Selecionar todos (${filteredTxs.length})</span>
+            </label>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <span style="font-size:12px;color:var(--text-secondary)">Alterar selecionados para:</span>
+              <select class="arc-select" id="cat-bulk-target-sel" style="height:32px;font-size:12.5px;min-width:170px">
+                ${allRegOptions.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+              </select>
+              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-cat-bulk-apply" ${selectedVisibleCount === 0 ? 'disabled' : ''}>
+                Aplicar em massa (${selectedVisibleCount})
+              </button>
+            </div>
+          </div>
+
+          <div class="data-list">
+            ${filteredTxs.map((t) => {
+              const isInc = t.type === 'income';
+              const isTr = t.type === 'transfer';
+              const acc = (state.accounts || []).find((a) => a.id === t.accountId);
+              return `
+                <div class="data-row" style="justify-content:flex-start">
+                  <input type="checkbox" class="cat-tx-chk" data-tx-id="${esc(t.id)}" ${catSelectedTxIds.has(t.id) ? 'checked' : ''} style="margin-right:6px;cursor:pointer;flex-shrink:0" />
+                  <div class="data-row-main" style="flex:1;min-width:0">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <span class="data-row-title">${esc(t.description || 'Sem descrição')}</span>
+                      <span class="arc-badge" style="height:19px;font-size:10.5px">${esc(t.category || 'Sem categoria')}</span>
+                    </div>
+                    <span class="data-row-meta">${esc(fmtIsoDateBr(t.date) || t.date || '')}${acc ? ` · ${esc(formatAccountOption(acc))}` : ''}</span>
+                  </div>
+                  <div class="data-row-right">
+                    <span class="tabular ${isInc ? 'amount-pos' : isTr ? 'amount-neu' : 'amount-neg'}" style="font-weight:600">
+                      ${isInc ? '+' : isTr ? '⇄' : '-'} ${fmt(t.amount)}
+                    </span>
+                  </div>
+                </div>
+              `;
+            }).join('') || `
+              <div class="empty-state" style="padding:24px 14px">
+                <h3>Nenhum lançamento encontrado</h3>
+                <p>Selecione outra categoria no filtro acima para visualizar e editar lançamentos.</p>
+              </div>
+            `}
+          </div>
+        </section>
+      `}
+    `;
+
+    const togglePanelBtn = document.getElementById('btn-cat-toggle-panel');
+    if (togglePanelBtn) {
+      togglePanelBtn.addEventListener('click', () => {
+        catPanelMode = catPanelMode === 'bulk' ? 'overview' : 'bulk';
+        catSelectedTxIds.clear();
+        renderCategories();
+      });
+    }
+
+    const newCatBtn = document.getElementById('btn-cat-new');
+    if (newCatBtn) {
+      newCatBtn.addEventListener('click', () => {
+        showModal(`
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">Nova categoria</h3>
+              <p class="arc-dialog-desc">Ficará disponível no menu suspenso de todos os lançamentos.</p>
+            </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+          </div>
+          <form id="m-new-cat-form" class="form-grid">
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Nome da categoria</label>
+              <input class="arc-input" id="m-nc-name" placeholder="Ex: Alimentação, Transporte, Assinaturas..." required />
+            </div>
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Tipo</label>
+              <select class="arc-select" id="m-nc-type">
+                <option value="expense">Saída</option>
+                <option value="income">Entrada</option>
+              </select>
+            </div>
+            <div class="arc-dialog-foot form-span-2">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar categoria</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('m-new-cat-form').addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const name = document.getElementById('m-nc-name').value.trim();
+          const tp = document.getElementById('m-nc-type').value;
+          if (!name) return;
+          ensureCategoryExists(tp, name);
+          closeModal();
+          saveAndRender();
+          UI.toast(`Categoria "${name}" cadastrada!`, 'success');
+        });
+      });
+    }
+
+    document.querySelectorAll('[data-cat-filter]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        catFilterType = btn.dataset.catFilter;
+        renderCategories();
+      });
+    });
+
+    const searchInp = document.getElementById('cat-search-input');
+    if (searchInp) {
+      searchInp.addEventListener('input', () => {
+        catSearchQuery = searchInp.value;
+        renderCategories();
+        const el = document.getElementById('cat-search-input');
+        if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      });
+    }
+
+    document.querySelectorAll('.cat-act-view').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        catSelectedCategory = btn.dataset.catName;
+        catTxSearchQuery = '';
+        catSelectedTxIds.clear();
+        catPanelMode = 'bulk';
+        renderCategories();
+      });
+    });
+
+    document.querySelectorAll('.cat-act-register').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.catName;
+        ensureCategoryExists('expense', name);
+        saveAndRender();
+        UI.toast(`Categoria "${name}" cadastrada no Finora!`, 'success');
+      });
+    });
+
+    document.querySelectorAll('.cat-act-delete').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const name = btn.dataset.catName;
+        const key = name.toLowerCase();
+        if (!state.categories || typeof state.categories !== 'object') {
+          state.categories = {
+            expense: DEFAULT_CATEGORIES.expense.slice(),
+            income: DEFAULT_CATEGORIES.income.slice(),
+          };
+        }
+        ['expense', 'income'].forEach((k) => {
+          if (Array.isArray(state.categories[k])) {
+            state.categories[k] = state.categories[k].filter((c) => String(c || '').trim().toLowerCase() !== key);
+          }
+        });
+        saveAndRender();
+        UI.toast(`Categoria "${name}" removida da lista cadastrada.`, 'info');
+      });
+    });
+
+    document.querySelectorAll('.cat-act-rename').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const oldName = btn.dataset.catName;
+        showModal(`
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">Renomear categoria</h3>
+              <p class="arc-dialog-desc">Atualiza "${esc(oldName)}" em todos os lançamentos, contas fixas e cartões.</p>
+            </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+          </div>
+          <form id="m-ren-cat-form" class="form-grid">
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Novo nome da categoria</label>
+              <input class="arc-input" id="m-rc-new" value="${esc(oldName)}" required />
+            </div>
+            <div class="arc-dialog-foot form-span-2">
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Cancelar</button>
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Renomear em tudo</button>
+            </div>
+          </form>
+        `);
+        document.getElementById('m-ren-cat-form').addEventListener('submit', (ev) => {
+          ev.preventDefault();
+          const nextName = document.getElementById('m-rc-new').value.trim();
+          if (!nextName || nextName.toLowerCase() === oldName.toLowerCase()) {
+            closeModal();
+            return;
+          }
+          const count = renameCategoryGlobally(oldName, nextName);
+          closeModal();
+          saveAndRender();
+          UI.toast(`Categoria renomeada para "${nextName}" (${count} lançamento(s) atualizado(s)).`, 'success');
+        });
+      });
+    });
+
+    const bulkFilterSel = document.getElementById('cat-bulk-filter-sel');
+    if (bulkFilterSel) {
+      bulkFilterSel.addEventListener('change', () => {
+        catSelectedCategory = bulkFilterSel.value;
+        catSelectedTxIds.clear();
+        renderCategories();
+      });
+    }
+
+    const bulkSearchInp = document.getElementById('cat-bulk-tx-search');
+    if (bulkSearchInp) {
+      bulkSearchInp.addEventListener('input', () => {
+        catTxSearchQuery = bulkSearchInp.value;
+        renderCategories();
+        const el = document.getElementById('cat-bulk-tx-search');
+        if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+      });
+    }
+
+    const selectAllChk = document.getElementById('cat-bulk-select-all');
+    if (selectAllChk) {
+      selectAllChk.addEventListener('change', () => {
+        if (selectAllChk.checked) visibleTxIds.forEach((id) => catSelectedTxIds.add(id));
+        else visibleTxIds.forEach((id) => catSelectedTxIds.delete(id));
+        renderCategories();
+      });
+    }
+
+    document.querySelectorAll('.cat-tx-chk').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        if (chk.checked) catSelectedTxIds.add(chk.dataset.txId);
+        else catSelectedTxIds.delete(chk.dataset.txId);
+        renderCategories();
+      });
+    });
+
+    const bulkApplyBtn = document.getElementById('btn-cat-bulk-apply');
+    if (bulkApplyBtn) {
+      bulkApplyBtn.addEventListener('click', () => {
+        const targetCat = document.getElementById('cat-bulk-target-sel')?.value;
+        if (!targetCat) return;
+        const ids = visibleTxIds.filter((id) => catSelectedTxIds.has(id));
+        if (ids.length === 0) return;
+        const idSet = new Set(ids);
+        let changed = 0;
+        (state.transactions || []).forEach((t) => {
+          if (idSet.has(t.id)) {
+            t.category = targetCat;
+            changed += 1;
+          }
+        });
+        catSelectedTxIds.clear();
+        saveAndRender();
+        UI.toast(`${changed} lançamento(s) atualizado(s) para "${targetCat}".`, 'success');
+      });
+    }
   }
 
   function renderSettings() {
@@ -7483,7 +7987,9 @@
             </div>
             <div class="arc-field">
               <label class="arc-label">Categoria</label>
-              <input class="arc-input" id="m-of-l-cat" value="${esc(row.category || 'Geral')}" required />
+              <select class="arc-select" id="m-of-l-cat" required>
+                ${renderCategoryOptionsHtml(row.category || 'Geral', row.type === 'income' ? 'income' : 'expense')}
+              </select>
             </div>
             <div class="arc-field">
               <label class="arc-label">Data</label>
@@ -7989,10 +8495,11 @@
             </div>
             <div id="m-tx-desc-suggestions" style="display:none;margin-top:6px;padding:8px;border-radius:10px;border:1px solid var(--border);background:var(--surface-subtle);flex-direction:column;gap:4px"></div>
           </div>
-          <div class="arc-field" style="position:relative">
+          <div class="arc-field">
             <label class="arc-label">Categoria</label>
-            <input class="arc-input" id="m-tx-cat" value="${esc(existing?.category || 'Geral')}" placeholder="Selecione ou digite..." autocomplete="off" required />
-            <div id="m-tx-cat-menu" style="display:none;position:absolute;top:100%;left:0;right:0;margin-top:4px;z-index:40;max-height:200px;overflow-y:auto;padding:6px;border-radius:10px;border:1px solid var(--border);background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,0.16);flex-direction:column;gap:2px"></div>
+            <select class="arc-select" id="m-tx-cat" required>
+              ${renderCategoryOptionsHtml(existing?.category || (isInc ? 'Salário' : 'Geral'), isInc ? 'income' : 'expense')}
+            </select>
           </div>
           <div class="arc-field">
             <label class="arc-label">Conta / Caixinha de origem</label>
@@ -10848,7 +11355,9 @@
           </div>
           <div class="arc-field form-span-2">
             <label class="arc-label">Categoria</label>
-            <input class="arc-input" id="m-cp-cat" value="Compras" />
+            <select class="arc-select" id="m-cp-cat">
+              ${renderCategoryOptionsHtml('Compras', 'expense')}
+            </select>
           </div>
           <div class="arc-field form-span-2" id="m-cp-inst-breakdown-wrap" style="display:none">
             <div class="inst-breakdown-box">
