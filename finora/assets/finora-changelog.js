@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.32.1',
+      date: '30/12/2026',
+      title: 'Menu Lateral Mais Limpo',
+      tag: 'Atual',
+      items: [
+        'Removido o card/badge da Assistente Nora no rodapé do menu lateral.',
+      ],
+    },
+    {
       version: 'v1.32.0',
       date: '30/12/2026',
       title: 'Gestão de Categorias em Sistema + Edição em Massa',
-      tag: 'Atual',
+      tag: 'Novidade',
       items: [
         'Nova aba Categorias em Sistema no menu lateral, mapeando automaticamente todas as categorias cadastradas e encontradas nos lançamentos (incluindo extratos e Open Finance em inglês).',
         'Renomeação global de categorias (atualiza automaticamente lançamentos, contas fixas e cartões) e botão Painel de lançamentos para filtrar por categoria e recategorizar lançamentos em massa.',
