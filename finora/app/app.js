@@ -112,8 +112,27 @@
 
   function accountName(id) {
     if (!id) return 'Sem conta vinculada';
-    const a = state.accounts.find((x) => x.id === id);
+    const strId = String(id);
+    if (strId.startsWith('card:')) {
+      const cardId = strId.slice(5);
+      const c = (state.cards || []).find((x) => x.id === cardId);
+      return c ? `${c.name} (Cartão)` : 'Cartão removido';
+    }
+    const a = (state.accounts || []).find((x) => x.id === id);
     return a ? a.name : 'Conta removida';
+  }
+
+  function getAccountOrCardLogo(id) {
+    if (!id) return null;
+    const strId = String(id);
+    if (strId.startsWith('card:')) {
+      const c = (state.cards || []).find((x) => x.id === strId.slice(5));
+      return c ? (c.bankId || c.bank || null) : null;
+    }
+    const accObj = (state.accounts || []).find((a) => a.id === id);
+    if (!accObj) return null;
+    const parentAccObj = accObj.isSubaccount ? (state.accounts || []).find((a) => a.id === accObj.parentId) : null;
+    return accObj.bankId || accObj.bank || (parentAccObj && (parentAccObj.bankId || parentAccObj.bank)) || null;
   }
 
   function isSameBankLabel(name, bank) {
@@ -2095,8 +2114,8 @@
           <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(1)" aria-label="Próximo mês">›</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-fixed-bills-modal" type="button">Contas fixas (${(state.recurringBills || []).filter((b) => !b.oneOffDate).length})</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('transfer')">Transferência</button>
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('bill')">+ Conta Fixa</button>
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
         </div>
       </div>
@@ -2123,7 +2142,7 @@
         </div>
       </div>
 
-      <div class="${txViewMode === 'daily' ? '' : 'grid-2-1'}">
+      <div>
         <section class="arc-card">
           <div class="card-head">
             <div>
@@ -2262,9 +2281,7 @@
                             const t = entry.data;
                             const cls = t.type === 'income' ? 'amount-pos' : t.type === 'expense' ? 'amount-neg' : 'amount-neu';
                             const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '⇄';
-                            const accObj = (state.accounts || []).find((a) => a.id === t.accountId);
-                            const parentAccObj = accObj && accObj.isSubaccount ? (state.accounts || []).find((a) => a.id === accObj.parentId) : null;
-                            const bankLogoKey = accObj ? (accObj.bankId || accObj.bank || (parentAccObj && (parentAccObj.bankId || parentAccObj.bank))) : null;
+                            const bankLogoKey = getAccountOrCardLogo(t.accountId);
                             const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
                             return `
                               <div class="data-row" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px">
@@ -2339,9 +2356,7 @@
                 ${confirmedFiltered.map((t) => {
                   const cls = t.type === 'income' ? 'amount-pos' : t.type === 'expense' ? 'amount-neg' : 'amount-neu';
                   const sign = t.type === 'income' ? '+' : t.type === 'expense' ? '-' : '⇄';
-                  const accObj = (state.accounts || []).find((a) => a.id === t.accountId);
-                  const parentAccObj = accObj && accObj.isSubaccount ? (state.accounts || []).find((a) => a.id === accObj.parentId) : null;
-                  const bankLogoKey = accObj ? (accObj.bankId || accObj.bank || (parentAccObj && (parentAccObj.bankId || parentAccObj.bank))) : null;
+                  const bankLogoKey = getAccountOrCardLogo(t.accountId);
                   const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
                   return `
                     <div class="data-row" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px" data-flip-id="tx_${esc(t.id)}">
@@ -2380,50 +2395,62 @@
             `;
           })()}
         </section>
-
-        ${txViewMode === 'daily' ? '' : `
-          <section class="arc-card">
-            <div class="card-head">
-              <div>
-                <h3 class="card-title">Contas fixas &amp; recorrentes</h3>
-                <p class="card-sub">Despesas mensais previstas</p>
-              </div>
-            </div>
-            <div class="data-list">
-              ${(() => {
-                const rawStart = String((state.user && state.user.startMonth) || '').trim();
-                const startIso = rawStart.length === 10 ? rawStart : rawStart.length === 7 ? `${rawStart}-01` : '';
-                const viewedYm = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
-                const visibleBills = (state.recurringBills || []).filter((b) => {
-                  if (b.oneOffDate) return false;
-                  if (!startIso) return true;
-                  const daysInM = new Date(txYear, txMonth + 1, 0).getDate();
-                  const dueD = Math.max(1, Math.min(daysInM, Number(b.dueDay) || 10));
-                  const billIso = `${viewedYm}-${String(dueD).padStart(2, '0')}`;
-                  return billIso >= startIso;
-                });
-                return visibleBills.map((b) => `
-                  <div class="data-row">
-                    <div class="data-row-main">
-                      <span class="data-row-title">${esc(b.name)}</span>
-                      <span class="data-row-meta">Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
-                    </div>
-                    <div class="data-row-right">
-                      <span class="tabular">${fmt(b.amount)}</span>
-                      <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
-                      ${b.paid
-                        ? '<span class="arc-badge arc-badge-success">Pago</span>'
-                        : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>`
-                      }
-                    </div>
-                  </div>
-                `).join('') || '<p style="font-size:13px;color:var(--text-muted)">Nenhuma conta fixa prevista para este período.</p>';
-              })()}
-            </div>
-          </section>
-        `}
       </div>
     `;
+
+    const openBillsBtn = document.getElementById('btn-open-fixed-bills-modal');
+    if (openBillsBtn) {
+      openBillsBtn.addEventListener('click', () => {
+        const rawStart = String((state.user && state.user.startMonth) || '').trim();
+        const startIso = rawStart.length === 10 ? rawStart : rawStart.length === 7 ? `${rawStart}-01` : '';
+        const viewedYm = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
+        const visibleBills = (state.recurringBills || []).filter((b) => {
+          if (b.oneOffDate) return false;
+          if (!startIso) return true;
+          const daysInM = new Date(txYear, txMonth + 1, 0).getDate();
+          const dueD = Math.max(1, Math.min(daysInM, Number(b.dueDay) || 10));
+          const billIso = `${viewedYm}-${String(dueD).padStart(2, '0')}`;
+          return billIso >= startIso;
+        });
+        showModal(`
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">Contas fixas &amp; recorrentes</h3>
+              <p class="arc-dialog-desc">Despesas mensais previstas para ${MONTH_NAMES[txMonth]} ${txYear}</p>
+            </div>
+            <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+          </div>
+          <div class="data-list" style="max-height:55vh;overflow-y:auto;margin-bottom:12px">
+            ${visibleBills.map((b) => `
+              <div class="data-row">
+                <div class="data-row-main">
+                  <span class="data-row-title">${esc(b.name)}</span>
+                  <span class="data-row-meta">Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
+                </div>
+                <div class="data-row-right">
+                  <span class="tabular" style="font-weight:600">${fmt(b.amount)}</span>
+                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
+                  ${b.paid
+                    ? '<span class="arc-badge arc-badge-success">Pago</span>'
+                    : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>`
+                  }
+                </div>
+              </div>
+            `).join('') || '<p style="font-size:13px;color:var(--text-muted);padding:12px 0">Nenhuma conta fixa prevista para este período.</p>'}
+          </div>
+          <div class="arc-dialog-foot">
+            <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Fechar</button>
+            <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-modal-new-bill">+ Nova conta fixa</button>
+          </div>
+        `);
+        const newBillBtn = document.getElementById('btn-modal-new-bill');
+        if (newBillBtn) {
+          newBillBtn.addEventListener('click', () => {
+            openModal('bill');
+          });
+        }
+      });
+    }
   }
 
   // 3. INCOME, WORK SCHEDULE, ABSENCES (DSR) & HOLERITE

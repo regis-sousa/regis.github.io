@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.32.4',
+      date: '30/12/2026',
+      title: 'Lançamentos em Tela Cheia + Contas Fixas em Popup + Correção de Cartão Open Finance',
+      tag: 'Atual',
+      items: [
+        'Seção de Lançamentos agora ocupa 100% da largura da tela; Contas fixas & recorrentes foi movida para o botão Contas fixas no topo, abrindo em popup.',
+        'Corrigida a exibição de "Conta removida" nos lançamentos importados de cartões via Open Finance: agora exibem automaticamente o nome do cartão vinculado e o logo do banco (inclusive para lançamentos já importados).',
+      ],
+    },
+    {
       version: 'v1.32.3',
       date: '30/12/2026',
       title: 'Conciliação: Bancos em Linha Única (3 por Vez)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Bancos conectados no Open Finance agora são exibidos em uma única linha com 3 bancos por vez, com setas ‹ e › para avançar pelos demais bancos sem ocupar várias linhas.',
       ],
