@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.30.3',
+      date: '30/12/2026',
+      title: 'Seção "Contas & Saldos" na Visão Geral (Acima da Previsão Financeira)',
+      tag: 'Atual',
+      items: [
+        'Adicionada a seção dedicada "Contas & Saldos" na Visão Geral logo acima da Previsão Financeira, listando todas as contas com saldo corrente, total reservado em subcontas e clique direto para abrir o extrato mensal.',
+      ],
+    },
+    {
       version: 'v1.30.2',
       date: '30/12/2026',
       title: 'Card "Hoje" na Visão Geral Sempre Minimizado por Padrão',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'O card "Hoje" (o que temos para hoje e atrasados) na Visão Geral agora começa sempre minimizado, com contador de itens e botão "Mostrar / Minimizar" para expandir quando desejar.',
       ],

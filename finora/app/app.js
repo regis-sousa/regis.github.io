@@ -1694,6 +1694,47 @@
         </div>
       </section>
 
+      <section class="arc-card" style="padding:16px 20px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+          <div>
+            <h3 class="card-title" style="margin:0">Contas &amp; Saldos</h3>
+            <p class="card-sub" style="margin:2px 0 0">Clique em uma conta para abrir o extrato mensal</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:12.5px">
+            <span style="color:var(--text-secondary)">Total: <strong class="tabular" style="color:var(--foreground)">${fmt(Store.round2((m.availableBalance || 0) + (m.subBalance || 0)))}</strong></span>
+            <span style="color:var(--text-secondary)">Reservado (subcontas): <strong class="tabular" style="color:var(--foreground)">${fmt(m.subBalance || 0)}</strong></span>
+          </div>
+        </div>
+        ${m.mainAccounts.length === 0 ? `
+          <div style="font-size:12.5px;color:var(--text-muted)">Nenhuma conta cadastrada ainda.</div>
+        ` : `
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">
+            ${m.mainAccounts.map((acc) => {
+              const subs = m.subAccounts.filter((s) => s.parentId === acc.id);
+              const subsTotal = Store.round2(subs.reduce((s, x) => s + (Number(x.balance) || 0), 0));
+              const bal = Number(acc.balance) || 0;
+              return `
+                <button type="button" onclick="window.FinoraApp.openModal('accountStatement', '${acc.id}')" style="text-align:left;padding:11px 13px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-subtle);cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color 0.15s ease">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%">
+                    <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                      ${Store.renderBankLogo(acc.bankId || acc.bank, 22)}
+                      <span style="font-size:13px;font-weight:600;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(acc.name)}</span>
+                    </div>
+                    <span class="tabular ${bal < 0 ? 'amount-neg' : ''}" style="font-size:13px;font-weight:700;color:var(--foreground);white-space:nowrap">${fmt(bal)}</span>
+                  </div>
+                  ${subs.length > 0 ? `
+                    <div style="font-size:11px;color:var(--text-muted);display:flex;align-items:center;justify-content:space-between;width:100%;padding-top:4px;border-top:1px solid var(--border-subtle)">
+                      <span>Reservado (${subs.length} subconta${subs.length > 1 ? 's' : ''})</span>
+                      <strong class="tabular" style="color:var(--text-secondary)">${fmt(subsTotal)}</strong>
+                    </div>
+                  ` : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `}
+      </section>
+
       ${renderCashflowForecastCard(overviewForecastDays)}
 
       <div class="grid-2-1">
