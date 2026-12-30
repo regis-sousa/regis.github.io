@@ -571,6 +571,8 @@
         }
       });
 
+      menu.addEventListener('click', (e) => e.stopPropagation());
+
       updateTrigger();
       wrap.appendChild(trigger);
       wrap.appendChild(menu);

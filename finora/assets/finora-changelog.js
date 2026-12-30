@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.30.4',
+      date: '30/12/2026',
+      title: 'Correção na Abertura de Subcontas no Seletor de Contas',
+      tag: 'Atual',
+      items: [
+        'Corrigida a propagação de clique no menu do seletor de contas em 2 níveis: agora ao clicar em um banco com subcontas (ex.: Itaú), o menu permanece aberto exibindo a conta corrente em 1º lugar e todas as subcontas logo abaixo.',
+      ],
+    },
+    {
       version: 'v1.30.3',
       date: '30/12/2026',
       title: 'Seção "Contas & Saldos" na Visão Geral (Acima da Previsão Financeira)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Adicionada a seção dedicada "Contas & Saldos" na Visão Geral logo acima da Previsão Financeira, listando todas as contas com saldo corrente, total reservado em subcontas e clique direto para abrir o extrato mensal.',
       ],
