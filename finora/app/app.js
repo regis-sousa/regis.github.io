@@ -2782,7 +2782,7 @@
 
     const openBillsBtn = document.getElementById('btn-open-fixed-bills-modal');
     if (openBillsBtn) {
-      const openFixedBillsDialog = (expandedBillId = null) => {
+      const openFixedBillsDialog = (expandedBillId = null, expandedBillTab = null) => {
         const rawStart = String((state.user && state.user.startMonth) || '').trim();
         const startIso = rawStart.length === 10 ? rawStart : rawStart.length === 7 ? `${rawStart}-01` : '';
         const viewedYm = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
@@ -2864,33 +2864,47 @@
                   ${isExpanded ? (() => {
                     const pendingSlots = slots.filter((s) => !s.isPaid);
                     const paidSlots = slots.filter((s) => s.isPaid);
+                    const showPending = expandedBillTab === 'pending';
+                    const showPaid = expandedBillTab === 'paid';
                     return `
-                      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);display:grid;grid-template-columns:1fr 1fr;gap:16px">
-                        <div>
-                          <div style="font-size:11.5px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px">Pendentes (${pendingSlots.length})</div>
-                          ${pendingSlots.length ? pendingSlots.map((s) => `
-                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:12px">
-                              <div style="display:flex;align-items:center;gap:6px;min-width:0">
-                                <strong style="color:${s.isSkipped ? 'var(--text-muted)' : 'var(--foreground)'};text-decoration:${s.isSkipped ? 'line-through' : 'none'}">${s.label}</strong>
-                                <span style="font-size:11px;color:var(--text-muted)">${s.dueStr}</span>
-                                ${s.isSkipped ? '<span style="font-size:10.5px;color:var(--text-muted)">(Pulado)</span>' : ''}
-                              </div>
-                              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:22px;font-size:10.5px;padding:0 6px">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>
-                            </div>
-                          `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 0">Nenhum mês pendente.</div>'}
+                      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px">
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                          <button type="button" class="js-bill-col-toggle" data-bill-id="${esc(b.id)}" data-col="pending" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;border:1px solid ${showPending ? '#0F1012' : 'var(--border)'};background:${showPending ? '#0F1012' : 'var(--surface-subtle)'};color:${showPending ? '#FFFFFF' : 'var(--foreground)'};font-size:12px;font-weight:600;cursor:pointer">
+                            <span>Pendentes (${pendingSlots.length})</span>
+                            <span>${showPending ? '▴' : '▾'}</span>
+                          </button>
+                          <button type="button" class="js-bill-col-toggle" data-bill-id="${esc(b.id)}" data-col="paid" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;border:1px solid ${showPaid ? '#0F1012' : 'var(--border)'};background:${showPaid ? '#0F1012' : 'var(--surface-subtle)'};color:${showPaid ? '#FFFFFF' : 'var(--foreground)'};font-size:12px;font-weight:600;cursor:pointer">
+                            <span>Pagas (${paidSlots.length})</span>
+                            <span>${showPaid ? '▴' : '▾'}</span>
+                          </button>
                         </div>
-                        <div>
-                          <div style="font-size:11.5px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px">Pagos (${paidSlots.length})</div>
-                          ${paidSlots.length ? paidSlots.map((s) => `
-                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:12px">
-                              <div style="display:flex;align-items:center;gap:6px;min-width:0">
-                                <strong>${s.label}</strong>
-                                <span style="font-size:11px;color:var(--text-muted)">${s.dueStr}</span>
+                        ${showPending ? `
+                          <div style="display:flex;flex-direction:column;padding:4px 2px">
+                            ${pendingSlots.length ? pendingSlots.map((s) => `
+                              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border-subtle);font-size:12.5px">
+                                <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                                  <strong style="color:${s.isSkipped ? 'var(--text-muted)' : 'var(--foreground)'};text-decoration:${s.isSkipped ? 'line-through' : 'none'}">${s.label}</strong>
+                                  <span style="font-size:11.5px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
+                                  ${s.isSkipped ? '<span style="font-size:11px;color:var(--text-muted)">(Pulado)</span>' : ''}
+                                </div>
+                                <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:24px;font-size:11px;padding:0 8px">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>
                               </div>
-                              <span style="font-size:11px;font-weight:600;color:var(--success)">Pago</span>
-                            </div>
-                          `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 0">Nenhum pagamento registrado.</div>'}
-                        </div>
+                            `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela pendente.</div>'}
+                          </div>
+                        ` : ''}
+                        ${showPaid ? `
+                          <div style="display:flex;flex-direction:column;padding:4px 2px">
+                            ${paidSlots.length ? paidSlots.map((s) => `
+                              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border-subtle);font-size:12.5px">
+                                <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                                  <strong>${s.label}</strong>
+                                  <span style="font-size:11.5px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
+                                </div>
+                                <span style="font-size:11.5px;font-weight:600;color:var(--success)">Pago</span>
+                              </div>
+                            `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela paga registrada.</div>'}
+                          </div>
+                        ` : ''}
                       </div>
                     `;
                   })() : ''}
@@ -2907,7 +2921,15 @@
         document.querySelectorAll('.js-bill-toggle-detail').forEach((btn) => {
           btn.addEventListener('click', () => {
             const bid = btn.dataset.billId;
-            openFixedBillsDialog(expandedBillId === bid ? null : bid);
+            openFixedBillsDialog(expandedBillId === bid ? null : bid, null);
+          });
+        });
+
+        document.querySelectorAll('.js-bill-col-toggle').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const bid = btn.dataset.billId;
+            const col = btn.dataset.col;
+            openFixedBillsDialog(bid, expandedBillTab === col ? null : col);
           });
         });
 
@@ -2927,7 +2949,7 @@
               UI.toast(`Conta removida dos lançamentos de ${targetYm.slice(5, 7)}/${targetYm.slice(0, 4)}.`, 'success');
             }
             saveAndRender();
-            openFixedBillsDialog(expandedBillId);
+            openFixedBillsDialog(expandedBillId, expandedBillTab);
           });
         });
 
@@ -2939,7 +2961,7 @@
         }
       };
 
-      openBillsBtn.addEventListener('click', () => openFixedBillsDialog(null));
+      openBillsBtn.addEventListener('click', () => openFixedBillsDialog(null, null));
     }
   }
 
