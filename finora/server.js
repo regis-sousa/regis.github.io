@@ -778,8 +778,8 @@ function parseTelegramMessage(rawText, accounts) {
     textWithoutDate = textWithoutDate.replace(/\bontem\b/gi, ' ').replace(/\s+/g, ' ').trim();
   }
 
-  const hasIncomeWord = /\b(recebi|ganhei|entrada|entrou|salario|freela|reembolso|pix recebido)\b/.test(cleanLower);
-  const hasExpenseWord = /\b(gastei|paguei|comprei|saida|saiu|despesa|pix enviado|conta|uber|99|ifood|mercado|almoco|jantar|lanche)\b/.test(cleanLower);
+  const hasIncomeWord = /\b(recebi|recebimento|ganhei|entrada|entrou|salario|freela|reembolso|pix recebido|deposito|rendimento|venda|vendi|caiu)\b/.test(cleanLower);
+  const hasExpenseWord = /\b(gastei|gasto|gastos|paguei|pagamento|comprei|compra|compras|saida|saiu|despesa|pix enviado|passei|debitei|debito|saque|boleto|fatura|conta|uber|99|ifood|mercado|almoco|jantar|lanche|cafe|padaria|farmacia|gasolina)\b/.test(cleanLower);
   const valMatch = textWithoutDate.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:[.,]\d{1,2})?)/i);
   if (!valMatch) return null;
 
@@ -802,7 +802,7 @@ function parseTelegramMessage(rawText, accounts) {
 
   let desc = textWithoutDate
     .replace(valMatch[0], '')
-    .replace(/\b(gastei|paguei|comprei|recebi|ganhei|entrada|saida|saída|reais|r\$|no|na|do|da|pelo|pela|via|em|com|hoje)\b/gi, ' ')
+    .replace(/\b(gastei|gasto|gastos|paguei|pagamento|comprei|compra|compras|recebi|recebimento|ganhei|entrada|entrou|saida|saída|saiu|despesa|passei|debitei|reais|r\$|de|do|da|dos|das|no|na|nos|nas|em|com|por|para|pra|pro|pelo|pela|via|hoje|um|uma)\b/gi, ' ')
     .replace(/\s+/g, ' ')
     .trim();
   if (matchedAcc) {
