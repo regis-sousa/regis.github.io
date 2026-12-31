@@ -867,7 +867,8 @@
 
     const list = [];
     if (isOwner || planLow.includes('founder') || adminTags.includes('founder')) {
-      const founderHtml = `<span style="${pillStyle('#ffffff', '#e2e5ea', '#374151')}">Founder</span>`;
+      const founderSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><path d="M6 3h12l4 6-10 13L2 9z"/><path d="M2 9h20"/></svg>';
+      const founderHtml = `<span style="${pillStyle('linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%)', '#e5c158', '#92400e')}">${founderSvg} Founder</span>`;
       list.push({
         key: 'founder',
         title: 'Founder',
