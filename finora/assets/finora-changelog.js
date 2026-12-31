@@ -6,10 +6,22 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.34.0',
+      date: '31/12/2026',
+      title: 'Novo Meu Perfil, Tags no Painel Principal, Mascote no Admin e Menu Reorganizado',
+      tag: 'Atual',
+      items: [
+        'Mascote animado do Finora adicionado no cabeçalho do Portal Admin.',
+        'Menu lateral do Portal Admin reorganizado por prioridade (Painel Executivo, Usuários, Licenças, Suporte, Roadmap, E-mails e Versionamento por último).',
+        'Página Meu Perfil repaginada com layout moderno em cards e controle completo de todas as tags da conta (Licença/Founder, Pioneiro e Cargos Admin) com opção de exibição no Painel Principal, Menu e Perfil.',
+        'Removido o card duplicado de Categorias da aba Configurações.',
+      ],
+    },
+    {
       version: 'v1.33.10',
       date: '30/12/2026',
       title: 'Mascote Finora: Animação de Entrada (Olá, Nome -> Finora) e Alinhamento',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Alinhada a pílula do Finora no topo do menu lateral e removido o campo de digitação/chat interno.',
         'Ao abrir ou recarregar o portal, a pílula exibe "Olá, Nome" com o mascote à direita, dá uma piscada, fecha deslizando o mascote para a esquerda e abre novamente para a direita digitando "Finora" letra por letra.',

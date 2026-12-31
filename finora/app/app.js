@@ -833,14 +833,22 @@
     const raw = (state && state.user && state.user.tagPrefs) || {};
     const menu = raw.menu || {};
     const profile = raw.profile || {};
+    const overview = raw.overview || {};
     return {
+      overview: {
+        pioneer: overview.pioneer !== false,
+        license: overview.license !== false,
+        adminRoles: overview.adminRoles !== false
+      },
       menu: {
         pioneer: menu.pioneer !== false,
-        license: menu.license !== false
+        license: menu.license !== false,
+        adminRoles: menu.adminRoles !== false
       },
       profile: {
         pioneer: profile.pioneer !== false,
-        license: profile.license !== false
+        license: profile.license !== false,
+        adminRoles: profile.adminRoles !== false
       }
     };
   }
@@ -877,7 +885,7 @@
       ? `<span class="finora-pioneer-badge${fn <= 5 ? ' is-gold' : ''}" title="${pioneerLabel} Finora #${fn}º de 100">#${fn}º</span>`
       : '';
     const licensePill = tagPrefs.menu.license ? renderLicenseTag(state.user.plan) : '';
-    const adminRolePills = renderAdminRoleBadges(state.user.adminTags, state.user.pronoun);
+    const adminRolePills = tagPrefs.menu.adminRoles ? renderAdminRoleBadges(state.user.adminTags, state.user.pronoun) : '';
     if (menuLicEl) {
       menuLicEl.innerHTML = `${pioneerPill}${licensePill}${adminRolePills}`;
       menuLicEl.style.display = (pioneerPill || licensePill || adminRolePills) ? '' : 'none';
@@ -1924,11 +1932,24 @@
       return `<span class="arc-badge">Trabalho · ${esc(label)}${esc(hours)}</span>`;
     });
 
+    const ovTagPrefs = getUserTagPrefs();
+    const ovFn = Number(state.user.founderNumber);
+    const ovPioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
+    const ovPioneerHtml = (ovFn >= 1 && ovFn <= 100 && ovTagPrefs.overview.pioneer)
+      ? `<span class="finora-pioneer-badge${ovFn <= 5 ? ' is-gold' : ''}" title="${ovPioneerLabel} Finora #${ovFn}º de 100">${ovPioneerLabel} #${ovFn}º</span>`
+      : '';
+    const ovLicenseHtml = ovTagPrefs.overview.license ? renderLicenseTag(state.user.plan) : '';
+    const ovAdminHtml = ovTagPrefs.overview.adminRoles ? renderAdminRoleBadges(state.user.adminTags, state.user.pronoun) : '';
+    const ovTagsRow = `${ovLicenseHtml}${ovPioneerHtml}${ovAdminHtml}`;
+
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
         <div>
-          <h2 style="font-size:1.35rem;font-weight:500">Olá, ${esc(state.user.preferredName)}</h2>
-          <p style="font-size:13px;color:var(--text-secondary)">Tudo interligado em tempo real · Conta ${esc(state.user.plan)}</p>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h2 style="font-size:1.35rem;font-weight:500;margin:0">Olá, ${esc(state.user.preferredName)}</h2>
+            ${ovTagsRow}
+          </div>
+          <p style="font-size:13px;color:var(--text-secondary);margin-top:2px">Tudo interligado em tempo real</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Fonte de Renda</button>
@@ -4467,12 +4488,24 @@
     const pioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
     const tagPrefs = getUserTagPrefs();
     const pioneerGoldCls = fn <= 5 ? ' is-gold' : '';
+    const adminTagsList = Array.isArray(state.user.adminTags) ? state.user.adminTags : [];
+    const hasAdminRoles = adminTagsList.length > 0;
+
     const profilePioneerHtml = (hasPioneer && tagPrefs.profile.pioneer)
       ? `<span class="finora-pioneer-badge is-profile${pioneerGoldCls}">${pioneerLabel} Finora #${fn}º de 100</span>`
       : '';
     const profileLicenseHtml = tagPrefs.profile.license ? renderLicenseTag(state.user.plan) : '';
+    const profileAdminHtml = (hasAdminRoles && tagPrefs.profile.adminRoles)
+      ? renderAdminRoleBadges(adminTagsList, state.user.pronoun)
+      : '';
 
     const availableTags = [];
+    availableTags.push({
+      key: 'license',
+      title: `Licença ${licMeta.label}`,
+      desc: licMeta.desc,
+      preview: renderLicenseTag(state.user.plan)
+    });
     if (hasPioneer) {
       availableTags.push({
         key: 'pioneer',
@@ -4481,57 +4514,66 @@
         preview: `<span class="finora-pioneer-badge is-profile${pioneerGoldCls}">${pioneerLabel} Finora #${fn}º de 100</span>`
       });
     }
-    availableTags.push({
-      key: 'license',
-      title: `Licença ${licMeta.label}`,
-      desc: licMeta.desc,
-      preview: renderLicenseTag(state.user.plan)
-    });
+    if (hasAdminRoles) {
+      availableTags.push({
+        key: 'adminRoles',
+        title: 'Cargos & Equipe Finora',
+        desc: 'Badges de papel administrativo vinculadas à sua conta.',
+        preview: renderAdminRoleBadges(adminTagsList, state.user.pronoun)
+      });
+    }
 
-    const anyTagVisible = availableTags.some((t) => tagPrefs.menu[t.key] || tagPrefs.profile[t.key]);
+    const anyTagVisible = availableTags.some((t) => tagPrefs.overview[t.key] || tagPrefs.menu[t.key] || tagPrefs.profile[t.key]);
 
     contentEl.innerHTML = `
-      <section class="profile-header-box">
-        <div style="display:flex;align-items:center;gap:14px">
-          <div class="profile-avatar">${esc(initial)}</div>
-          <div>
+      <section class="arc-card" style="padding:22px 24px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;background:linear-gradient(135deg, var(--surface) 0%, var(--surface-subtle) 100%)">
+        <div style="display:flex;align-items:center;gap:16px;min-width:0">
+          <div style="width:56px;height:56px;border-radius:18px;background:#0F1012;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:1.35rem;font-weight:700;flex-shrink:0;box-shadow:0 6px 16px rgba(0,0,0,0.14)">${esc(initial)}</div>
+          <div style="min-width:0">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-              <h2 style="font-size:1.15rem;margin:0">${esc(firstName)}</h2>
-              ${profilePioneerHtml}
+              <h2 style="font-size:1.25rem;font-weight:600;margin:0;letter-spacing:-0.02em">${esc(state.user.preferredName || firstName)}</h2>
               ${profileLicenseHtml}
+              ${profilePioneerHtml}
+              ${profileAdminHtml}
             </div>
-            <p style="font-size:12.5px;color:var(--text-secondary);margin-top:3px">${esc(state.user.email)} · ${esc(licMeta.desc)}</p>
+            <p style="font-size:13px;color:var(--text-secondary);margin-top:4px">${esc(state.user.email)} · ${esc(licMeta.desc)}</p>
           </div>
         </div>
-        <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.navigate('settings')">Ir para Configurações</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.navigate('settings')">Configurações</button>
+        </div>
       </section>
 
-      <section class="arc-card" style="margin-bottom:18px">
+      <section class="arc-card">
         <div class="card-head" style="flex-wrap:wrap;gap:10px">
           <div>
             <h3 class="card-title">Minhas Tags e Exibição</h3>
-            <p class="card-sub">Escolha quais tags você quer exibir, onde elas aparecem ou desative todas para deixar sem nenhuma tag</p>
+            <p class="card-sub">Escolha onde cada tag da sua conta aparece (Painel Principal, Menu do perfil ou Meu Perfil)</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-tags-hide-all" ${!anyTagVisible ? 'disabled style="opacity:0.55"' : ''}>Ocultar todas</button>
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-tags-show-all">Mostrar todas</button>
           </div>
         </div>
-        <div style="display:flex;flex-direction:column;gap:10px">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px">
           ${availableTags.map((t) => `
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:var(--bg-subtle)">
-              <div style="display:flex;flex-direction:column;gap:4px;min-width:200px">
+            <div style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--border);border-radius:14px;background:var(--surface-subtle)">
+              <div style="display:flex;flex-direction:column;gap:6px">
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${t.preview}</div>
-                <span style="font-size:12px;color:var(--text-secondary)">${esc(t.desc)}</span>
+                <span style="font-size:12px;color:var(--text-secondary);line-height:1.4">${esc(t.desc)}</span>
               </div>
-              <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
-                <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-primary);cursor:pointer;user-select:none">
-                  <input type="checkbox" class="js-tag-pref" data-place="menu" data-tag="${t.key}" ${tagPrefs.menu[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:15px;height:15px;cursor:pointer" />
-                  Menu do perfil
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-subtle)">
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text-primary);cursor:pointer;user-select:none">
+                  <input type="checkbox" class="js-tag-pref" data-place="overview" data-tag="${t.key}" ${tagPrefs.overview[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer" />
+                  Painel Principal
                 </label>
-                <label style="display:inline-flex;align-items:center;gap:7px;font-size:12.5px;color:var(--text-primary);cursor:pointer;user-select:none">
-                  <input type="checkbox" class="js-tag-pref" data-place="profile" data-tag="${t.key}" ${tagPrefs.profile[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:15px;height:15px;cursor:pointer" />
-                  Tela Meu Perfil
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text-primary);cursor:pointer;user-select:none">
+                  <input type="checkbox" class="js-tag-pref" data-place="menu" data-tag="${t.key}" ${tagPrefs.menu[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer" />
+                  Menu
+                </label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text-primary);cursor:pointer;user-select:none">
+                  <input type="checkbox" class="js-tag-pref" data-place="profile" data-tag="${t.key}" ${tagPrefs.profile[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer" />
+                  Perfil
                 </label>
               </div>
             </div>
@@ -4543,52 +4585,59 @@
         <section class="arc-card">
           <div class="card-head">
             <div>
-              <h3 class="card-title">Dados do perfil</h3>
-              <p class="card-sub">E-mail, telefone, pronome e como você prefere ser chamado(a)</p>
+              <h3 class="card-title">Dados pessoais</h3>
+              <p class="card-sub">Como você aparece no Finora e seus dados de contato</p>
             </div>
           </div>
           <form id="profile-edit-form" style="display:flex;flex-direction:column;gap:14px">
-            <div class="arc-field">
-              <label class="arc-label" for="prof-pref-name">Como prefere ser chamado(a)</label>
-              <input class="arc-input" id="prof-pref-name" value="${esc(state.user.preferredName)}" required />
+            <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:12px">
+              <div class="arc-field">
+                <label class="arc-label" for="prof-pref-name">Como prefere ser chamado(a)</label>
+                <input class="arc-input" id="prof-pref-name" value="${esc(state.user.preferredName)}" required />
+              </div>
+              <div class="arc-field">
+                <label class="arc-label" for="prof-pronoun">Pronome</label>
+                <select class="arc-select" id="prof-pronoun">
+                  <option value="ele/dele" ${(state.user.pronoun || 'ele/dele') === 'ele/dele' ? 'selected' : ''}>ele/dele</option>
+                  <option value="ela/dela" ${state.user.pronoun === 'ela/dela' ? 'selected' : ''}>ela/dela</option>
+                </select>
+              </div>
             </div>
             <div class="arc-field">
-              <label class="arc-label" for="prof-pronoun">Pronome (ajusta tags como Pioneiro / Pioneira)</label>
-              <select class="arc-select" id="prof-pronoun">
-                <option value="ele/dele" ${(state.user.pronoun || 'ele/dele') === 'ele/dele' ? 'selected' : ''}>ele/dele</option>
-                <option value="ela/dela" ${state.user.pronoun === 'ela/dela' ? 'selected' : ''}>ela/dela</option>
-              </select>
-            </div>
-            <div class="arc-field">
-              <label class="arc-label" for="prof-email">E-mail</label>
-              <input class="arc-input" id="prof-email" type="email" value="${esc(state.user.email)}" readonly style="opacity:0.75" />
+              <label class="arc-label" for="prof-email">E-mail da conta</label>
+              <input class="arc-input" id="prof-email" type="email" value="${esc(state.user.email)}" readonly style="opacity:0.7" />
             </div>
             <div class="arc-field">
               <label class="arc-label" for="prof-phone">Telefone (WhatsApp)</label>
               <input class="arc-input mono" id="prof-phone" type="tel" inputmode="numeric" maxlength="18" value="${esc(state.user.phone || '')}" placeholder="(85) 9 9999-9999" />
             </div>
-            <div>
-              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar perfil</button>
+            <div style="display:flex;justify-content:flex-end">
+              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm">Salvar alterações</button>
             </div>
           </form>
         </section>
 
-        <section class="arc-card">
-          <div class="card-head">
-            <div>
-              <h3 class="card-title">Acesso com E-mail e Senha</h3>
-              <p class="card-sub">Defina ou altere uma senha para entrar sem precisar autorizar pelo Google no celular</p>
+        <section class="arc-card" style="display:flex;flex-direction:column;justify-content:space-between">
+          <div>
+            <div class="card-head">
+              <div>
+                <h3 class="card-title">Segurança e Acesso</h3>
+                <p class="card-sub">Defina ou atualize sua senha para entrar com e-mail em qualquer dispositivo</p>
+              </div>
             </div>
+            <form id="profile-pass-form" style="display:flex;flex-direction:column;gap:14px">
+              <div class="arc-field">
+                <label class="arc-label" for="prof-new-pass">Nova senha (mínimo 6 caracteres)</label>
+                <input class="arc-input" id="prof-new-pass" type="password" minlength="6" placeholder="Digite sua nova senha" required />
+              </div>
+              <div style="display:flex;justify-content:flex-end">
+                <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-prof-save-pass">Atualizar senha</button>
+              </div>
+            </form>
           </div>
-          <form id="profile-pass-form" style="display:flex;flex-direction:column;gap:12px">
-            <div class="arc-field">
-              <label class="arc-label" for="prof-new-pass">Nova senha (mínimo 6 caracteres)</label>
-              <input class="arc-input" id="prof-new-pass" type="password" minlength="6" placeholder="Digite sua senha de acesso" required />
-            </div>
-            <div>
-              <button type="submit" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-prof-save-pass">Salvar senha</button>
-            </div>
-          </form>
+          <div style="margin-top:18px;padding:12px 14px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle);font-size:12px;color:var(--text-secondary);line-height:1.45">
+            Sua conta está protegida por autenticação Firebase. Seus dados financeiros ficam sincronizados na nuvem em tempo real.
+          </div>
         </section>
       </div>
     `;
@@ -4608,8 +4657,9 @@
     if (btnHideAll) {
       btnHideAll.addEventListener('click', () => {
         state.user.tagPrefs = {
-          menu: { pioneer: false, license: false },
-          profile: { pioneer: false, license: false }
+          overview: { pioneer: false, license: false, adminRoles: false },
+          menu: { pioneer: false, license: false, adminRoles: false },
+          profile: { pioneer: false, license: false, adminRoles: false }
         };
         saveAndRender();
         UI.toast('Todas as tags foram ocultadas.', 'success');
@@ -4620,8 +4670,9 @@
     if (btnShowAll) {
       btnShowAll.addEventListener('click', () => {
         state.user.tagPrefs = {
-          menu: { pioneer: true, license: true },
-          profile: { pioneer: true, license: true }
+          overview: { pioneer: true, license: true, adminRoles: true },
+          menu: { pioneer: true, license: true, adminRoles: true },
+          profile: { pioneer: true, license: true, adminRoles: true }
         };
         saveAndRender();
         UI.toast('Todas as tags foram ativadas.', 'success');
@@ -6298,16 +6349,6 @@
         <section class="arc-card">
           <div class="card-head">
             <div>
-              <h3 class="card-title">Categorias</h3>
-              <p class="card-sub">Gerencie todas as categorias padrão de Saída (${getCategoriesForType('expense').length}) e Entrada (${getCategoriesForType('income').length}) usadas nos lançamentos</p>
-            </div>
-            <button class="arc-btn arc-btn-primary arc-btn-sm" type="button" id="btn-manage-categories">Gerenciar categorias</button>
-          </div>
-        </section>
-
-        <section class="arc-card">
-          <div class="card-head">
-            <div>
               <h3 class="card-title">Efeito de carregamento nos botões</h3>
               <p class="card-sub">Animação de barra de progresso ao entrar, consultar bancos ou atualizar chamados</p>
             </div>
@@ -6323,27 +6364,22 @@
             </span>
           </div>
         </section>
-      </div>
 
-      <section class="arc-card">
-        <div class="card-head">
-          <div>
-            <h3 class="card-title">Aparência &amp; Dados</h3>
-            <p class="card-sub">Alternar tema ou zerar os dados da sua conta</p>
+        <section class="arc-card">
+          <div class="card-head">
+            <div>
+              <h3 class="card-title">Aparência &amp; Dados</h3>
+              <p class="card-sub">Alternar tema ou zerar os dados da sua conta</p>
+            </div>
           </div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.ArcUI.toggleTheme()">Alternar Claro / Escuro</button>
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.navigate('profile')">Editar Meu Perfil</button>
-          <button class="arc-btn arc-btn-danger arc-btn-sm" id="btn-reset-demo">Zerar meus dados</button>
-        </div>
-      </section>
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center">
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.ArcUI.toggleTheme()">Alternar Claro / Escuro</button>
+            <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.navigate('profile')">Editar Meu Perfil</button>
+            <button class="arc-btn arc-btn-danger arc-btn-sm" id="btn-reset-demo">Zerar meus dados</button>
+          </div>
+        </section>
+      </div>
     `;
-
-    const manageCatsBtn = document.getElementById('btn-manage-categories');
-    if (manageCatsBtn) {
-      manageCatsBtn.addEventListener('click', () => openCategoriesManagerModal('expense'));
-    }
 
     const testLoadingBtn = document.getElementById('btn-test-loading-effect');
     if (testLoadingBtn) {
