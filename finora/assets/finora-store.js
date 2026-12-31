@@ -1062,34 +1062,32 @@
     return parsed.includes(dow);
   }
 
-  const BRANDFETCH_CLIENT_ID = '1id-T5xnXN2t7hZwQhb';
-
-  // Pre-saved Brazilian Banks & VR/VA Benefit Issuers Catalog with Brandfetch domains
+  // Pre-saved Brazilian Banks & Benefit Issuers Catalog (crisp thesvg.org vector SVGs + clean minimalist badges)
   const BANK_PRESETS = [
-    { id: 'nubank', name: 'Nubank', domain: 'nubank.com.br', aliases: ['nu pagamentos', 'nu bank', 'nu'], bg: '#820AD1', fg: '#FFFFFF', mark: 'nu' },
-    { id: 'inter', name: 'Banco Inter', domain: 'inter.co', aliases: ['inter', 'banco inter'], bg: '#FF7A00', fg: '#FFFFFF', mark: 'inter' },
-    { id: 'mercadopago', name: 'Mercado Pago', domain: 'mercadopago.com.br', aliases: ['mercado pago', 'meli', 'mp'], bg: '#009EE3', fg: '#FFFFFF', mark: 'MP' },
-    { id: 'itau', name: 'Itaú', domain: 'itau.com.br', aliases: ['itau', 'itaú', 'unibanco'], bg: '#EC7000', fg: '#FFFFFF', mark: 'Itaú' },
-    { id: 'bradesco', name: 'Bradesco', domain: 'banco.bradesco', aliases: ['bradesco', 'banco bradesco', 'next'], bg: '#CC092F', fg: '#FFFFFF', mark: 'Br' },
-    { id: 'santander', name: 'Santander', domain: 'santander.com.br', aliases: ['santander', 'banco santander'], bg: '#EC0000', fg: '#FFFFFF', mark: 'S' },
-    { id: 'bb', name: 'Banco do Brasil', domain: 'bb.com.br', aliases: ['banco do brasil', 'bb'], bg: '#F9DD16', fg: '#003DA5', mark: 'BB' },
-    { id: 'caixa', name: 'Caixa', domain: 'caixa.gov.br', aliases: ['caixa economica', 'caixa econômica', 'cef'], bg: '#005CA9', fg: '#FFFFFF', mark: 'CX' },
-    { id: 'c6', name: 'C6 Bank', domain: 'c6bank.com.br', aliases: ['c6', 'c6 bank'], bg: '#18181B', fg: '#FFFFFF', mark: 'C6' },
-    { id: 'picpay', name: 'PicPay', domain: 'picpay.com', aliases: ['picpay', 'pic pay'], bg: '#21C25E', fg: '#FFFFFF', mark: 'PP' },
-    { id: '99pay', name: '99Pay', domain: '99app.com', aliases: ['99pay', '99 pay', '99'], bg: '#FFCC00', fg: '#111114', mark: '99' },
-    { id: 'btg', name: 'BTG Pactual', domain: 'btgpactual.com', aliases: ['btg', 'btg pactual'], bg: '#0A2240', fg: '#FFFFFF', mark: 'BTG' },
-    { id: 'xp', name: 'XP', domain: 'xp.com.br', aliases: ['xp investimentos', 'xp'], bg: '#18181B', fg: '#F5C400', mark: 'XP' },
-    { id: 'sicoob', name: 'Sicoob', domain: 'sicoob.com.br', aliases: ['sicoob'], bg: '#003641', fg: '#7AB800', mark: 'SC' },
-    { id: 'sicredi', name: 'Sicredi', domain: 'sicredi.com.br', aliases: ['sicredi'], bg: '#3FA110', fg: '#FFFFFF', mark: 'Si' },
-    { id: 'infinitepay', name: 'InfinitePay', domain: 'infinitepay.io', aliases: ['infinitepay', 'infinite pay'], bg: '#111111', fg: '#00E676', mark: 'IP' },
-    // VR / VA Benefit Issuers
-    { id: 'pluxee', name: 'Pluxee (VR/VA)', domain: 'pluxee.com.br', isBenefit: true, aliases: ['pluxee', 'sodexo', 'vr pluxee', 'va pluxee'], bg: '#00EB5E', fg: '#1E1B4B', mark: 'PLX' },
-    { id: 'alelo', name: 'Alelo (VR/VA)', domain: 'alelo.com.br', isBenefit: true, aliases: ['alelo', 'alelo refeicao', 'alelo alimentacao'], bg: '#008751', fg: '#FFFFFF', mark: 'AL' },
-    { id: 'ticket', name: 'Ticket (VR/VA)', domain: 'ticket.com.br', isBenefit: true, aliases: ['ticket', 'ticket restaurante', 'ticket alimentacao'], bg: '#E30613', fg: '#FFFFFF', mark: 'TK' },
-    { id: 'vr', name: 'VR Benefícios', domain: 'vr.com.br', isBenefit: true, aliases: ['vr beneficios', 'vr refeicao', 'vr alimentacao'], bg: '#00A859', fg: '#FFFFFF', mark: 'VR' },
-    { id: 'flash', name: 'Flash (VR/VA)', domain: 'flashapp.com.br', isBenefit: true, aliases: ['flash', 'flash beneficios'], bg: '#FF3B7F', fg: '#FFFFFF', mark: 'FL' },
-    { id: 'caju', name: 'Caju (VR/VA)', domain: 'caju.com.br', isBenefit: true, aliases: ['caju', 'caju beneficios'], bg: '#E83F25', fg: '#FFFFFF', mark: 'CJ' },
-    { id: 'swile', name: 'Swile (VR/VA)', domain: 'swile.co', isBenefit: true, aliases: ['swile', 'vee'], bg: '#111111', fg: '#FFFFFF', mark: 'SW' },
+    { id: 'nubank', name: 'Nubank', thesvg: 'nubank', aliases: ['nu pagamentos', 'nu bank', 'nu'], bg: '#820AD1', fg: '#FFFFFF', mark: 'nu' },
+    { id: 'inter', name: 'Banco Inter', aliases: ['inter', 'banco inter'], bg: '#FF7A00', fg: '#FFFFFF', mark: 'inter' },
+    { id: 'mercadopago', name: 'Mercado Pago', thesvg: 'mercado-pago', aliases: ['mercado pago', 'meli', 'mp'], bg: '#009EE3', fg: '#FFFFFF', mark: 'MP' },
+    { id: 'itau', name: 'Itaú', thesvg: 'itau', aliases: ['itau', 'itaú', 'unibanco'], bg: '#EC7000', fg: '#FFFFFF', mark: 'Itaú' },
+    { id: 'bradesco', name: 'Bradesco', thesvg: 'bradesco', aliases: ['bradesco', 'banco bradesco', 'next'], bg: '#CC092F', fg: '#FFFFFF', mark: 'Br' },
+    { id: 'santander', name: 'Santander', thesvg: 'santander', aliases: ['santander', 'banco santander'], bg: '#EC0000', fg: '#FFFFFF', mark: 'S' },
+    { id: 'bb', name: 'Banco do Brasil', aliases: ['banco do brasil', 'bb'], bg: '#F9DD16', fg: '#003DA5', mark: 'BB' },
+    { id: 'caixa', name: 'Caixa', aliases: ['caixa economica', 'caixa econômica', 'cef'], bg: '#005CA9', fg: '#FFFFFF', mark: 'CX' },
+    { id: 'c6', name: 'C6 Bank', aliases: ['c6', 'c6 bank'], bg: '#18181B', fg: '#FFFFFF', mark: 'C6' },
+    { id: 'picpay', name: 'PicPay', thesvg: 'picpay', aliases: ['picpay', 'pic pay'], bg: '#21C25E', fg: '#FFFFFF', mark: 'PP' },
+    { id: '99pay', name: '99Pay', aliases: ['99pay', '99 pay', '99'], bg: '#FFCC00', fg: '#111114', mark: '99' },
+    { id: 'btg', name: 'BTG Pactual', aliases: ['btg', 'btg pactual'], bg: '#0A2240', fg: '#FFFFFF', mark: 'BTG' },
+    { id: 'xp', name: 'XP', aliases: ['xp investimentos', 'xp'], bg: '#18181B', fg: '#F5C400', mark: 'XP' },
+    { id: 'sicoob', name: 'Sicoob', aliases: ['sicoob'], bg: '#003641', fg: '#7AB800', mark: 'SC' },
+    { id: 'sicredi', name: 'Sicredi', aliases: ['sicredi'], bg: '#3FA110', fg: '#FFFFFF', mark: 'Si' },
+    { id: 'infinitepay', name: 'InfinitePay', aliases: ['infinitepay', 'infinite pay'], bg: '#111111', fg: '#00E676', mark: 'IP' },
+    // Benefit Issuers (shown only when account type is VR / VA / Benefício)
+    { id: 'pluxee', name: 'Pluxee', isBenefit: true, aliases: ['pluxee', 'sodexo', 'vr pluxee', 'va pluxee'], bg: '#00EB5E', fg: '#1E1B4B', mark: 'PLX' },
+    { id: 'alelo', name: 'Alelo', isBenefit: true, aliases: ['alelo', 'alelo refeicao', 'alelo alimentacao'], bg: '#008751', fg: '#FFFFFF', mark: 'AL' },
+    { id: 'ticket', name: 'Ticket', isBenefit: true, aliases: ['ticket', 'ticket restaurante', 'ticket alimentacao'], bg: '#E30613', fg: '#FFFFFF', mark: 'TK' },
+    { id: 'vr', name: 'VR Benefícios', isBenefit: true, aliases: ['vr beneficios', 'vr refeicao', 'vr alimentacao'], bg: '#00A859', fg: '#FFFFFF', mark: 'VR' },
+    { id: 'flash', name: 'Flash', isBenefit: true, aliases: ['flash', 'flash beneficios'], bg: '#FF3B7F', fg: '#FFFFFF', mark: 'FL' },
+    { id: 'caju', name: 'Caju', isBenefit: true, aliases: ['caju', 'caju beneficios'], bg: '#E83F25', fg: '#FFFFFF', mark: 'CJ' },
+    { id: 'swile', name: 'Swile', isBenefit: true, aliases: ['swile', 'vee'], bg: '#111111', fg: '#FFFFFF', mark: 'SW' },
     { id: 'outro', name: 'Outro / Carteira', aliases: ['carteira', 'dinheiro', 'outro'], bg: '#52525B', fg: '#FFFFFF', mark: 'R$' },
   ];
 
@@ -1108,9 +1106,10 @@
     const b = getBankMeta(bankIdOrName);
     const radius = Math.round(size * 0.3);
     const fontSize = b.mark.length >= 4 ? Math.round(size * 0.27) : b.mark.length === 3 ? Math.round(size * 0.31) : Math.round(size * 0.38);
-    if (b.domain) {
-      const url = `https://cdn.brandfetch.io/${encodeURIComponent(b.domain)}/w/128/h/128/fallback/lettermark/icon?c=${BRANDFETCH_CLIENT_ID}`;
-      return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${b.bg};color:${b.fg};font-size:${fontSize}px;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;position:relative" aria-hidden="true"><img src="${url}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'" /><span style="display:none">${b.mark}</span></span>`;
+    if (b.thesvg) {
+      const pad = Math.max(3, Math.round(size * 0.14));
+      const url = `https://thesvg.org/icons/${encodeURIComponent(b.thesvg)}/default.svg`;
+      return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:#FFFFFF;border:1px solid rgba(15,16,18,0.1);color:${b.fg};font-size:${fontSize}px;display:inline-flex;align-items:center;justify-content:center;padding:${pad}px;box-sizing:border-box;overflow:hidden;flex-shrink:0" aria-hidden="true"><img src="${url}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:contain;display:block" onerror="this.style.display='none';this.parentElement.style.background='${b.bg}';this.parentElement.style.padding='0';this.nextElementSibling.style.display='inline'" /><span style="display:none">${b.mark}</span></span>`;
     }
     return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${b.bg};color:${b.fg};font-size:${fontSize}px;flex-shrink:0" aria-hidden="true">${b.mark}</span>`;
   }

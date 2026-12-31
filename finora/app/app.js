@@ -11264,11 +11264,18 @@
         <form id="m-acc-form" class="form-grid">
           ${!isSub ? `
             <div class="arc-field form-span-2">
-              <label class="arc-label">Escolha o banco</label>
+              <label class="arc-label">Tipo de conta</label>
+              <select class="arc-select" id="m-acc-type">
+                ${['Conta Corrente', 'Conta Digital', 'Conta Poupança', 'Conta Salário', 'Vale Refeição (VR)', 'Vale Alimentação (VA)', 'Benefício (VR/VA)', 'Carteira']
+                  .map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="arc-field form-span-2">
+              <label class="arc-label" id="m-acc-picker-label">Escolha o banco</label>
               <input type="hidden" id="m-acc-bank-id" value="${esc(initialBankMeta.id)}" />
               <div class="bank-picker-grid" id="m-acc-bank-picker">
                 ${Store.BANK_PRESETS.map((b) => `
-                  <button type="button" class="bank-chip ${initialBankMeta.id === b.id ? 'is-selected' : ''}" data-bank-id="${b.id}" data-bank-name="${esc(b.name)}">
+                  <button type="button" class="bank-chip ${initialBankMeta.id === b.id ? 'is-selected' : ''}" data-bank-id="${b.id}" data-bank-name="${esc(b.name)}" data-is-benefit="${b.isBenefit ? '1' : '0'}">
                     ${Store.renderBankLogo(b.id, 24)}
                     <span>${esc(b.name)}</span>
                   </button>
@@ -11276,23 +11283,23 @@
               </div>
             </div>
             <div class="arc-field form-span-2" id="m-acc-custom-bank-wrap" style="${isCustomBank ? '' : 'display:none'}">
-              <label class="arc-label">Nome do banco / instituição</label>
+              <label class="arc-label">Nome da instituição</label>
               <input class="arc-input" id="m-acc-bank-custom" value="${esc(existing?.bank || '')}" placeholder="Ex: Banco Original, Carteira..." />
             </div>
           ` : ''}
-          <div class="arc-field">
+          <div class="arc-field ${!isSub ? 'form-span-2' : ''}">
             <label class="arc-label">${isSub ? 'Nome da subconta' : 'Apelido da conta (opcional)'}</label>
             <input class="arc-input" id="m-acc-name" value="${esc(existing?.name || '')}" placeholder="${isSub ? 'Ex: Caixinha Reserva' : 'Ex: Conta Salário (ou deixe vazio)'}" ${isSub ? 'required' : ''} />
           </div>
-          <div class="arc-field">
-            <label class="arc-label">Tipo</label>
-            <select class="arc-select" id="m-acc-type">
-              ${(isSub
-                ? Array.from(new Set([...Store.getSubaccountModelsForBank(existing.bankId || existing.bank), existing.type].filter(Boolean)))
-                : ['Conta Corrente', 'Conta Digital', 'Conta Poupança', 'Conta Salário', 'Vale Refeição (VR)', 'Vale Alimentação (VA)', 'Benefício (VR/VA)', 'Carteira']
-              ).map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
-            </select>
-          </div>
+          ${isSub ? `
+            <div class="arc-field">
+              <label class="arc-label">Tipo</label>
+              <select class="arc-select" id="m-acc-type">
+                ${Array.from(new Set([...Store.getSubaccountModelsForBank(existing.bankId || existing.bank), existing.type].filter(Boolean)))
+                  .map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
+              </select>
+            </div>
+          ` : ''}
           ${isSub ? `
             <div class="arc-field">
               <label class="arc-label">Valor guardado / aplicado (R$)</label>
@@ -11373,6 +11380,31 @@
         const picker = document.getElementById('m-acc-bank-picker');
         const bankIdInput = document.getElementById('m-acc-bank-id');
         const customWrap = document.getElementById('m-acc-custom-bank-wrap');
+        const typeSelect = document.getElementById('m-acc-type');
+        const pickerLabel = document.getElementById('m-acc-picker-label');
+        const isBenefitType = (t) => /(vale|benefício|beneficio|vr|va)/i.test(String(t || ''));
+
+        const syncBankPickerByType = () => {
+          const wantBenefit = isBenefitType(typeSelect ? typeSelect.value : '');
+          if (pickerLabel) pickerLabel.textContent = wantBenefit ? 'Escolha a bandeira do benefício' : 'Escolha o banco';
+          let firstVisible = null;
+          let selectedStillVisible = false;
+          picker.querySelectorAll('.bank-chip').forEach((chip) => {
+            const bid = chip.dataset.bankId;
+            const isBen = chip.dataset.isBenefit === '1';
+            const show = bid === 'outro' ? true : (wantBenefit ? isBen : !isBen);
+            chip.style.display = show ? '' : 'none';
+            if (show && !firstVisible) firstVisible = chip;
+            if (show && bid === bankIdInput.value) selectedStillVisible = true;
+          });
+          if (!selectedStillVisible && firstVisible) {
+            const bid = firstVisible.dataset.bankId;
+            bankIdInput.value = bid;
+            picker.querySelectorAll('.bank-chip').forEach((c) => c.classList.toggle('is-selected', c === firstVisible));
+            customWrap.style.display = bid === 'outro' ? '' : 'none';
+          }
+        };
+
         picker.querySelectorAll('.bank-chip').forEach((chip) => {
           chip.addEventListener('click', () => {
             const bid = chip.dataset.bankId;
@@ -11381,6 +11413,11 @@
             customWrap.style.display = bid === 'outro' ? '' : 'none';
           });
         });
+
+        if (typeSelect) {
+          typeSelect.addEventListener('change', syncBankPickerByType);
+        }
+        syncBankPickerByType();
       }
 
       if (existing) {
