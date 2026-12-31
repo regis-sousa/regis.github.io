@@ -749,7 +749,7 @@ function inferTelegramCategory(txt, txType) {
   return txType === 'income' ? 'Outros' : 'Geral';
 }
 
-function parseTelegramMessage(rawText, accounts) {
+function parseTelegramMessage(rawText, accounts, cards = []) {
   const text = String(rawText || '').trim();
   const lower = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -759,6 +759,8 @@ function parseTelegramMessage(rawText, accounts) {
   if (/^(\/mes|mes|resumo do mes|resumo mes|gastos do mes)$/i.test(lower)) return { cmd: 'month' };
   if (/^(\/faturas|\/fatura|faturas|fatura|cartoes)$/i.test(lower)) return { cmd: 'invoices' };
   if (/^(\/ultimos|ultimos|ultimos lancamentos)$/i.test(lower)) return { cmd: 'recent' };
+  if (/^(\/pendentes|pendentes|contas a pagar|vence hoje|vencimentos)$/i.test(lower)) return { cmd: 'pending' };
+  if (/^(\/checkin|checkin|check-in)$/i.test(lower)) return { cmd: 'checkin' };
   if (/^\/lancar(@\S+)?$/i.test(lower)) return { cmd: 'form' };
 
   const cleanText = text.replace(/^\/lancar(@\S+)?\s+/i, '').trim();
@@ -778,8 +780,6 @@ function parseTelegramMessage(rawText, accounts) {
     textWithoutDate = textWithoutDate.replace(/\bontem\b/gi, ' ').replace(/\s+/g, ' ').trim();
   }
 
-  const hasIncomeWord = /\b(recebi|recebimento|ganhei|entrada|entrou|salario|freela|reembolso|pix recebido|deposito|rendimento|venda|vendi|caiu)\b/.test(cleanLower);
-  const hasExpenseWord = /\b(gastei|gasto|gastos|paguei|pagamento|comprei|compra|compras|saida|saiu|despesa|pix enviado|passei|debitei|debito|saque|boleto|fatura|conta|uber|99|ifood|mercado|almoco|jantar|lanche|cafe|padaria|farmacia|gasolina)\b/.test(cleanLower);
   const valMatch = textWithoutDate.match(/(?:r\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{1,2}|\d+(?:[.,]\d{1,2})?)/i);
   if (!valMatch) return null;
 
@@ -790,6 +790,77 @@ function parseTelegramMessage(rawText, accounts) {
   if (!amount || amount <= 0) return null;
 
   const mainAccs = (accounts || []).filter((a) => !a.isSubaccount);
+
+  // 1) Transfer between accounts
+  if (/\b(transferi|transferencia|transf)\b/.test(cleanLower)) {
+    const foundAccs = [];
+    for (const a of mainAccs) {
+      const nm = String(a.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const bk = String(a.bank || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      let pos = -1;
+      if (nm && nm.length >= 2) pos = cleanLower.indexOf(nm);
+      if (pos === -1 && bk && bk.length >= 3) pos = cleanLower.indexOf(bk);
+      if (pos !== -1) foundAccs.push({ acc: a, pos });
+    }
+    foundAccs.sort((a, b) => a.pos - b.pos);
+    return {
+      cmd: 'transfer',
+      type: 'transfer',
+      amount: Math.round(amount * 100) / 100,
+      fromAccountId: foundAccs[0] ? foundAccs[0].acc.id : null,
+      toAccountId: foundAccs[1] ? foundAccs[1].acc.id : null,
+      date: txDate,
+      awaitingField: null,
+    };
+  }
+
+  // 2) Credit card purchase (single or installment)
+  const instMatch = cleanLower.match(/\b(\d{1,2})\s*x\b/);
+  const isCardPurchase = Boolean(instMatch) || /\b(cartao|credito|parcelado|parcela)\b/.test(cleanLower);
+  if (isCardPurchase) {
+    const totalInstallments = instMatch ? Math.max(1, Math.min(48, parseInt(instMatch[1], 10))) : 1;
+    let matchedCard = null;
+    for (const c of cards || []) {
+      const nm = String(c.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      const bk = String(c.bank || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+      if ((nm && nm.length >= 2 && cleanLower.includes(nm)) || (bk && bk.length >= 3 && cleanLower.includes(bk))) {
+        matchedCard = c;
+        break;
+      }
+    }
+    let desc = textWithoutDate
+      .replace(valMatch[0], '')
+      .replace(/\b\d{1,2}\s*x\b/gi, ' ')
+      .replace(/\b(gastei|paguei|comprei|compra|passei|cartao|cartão|credito|crédito|parcelado|parcela|parcelas|em|reais|r\$|de|do|da|dos|das|no|na|nos|nas|com|por|para|pra|pro|pelo|pela|via|hoje|um|uma)\b/gi, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (matchedCard && matchedCard.name) {
+      const escRe = (s) => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      desc = desc.replace(new RegExp(`\\b${escRe(matchedCard.name)}\\b`, 'i'), '').trim();
+    }
+    const hasDesc = Boolean(desc);
+    if (desc) desc = desc.charAt(0).toUpperCase() + desc.slice(1);
+    const totalAmount = Math.round(amount * 100) / 100;
+    const installmentAmount = Math.round((totalAmount / totalInstallments) * 100) / 100;
+    return {
+      cmd: 'card',
+      type: 'card',
+      totalAmount,
+      totalInstallments,
+      installmentAmount,
+      cardId: matchedCard ? matchedCard.id : null,
+      description: desc || '',
+      hasDescription: hasDesc,
+      category: inferTelegramCategory(cleanLower, 'expense'),
+      date: txDate,
+      billingMonth: null,
+      awaitingField: null,
+    };
+  }
+
+  const hasIncomeWord = /\b(recebi|recebimento|ganhei|entrada|entrou|salario|freela|reembolso|pix recebido|deposito|rendimento|venda|vendi|caiu)\b/.test(cleanLower);
+  const hasExpenseWord = /\b(gastei|gasto|gastos|paguei|pagamento|comprei|compra|compras|saida|saiu|despesa|pix enviado|passei|debitei|debito|saque|boleto|fatura|conta|uber|99|ifood|mercado|almoco|jantar|lanche|cafe|padaria|farmacia|gasolina)\b/.test(cleanLower);
+
   let matchedAcc = null;
   for (const a of mainAccs) {
     const nm = String(a.name || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -826,6 +897,20 @@ function parseTelegramMessage(rawText, accounts) {
     category: inferTelegramCategory(cleanLower, type),
     accountId: matchedAcc ? matchedAcc.id : null,
   };
+}
+
+function buildCardKeyboard(cards, prefix) {
+  const rows = [];
+  for (let i = 0; i < (cards || []).length; i += 2) {
+    rows.push(
+      cards.slice(i, i + 2).map((c) => ({
+        text: c.name,
+        callback_data: `${prefix}:${c.id}`,
+      }))
+    );
+  }
+  rows.push([{ text: 'Cancelar', callback_data: 'tg_cancel' }]);
+  return { inline_keyboard: rows };
 }
 
 function buildAccountKeyboard(accounts, prefix, includeBack = false) {
@@ -941,6 +1026,7 @@ async function handleTelegramWebhook(req, res) {
       session = {
         docName: userDoc.name,
         accounts: fromFsVal(userDoc.fields?.accounts) || [],
+        cards: fromFsVal(userDoc.fields?.cards) || [],
         pending: fromFsVal(userDoc.fields?.telegramPending) || null,
         accountsLoadedAt: Date.now(),
       };
@@ -948,6 +1034,7 @@ async function handleTelegramWebhook(req, res) {
     }
 
     const accounts = session.accounts || [];
+    const cards = session.cards || [];
     const pending = session.pending || null;
     const fmtBr = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -962,7 +1049,113 @@ async function handleTelegramWebhook(req, res) {
       await Promise.all([cbAckPromise, reqPromise]);
     };
 
+    const getNextMonthYm = (ym) => {
+      const d = new Date(`${ym}-15T12:00:00Z`);
+      d.setUTCMonth(d.getUTCMonth() + 1);
+      return d.toISOString().slice(0, 7);
+    };
+    const fmtYmBr = (ym) => `${String(ym || '').slice(5, 7)}/${String(ym || '').slice(0, 4)}`;
+
     const sendConfirmOrNextStep = async (txDraft, editMsgId = null) => {
+      // Transfer flow
+      if (txDraft.type === 'transfer') {
+        if (!txDraft.fromAccountId) {
+          await sendOrEditMsg(
+            editMsgId,
+            `Transferência de ${fmtBr(txDraft.amount)}.\n\nDe qual conta vai sair o valor?`,
+            buildAccountKeyboard(accounts, 'tg_tr_from', false)
+          );
+          return;
+        }
+        if (!txDraft.toAccountId) {
+          const fromAcc = accounts.find((a) => a.id === txDraft.fromAccountId);
+          const otherAccs = accounts.filter((a) => a.id !== txDraft.fromAccountId);
+          await sendOrEditMsg(
+            editMsgId,
+            `Transferência de ${fmtBr(txDraft.amount)} saindo de ${fromAcc ? fromAcc.name : 'conta'}.\n\nPara qual conta vai entrar?`,
+            buildAccountKeyboard(otherAccs, 'tg_tr_to', false)
+          );
+          return;
+        }
+        const fromAcc = accounts.find((a) => a.id === txDraft.fromAccountId);
+        const toAcc = accounts.find((a) => a.id === txDraft.toAccountId);
+        await sendOrEditMsg(
+          editMsgId,
+          `Confirmar transferência no Finora?\n\nValor: ${fmtBr(txDraft.amount)}\nDe: ${fromAcc ? fromAcc.name : '-'}\nPara: ${toAcc ? toAcc.name : '-'}\nData: ${fmtIsoToBr(txDraft.date || getBrTodayIso(0))}`,
+          {
+            inline_keyboard: [
+              [
+                { text: 'Confirmar transferência', callback_data: 'tg_confirm' },
+                { text: 'Cancelar', callback_data: 'tg_cancel' },
+              ],
+            ],
+          }
+        );
+        return;
+      }
+
+      // Credit card purchase flow
+      if (txDraft.type === 'card') {
+        if (!txDraft.hasDescription) {
+          txDraft.awaitingField = 'description';
+          await savePending(txDraft);
+          await sendOrEditMsg(
+            editMsgId,
+            `Compra no cartão de ${fmtBr(txDraft.totalAmount)}${txDraft.totalInstallments > 1 ? ` (${txDraft.totalInstallments}x de ${fmtBr(txDraft.installmentAmount)})` : ''}.\n\nQual é a descrição dessa compra?`,
+            { inline_keyboard: [[{ text: 'Cancelar', callback_data: 'tg_cancel' }]] }
+          );
+          return;
+        }
+        if (!txDraft.cardId) {
+          if (!cards.length) {
+            await sendOrEditMsg(editMsgId, 'Nenhum cartão de crédito cadastrado no Finora.', undefined);
+            await savePending(null);
+            return;
+          }
+          await sendOrEditMsg(
+            editMsgId,
+            `Compra no cartão: ${txDraft.description} (${fmtBr(txDraft.totalAmount)}${txDraft.totalInstallments > 1 ? ` em ${txDraft.totalInstallments}x` : ''}).\n\nQual cartão você usou?`,
+            buildCardKeyboard(cards, 'tg_card')
+          );
+          return;
+        }
+        if (!txDraft.billingMonth) {
+          const curYm = getBrTodayIso(0).slice(0, 7);
+          const nextYm = getNextMonthYm(curYm);
+          const cardObj = cards.find((c) => c.id === txDraft.cardId);
+          await sendOrEditMsg(
+            editMsgId,
+            `Cartão: ${cardObj ? cardObj.name : '-'}\nCompra: ${txDraft.description}\nValor: ${fmtBr(txDraft.totalAmount)}${txDraft.totalInstallments > 1 ? ` (${txDraft.totalInstallments}x de ${fmtBr(txDraft.installmentAmount)})` : ''}\n\nEm qual fatura (mês/ano) entra a 1ª parcela?`,
+            {
+              inline_keyboard: [
+                [
+                  { text: `Fatura atual (${fmtYmBr(curYm)})`, callback_data: `tg_card_bm:${curYm}` },
+                  { text: `Próxima (${fmtYmBr(nextYm)})`, callback_data: `tg_card_bm:${nextYm}` },
+                ],
+                [{ text: 'Digitar mês/ano (MM/AAAA)', callback_data: 'tg_card_bm_custom' }],
+                [{ text: 'Cancelar', callback_data: 'tg_cancel' }],
+              ],
+            }
+          );
+          return;
+        }
+        const cardObj = cards.find((c) => c.id === txDraft.cardId);
+        await sendOrEditMsg(
+          editMsgId,
+          `Confirmar compra no cartão?\n\nCartão: ${cardObj ? cardObj.name : '-'}\nDescrição: ${txDraft.description}\nTotal: ${fmtBr(txDraft.totalAmount)}${txDraft.totalInstallments > 1 ? `\nParcelas: ${txDraft.totalInstallments}x de ${fmtBr(txDraft.installmentAmount)}` : ' (à vista)'}\n1ª parcela na fatura: ${fmtYmBr(txDraft.billingMonth)}\nCategoria: ${txDraft.category}`,
+          {
+            inline_keyboard: [
+              [
+                { text: 'Confirmar', callback_data: 'tg_confirm' },
+                { text: 'Trocar fatura', callback_data: 'tg_card_bm_reset' },
+              ],
+              [{ text: 'Cancelar', callback_data: 'tg_cancel' }],
+            ],
+          }
+        );
+        return;
+      }
+
       if (!txDraft.type) {
         await sendOrEditMsg(
           editMsgId,
@@ -1030,7 +1223,88 @@ async function handleTelegramWebhook(req, res) {
       if (!freshDoc) return;
       const freshAccounts = fromFsVal(freshDoc.fields?.accounts) || [];
       const freshTransactions = fromFsVal(freshDoc.fields?.transactions) || [];
+      const freshCards = fromFsVal(freshDoc.fields?.cards) || [];
       const txDate = txDraft.date || getBrTodayIso(0);
+      const gcpToken = await getGcpAccessToken();
+
+      if (txDraft.type === 'transfer') {
+        const fromAcc = freshAccounts.find((a) => a.id === txDraft.fromAccountId) || null;
+        const toAcc = freshAccounts.find((a) => a.id === txDraft.toAccountId) || null;
+        if (fromAcc) fromAcc.balance = Math.round(((Number(fromAcc.balance) || 0) - txDraft.amount) * 100) / 100;
+        if (toAcc) toAcc.balance = Math.round(((Number(toAcc.balance) || 0) + txDraft.amount) * 100) / 100;
+        const desc = `Transferência: ${fromAcc ? fromAcc.name : 'Conta'} -> ${toAcc ? toAcc.name : 'Conta'}`;
+        freshTransactions.unshift({
+          id: `tx_tg_tr_${Date.now().toString(36)}`,
+          type: 'transfer',
+          isTransfer: true,
+          description: desc,
+          category: 'Transferência',
+          amount: txDraft.amount,
+          date: txDate,
+          fromAccountId: fromAcc ? fromAcc.id : null,
+          toAccountId: toAcc ? toAcc.id : null,
+          accountId: fromAcc ? fromAcc.id : null,
+          source: 'telegram',
+        });
+        await fetch(`https://firestore.googleapis.com/v1/${session.docName}?updateMask.fieldPaths=accounts&updateMask.fieldPaths=transactions&updateMask.fieldPaths=telegramPending`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              accounts: toFsVal(freshAccounts),
+              transactions: toFsVal(freshTransactions),
+              telegramPending: toFsVal(null),
+            },
+          }),
+        });
+        session.accounts = freshAccounts;
+        session.pending = null;
+        await sendOrEditMsg(
+          editMsgId,
+          `Transferência registrada!\nValor: ${fmtBr(txDraft.amount)}\nDe: ${fromAcc ? `${fromAcc.name} (novo saldo: ${fmtBr(fromAcc.balance)})` : '-'}\nPara: ${toAcc ? `${toAcc.name} (novo saldo: ${fmtBr(toAcc.balance)})` : '-'}`,
+          undefined
+        );
+        return;
+      }
+
+      if (txDraft.type === 'card') {
+        const card = freshCards.find((c) => c.id === txDraft.cardId);
+        if (!card) {
+          await sendOrEditMsg(editMsgId, 'Cartão não encontrado no Finora.', undefined);
+          session.pending = null;
+          return;
+        }
+        if (!Array.isArray(card.purchases)) card.purchases = [];
+        card.purchases.unshift({
+          id: `cp_tg_${Date.now().toString(36)}`,
+          description: txDraft.description,
+          category: txDraft.category || 'Geral',
+          amount: txDraft.installmentAmount,
+          totalInstallments: txDraft.totalInstallments || 1,
+          billingMonth: txDraft.billingMonth,
+          date: txDate,
+          source: 'telegram',
+        });
+        await fetch(`https://firestore.googleapis.com/v1/${session.docName}?updateMask.fieldPaths=cards&updateMask.fieldPaths=telegramPending`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              cards: toFsVal(freshCards),
+              telegramPending: toFsVal(null),
+            },
+          }),
+        });
+        session.cards = freshCards;
+        session.pending = null;
+        await sendOrEditMsg(
+          editMsgId,
+          `Compra lançada no cartão!\nCartão: ${card.name}\nDescrição: ${txDraft.description}\nTotal: ${fmtBr(txDraft.totalAmount)}${txDraft.totalInstallments > 1 ? ` (${txDraft.totalInstallments}x de ${fmtBr(txDraft.installmentAmount)})` : ''}\n1ª parcela na fatura: ${fmtYmBr(txDraft.billingMonth)}`,
+          undefined
+        );
+        return;
+      }
+
       const acc = freshAccounts.find((a) => a.id === txDraft.accountId) || null;
       if (acc) {
         acc.balance = Math.round(((Number(acc.balance) || 0) + (txDraft.type === 'income' ? txDraft.amount : -txDraft.amount)) * 100) / 100;
@@ -1045,7 +1319,6 @@ async function handleTelegramWebhook(req, res) {
         accountId: acc ? acc.id : null,
         source: 'telegram',
       });
-      const gcpToken = await getGcpAccessToken();
       await fetch(`https://firestore.googleapis.com/v1/${session.docName}?updateMask.fieldPaths=accounts&updateMask.fieldPaths=transactions&updateMask.fieldPaths=telegramPending`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId, 'Content-Type': 'application/json' },
@@ -1114,8 +1387,125 @@ async function handleTelegramWebhook(req, res) {
         );
         return;
       }
+      if (data.startsWith('tg_pay_bill:')) {
+        const billId = data.slice(12);
+        const freshDoc = await fetchUserDocByName(session.docName);
+        if (!freshDoc) return;
+        const bills = fromFsVal(freshDoc.fields?.recurringBills) || [];
+        const freshAccounts = fromFsVal(freshDoc.fields?.accounts) || [];
+        session.accounts = freshAccounts;
+        const bill = bills.find((b) => String(b.id) === billId);
+        if (!bill) {
+          await sendOrEditMsg(msgId, 'Conta fixa não encontrada.', undefined);
+          return;
+        }
+        const curYm = getBrTodayIso(0).slice(0, 7);
+        const payDraft = {
+          cmd: 'pay_bill',
+          type: 'pay_bill',
+          billId: bill.id,
+          billName: bill.name || bill.description || 'Conta fixa',
+          amount: Math.round(Number(bill.amount || 0) * 100) / 100,
+          category: bill.category || 'Moradia',
+          ym: curYm,
+          scheduleKey: `bill_${bill.id}_${curYm}`,
+        };
+        await savePending(payDraft);
+        await sendOrEditMsg(
+          msgId,
+          `Dar baixa em: ${payDraft.billName} (${fmtBr(payDraft.amount)}).\n\nEm qual conta você pagou?`,
+          buildAccountKeyboard(freshAccounts, 'tg_pay_bill_acc', false)
+        );
+        return;
+      }
       if (!pending) {
         await sendOrEditMsg(msgId, 'Este rascunho expirou. Digite seu lançamento novamente.', undefined);
+        return;
+      }
+      if (data.startsWith('tg_pay_bill_acc:') && pending.type === 'pay_bill') {
+        const accId = data.slice(16);
+        const freshDoc = await fetchUserDocByName(session.docName);
+        if (!freshDoc) return;
+        const freshAccounts = fromFsVal(freshDoc.fields?.accounts) || [];
+        const freshTransactions = fromFsVal(freshDoc.fields?.transactions) || [];
+        const received = fromFsVal(freshDoc.fields?.receivedSchedules) || {};
+        const acc = freshAccounts.find((a) => a.id === accId) || null;
+        if (acc) {
+          acc.balance = Math.round(((Number(acc.balance) || 0) - pending.amount) * 100) / 100;
+        }
+        const todayIso = getBrTodayIso(0);
+        received[pending.scheduleKey] = true;
+        freshTransactions.unshift({
+          id: `tx_tg_bill_${Date.now().toString(36)}`,
+          type: 'expense',
+          description: pending.billName,
+          category: pending.category || 'Geral',
+          amount: pending.amount,
+          date: todayIso,
+          accountId: acc ? acc.id : null,
+          source: 'telegram',
+        });
+        const gcpToken = await getGcpAccessToken();
+        await fetch(`https://firestore.googleapis.com/v1/${session.docName}?updateMask.fieldPaths=accounts&updateMask.fieldPaths=transactions&updateMask.fieldPaths=receivedSchedules&updateMask.fieldPaths=telegramPending`, {
+          method: 'PATCH',
+          headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fields: {
+              accounts: toFsVal(freshAccounts),
+              transactions: toFsVal(freshTransactions),
+              receivedSchedules: toFsVal(received),
+              telegramPending: toFsVal(null),
+            },
+          }),
+        });
+        session.accounts = freshAccounts;
+        session.pending = null;
+        await sendOrEditMsg(
+          msgId,
+          `Conta paga e baixada!\n${pending.billName}: ${fmtBr(pending.amount)}\nConta: ${acc ? `${acc.name} (novo saldo: ${fmtBr(acc.balance)})` : 'Sem conta'}`,
+          undefined
+        );
+        return;
+      }
+      if (data.startsWith('tg_tr_from:')) {
+        pending.fromAccountId = data.slice(11);
+        await savePending(pending);
+        await sendConfirmOrNextStep(pending, msgId);
+        return;
+      }
+      if (data.startsWith('tg_tr_to:')) {
+        pending.toAccountId = data.slice(9);
+        await savePending(pending);
+        await sendConfirmOrNextStep(pending, msgId);
+        return;
+      }
+      if (data.startsWith('tg_card:')) {
+        pending.cardId = data.slice(8);
+        await savePending(pending);
+        await sendConfirmOrNextStep(pending, msgId);
+        return;
+      }
+      if (data.startsWith('tg_card_bm:')) {
+        pending.billingMonth = data.slice(11);
+        pending.awaitingField = null;
+        await savePending(pending);
+        await sendConfirmOrNextStep(pending, msgId);
+        return;
+      }
+      if (data === 'tg_card_bm_reset') {
+        pending.billingMonth = null;
+        await savePending(pending);
+        await sendConfirmOrNextStep(pending, msgId);
+        return;
+      }
+      if (data === 'tg_card_bm_custom') {
+        pending.awaitingField = 'billingMonth';
+        await savePending(pending);
+        await sendOrEditMsg(
+          msgId,
+          'Digite o mês/ano da 1ª parcela no formato MM/AAAA (ex: 01/2027):',
+          { inline_keyboard: [[{ text: 'Cancelar', callback_data: 'tg_cancel' }]] }
+        );
         return;
       }
       if (data === 'tg_menu') {
@@ -1207,6 +1597,22 @@ async function handleTelegramWebhook(req, res) {
         return;
       }
       if (data === 'tg_confirm') {
+        if (pending.type === 'transfer') {
+          if (!pending.fromAccountId || !pending.toAccountId || !(pending.amount > 0)) {
+            await sendConfirmOrNextStep(pending, msgId);
+            return;
+          }
+          await commitPendingTx(pending, msgId);
+          return;
+        }
+        if (pending.type === 'card') {
+          if (!pending.cardId || !pending.hasDescription || !pending.billingMonth || !(pending.totalAmount > 0)) {
+            await sendConfirmOrNextStep(pending, msgId);
+            return;
+          }
+          await commitPendingTx(pending, msgId);
+          return;
+        }
         if (!pending.type || !(pending.amount > 0) || !pending.hasDescription || !pending.accountId) {
           await sendConfirmOrNextStep(pending, msgId);
           return;
@@ -1219,7 +1625,7 @@ async function handleTelegramWebhook(req, res) {
 
     if (!textBody) return;
 
-    // Handle awaiting field input (amount, description, date)
+    // Handle awaiting field input (amount, description, date, billingMonth)
     const awaiting = pending && (pending.awaitingField || (pending.awaitingDescription ? 'description' : null));
     if (awaiting && !textBody.startsWith('/')) {
       if (awaiting === 'amount') {
@@ -1241,7 +1647,7 @@ async function handleTelegramWebhook(req, res) {
         pending.hasDescription = true;
         pending.awaitingField = null;
         pending.awaitingDescription = false;
-        pending.category = inferTelegramCategory(cleanDesc, pending.type || 'expense');
+        pending.category = inferTelegramCategory(cleanDesc, pending.type === 'income' ? 'income' : 'expense');
         await savePending(pending);
         await sendConfirmOrNextStep(pending, null);
         return;
@@ -1258,13 +1664,87 @@ async function handleTelegramWebhook(req, res) {
         await sendConfirmOrNextStep(pending, null);
         return;
       }
+      if (awaiting === 'billingMonth') {
+        const mYm = textBody.trim().match(/^(?:\d{1,2}[\/\-])?(\d{1,2})[\/\-](\d{2,4})$/);
+        if (!mYm) {
+          await tgApi('sendMessage', { chat_id: chatId, text: 'Formato inválido. Digite MM/AAAA (ex: 01/2027).' });
+          return;
+        }
+        const mm = Number(mYm[1]);
+        let yyyy = String(mYm[2]);
+        if (yyyy.length === 2) yyyy = `20${yyyy}`;
+        if (mm < 1 || mm > 12) {
+          await tgApi('sendMessage', { chat_id: chatId, text: 'Mês inválido. Digite MM/AAAA (ex: 01/2027).' });
+          return;
+        }
+        pending.billingMonth = `${yyyy}-${String(mm).padStart(2, '0')}`;
+        pending.awaitingField = null;
+        await savePending(pending);
+        await sendConfirmOrNextStep(pending, null);
+        return;
+      }
     }
 
-    const parsed = parseTelegramMessage(textBody, accounts);
+    const parsed = parseTelegramMessage(textBody, accounts, cards);
     if (!parsed || parsed.cmd === 'help' || parsed.cmd === 'form') {
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: 'Finora no Telegram:\n\nLançar em texto direto:\n• "gastei 35,90 almoço itau"\n• "gastei 20 ontem uber"\n• "recebi 250 freela nubank"\n\nConsultas rápidas:\n• /saldo (saldo de todas as contas)\n• /hoje (movimentações de hoje)\n• /mes (resumo do mês e top categorias)\n• /faturas (faturas dos cartões)\n• /ultimos (últimos 5 lançamentos com opção de apagar)',
+        text: 'Finora no Telegram:\n\nLançar em texto direto:\n• "gastei 35,90 almoço itau"\n• "recebi 250 freela nubank"\n• "transferi 100 do inter pro 99pay"\n• "passei 300 em 3x no nubank mercado livre"\n\nConsultas e ações:\n• /saldo (saldo de todas as contas)\n• /hoje (movimentações de hoje)\n• /mes (resumo do mês e maiores gastos)\n• /faturas (faturas dos cartões)\n• /pendentes (contas fixas pendentes para dar baixa)\n• /ultimos (últimos 5 lançamentos com opção de apagar)\n• /checkin (resumo do check-in noturno)',
+      });
+      return;
+    }
+
+    if (parsed.cmd === 'pending') {
+      const freshDoc = await fetchUserDocByName(session.docName);
+      const bills = freshDoc ? (fromFsVal(freshDoc.fields?.recurringBills) || []) : [];
+      const received = freshDoc ? (fromFsVal(freshDoc.fields?.receivedSchedules) || {}) : {};
+      const todayIso = getBrTodayIso(0);
+      const curYm = todayIso.slice(0, 7);
+      const todayDay = Number(todayIso.slice(8, 10));
+      const pendingBills = bills
+        .filter((b) => !b.oneOffDate && !received[`bill_${b.id}_${curYm}`])
+        .sort((a, b) => (Number(a.dueDay || a.day) || 31) - (Number(b.dueDay || b.day) || 31));
+      if (!pendingBills.length) {
+        await tgApi('sendMessage', { chat_id: chatId, text: `Nenhuma conta fixa pendente em ${fmtYmBr(curYm)}!` });
+        return;
+      }
+      const topBills = pendingBills.slice(0, 8);
+      const lines = topBills.map((b, i) => {
+        const d = Number(b.dueDay || b.day) || 1;
+        const status = d < todayDay ? ' (atrasada)' : d === todayDay ? ' (vence hoje)' : '';
+        return `${i + 1}. Dia ${String(d).padStart(2, '0')} · ${b.name || b.description}: ${fmtBr(b.amount)}${status}`;
+      });
+      const payButtons = topBills.map((b, i) => ({
+        text: `Pagar #${i + 1}`,
+        callback_data: `tg_pay_bill:${b.id}`,
+      }));
+      const kbRows = [];
+      for (let i = 0; i < payButtons.length; i += 3) kbRows.push(payButtons.slice(i, i + 3));
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: `Contas fixas pendentes (${fmtYmBr(curYm)}):\n\n${lines.join('\n')}\n\nToque no botão abaixo para dar baixa:`,
+        reply_markup: { inline_keyboard: kbRows },
+      });
+      return;
+    }
+
+    if (parsed.cmd === 'checkin') {
+      const freshDoc = await fetchUserDocByName(session.docName);
+      const freshTransactions = freshDoc ? (fromFsVal(freshDoc.fields?.transactions) || []) : [];
+      const freshAccounts = freshDoc ? (fromFsVal(freshDoc.fields?.accounts) || []) : accounts;
+      if (freshDoc) session.accounts = freshAccounts;
+      const todayIso = getBrTodayIso(0);
+      const todayTxs = freshTransactions.filter((t) => String(t.date || '').slice(0, 10) === todayIso && !t.isTransfer);
+      let totalIn = 0;
+      let totalOut = 0;
+      for (const t of todayTxs) {
+        if (t.type === 'income') totalIn += Number(t.amount || 0);
+        else totalOut += Number(t.amount || 0);
+      }
+      const freeBal = freshAccounts.filter((a) => !a.isSubaccount).reduce((s, a) => s + (Number(a.balance) || 0), 0);
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: `Check-in Noturno (${fmtIsoToBr(todayIso)})\n\nMovimentações de hoje:\n• Entradas: ${fmtBr(totalIn)}\n• Saídas: ${fmtBr(totalOut)}\n• Lançamentos: ${todayTxs.length}\n\nSaldo livre atual: ${fmtBr(freeBal)}\n\nEsqueceu de lançar algo hoje? É só mandar aqui no chat!`,
       });
       return;
     }
@@ -1481,6 +1961,54 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST' && reqPath === '/api/telegram/webhook') {
     handleTelegramWebhook(req, res);
+    return;
+  }
+
+  if ((req.method === 'POST' || req.method === 'GET') && reqPath === '/api/telegram/nightly-checkin') {
+    (async () => {
+      try {
+        const gcpToken = await getGcpAccessToken();
+        if (!gcpToken) {
+          sendJson(res, 500, { ok: false, error: 'Missing GCP token' });
+          return;
+        }
+        const projectId = process.env.GOOGLE_CLOUD_PROJECT || 'responsible-decoder-2c43l';
+        const baseFs = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/finora-db/documents`;
+        const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
+          headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
+        });
+        if (!listResp.ok) {
+          sendJson(res, 500, { ok: false, error: 'Failed to list users' });
+          return;
+        }
+        const docs = (await listResp.json()).documents || [];
+        const todayIso = getBrTodayIso(0);
+        const fmtBr = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+        let sentCount = 0;
+        for (const d of docs) {
+          const cid = String(fromFsVal(d.fields?.telegramChatId) || '').trim();
+          if (!cid) continue;
+          const txs = fromFsVal(d.fields?.transactions) || [];
+          const accs = fromFsVal(d.fields?.accounts) || [];
+          const todayTxs = txs.filter((t) => String(t.date || '').slice(0, 10) === todayIso && !t.isTransfer);
+          let totalIn = 0;
+          let totalOut = 0;
+          for (const t of todayTxs) {
+            if (t.type === 'income') totalIn += Number(t.amount || 0);
+            else totalOut += Number(t.amount || 0);
+          }
+          const freeBal = accs.filter((a) => !a.isSubaccount).reduce((s, a) => s + (Number(a.balance) || 0), 0);
+          await tgApi('sendMessage', {
+            chat_id: cid,
+            text: `Check-in das 22h (${fmtIsoToBr(todayIso)})\n\nMovimentações de hoje:\n• Entradas: ${fmtBr(totalIn)}\n• Saídas: ${fmtBr(totalOut)}\n• Lançamentos: ${todayTxs.length}\n\nSaldo livre atual: ${fmtBr(freeBal)}\n\nEsqueceu de lançar algo hoje? É só mandar aqui no chat!`,
+          });
+          sentCount += 1;
+        }
+        sendJson(res, 200, { ok: true, sent: sentCount, date: todayIso });
+      } catch (err) {
+        sendJson(res, 500, { ok: false, error: err.message });
+      }
+    })();
     return;
   }
 

@@ -6,10 +6,22 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.34.3',
+      date: '31/12/2026',
+      title: 'Bot Telegram: Transferências, Cartão Parcelado, Baixa em Contas Fixas e Check-in 22h',
+      tag: 'Atual',
+      items: [
+        'Transferências entre contas pelo texto (ex: "transferi 100 do inter pro 99pay") com atualização automática dos dois saldos.',
+        'Compras no cartão de crédito à vista ou parceladas (ex: "passei 300 em 3x no nubank mercado livre") sempre questionando o mês/fatura da 1ª parcela.',
+        'Comando /pendentes para listar contas fixas em aberto no mês e dar baixa escolhendo a conta paga.',
+        'Check-in Noturno às 22h (/checkin e endpoint /api/telegram/nightly-checkin) com resumo do dia e saldo livre.',
+      ],
+    },
+    {
       version: 'v1.34.2',
       date: '31/12/2026',
       title: 'Tags em Pílulas (Founder + Cargos), Correção do Botão Extrato e Voltar na Linha do Tempo',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Seleção de tags em Meu Perfil reformulada com pílulas clicáveis (Painel, Menu e Perfil) sem caixas de seleção, exibindo individualmente Founder, Licença, Pioneiro, Admin, Sócio/Sócia e Suporte.',
         'Corrigido o clique do botão Extrato na barra de Lançamentos (agora abre o extrato e o botão Voltar retorna para Lançamentos).',
