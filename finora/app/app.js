@@ -9126,6 +9126,13 @@
               <label class="arc-label" id="m-tx-date-label">Data</label>
               <input class="arc-input" id="m-tx-date" type="date" value="${todayISO()}" required />
             </div>
+            <div class="arc-field form-span-2" id="m-tx-rec-mode-wrap" style="display:none">
+              <label class="arc-label">Tipo de recorrência</label>
+              <div class="arc-tabs" id="m-tx-rec-mode-tabs" style="width:fit-content">
+                <button type="button" class="arc-tab is-active" data-rec-mode="endless">Conta fixa (sem fim)</button>
+                <button type="button" class="arc-tab" data-rec-mode="installments">Parcelado (com fim)</button>
+              </div>
+            </div>
             <div class="arc-field" id="m-tx-rec-count-wrap" style="display:none">
               <label class="arc-label">Parcelas / Repetições</label>
               <input class="arc-input tabular" id="m-tx-inst-count" type="number" min="1" max="60" step="1" value="2" />
@@ -9339,22 +9346,40 @@
         txInstList.innerHTML = rows.join('');
       };
 
+      let txRecMode = 'endless';
       const syncTxToggleVisibility = () => {
         const statusWrap = document.getElementById('m-tx-status-wrap');
         const schedDateWrap = document.getElementById('m-tx-sched-date-wrap');
         const recDateWrap = document.getElementById('m-tx-rec-date-wrap');
         const dateLbl = document.getElementById('m-tx-date-label');
+        const recModeWrap = document.getElementById('m-tx-rec-mode-wrap');
         const recCountWrap = document.getElementById('m-tx-rec-count-wrap');
+        const isInstallments = txIsRecurring && txRecMode === 'installments';
         if (statusWrap) statusWrap.style.display = txIsRecurring ? 'none' : '';
         if (schedDateWrap) schedDateWrap.style.display = (!txIsRecurring && txIsScheduled) ? '' : 'none';
         if (recDateWrap) {
           recDateWrap.style.display = (txIsRecurring || !txIsScheduled) ? '' : 'none';
-          recDateWrap.classList.toggle('form-span-2', !txIsRecurring);
+          recDateWrap.classList.toggle('form-span-2', !isInstallments);
         }
-        if (dateLbl) dateLbl.textContent = txIsRecurring ? 'Data da 1ª parcela / pagamento' : 'Data';
-        if (recCountWrap) recCountWrap.style.display = txIsRecurring ? '' : 'none';
-        renderTxInstallments();
+        if (dateLbl) dateLbl.textContent = txIsRecurring ? (isInstallments ? 'Data da 1ª parcela' : 'Data de vencimento (dia todo mês)') : 'Data';
+        if (recModeWrap) recModeWrap.style.display = txIsRecurring ? '' : 'none';
+        if (recCountWrap) recCountWrap.style.display = isInstallments ? '' : 'none';
+        if (isInstallments) {
+          renderTxInstallments();
+        } else if (txInstWrap) {
+          txInstWrap.style.display = 'none';
+        }
       };
+
+      document.querySelectorAll('#m-tx-rec-mode-tabs [data-rec-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          txRecMode = btn.dataset.recMode || 'endless';
+          document.querySelectorAll('#m-tx-rec-mode-tabs [data-rec-mode]').forEach((b) => {
+            b.classList.toggle('is-active', b === btn);
+          });
+          syncTxToggleVisibility();
+        });
+      });
 
       const txTypeSel = document.getElementById('m-tx-type');
       const paidLblEl = document.getElementById('m-tx-paid-lbl');
@@ -9480,6 +9505,21 @@
             oneTime: true,
             targetDate: schedDate,
           });
+        } else if (txIsRecurring && txRecMode === 'endless') {
+          const baseDate = txDateEl.value || todayISO();
+          const dayNum = Number(baseDate.slice(8, 10)) || 10;
+          state.recurringBills.push({
+            id: Store.uid('bill'),
+            name: txDescEl.value.trim(),
+            amount,
+            dueDay: dayNum,
+            category: cat,
+            accountId: accId,
+            type: txType,
+            businessDaysOnly: false,
+            paid: false,
+          });
+          UI.toast('Conta fixa recorrente (sem fim) salva!', 'success');
         } else if (txIsRecurring && count > 1 && txInstList) {
           const today = todayISO();
           let realizedCount = 0;
