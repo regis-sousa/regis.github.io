@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.33.10',
+      date: '30/12/2026',
+      title: 'Mascote Finora: Animação de Entrada (Olá, Nome -> Finora) e Alinhamento',
+      tag: 'Atual',
+      items: [
+        'Alinhada a pílula do Finora no topo do menu lateral e removido o campo de digitação/chat interno.',
+        'Ao abrir ou recarregar o portal, a pílula exibe "Olá, Nome" com o mascote à direita, dá uma piscada, fecha deslizando o mascote para a esquerda e abre novamente para a direita digitando "Finora" letra por letra.',
+      ],
+    },
+    {
       version: 'v1.33.9',
       date: '30/12/2026',
       title: 'Bot Telegram: Consultas Rápidas (/hoje, /mes, /faturas e /ultimos)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Adicionadas consultas rápidas no bot do Telegram: /hoje (movimentações do dia), /mes (resumo mensal + top 3 categorias), /faturas (faturas em aberto dos cartões) e /ultimos (últimos 5 lançamentos com botões de apagar e estorno automático no saldo).',
         'Mantido o fluxo direto de lançamento por texto com cache rápido em memória.',

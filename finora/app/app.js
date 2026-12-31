@@ -1641,60 +1641,35 @@
 
   // 1. OVERVIEW
   function syncSidebarGreetingPill() {
-    const greetWrap = document.getElementById('finora-greet-wrap');
     const greetPill = document.getElementById('finora-greet-pill');
-    const greetLabel = document.getElementById('finora-greet-label');
-    const greetInput = document.getElementById('finora-greet-input');
+    const greetIntro = document.getElementById('finora-greet-intro');
+    const greetBrand = document.getElementById('finora-greet-brand');
+    const greetBrandText = document.getElementById('finora-greet-brand-text');
+    const greetCursor = document.getElementById('finora-greet-cursor');
     const greetOrb = document.getElementById('finora-greet-orb');
     const eyesOpenG = document.getElementById('finora-eyes-open');
     const eyesHappyG = document.getElementById('finora-eyes-happy');
-    const orbArrowG = document.getElementById('finora-orb-arrow');
     const eyeL = document.getElementById('finora-eye-l');
     const eyeR = document.getElementById('finora-eye-r');
-    const bubbleEl = document.getElementById('finora-greet-bubble');
-    const bubbleUserEl = document.getElementById('finora-greet-bubble-user');
-    const bubbleReplyEl = document.getElementById('finora-greet-bubble-reply');
-    const bubbleCloseBtn = document.getElementById('finora-greet-bubble-close');
     if (!greetPill || !greetOrb || !eyeL || !eyeR) return;
 
-    if (greetLabel) greetLabel.textContent = 'Finora';
-    if (greetInput) greetInput.placeholder = 'Pergunte algo ao Finora...';
+    const firstName = String((state && state.user && state.user.preferredName) || '').trim().split(/\s+/)[0];
+    if (greetIntro && !greetPill.dataset.introDone) {
+      greetIntro.textContent = firstName ? `Olá, ${firstName}` : 'Olá';
+    }
 
     if (greetPill.dataset.bound === '1') return;
     greetPill.dataset.bound = '1';
 
-    let isExpanded = false;
     let isHappy = false;
     let happyTimer = null;
 
     const syncOrbState = () => {
-      if (eyesOpenG) eyesOpenG.style.display = (!isExpanded && !isHappy) ? '' : 'none';
-      if (eyesHappyG) eyesHappyG.style.display = (!isExpanded && isHappy) ? '' : 'none';
-      if (orbArrowG) orbArrowG.style.display = isExpanded ? '' : 'none';
+      if (eyesOpenG) eyesOpenG.style.display = !isHappy ? '' : 'none';
+      if (eyesHappyG) eyesHappyG.style.display = isHappy ? '' : 'none';
     };
 
-    const expandPill = () => {
-      if (isExpanded) return;
-      isExpanded = true;
-      if (greetLabel) greetLabel.style.display = 'none';
-      if (greetInput) {
-        greetInput.style.display = 'block';
-        greetInput.focus();
-      }
-      syncOrbState();
-    };
-
-    const collapsePill = () => {
-      isExpanded = false;
-      if (greetInput) {
-        greetInput.style.display = 'none';
-        greetInput.value = '';
-      }
-      if (greetLabel) greetLabel.style.display = '';
-      syncOrbState();
-    };
-
-    const triggerHappyBlink = (ms = 1500) => {
+    const triggerHappyBlink = (ms = 420) => {
       isHappy = true;
       syncOrbState();
       clearTimeout(happyTimer);
@@ -1704,67 +1679,51 @@
       }, ms);
     };
 
-    const submitGreetMsg = () => {
-      const raw = (greetInput ? greetInput.value : '').trim();
-      if (!raw) {
-        collapsePill();
-        return;
-      }
-      const hr = new Date().getHours();
-      const gw = hr >= 5 && hr < 12 ? 'Bom dia' : hr >= 12 && hr < 18 ? 'Boa tarde' : 'Boa noite';
-      const fn = String((state && state.user && state.user.preferredName) || 'Usuário').trim().split(/\s+/)[0];
-      const mNow = Store.computeMetrics(state);
-      const low = raw.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-      let reply = `${gw}, ${fn}! Tudo certo por aqui. Seu saldo disponível hoje é ${fmt(mNow.availableBalance)}.`;
-      if (/(saldo|quanto tenho|conta)/.test(low)) {
-        const totalAll = Store.round2((state.accounts || []).reduce((s, a) => s + (Number(a.balance) || 0), 0));
-        reply = `Seu saldo disponível é ${fmt(mNow.availableBalance)} e o total somando subcontas é ${fmt(totalAll)}.`;
-      } else if (/(obrigad|valeu|show|top|perfeito)/.test(low)) {
-        reply = `Sempre às ordens, ${fn}!`;
-      }
-      if (bubbleUserEl) bubbleUserEl.textContent = raw;
-      if (bubbleReplyEl) bubbleReplyEl.textContent = reply;
-      if (bubbleEl) bubbleEl.style.display = 'block';
-      collapsePill();
-      triggerHappyBlink(1500);
-    };
-
-    greetPill.addEventListener('click', (ev) => {
-      if (!isExpanded) {
-        ev.stopPropagation();
-        expandPill();
-      }
+    // Clicking the pill just gives a friendly blink (no text input / chat)
+    greetPill.addEventListener('click', () => {
+      triggerHappyBlink(550);
     });
 
-    greetOrb.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      if (isExpanded) submitGreetMsg();
-      else expandPill();
-    });
+    // Intro morph animation on page load / reload:
+    // 1) Show "Olá, NOME" + mascot on the right (~1.4s)
+    // 2) Happy blink (~350ms)
+    // 3) Fade out greeting & shrink black pill to 44px while mascot slides left (~520ms)
+    // 4) Pin mascot on the left, expand black pill to the right, and type "Finora"
+    setTimeout(() => {
+      triggerHappyBlink(360);
+      setTimeout(() => {
+        greetPill.dataset.introDone = '1';
+        if (greetIntro) greetIntro.style.opacity = '0';
+        greetPill.style.width = '44px';
 
-    if (greetInput) {
-      greetInput.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Enter') {
-          ev.preventDefault();
-          submitGreetMsg();
-        } else if (ev.key === 'Escape') {
-          collapsePill();
-        }
-      });
-    }
+        setTimeout(() => {
+          if (greetIntro) greetIntro.style.display = 'none';
+          greetOrb.style.right = 'auto';
+          greetOrb.style.left = '4px';
 
-    if (bubbleCloseBtn) {
-      bubbleCloseBtn.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (bubbleEl) bubbleEl.style.display = 'none';
-      });
-    }
+          requestAnimationFrame(() => {
+            greetPill.style.width = '100%';
+            if (greetBrand) greetBrand.style.opacity = '1';
+            if (greetCursor) greetCursor.style.display = 'inline';
 
-    document.addEventListener('click', (ev) => {
-      if (isExpanded && greetWrap && !greetWrap.contains(ev.target)) {
-        collapsePill();
-      }
-    });
+            const word = 'Finora';
+            let idx = 0;
+            const typeNext = () => {
+              idx += 1;
+              if (greetBrandText) greetBrandText.textContent = word.slice(0, idx);
+              if (idx < word.length) {
+                setTimeout(typeNext, 75);
+              } else {
+                setTimeout(() => {
+                  if (greetCursor) greetCursor.style.display = 'none';
+                }, 420);
+              }
+            };
+            setTimeout(typeNext, 160);
+          });
+        }, 540);
+      }, 360);
+    }, 1400);
 
     let targetLx = 0;
     let targetLy = 0;
@@ -1798,7 +1757,7 @@
     window.addEventListener('mousemove', (ev) => {
       if (!shouldFollowMouse()) return;
       lastMouseMoveAt = Date.now();
-      if (isExpanded || isHappy) return;
+      if (isHappy) return;
       const rect = greetOrb.getBoundingClientRect();
       if (!rect.width) return;
       const cx = rect.left + rect.width / 2;
@@ -1813,7 +1772,7 @@
 
     // Smooth animation loop: tracks mouse when enabled & moving, sways gaze side-to-side when idle or follow-mouse is off
     const tickEyes = (ts) => {
-      if (!isExpanded && !isHappy) {
+      if (!isHappy) {
         const idleMs = Date.now() - lastMouseMoveAt;
         if (!shouldFollowMouse() || idleMs > 2200) {
           const t = ts / 1000;
@@ -1828,9 +1787,9 @@
     };
     requestAnimationFrame(tickEyes);
 
-    // Periodic natural blink every ~3.8s when idle/open
+    // Periodic natural blink every ~3.8s when open
     setInterval(() => {
-      if (isExpanded || isHappy) return;
+      if (isHappy) return;
       isBlinking = true;
       setTimeout(() => {
         isBlinking = false;
