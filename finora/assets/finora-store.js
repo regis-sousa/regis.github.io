@@ -640,6 +640,7 @@
       });
 
       (state.recurringBills || []).forEach((b) => {
+        if (Array.isArray(b.skippedMonths) && b.skippedMonths.includes(ym)) return;
         if (b.oneOffDate) {
           if (!String(b.oneOffDate).startsWith(ym)) return;
           const billMonthKey = `bill_paid_${b.id}_${ym}`;

@@ -1826,6 +1826,31 @@
     }
     greetPill.dataset.bound = '1';
 
+    // Bind Lançamentos sidebar submenu toggle (Extrato & Linha do Tempo)
+    const txSubToggle = document.getElementById('btn-nav-tx-sub-toggle');
+    const txSubMenu = document.getElementById('nav-tx-submenu');
+    if (txSubToggle && txSubMenu) {
+      txSubToggle.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const isOpen = txSubMenu.style.display === 'flex';
+        txSubMenu.style.display = isOpen ? 'none' : 'flex';
+        txSubToggle.setAttribute('aria-expanded', String(!isOpen));
+        txSubToggle.style.transform = isOpen ? 'translateY(-50%)' : 'translateY(-50%) rotate(180deg)';
+      });
+    }
+    const txSubStmt = document.getElementById('btn-nav-sub-statement');
+    if (txSubStmt) {
+      txSubStmt.addEventListener('click', () => {
+        const mainAccs = (state.accounts || []).filter((a) => !a.isSubaccount);
+        const targetId = mainAccs[0] ? mainAccs[0].id : (state.accounts[0] ? state.accounts[0].id : null);
+        if (!targetId) {
+          UI.toast('Cadastre uma conta bancária primeiro para ver o extrato.', 'warning');
+          return;
+        }
+        openAccountStatement(targetId);
+      });
+    }
+
     let isHappy = false;
     let happyTimer = null;
 
@@ -2430,8 +2455,6 @@
           <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(1)" aria-label="Próximo mês">›</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-statement-from-tx" type="button">Extrato</button>
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.navigate('timeline')">Linha do Tempo</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-fixed-bills-modal" type="button">Contas fixas</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('transfer')">Transferência</button>
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
@@ -2758,10 +2781,11 @@
 
     const openBillsBtn = document.getElementById('btn-open-fixed-bills-modal');
     if (openBillsBtn) {
-      openBillsBtn.addEventListener('click', () => {
+      const openFixedBillsDialog = (expandedBillId = null) => {
         const rawStart = String((state.user && state.user.startMonth) || '').trim();
         const startIso = rawStart.length === 10 ? rawStart : rawStart.length === 7 ? `${rawStart}-01` : '';
         const viewedYm = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
+        const received = state.receivedSchedules || {};
         const visibleBills = (state.recurringBills || []).filter((b) => {
           if (b.oneOffDate) return false;
           if (!startIso) return true;
@@ -2770,44 +2794,139 @@
           const billIso = `${viewedYm}-${String(dueD).padStart(2, '0')}`;
           return billIso >= startIso;
         });
+
+        const buildMonthSlots = (b) => {
+          const slots = [];
+          const skipped = Array.isArray(b.skippedMonths) ? b.skippedMonths : [];
+          for (let off = -2; off <= 2; off++) {
+            const d = new Date(txYear, txMonth + off, 1);
+            const y = d.getFullYear();
+            const m = d.getMonth();
+            const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
+            const daysInM = new Date(y, m + 1, 0).getDate();
+            const dueDay = Math.max(1, Math.min(daysInM, Number(b.dueDay) || 10));
+            const isPaid = Boolean(received[`bill_paid_${b.id}_${ym}`] || received[`bill_${b.id}_${ym}`]);
+            const isSkipped = skipped.includes(ym);
+            slots.push({
+              ym,
+              label: `${MONTH_NAMES[m].slice(0, 3)}/${String(y).slice(2)}`,
+              dueStr: `${String(dueDay).padStart(2, '0')}/${String(m + 1).padStart(2, '0')}/${y}`,
+              isCurrent: off === 0,
+              isPaid,
+              isSkipped,
+            });
+          }
+          return slots;
+        };
+
         showModal(`
           <div class="arc-dialog-head">
             <div>
               <h3 class="arc-dialog-title">Contas fixas &amp; recorrentes</h3>
-              <p class="arc-dialog-desc">Despesas mensais previstas para ${MONTH_NAMES[txMonth]} ${txYear}</p>
+              <p class="arc-dialog-desc">${MONTH_NAMES[txMonth]} ${txYear} · Veja detalhes, histórico ou marque meses em que não vai pagar</p>
             </div>
             <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
           </div>
-          <div class="data-list" style="max-height:55vh;overflow-y:auto;margin-bottom:12px">
-            ${visibleBills.map((b) => `
-              <div class="data-row">
-                <div class="data-row-main">
-                  <span class="data-row-title">${esc(b.name)}</span>
-                  <span class="data-row-meta">Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}</span>
+          <div class="data-list" style="max-height:58vh;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column;gap:8px">
+            ${visibleBills.map((b) => {
+              const skipped = Array.isArray(b.skippedMonths) ? b.skippedMonths : [];
+              const isSkippedNow = skipped.includes(viewedYm);
+              const isPaidNow = Boolean(received[`bill_paid_${b.id}_${viewedYm}`] || received[`bill_${b.id}_${viewedYm}`] || b.paid);
+              const isExpanded = expandedBillId === b.id;
+              const slots = buildMonthSlots(b);
+              const nextPending = slots.find((s) => !s.isPaid && !s.isSkipped && s.ym >= viewedYm);
+              return `
+                <div style="border:1px solid var(--border-subtle);border-radius:12px;padding:12px 14px;background:${isSkippedNow ? 'var(--surface-subtle)' : 'var(--surface)'};opacity:${isSkippedNow ? '0.78' : '1'}">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                    <div style="min-width:0;flex:1">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                        <span style="font-size:14px;font-weight:600;color:var(--foreground)">${esc(b.name)}</span>
+                        ${isPaidNow
+                          ? '<span class="arc-badge arc-badge-success" style="height:20px;font-size:10.5px">Pago</span>'
+                          : isSkippedNow
+                            ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Não pagar este mês</span>'
+                            : '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Pendente</span>'}
+                      </div>
+                      <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
+                        Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}
+                        ${nextPending ? ` · Próx.: ${nextPending.dueStr}` : ''}
+                      </div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                      <span class="tabular" style="font-weight:700;font-size:14px;margin-right:4px">${fmt(b.amount)}</span>
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-toggle-detail" data-bill-id="${esc(b.id)}">${isExpanded ? 'Ocultar' : 'Detalhes'}</button>
+                      ${!isPaidNow ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${viewedYm}">${isSkippedNow ? 'Reativar mês' : 'Não pagar este mês'}</button>` : ''}
+                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
+                      ${!isPaidNow && !isSkippedNow ? `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>` : ''}
+                    </div>
+                  </div>
+                  ${isExpanded ? `
+                    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px">
+                      <div style="font-size:11.5px;font-weight:600;color:var(--text-secondary)">Histórico &amp; Próximas parcelas (clique em um mês pendente para pular/reativar)</div>
+                      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px">
+                        ${slots.map((s) => {
+                          const stText = s.isPaid ? 'Pago' : s.isSkipped ? 'Pulado' : 'Pendente';
+                          const stColor = s.isPaid ? 'var(--success)' : s.isSkipped ? 'var(--text-muted)' : 'var(--warning, #d97706)';
+                          return `
+                            <div style="padding:8px 10px;border-radius:10px;border:1px solid ${s.isCurrent ? 'var(--foreground)' : 'var(--border-subtle)'};background:var(--surface-subtle);display:flex;flex-direction:column;gap:3px">
+                              <div style="display:flex;align-items:center;justify-content:space-between;gap:4px">
+                                <strong style="font-size:12px">${s.label}</strong>
+                                <span style="font-size:10.5px;font-weight:600;color:${stColor}">${stText}</span>
+                              </div>
+                              <span style="font-size:11px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
+                              ${!s.isPaid ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:22px;font-size:10.5px;padding:0 6px;margin-top:2px;justify-content:flex-start">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>` : ''}
+                            </div>
+                          `;
+                        }).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
                 </div>
-                <div class="data-row-right">
-                  <span class="tabular" style="font-weight:600">${fmt(b.amount)}</span>
-                  <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
-                  ${b.paid
-                    ? '<span class="arc-badge arc-badge-success">Pago</span>'
-                    : `<button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>`
-                  }
-                </div>
-              </div>
-            `).join('') || '<p style="font-size:13px;color:var(--text-muted);padding:12px 0">Nenhuma conta fixa prevista para este período.</p>'}
+              `;
+            }).join('') || '<p style="font-size:13px;color:var(--text-muted);padding:12px 0">Nenhuma conta fixa prevista para este período.</p>'}
           </div>
           <div class="arc-dialog-foot">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Fechar</button>
             <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-modal-new-bill">+ Nova conta fixa</button>
           </div>
         `);
+
+        document.querySelectorAll('.js-bill-toggle-detail').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const bid = btn.dataset.billId;
+            openFixedBillsDialog(expandedBillId === bid ? null : bid);
+          });
+        });
+
+        document.querySelectorAll('.js-bill-skip-month').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const bid = btn.dataset.billId;
+            const targetYm = btn.dataset.ym;
+            const bill = (state.recurringBills || []).find((x) => x.id === bid);
+            if (!bill) return;
+            if (!Array.isArray(bill.skippedMonths)) bill.skippedMonths = [];
+            const idx = bill.skippedMonths.indexOf(targetYm);
+            if (idx >= 0) {
+              bill.skippedMonths.splice(idx, 1);
+              UI.toast(`Conta reativada para ${targetYm.slice(5, 7)}/${targetYm.slice(0, 4)}.`, 'success');
+            } else {
+              bill.skippedMonths.push(targetYm);
+              UI.toast(`Conta removida dos lançamentos de ${targetYm.slice(5, 7)}/${targetYm.slice(0, 4)}.`, 'success');
+            }
+            saveAndRender();
+            openFixedBillsDialog(expandedBillId);
+          });
+        });
+
         const newBillBtn = document.getElementById('btn-modal-new-bill');
         if (newBillBtn) {
           newBillBtn.addEventListener('click', () => {
             openModal('bill');
           });
         }
-      });
+      };
+
+      openBillsBtn.addEventListener('click', () => openFixedBillsDialog(null));
     }
   }
 

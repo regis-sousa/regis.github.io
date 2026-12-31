@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.34.5',
+      date: '31/12/2026',
+      title: 'Submenus em Lançamentos (Extrato & Linha do Tempo) + Pular Mês em Contas Fixas',
+      tag: 'Atual',
+      items: [
+        'Extrato e Linha do Tempo movidos para submenus retráteis de Lançamentos na barra lateral (acessíveis clicando na setinha à direita).',
+        'Barra de Lançamentos limpa mantendo apenas Contas fixas, Transferência e + Lançamento.',
+        'Modal de Contas Fixas atualizado com painel de Detalhes (histórico de meses pagos, pendentes e próxima parcela) e botão "Não pagar este mês" para remover a conta dos lançamentos daquele mês específico.',
+      ],
+    },
+    {
       version: 'v1.34.4',
       date: '31/12/2026',
       title: 'Logos Reais via Brandfetch + Contas de Benefício (VR / VA · Pluxee, Alelo, Ticket...)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Integração com a Brandfetch Logo CDN oficial para exibir as logos reais de todos os bancos e bandeiras de benefício com fallback automático.',
         'Adicionados tipos de conta Vale Refeição (VR), Vale Alimentação (VA) e Benefício (VR/VA) com bandeiras prontas: Pluxee, Alelo, Ticket, VR Benefícios, Flash, Caju e Swile.',
