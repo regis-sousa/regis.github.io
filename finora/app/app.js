@@ -2861,27 +2861,39 @@
                       ${!isPaidNow && !isSkippedNow ? `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>` : ''}
                     </div>
                   </div>
-                  ${isExpanded ? `
-                    <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px">
-                      <div style="font-size:11.5px;font-weight:600;color:var(--text-secondary)">Histórico &amp; Próximas parcelas (clique em um mês pendente para pular/reativar)</div>
-                      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(108px,1fr));gap:6px">
-                        ${slots.map((s) => {
-                          const stText = s.isPaid ? 'Pago' : s.isSkipped ? 'Pulado' : 'Pendente';
-                          const stColor = s.isPaid ? 'var(--success)' : s.isSkipped ? 'var(--text-muted)' : 'var(--warning, #d97706)';
-                          return `
-                            <div style="padding:8px 10px;border-radius:10px;border:1px solid ${s.isCurrent ? 'var(--foreground)' : 'var(--border-subtle)'};background:var(--surface-subtle);display:flex;flex-direction:column;gap:3px">
-                              <div style="display:flex;align-items:center;justify-content:space-between;gap:4px">
-                                <strong style="font-size:12px">${s.label}</strong>
-                                <span style="font-size:10.5px;font-weight:600;color:${stColor}">${stText}</span>
+                  ${isExpanded ? (() => {
+                    const pendingSlots = slots.filter((s) => !s.isPaid);
+                    const paidSlots = slots.filter((s) => s.isPaid);
+                    return `
+                      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);display:grid;grid-template-columns:1fr 1fr;gap:16px">
+                        <div>
+                          <div style="font-size:11.5px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px">Pendentes (${pendingSlots.length})</div>
+                          ${pendingSlots.length ? pendingSlots.map((s) => `
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:12px">
+                              <div style="display:flex;align-items:center;gap:6px;min-width:0">
+                                <strong style="color:${s.isSkipped ? 'var(--text-muted)' : 'var(--foreground)'};text-decoration:${s.isSkipped ? 'line-through' : 'none'}">${s.label}</strong>
+                                <span style="font-size:11px;color:var(--text-muted)">${s.dueStr}</span>
+                                ${s.isSkipped ? '<span style="font-size:10.5px;color:var(--text-muted)">(Pulado)</span>' : ''}
                               </div>
-                              <span style="font-size:11px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
-                              ${!s.isPaid ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:22px;font-size:10.5px;padding:0 6px;margin-top:2px;justify-content:flex-start">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>` : ''}
+                              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:22px;font-size:10.5px;padding:0 6px">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>
                             </div>
-                          `;
-                        }).join('')}
+                          `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 0">Nenhum mês pendente.</div>'}
+                        </div>
+                        <div>
+                          <div style="font-size:11.5px;font-weight:700;color:var(--text-secondary);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px">Pagos (${paidSlots.length})</div>
+                          ${paidSlots.length ? paidSlots.map((s) => `
+                            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border-subtle);font-size:12px">
+                              <div style="display:flex;align-items:center;gap:6px;min-width:0">
+                                <strong>${s.label}</strong>
+                                <span style="font-size:11px;color:var(--text-muted)">${s.dueStr}</span>
+                              </div>
+                              <span style="font-size:11px;font-weight:600;color:var(--success)">Pago</span>
+                            </div>
+                          `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 0">Nenhum pagamento registrado.</div>'}
+                        </div>
                       </div>
-                    </div>
-                  ` : ''}
+                    `;
+                  })() : ''}
                 </div>
               `;
             }).join('') || '<p style="font-size:13px;color:var(--text-muted);padding:12px 0">Nenhuma conta fixa prevista para este período.</p>'}
