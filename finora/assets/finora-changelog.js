@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.34.4',
+      date: '31/12/2026',
+      title: 'Logos Reais via Brandfetch + Contas de Benefício (VR / VA · Pluxee, Alelo, Ticket...)',
+      tag: 'Atual',
+      items: [
+        'Integração com a Brandfetch Logo CDN oficial para exibir as logos reais de todos os bancos e bandeiras de benefício com fallback automático.',
+        'Adicionados tipos de conta Vale Refeição (VR), Vale Alimentação (VA) e Benefício (VR/VA) com bandeiras prontas: Pluxee, Alelo, Ticket, VR Benefícios, Flash, Caju e Swile.',
+      ],
+    },
+    {
       version: 'v1.34.3',
       date: '31/12/2026',
       title: 'Bot Telegram: Transferências, Cartão Parcelado, Baixa em Contas Fixas e Check-in 22h',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Transferências entre contas pelo texto (ex: "transferi 100 do inter pro 99pay") com atualização automática dos dois saldos.',
         'Compras no cartão de crédito à vista ou parceladas (ex: "passei 300 em 3x no nubank mercado livre") sempre questionando o mês/fatura da 1ª parcela.',

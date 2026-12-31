@@ -11289,7 +11289,7 @@
             <select class="arc-select" id="m-acc-type">
               ${(isSub
                 ? Array.from(new Set([...Store.getSubaccountModelsForBank(existing.bankId || existing.bank), existing.type].filter(Boolean)))
-                : ['Conta Corrente', 'Conta Digital', 'Conta Poupança', 'Conta Salário', 'Carteira']
+                : ['Conta Corrente', 'Conta Digital', 'Conta Poupança', 'Conta Salário', 'Vale Refeição (VR)', 'Vale Alimentação (VA)', 'Benefício (VR/VA)', 'Carteira']
               ).map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
             </select>
           </div>
