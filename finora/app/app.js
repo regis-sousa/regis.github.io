@@ -2834,15 +2834,15 @@
             ${visibleBills.map((b) => {
               const skipped = Array.isArray(b.skippedMonths) ? b.skippedMonths : [];
               const isSkippedNow = skipped.includes(viewedYm);
-              const isPaidNow = Boolean(received[`bill_paid_${b.id}_${viewedYm}`] || received[`bill_${b.id}_${viewedYm}`] || b.paid);
+              const isPaidNow = Boolean(received[`bill_paid_${b.id}_${viewedYm}`] || received[`bill_${b.id}_${viewedYm}`]);
               const isExpanded = expandedBillId === b.id;
               const slots = buildMonthSlots(b);
               const nextPending = slots.find((s) => !s.isPaid && !s.isSkipped && s.ym >= viewedYm);
               return `
                 <div style="border:1px solid var(--border-subtle);border-radius:12px;padding:12px 14px;background:${isSkippedNow ? 'var(--surface-subtle)' : 'var(--surface)'};opacity:${isSkippedNow ? '0.78' : '1'}">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                    <div style="min-width:0;flex:1">
-                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  <div style="display:flex;flex-direction:column;gap:8px">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">
                         <span style="font-size:14px;font-weight:600;color:var(--foreground)">${esc(b.name)}</span>
                         ${isPaidNow
                           ? '<span class="arc-badge arc-badge-success" style="height:20px;font-size:10.5px">Pago</span>'
@@ -2850,17 +2850,18 @@
                             ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Não pagar este mês</span>'
                             : '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Pendente</span>'}
                       </div>
-                      <div style="font-size:12px;color:var(--text-secondary);margin-top:2px">
-                        Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}
-                        ${nextPending ? ` · Próx.: ${nextPending.dueStr}` : ''}
-                      </div>
+                      <span class="tabular" style="font-weight:700;font-size:14.5px;white-space:nowrap">${fmt(b.amount)}</span>
                     </div>
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                      <span class="tabular" style="font-weight:700;font-size:14px;margin-right:4px">${fmt(b.amount)}</span>
-                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-toggle-detail" data-bill-id="${esc(b.id)}">${isExpanded ? 'Ocultar' : 'Detalhes'}</button>
-                      ${!isPaidNow ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${viewedYm}">${isSkippedNow ? 'Reativar mês' : 'Não pagar este mês'}</button>` : ''}
-                      <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
-                      ${!isPaidNow && !isSkippedNow ? `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>` : ''}
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+                      <div style="font-size:12px;color:var(--text-secondary)">
+                        Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}${nextPending ? ` · Próx.: ${nextPending.dueStr}` : ''}
+                      </div>
+                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto">
+                        <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-toggle-detail" data-bill-id="${esc(b.id)}">${isExpanded ? 'Ocultar' : 'Detalhes'}</button>
+                        ${!isPaidNow ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${viewedYm}">${isSkippedNow ? 'Reativar mês' : 'Não pagar este mês'}</button>` : ''}
+                        <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
+                        ${!isPaidNow && !isSkippedNow ? `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>` : ''}
+                      </div>
                     </div>
                   </div>
                   ${isExpanded ? (() => {
