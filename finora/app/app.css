@@ -176,7 +176,7 @@ body {
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border-subtle);
-  padding: 14px 28px;
+  padding: 14px max(28px, calc((100% - 1180px) / 2 + 28px));
   display: flex;
   align-items: center;
   justify-content: space-between;
