@@ -1643,11 +1643,16 @@
                   </button>
                   <div class="arc-dropdown-menu ${openUp}" role="menu" style="text-align:left;min-width:248px;padding:10px;border-radius:16px">
                     <div style="padding:2px 4px 6px;font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em">Plano</div>
-                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:10px">
-                      <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Founder Lifetime')" style="justify-content:center;border:1px solid var(--border-subtle);border-radius:9px;padding:6px 8px;font-size:12px">Vitalício</button>
-                      <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Pro + Nora')" style="justify-content:center;border:1px solid var(--border-subtle);border-radius:9px;padding:6px 8px;font-size:12px">Pro + Nora</button>
-                      <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Essencial')" style="justify-content:center;border:1px solid var(--border-subtle);border-radius:9px;padding:6px 8px;font-size:12px">Essencial</button>
-                      <button class="arc-dropdown-item" type="button" onclick="setUserPlan('${u.uid}', 'Trial')" style="justify-content:center;border:1px solid var(--border-subtle);border-radius:9px;padding:6px 8px;font-size:12px">Trial</button>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px">
+                      ${[
+                        { value: 'Founder Lifetime', label: 'Vitalício' },
+                        { value: 'Pro + Nora', label: 'Pro + Nora' },
+                        { value: 'Essencial', label: 'Essencial' },
+                        { value: 'Trial', label: 'Trial' }
+                      ].map((p) => {
+                        const isActivePlan = String(u.plan || '').trim().toLowerCase() === p.value.toLowerCase();
+                        return `<button type="button" onclick="setUserPlan('${u.uid}', '${p.value}')" style="display:inline-flex;align-items:center;justify-content:center;width:100%;min-width:0;box-sizing:border-box;border:1px solid ${isActivePlan ? '#0F1012' : 'var(--border)'};background:${isActivePlan ? '#0F1012' : 'var(--surface)'};color:${isActivePlan ? '#FFFFFF' : 'var(--foreground)'};font-weight:${isActivePlan ? '600' : '500'};border-radius:9px;padding:7px 8px;font-size:12px;cursor:pointer;transition:background 0.15s ease,border-color 0.15s ease">${p.label}</button>`;
+                      }).join('')}
                     </div>
                     <div style="height:1px;background:var(--border-subtle);margin:0 0 8px"></div>
                     <div style="padding:2px 4px 5px;font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em">Funções administrativas</div>
