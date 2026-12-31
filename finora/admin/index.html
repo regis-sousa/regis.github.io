@@ -709,7 +709,7 @@
                 </g>
               </svg>
             </span>
-            <span style="font-size:13.5px;font-weight:600;letter-spacing:-0.015em;white-space:nowrap">Painel Administrativo</span>
+            <span style="font-size:13.5px;font-weight:600;letter-spacing:-0.015em;white-space:nowrap"><span id="admin-mascot-text"></span><span id="admin-mascot-cursor" style="display:inline;margin-left:1px;opacity:0.75;font-weight:400">|</span></span>
           </a>
         </div>
 
@@ -3448,6 +3448,23 @@
         blinking = true;
         setTimeout(() => { blinking = false; }, 150);
       }, 3800);
+
+      const textEl = document.getElementById('admin-mascot-text');
+      const cursorEl = document.getElementById('admin-mascot-cursor');
+      if (textEl) {
+        const word = 'Painel Administrativo';
+        let idx = 0;
+        const typeNext = () => {
+          idx += 1;
+          textEl.textContent = word.slice(0, idx);
+          if (idx < word.length) {
+            setTimeout(typeNext, 85);
+          } else if (cursorEl) {
+            setTimeout(() => { cursorEl.style.display = 'none'; }, 480);
+          }
+        };
+        setTimeout(typeNext, 260);
+      }
     })();
   </script>
 </body>
