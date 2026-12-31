@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.34.1',
+      date: '31/12/2026',
+      title: 'Menu Lateral Mais Limpo: Roadmap em Suporte, Linha do Tempo & Extrato em Lançamentos',
+      tag: 'Atual',
+      items: [
+        'Removidos Roadmap e Linha do Tempo do menu lateral para deixar a navegação mais limpa.',
+        'Botão Roadmap integrado ao cabeçalho de Suporte (ao lado de Atualizar e + Novo chamado) com botão de retorno.',
+        'Botões Extrato e Linha do Tempo adicionados à barra de Lançamentos, com menu suspenso no estilo Finora dentro do Extrato para trocar de banco rapidamente.',
+      ],
+    },
+    {
       version: 'v1.34.0',
       date: '31/12/2026',
       title: 'Novo Meu Perfil, Tags no Painel Principal, Mascote no Admin e Menu Reorganizado',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Mascote animado do Finora adicionado no cabeçalho do Portal Admin.',
         'Menu lateral do Portal Admin reorganizado por prioridade (Painel Executivo, Usuários, Licenças, Suporte, Roadmap, E-mails e Versionamento por último).',

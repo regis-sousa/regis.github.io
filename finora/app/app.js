@@ -1005,6 +1005,15 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <select class="arc-select" id="stmt-account-select" aria-label="Selecionar conta para extrato" style="height:36px;border-radius:999px;font-size:13px;font-weight:500;padding:0 32px 0 14px;min-width:175px;width:auto">
+            ${(state.accounts || []).filter((a) => !a.isSubaccount).map((mainA) => {
+              const subs = (state.accounts || []).filter((s) => s.isSubaccount && s.parentAccountId === mainA.id);
+              return `
+                <option value="${esc(mainA.id)}" ${mainA.id === acc.id ? 'selected' : ''}>${esc(mainA.name)}</option>
+                ${subs.map((sub) => `<option value="${esc(sub.id)}" ${sub.id === acc.id ? 'selected' : ''}>↳ ${esc(sub.name)} (${esc(mainA.name)})</option>`).join('')}
+              `;
+            }).join('')}
+          </select>
           <div style="display:inline-flex;align-items:center;height:36px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 4px;gap:4px">
             <button type="button" id="btn-stmt-prev" aria-label="Mês anterior" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="15 18 9 12 15 6"/></svg>
@@ -1073,6 +1082,13 @@
       }).join('')}
     `;
 
+    document.getElementById('stmt-account-select')?.addEventListener('change', (ev) => {
+      const nextId = ev.target.value;
+      if (nextId) {
+        statementAccountId = nextId;
+        renderAccountStatement();
+      }
+    });
     document.getElementById('btn-stmt-back')?.addEventListener('click', () => {
       navigate(statementReturnView || 'accounts');
     });
@@ -2323,6 +2339,8 @@
           <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(1)" aria-label="Próximo mês">›</button>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-statement-from-tx" type="button">Extrato</button>
+          <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.navigate('timeline')">Linha do Tempo</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-fixed-bills-modal" type="button">Contas fixas</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('transfer')">Transferência</button>
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
@@ -2629,6 +2647,21 @@
       txAccFilterEl.addEventListener('change', () => {
         txAccountFilter = txAccFilterEl.value || 'all';
         renderTransactions();
+      });
+    }
+
+    const openStmtBtn = document.getElementById('btn-open-statement-from-tx');
+    if (openStmtBtn) {
+      openStmtBtn.addEventListener('click', () => {
+        const mainAccs = (state.accounts || []).filter((a) => !a.isSubaccount);
+        const targetId = (txAccountFilter && txAccountFilter !== 'all' && !String(txAccountFilter).startsWith('card:'))
+          ? txAccountFilter
+          : (mainAccs[0] ? mainAccs[0].id : (state.accounts[0] ? state.accounts[0].id : null));
+        if (!targetId) {
+          UI.toast('Cadastre uma conta bancária primeiro para ver o extrato.', 'warning');
+          return;
+        }
+        window.FinoraApp.openAccountStatement(targetId);
       });
     }
 
@@ -4930,7 +4963,10 @@
           <h2 class="card-title" style="font-size:1.15rem">Roadmap de Futuras Atualizações</h2>
           <p class="card-sub">Vote com ▲ (priorizar) ou ▼ (menor prioridade) para ajudar a definir o que vem primeiro no Finora</p>
         </div>
-        <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-rm-suggest">+ Sugerir ideia</button>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.navigate('support')">‹ Voltar para Suporte</button>
+          <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-rm-suggest">+ Sugerir ideia</button>
+        </div>
       </section>
 
       ${roadmapItems.length === 0 ? `
@@ -5229,6 +5265,7 @@
           <p style="font-size:13px;color:var(--text-secondary)">Envie bugs, sugestões ou feedbacks e acompanhe cada chamado em tempo real.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.navigate('roadmap')">Roadmap</button>
           <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-sup-refresh">${supportLoading ? 'Atualizando...' : 'Atualizar'}</button>
           <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-sup-new">+ Novo chamado</button>
         </div>
