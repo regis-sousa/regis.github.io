@@ -829,7 +829,7 @@
     return Number(m[1]) * 60 + Number(m[2]);
   }
 
-  const ALL_USER_TAG_KEYS = ['founder', 'license', 'pioneer', 'admin', 'socio', 'suporte'];
+  const ALL_USER_TAG_KEYS = ['founder', 'license', 'pioneer', 'admin', 'socio', 'suporte', 'test'];
 
   function getUserTagPrefs() {
     const raw = (state && state.user && state.user.tagPrefs) || {};
@@ -856,19 +856,24 @@
     const adminTags = Array.isArray(u.adminTags) ? u.adminTags.map((t) => String(t || '').toLowerCase()) : [];
     const fn = Number(u.founderNumber);
     const hasPioneer = fn >= 1 && fn <= 100;
+    const isTestAcc = String(u.testAccountStatus || '').toLowerCase() === 'accepted';
     const pioneerLabel = u.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
     const socioLabel = u.pronoun === 'ela/dela' ? 'Sócia' : 'Sócio';
     const licMeta = getLicenseMeta(u.plan);
     const pioneerGoldCls = fn <= 5 ? ' is-gold' : '';
 
+    const pillStyle = (bg, border, color) =>
+      `display:inline-flex;align-items:center;gap:5px;height:24px;padding:0 10px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;background:${bg};border:1px solid ${border};color:${color}`;
+
     const list = [];
     if (isOwner || planLow.includes('founder') || adminTags.includes('founder')) {
+      const founderHtml = `<span style="${pillStyle('#ffffff', '#e2e5ea', '#374151')}">Founder</span>`;
       list.push({
         key: 'founder',
         title: 'Founder',
         desc: 'Selo de fundador do Finora.',
-        badgeHtml: '<span class="finora-role-badge is-admin" style="background:#0F1012;color:#FFFFFF;border-color:#0F1012">Founder</span>',
-        menuHtml: '<span class="finora-role-badge is-admin" style="background:#0F1012;color:#FFFFFF;border-color:#0F1012">Founder</span>'
+        badgeHtml: founderHtml,
+        menuHtml: founderHtml
       });
     }
     list.push({
@@ -887,31 +892,45 @@
         menuHtml: `<span class="finora-pioneer-badge${pioneerGoldCls}" title="${pioneerLabel} Finora #${fn}º de 100">#${fn}º</span>`
       });
     }
-    if (isOwner || adminTags.includes('admin')) {
+    if (adminTags.includes('admin')) {
+      const adminHtml = `<span style="${pillStyle('#0f1012', '#0f1012', '#ffffff')}">Admin</span>`;
       list.push({
         key: 'admin',
         title: 'Admin',
         desc: 'Administrador do portal Finora.',
-        badgeHtml: '<span class="finora-role-badge is-admin">Admin</span>',
-        menuHtml: '<span class="finora-role-badge is-admin">Admin</span>'
+        badgeHtml: adminHtml,
+        menuHtml: adminHtml
       });
     }
-    if (isOwner || adminTags.includes('socio')) {
+    if (adminTags.includes('socio')) {
+      const socioHtml = `<span style="${pillStyle('#fef3e2', '#f3cfa0', '#b45309')}">★ ${socioLabel}</span>`;
       list.push({
         key: 'socio',
         title: socioLabel,
         desc: `Selo de ${socioLabel} do Finora.`,
-        badgeHtml: `<span class="finora-role-badge is-socio">${socioLabel}</span>`,
-        menuHtml: `<span class="finora-role-badge is-socio">${socioLabel}</span>`
+        badgeHtml: socioHtml,
+        menuHtml: socioHtml
       });
     }
-    if (isOwner || adminTags.includes('suporte')) {
+    if (adminTags.includes('suporte')) {
+      const supSvg = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:12px;height:12px"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>';
+      const supHtml = `<span style="${pillStyle('#eaf4fc', '#b9dbf5', '#1d6fa5')}">${supSvg} Suporte</span>`;
       list.push({
         key: 'suporte',
         title: 'Suporte',
         desc: 'Equipe de atendimento e suporte.',
-        badgeHtml: '<span class="finora-role-badge is-suporte">Suporte</span>',
-        menuHtml: '<span class="finora-role-badge is-suporte">Suporte</span>'
+        badgeHtml: supHtml,
+        menuHtml: supHtml
+      });
+    }
+    if (isTestAcc) {
+      const testHtml = `<span style="${pillStyle('#f3ebff', '#d7c0fb', '#7c3aed')}">◈ Conta Teste</span>`;
+      list.push({
+        key: 'test',
+        title: 'Conta Teste',
+        desc: 'Conta autorizada para testes no Finora.',
+        badgeHtml: testHtml,
+        menuHtml: testHtml
       });
     }
     return list;
