@@ -5828,11 +5828,13 @@
 
   const DEFAULT_CATEGORIES = {
     expense: [
+      'A identificar',
       'Alimentação', 'Mercado', 'Transporte', 'Moradia', 'Contas & Serviços',
       'Saúde', 'Educação', 'Lazer', 'Assinaturas', 'Compras',
       'Cartão de Crédito', 'Dívidas', 'Transferência', 'Geral',
     ],
     income: [
+      'A identificar',
       'Salário', 'Adiantamento', 'Freelance', 'Estágio',
       'Rendimentos', 'Reembolso', 'Presente', 'Outros',
     ],
@@ -5841,7 +5843,10 @@
   function getCategoriesForType(type) {
     const key = type === 'income' ? 'income' : 'expense';
     const custom = state && state.categories && Array.isArray(state.categories[key]) ? state.categories[key] : null;
-    if (custom && custom.length > 0) return custom;
+    if (custom && custom.length > 0) {
+      const hasReview = custom.some((c) => String(c || '').trim().toLowerCase() === 'a identificar');
+      return hasReview ? custom : ['A identificar', ...custom];
+    }
     return DEFAULT_CATEGORIES[key].slice();
   }
 
