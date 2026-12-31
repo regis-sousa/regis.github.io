@@ -80,7 +80,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'email', 'preferredName', 'phone', 'pronoun', 'plan', 'role', 'adminTags', 'tagPrefs', 'btnLoadingEffect', 'testAccountStatus', 'mustChangePassword', 'passwordResetAt', 'founderNumber', 'startMonth',
+          'uid', 'email', 'preferredName', 'phone', 'pronoun', 'plan', 'role', 'adminTags', 'tagPrefs', 'btnLoadingEffect', 'mascotFollowMouse', 'testAccountStatus', 'mustChangePassword', 'passwordResetAt', 'founderNumber', 'startMonth',
           'accounts', 'incomes', 'holerites', 'absences', 'recurringBills',
           'transactions', 'confirmedPredictions', 'receivedSchedules', 'cards', 'debts',
           'categories', 'openFinance', 'createdAt', 'updatedAt'
@@ -93,6 +93,7 @@ service cloud.firestore {
         && (!('adminTags' in data) || (data.adminTags is list && data.adminTags.size() <= 10))
         && (!('tagPrefs' in data) || data.tagPrefs is map)
         && (!('btnLoadingEffect' in data) || data.btnLoadingEffect is bool)
+        && (!('mascotFollowMouse' in data) || data.mascotFollowMouse is bool)
         && (!('testAccountStatus' in data) || data.testAccountStatus == null || (data.testAccountStatus is string && data.testAccountStatus.size() <= 20))
         && (!('mustChangePassword' in data) || data.mustChangePassword is bool)
         && (!('passwordResetAt' in data) || data.passwordResetAt == null || (data.passwordResetAt is string && data.passwordResetAt.size() <= 40))
