@@ -936,6 +936,7 @@ function buildAccountKeyboard(accounts, prefix, includeBack = false) {
 }
 
 const tgSessionCache = new Map();
+const tgAwaitingEmail = new Set();
 
 async function handleTelegramWebhook(req, res) {
   let update = {};
@@ -969,9 +970,7 @@ async function handleTelegramWebhook(req, res) {
       return r.ok ? await r.json() : null;
     };
 
-    // Handle /vincular email@exemplo.com
-    const linkMatch = textBody.match(/^\/vincular\s+(\S+@\S+\.\S+)$/i);
-    if (linkMatch) {
+    const linkAccountByEmail = async (rawEmail) => {
       const gcpToken = await getGcpAccessToken();
       if (!gcpToken) return;
       const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
@@ -979,27 +978,60 @@ async function handleTelegramWebhook(req, res) {
       });
       if (!listResp.ok) return;
       const docs = (await listResp.json()).documents || [];
-      const targetEmail = linkMatch[1].trim().toLowerCase();
+      const targetEmail = String(rawEmail || '').trim().toLowerCase();
       const targetDoc = docs.find((d) => String(fromFsVal(d.fields?.email) || '').trim().toLowerCase() === targetEmail);
       if (!targetDoc) {
-        await tgApi('sendMessage', { chat_id: chatId, text: `Não encontrei nenhuma conta Finora com o e-mail ${targetEmail}.` });
+        await tgApi('sendMessage', { chat_id: chatId, text: `Não encontrei nenhuma conta Finora com o e-mail ${targetEmail}. Tente novamente ou envie /vincular.` });
         return;
       }
-      await fetch(`https://firestore.googleapis.com/v1/${targetDoc.name}?updateMask.fieldPaths=telegramChatId`, {
+      // Save permanently in dedicated telegram_links/{chatId} collection so web app saves NEVER overwrite it
+      await fetch(`${baseFs}/telegram_links/${encodeURIComponent(chatId)}`, {
         method: 'PATCH',
         headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ fields: { telegramChatId: toFsVal(chatId) } }),
+        body: JSON.stringify({
+          fields: {
+            chatId: toFsVal(chatId),
+            docName: toFsVal(targetDoc.name),
+            email: toFsVal(targetEmail),
+            linkedAt: toFsVal(new Date().toISOString()),
+          },
+        }),
       });
+      tgAwaitingEmail.delete(chatId);
       tgSessionCache.set(chatId, {
         docName: targetDoc.name,
         accounts: fromFsVal(targetDoc.fields?.accounts) || [],
+        cards: fromFsVal(targetDoc.fields?.cards) || [],
         pending: null,
         accountsLoadedAt: Date.now(),
       });
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: `Conta vinculada com sucesso (${targetEmail})!\n\nAgora você pode:\n• Usar /lancar para abrir o menu passo a passo\n• Ou digitar direto: "gastei 35,90 almoço itau"\n• Usar /saldo para ver seus saldos`,
+        text: `Conta vinculada permanentemente (${targetEmail})!\n\nAgora você pode enviar:\n• "gastei 35,90 almoço itau"\n• "transferi 100 do inter pro 99pay"\n• "passei 300 em 3x no nubank mercado livre"\n• /saldo, /hoje, /mes, /faturas, /pendentes`,
       });
+    };
+
+    // Handle /vincular (with or without email)
+    if (/^\/vincular(@\S+)?$/i.test(textBody)) {
+      tgAwaitingEmail.add(chatId);
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: 'Digite o e-mail da sua conta Finora para vincular:',
+        reply_markup: { force_reply: true, input_field_placeholder: 'seu-email@exemplo.com' },
+      });
+      return;
+    }
+    const linkMatch = textBody.match(/^\/vincular(?:@\S+)?\s+(\S+@\S+\.\S+)$/i);
+    if (linkMatch) {
+      await linkAccountByEmail(linkMatch[1]);
+      return;
+    }
+    if (tgAwaitingEmail.has(chatId) && textBody && !textBody.startsWith('/')) {
+      if (!/^\S+@\S+\.\S+$/.test(textBody)) {
+        await tgApi('sendMessage', { chat_id: chatId, text: 'E-mail inválido. Digite apenas o e-mail da sua conta Finora (ex: nome@gmail.com):' });
+        return;
+      }
+      await linkAccountByEmail(textBody);
       return;
     }
 
@@ -1007,18 +1039,34 @@ async function handleTelegramWebhook(req, res) {
     if (!session) {
       const gcpToken = await getGcpAccessToken();
       if (!gcpToken) return;
-      const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
+      let docName = null;
+      const linkResp = await fetch(`${baseFs}/telegram_links/${encodeURIComponent(chatId)}`, {
         headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
       });
-      if (!listResp.ok) return;
-      const docs = (await listResp.json()).documents || [];
-      const userDoc = docs.find((d) => String(fromFsVal(d.fields?.telegramChatId) || '') === chatId);
+      if (linkResp.ok) {
+        const linkDoc = await linkResp.json();
+        docName = fromFsVal(linkDoc.fields?.docName) || null;
+      }
+      let userDoc = null;
+      if (docName) {
+        userDoc = await fetchUserDocByName(docName);
+      } else {
+        const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
+          headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
+        });
+        if (listResp.ok) {
+          const docs = (await listResp.json()).documents || [];
+          userDoc = docs.find((d) => String(fromFsVal(d.fields?.telegramChatId) || '') === chatId) || null;
+        }
+      }
       if (!userDoc) {
+        tgAwaitingEmail.add(chatId);
         await Promise.all([
           cbAckPromise,
           tgApi('sendMessage', {
             chat_id: chatId,
-            text: 'Olá! Para conectar este bot à sua conta do Finora, envie:\n\n/vincular seu-email@exemplo.com',
+            text: 'Olá! Digite o e-mail da sua conta Finora para vincular este bot:',
+            reply_markup: { force_reply: true, input_field_placeholder: 'seu-email@exemplo.com' },
           }),
         ]);
         return;
@@ -1974,20 +2022,26 @@ const server = http.createServer((req, res) => {
         }
         const projectId = process.env.GOOGLE_CLOUD_PROJECT || 'responsible-decoder-2c43l';
         const baseFs = `https://firestore.googleapis.com/v1/projects/${projectId}/databases/finora-db/documents`;
-        const listResp = await fetch(`${baseFs}/users?pageSize=200`, {
+        const listResp = await fetch(`${baseFs}/telegram_links?pageSize=200`, {
           headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
         });
         if (!listResp.ok) {
-          sendJson(res, 500, { ok: false, error: 'Failed to list users' });
+          sendJson(res, 500, { ok: false, error: 'Failed to list telegram links' });
           return;
         }
-        const docs = (await listResp.json()).documents || [];
+        const linkDocs = (await listResp.json()).documents || [];
         const todayIso = getBrTodayIso(0);
         const fmtBr = (n) => Number(n || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
         let sentCount = 0;
-        for (const d of docs) {
-          const cid = String(fromFsVal(d.fields?.telegramChatId) || '').trim();
-          if (!cid) continue;
+        for (const ld of linkDocs) {
+          const cid = String(fromFsVal(ld.fields?.chatId) || '').trim();
+          const docName = String(fromFsVal(ld.fields?.docName) || '').trim();
+          if (!cid || !docName) continue;
+          const uResp = await fetch(`https://firestore.googleapis.com/v1/${docName}`, {
+            headers: { Authorization: `Bearer ${gcpToken}`, 'x-goog-user-project': projectId },
+          });
+          if (!uResp.ok) continue;
+          const d = await uResp.json();
           const txs = fromFsVal(d.fields?.transactions) || [];
           const accs = fromFsVal(d.fields?.accounts) || [];
           const todayTxs = txs.filter((t) => String(t.date || '').slice(0, 10) === todayIso && !t.isTransfer);
