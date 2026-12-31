@@ -696,9 +696,9 @@
     <header class="admin-header">
       <div class="admin-header-inner">
         <div style="display:flex;align-items:center;gap:12px">
-          <a href="../app/" id="admin-mascot-pill" aria-label="Finora" style="display:inline-flex;align-items:center;gap:10px;height:40px;padding:4px 16px 4px 4px;border-radius:9999px;background:#0F1012;color:#FFFFFF;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.12);user-select:none">
-            <span id="admin-mascot-orb" style="width:32px;height:32px;border-radius:999px;background:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">
-              <svg viewBox="0 0 100 100" width="32" height="32" style="display:block">
+          <a href="../app/" id="admin-mascot-pill" aria-label="Painel Administrativo" style="display:inline-flex;align-items:center;gap:10px;width:240px;height:42px;padding:4px 16px 4px 4px;border-radius:9999px;background:#0F1012;color:#FFFFFF;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,0.16), inset 0 1px 0 rgba(255,255,255,0.12);user-select:none;box-sizing:border-box">
+            <span id="admin-mascot-orb" style="width:34px;height:34px;border-radius:999px;background:#FFFFFF;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">
+              <svg viewBox="0 0 100 100" width="34" height="34" style="display:block">
                 <g id="admin-eyes-open">
                   <ellipse id="admin-eye-l" cx="42" cy="50" rx="6.2" ry="9.2" fill="#0F1012" />
                   <ellipse id="admin-eye-r" cx="58" cy="50" rx="6.2" ry="9.2" fill="#0F1012" />
@@ -709,9 +709,8 @@
                 </g>
               </svg>
             </span>
-            <span style="font-size:15px;font-weight:700;letter-spacing:-0.02em">Finora</span>
+            <span style="font-size:13.5px;font-weight:600;letter-spacing:-0.015em;white-space:nowrap">Painel Administrativo</span>
           </a>
-          <span class="arc-badge">Admin · Confidencial</span>
         </div>
 
         <div style="display:flex;align-items:center;gap:8px">
@@ -3418,7 +3417,11 @@
         eyeR.setAttribute('rx', rxR.toFixed(2));
         eyeR.setAttribute('ry', ry.toFixed(2));
       };
+      const shouldFollowMouse = () => {
+        try { return localStorage.getItem('finora_mascot_follow_mouse') !== 'false'; } catch (_) { return true; }
+      };
       window.addEventListener('mousemove', (ev) => {
+        if (!shouldFollowMouse()) return;
         lastMove = Date.now();
         const r = orb.getBoundingClientRect();
         if (!r.width) return;
@@ -3430,7 +3433,7 @@
         targetLy = (dy / d) * s;
       }, { passive: true });
       const tick = (ts) => {
-        if (Date.now() - lastMove > 2200) {
+        if (!shouldFollowMouse() || Date.now() - lastMove > 2200) {
           const t = ts / 1000;
           targetLx = Math.sin(t * 1.15) * 0.62;
           targetLy = Math.sin(t * 0.7) * 0.22 - 0.08;

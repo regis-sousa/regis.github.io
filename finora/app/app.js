@@ -1099,7 +1099,7 @@
         <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
           <select class="arc-select" id="stmt-account-select" aria-label="Selecionar conta para extrato" style="height:36px;border-radius:999px;font-size:13px;font-weight:500;padding:0 32px 0 14px;min-width:175px;width:auto">
             ${(state.accounts || []).filter((a) => !a.isSubaccount).map((mainA) => {
-              const subs = (state.accounts || []).filter((s) => s.isSubaccount && s.parentAccountId === mainA.id);
+              const subs = (state.accounts || []).filter((s) => s.isSubaccount && s.parentId === mainA.id);
               return `
                 <option value="${esc(mainA.id)}" ${mainA.id === acc.id ? 'selected' : ''}>${esc(mainA.name)}</option>
                 ${subs.map((sub) => `<option value="${esc(sub.id)}" ${sub.id === acc.id ? 'selected' : ''}>↳ ${esc(sub.name)} (${esc(mainA.name)})</option>`).join('')}
@@ -1177,7 +1177,7 @@
     document.getElementById('stmt-account-select')?.addEventListener('change', (ev) => {
       const nextId = ev.target.value;
       if (nextId) {
-        statementAccountId = nextId;
+        statementAccId = nextId;
         renderAccountStatement();
       }
     });
@@ -1879,7 +1879,11 @@
       eyeR.setAttribute('ry', ry.toFixed(2));
     };
 
-    const shouldFollowMouse = () => !(state && state.user && state.user.mascotFollowMouse === false);
+    const shouldFollowMouse = () => {
+      const val = !(state && state.user && state.user.mascotFollowMouse === false);
+      try { localStorage.setItem('finora_mascot_follow_mouse', val ? 'true' : 'false'); } catch (_) {}
+      return val;
+    };
 
     window.addEventListener('mousemove', (ev) => {
       if (!shouldFollowMouse()) return;
