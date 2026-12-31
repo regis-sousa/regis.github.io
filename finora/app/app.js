@@ -829,28 +829,101 @@
     return Number(m[1]) * 60 + Number(m[2]);
   }
 
+  const ALL_USER_TAG_KEYS = ['founder', 'license', 'pioneer', 'admin', 'socio', 'suporte'];
+
   function getUserTagPrefs() {
     const raw = (state && state.user && state.user.tagPrefs) || {};
-    const menu = raw.menu || {};
-    const profile = raw.profile || {};
-    const overview = raw.overview || {};
-    return {
-      overview: {
-        pioneer: overview.pioneer !== false,
-        license: overview.license !== false,
-        adminRoles: overview.adminRoles !== false
-      },
-      menu: {
-        pioneer: menu.pioneer !== false,
-        license: menu.license !== false,
-        adminRoles: menu.adminRoles !== false
-      },
-      profile: {
-        pioneer: profile.pioneer !== false,
-        license: profile.license !== false,
-        adminRoles: profile.adminRoles !== false
-      }
+    const buildPlace = (src) => {
+      const obj = src || {};
+      const out = {};
+      ALL_USER_TAG_KEYS.forEach((k) => {
+        out[k] = obj[k] !== false;
+      });
+      return out;
     };
+    return {
+      overview: buildPlace(raw.overview),
+      menu: buildPlace(raw.menu),
+      profile: buildPlace(raw.profile)
+    };
+  }
+
+  function getAvailableUserTags() {
+    const u = (state && state.user) || {};
+    const email = String(u.email || '').trim().toLowerCase();
+    const isOwner = email === 'regiss.contato@gmail.com';
+    const planLow = String(u.plan || '').trim().toLowerCase();
+    const adminTags = Array.isArray(u.adminTags) ? u.adminTags.map((t) => String(t || '').toLowerCase()) : [];
+    const fn = Number(u.founderNumber);
+    const hasPioneer = fn >= 1 && fn <= 100;
+    const pioneerLabel = u.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
+    const socioLabel = u.pronoun === 'ela/dela' ? 'Sócia' : 'Sócio';
+    const licMeta = getLicenseMeta(u.plan);
+    const pioneerGoldCls = fn <= 5 ? ' is-gold' : '';
+
+    const list = [];
+    if (isOwner || planLow.includes('founder') || adminTags.includes('founder')) {
+      list.push({
+        key: 'founder',
+        title: 'Founder',
+        desc: 'Selo de fundador do Finora.',
+        badgeHtml: '<span class="finora-role-badge is-admin" style="background:#0F1012;color:#FFFFFF;border-color:#0F1012">Founder</span>',
+        menuHtml: '<span class="finora-role-badge is-admin" style="background:#0F1012;color:#FFFFFF;border-color:#0F1012">Founder</span>'
+      });
+    }
+    list.push({
+      key: 'license',
+      title: `Licença ${licMeta.label}`,
+      desc: licMeta.desc,
+      badgeHtml: renderLicenseTag(u.plan),
+      menuHtml: renderLicenseTag(u.plan)
+    });
+    if (hasPioneer) {
+      list.push({
+        key: 'pioneer',
+        title: `${pioneerLabel} Finora #${fn}º`,
+        desc: 'Selo dos 100 primeiros usuários.',
+        badgeHtml: `<span class="finora-pioneer-badge is-profile${pioneerGoldCls}">${pioneerLabel} #${fn}º</span>`,
+        menuHtml: `<span class="finora-pioneer-badge${pioneerGoldCls}" title="${pioneerLabel} Finora #${fn}º de 100">#${fn}º</span>`
+      });
+    }
+    if (isOwner || adminTags.includes('admin')) {
+      list.push({
+        key: 'admin',
+        title: 'Admin',
+        desc: 'Administrador do portal Finora.',
+        badgeHtml: '<span class="finora-role-badge is-admin">Admin</span>',
+        menuHtml: '<span class="finora-role-badge is-admin">Admin</span>'
+      });
+    }
+    if (isOwner || adminTags.includes('socio')) {
+      list.push({
+        key: 'socio',
+        title: socioLabel,
+        desc: `Selo de ${socioLabel} do Finora.`,
+        badgeHtml: `<span class="finora-role-badge is-socio">${socioLabel}</span>`,
+        menuHtml: `<span class="finora-role-badge is-socio">${socioLabel}</span>`
+      });
+    }
+    if (isOwner || adminTags.includes('suporte')) {
+      list.push({
+        key: 'suporte',
+        title: 'Suporte',
+        desc: 'Equipe de atendimento e suporte.',
+        badgeHtml: '<span class="finora-role-badge is-suporte">Suporte</span>',
+        menuHtml: '<span class="finora-role-badge is-suporte">Suporte</span>'
+      });
+    }
+    return list;
+  }
+
+  function renderUserTagsForPlace(place) {
+    const prefs = getUserTagPrefs();
+    const placePrefs = prefs[place] || {};
+    return getAvailableUserTags()
+      .filter((t) => placePrefs[t.key] !== false)
+      .map((t) => (place === 'menu' ? t.menuHtml : t.badgeHtml))
+      .join('');
   }
 
   function renderAdminRoleBadges(adminTags, pronoun) {
@@ -1200,17 +1273,20 @@
     const totalOut = Store.round2(filtered.filter((e) => e.sign === '-').reduce((s, e) => s + e.amount, 0));
 
     contentEl.innerHTML = `
-      <div class="view-head">
+      <div class="view-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
         <div>
           <h1 class="view-title">Linha do Tempo Financeira</h1>
           <p class="view-sub">Visão cronológica de salários, compras, dívidas, quitações e transferências</p>
         </div>
-        <div class="arc-tabs" id="tl-filter-tabs" style="width:fit-content">
-          <button type="button" class="arc-tab ${timelineFilter === 'all' ? 'is-active' : ''}" data-tl-filter="all">Tudo (${events.length})</button>
-          <button type="button" class="arc-tab ${timelineFilter === 'salary' ? 'is-active' : ''}" data-tl-filter="salary">Entradas &amp; Salários</button>
-          <button type="button" class="arc-tab ${timelineFilter === 'expense' ? 'is-active' : ''}" data-tl-filter="expense">Compras &amp; Saídas</button>
-          <button type="button" class="arc-tab ${timelineFilter === 'debt' ? 'is-active' : ''}" data-tl-filter="debt">Dívidas &amp; Quitações</button>
-          <button type="button" class="arc-tab ${timelineFilter === 'transfer' ? 'is-active' : ''}" data-tl-filter="transfer">Transferências</button>
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <div class="arc-tabs" id="tl-filter-tabs" style="width:fit-content">
+            <button type="button" class="arc-tab ${timelineFilter === 'all' ? 'is-active' : ''}" data-tl-filter="all">Tudo (${events.length})</button>
+            <button type="button" class="arc-tab ${timelineFilter === 'salary' ? 'is-active' : ''}" data-tl-filter="salary">Entradas &amp; Salários</button>
+            <button type="button" class="arc-tab ${timelineFilter === 'expense' ? 'is-active' : ''}" data-tl-filter="expense">Compras &amp; Saídas</button>
+            <button type="button" class="arc-tab ${timelineFilter === 'debt' ? 'is-active' : ''}" data-tl-filter="debt">Dívidas &amp; Quitações</button>
+            <button type="button" class="arc-tab ${timelineFilter === 'transfer' ? 'is-active' : ''}" data-tl-filter="transfer">Transferências</button>
+          </div>
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" style="border-radius:999px;height:36px" onclick="window.FinoraApp.navigate('transactions')">‹ Voltar para Lançamentos</button>
         </div>
       </div>
 
@@ -1948,15 +2024,7 @@
       return `<span class="arc-badge">Trabalho · ${esc(label)}${esc(hours)}</span>`;
     });
 
-    const ovTagPrefs = getUserTagPrefs();
-    const ovFn = Number(state.user.founderNumber);
-    const ovPioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
-    const ovPioneerHtml = (ovFn >= 1 && ovFn <= 100 && ovTagPrefs.overview.pioneer)
-      ? `<span class="finora-pioneer-badge${ovFn <= 5 ? ' is-gold' : ''}" title="${ovPioneerLabel} Finora #${ovFn}º de 100">${ovPioneerLabel} #${ovFn}º</span>`
-      : '';
-    const ovLicenseHtml = ovTagPrefs.overview.license ? renderLicenseTag(state.user.plan) : '';
-    const ovAdminHtml = ovTagPrefs.overview.adminRoles ? renderAdminRoleBadges(state.user.adminTags, state.user.pronoun) : '';
-    const ovTagsRow = `${ovLicenseHtml}${ovPioneerHtml}${ovAdminHtml}`;
+    const ovTagsRow = renderUserTagsForPlace('overview');
 
     contentEl.innerHTML = `
       <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
@@ -2661,7 +2729,7 @@
           UI.toast('Cadastre uma conta bancária primeiro para ver o extrato.', 'warning');
           return;
         }
-        window.FinoraApp.openAccountStatement(targetId);
+        openAccountStatement(targetId);
       });
     }
 
@@ -4516,46 +4584,9 @@
     const licMeta = getLicenseMeta(state.user.plan);
     const firstName = firstNameOf(state.user.preferredName || state.user.email);
     const initial = firstName.charAt(0).toUpperCase();
-    const fn = Number(state.user.founderNumber);
-    const hasPioneer = fn >= 1 && fn <= 100;
-    const pioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
     const tagPrefs = getUserTagPrefs();
-    const pioneerGoldCls = fn <= 5 ? ' is-gold' : '';
-    const adminTagsList = Array.isArray(state.user.adminTags) ? state.user.adminTags : [];
-    const hasAdminRoles = adminTagsList.length > 0;
-
-    const profilePioneerHtml = (hasPioneer && tagPrefs.profile.pioneer)
-      ? `<span class="finora-pioneer-badge is-profile${pioneerGoldCls}">${pioneerLabel} Finora #${fn}º de 100</span>`
-      : '';
-    const profileLicenseHtml = tagPrefs.profile.license ? renderLicenseTag(state.user.plan) : '';
-    const profileAdminHtml = (hasAdminRoles && tagPrefs.profile.adminRoles)
-      ? renderAdminRoleBadges(adminTagsList, state.user.pronoun)
-      : '';
-
-    const availableTags = [];
-    availableTags.push({
-      key: 'license',
-      title: `Licença ${licMeta.label}`,
-      desc: licMeta.desc,
-      preview: renderLicenseTag(state.user.plan)
-    });
-    if (hasPioneer) {
-      availableTags.push({
-        key: 'pioneer',
-        title: `${pioneerLabel} Finora #${fn}º de 100`,
-        desc: 'Selo exclusivo dos 100 primeiros usuários do Finora.',
-        preview: `<span class="finora-pioneer-badge is-profile${pioneerGoldCls}">${pioneerLabel} Finora #${fn}º de 100</span>`
-      });
-    }
-    if (hasAdminRoles) {
-      availableTags.push({
-        key: 'adminRoles',
-        title: 'Cargos & Equipe Finora',
-        desc: 'Badges de papel administrativo vinculadas à sua conta.',
-        preview: renderAdminRoleBadges(adminTagsList, state.user.pronoun)
-      });
-    }
-
+    const availableTags = getAvailableUserTags();
+    const profileTagsHtml = renderUserTagsForPlace('profile');
     const anyTagVisible = availableTags.some((t) => tagPrefs.overview[t.key] || tagPrefs.menu[t.key] || tagPrefs.profile[t.key]);
 
     contentEl.innerHTML = `
@@ -4565,9 +4596,7 @@
           <div style="min-width:0">
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
               <h2 style="font-size:1.25rem;font-weight:600;margin:0;letter-spacing:-0.02em">${esc(state.user.preferredName || firstName)}</h2>
-              ${profileLicenseHtml}
-              ${profilePioneerHtml}
-              ${profileAdminHtml}
+              ${profileTagsHtml}
             </div>
             <p style="font-size:13px;color:var(--text-secondary);margin-top:4px">${esc(state.user.email)} · ${esc(licMeta.desc)}</p>
           </div>
@@ -4581,36 +4610,35 @@
         <div class="card-head" style="flex-wrap:wrap;gap:10px">
           <div>
             <h3 class="card-title">Minhas Tags e Exibição</h3>
-            <p class="card-sub">Escolha onde cada tag da sua conta aparece (Painel Principal, Menu do perfil ou Meu Perfil)</p>
+            <p class="card-sub">Toque nos botões de cada tag para escolher onde ela aparece (preto = visível)</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-tags-hide-all" ${!anyTagVisible ? 'disabled style="opacity:0.55"' : ''}>Ocultar todas</button>
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-tags-show-all">Mostrar todas</button>
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:12px">
-          ${availableTags.map((t) => `
-            <div style="display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:14px 16px;border:1px solid var(--border);border-radius:14px;background:var(--surface-subtle)">
-              <div style="display:flex;flex-direction:column;gap:6px">
-                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${t.preview}</div>
-                <span style="font-size:12px;color:var(--text-secondary);line-height:1.4">${esc(t.desc)}</span>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          ${availableTags.map((t) => {
+            const places = [
+              { id: 'overview', label: 'Painel' },
+              { id: 'menu', label: 'Menu' },
+              { id: 'profile', label: 'Perfil' }
+            ];
+            return `
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--surface-subtle)">
+                <div style="display:flex;align-items:center;gap:10px;min-width:180px;flex-wrap:wrap">
+                  ${t.badgeHtml}
+                  <span style="font-size:12px;color:var(--text-secondary)">${esc(t.desc)}</span>
+                </div>
+                <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap">
+                  ${places.map((p) => {
+                    const active = tagPrefs[p.id] && tagPrefs[p.id][t.key] !== false;
+                    return `<button type="button" class="js-tag-pill" data-place="${p.id}" data-tag="${t.key}" style="height:28px;padding:0 12px;border-radius:999px;font-size:11.5px;font-weight:${active ? '600' : '500'};border:1px solid ${active ? '#0F1012' : 'var(--border)'};background:${active ? '#0F1012' : 'var(--surface)'};color:${active ? '#FFFFFF' : 'var(--text-secondary)'};cursor:pointer;transition:all 0.15s ease">${p.label}</button>`;
+                  }).join('')}
+                </div>
               </div>
-              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:10px;border-top:1px solid var(--border-subtle)">
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text-primary);cursor:pointer;user-select:none">
-                  <input type="checkbox" class="js-tag-pref" data-place="overview" data-tag="${t.key}" ${tagPrefs.overview[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer" />
-                  Painel Principal
-                </label>
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text-primary);cursor:pointer;user-select:none">
-                  <input type="checkbox" class="js-tag-pref" data-place="menu" data-tag="${t.key}" ${tagPrefs.menu[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer" />
-                  Menu
-                </label>
-                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text-primary);cursor:pointer;user-select:none">
-                  <input type="checkbox" class="js-tag-pref" data-place="profile" data-tag="${t.key}" ${tagPrefs.profile[t.key] ? 'checked' : ''} style="accent-color:var(--accent);width:14px;height:14px;cursor:pointer" />
-                  Perfil
-                </label>
-              </div>
-            </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
       </section>
 
@@ -4675,26 +4703,31 @@
       </div>
     `;
 
-    contentEl.querySelectorAll('.js-tag-pref').forEach((chk) => {
-      chk.addEventListener('change', () => {
-        const place = chk.dataset.place;
-        const tag = chk.dataset.tag;
+    contentEl.querySelectorAll('.js-tag-pill').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const place = btn.dataset.place;
+        const tag = btn.dataset.tag;
         const next = getUserTagPrefs();
-        if (next[place]) next[place][tag] = chk.checked;
+        if (next[place]) next[place][tag] = !next[place][tag];
         state.user.tagPrefs = next;
         saveAndRender();
       });
     });
 
+    const setAllTagsState = (val) => {
+      const makePlace = () => {
+        const o = {};
+        ALL_USER_TAG_KEYS.forEach((k) => { o[k] = val; });
+        return o;
+      };
+      state.user.tagPrefs = { overview: makePlace(), menu: makePlace(), profile: makePlace() };
+      saveAndRender();
+    };
+
     const btnHideAll = document.getElementById('btn-tags-hide-all');
     if (btnHideAll) {
       btnHideAll.addEventListener('click', () => {
-        state.user.tagPrefs = {
-          overview: { pioneer: false, license: false, adminRoles: false },
-          menu: { pioneer: false, license: false, adminRoles: false },
-          profile: { pioneer: false, license: false, adminRoles: false }
-        };
-        saveAndRender();
+        setAllTagsState(false);
         UI.toast('Todas as tags foram ocultadas.', 'success');
       });
     }
@@ -4702,12 +4735,7 @@
     const btnShowAll = document.getElementById('btn-tags-show-all');
     if (btnShowAll) {
       btnShowAll.addEventListener('click', () => {
-        state.user.tagPrefs = {
-          overview: { pioneer: true, license: true, adminRoles: true },
-          menu: { pioneer: true, license: true, adminRoles: true },
-          profile: { pioneer: true, license: true, adminRoles: true }
-        };
-        saveAndRender();
+        setAllTagsState(true);
         UI.toast('Todas as tags foram ativadas.', 'success');
       });
     }

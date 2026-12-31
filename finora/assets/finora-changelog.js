@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.34.2',
+      date: '31/12/2026',
+      title: 'Tags em Pílulas (Founder + Cargos), Correção do Botão Extrato e Voltar na Linha do Tempo',
+      tag: 'Atual',
+      items: [
+        'Seleção de tags em Meu Perfil reformulada com pílulas clicáveis (Painel, Menu e Perfil) sem caixas de seleção, exibindo individualmente Founder, Licença, Pioneiro, Admin, Sócio/Sócia e Suporte.',
+        'Corrigido o clique do botão Extrato na barra de Lançamentos (agora abre o extrato e o botão Voltar retorna para Lançamentos).',
+        'Adicionado botão Voltar para Lançamentos no cabeçalho da Linha do Tempo.',
+      ],
+    },
+    {
       version: 'v1.34.1',
       date: '31/12/2026',
       title: 'Menu Lateral Mais Limpo: Roadmap em Suporte, Linha do Tempo & Extrato em Lançamentos',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Removidos Roadmap e Linha do Tempo do menu lateral para deixar a navegação mais limpa.',
         'Botão Roadmap integrado ao cabeçalho de Suporte (ao lado de Atualizar e + Novo chamado) com botão de retorno.',
