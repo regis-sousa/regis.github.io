@@ -1,0 +1,15 @@
+name: Finora Telegram Check-in 22h
+
+on:
+  schedule:
+    # 01:00 UTC = 22:00 America/Sao_Paulo (BRT, UTC-3)
+    - cron: '0 1 * * *'
+  workflow_dispatch:
+
+jobs:
+  send-checkin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Finora Nightly Check-in (22h BRT)
+        run: |
+          curl -fsS -X POST "https://finora-868436472824.us-east1.run.app/api/telegram/nightly-checkin"
