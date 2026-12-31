@@ -1654,11 +1654,57 @@
     if (!greetPill || !greetOrb || !eyeL || !eyeR) return;
 
     const firstName = String((state && state.user && state.user.preferredName) || '').trim().split(/\s+/)[0];
-    if (greetIntro && !greetPill.dataset.introDone) {
-      greetIntro.textContent = firstName ? `Olá, ${firstName}` : 'Olá';
-    }
 
-    if (greetPill.dataset.bound === '1') return;
+    const startIntroIfReady = () => {
+      if (!isBooted || greetPill.dataset.introStarted === '1') return;
+      greetPill.dataset.introStarted = '1';
+      if (greetIntro) {
+        greetIntro.textContent = firstName ? `Olá, ${firstName}` : 'Olá';
+        requestAnimationFrame(() => {
+          greetIntro.style.opacity = '1';
+        });
+      }
+      setTimeout(() => {
+        if (typeof greetPill._triggerHappyBlink === 'function') greetPill._triggerHappyBlink(380);
+        setTimeout(() => {
+          greetPill.dataset.introDone = '1';
+          if (greetIntro) greetIntro.style.opacity = '0';
+          greetPill.style.width = '44px';
+
+          setTimeout(() => {
+            if (greetIntro) greetIntro.style.display = 'none';
+            greetOrb.style.right = 'auto';
+            greetOrb.style.left = '4px';
+
+            requestAnimationFrame(() => {
+              greetPill.style.width = '100%';
+              if (greetBrand) greetBrand.style.opacity = '1';
+              if (greetCursor) greetCursor.style.display = 'inline';
+
+              const word = 'Finora';
+              let idx = 0;
+              const typeNext = () => {
+                idx += 1;
+                if (greetBrandText) greetBrandText.textContent = word.slice(0, idx);
+                if (idx < word.length) {
+                  setTimeout(typeNext, 165);
+                } else {
+                  setTimeout(() => {
+                    if (greetCursor) greetCursor.style.display = 'none';
+                  }, 520);
+                }
+              };
+              setTimeout(typeNext, 260);
+            });
+          }, 540);
+        }, 380);
+      }, 1500);
+    };
+
+    if (greetPill.dataset.bound === '1') {
+      startIntroIfReady();
+      return;
+    }
     greetPill.dataset.bound = '1';
 
     let isHappy = false;
@@ -1678,52 +1724,14 @@
         syncOrbState();
       }, ms);
     };
+    greetPill._triggerHappyBlink = triggerHappyBlink;
 
     // Clicking the pill just gives a friendly blink (no text input / chat)
     greetPill.addEventListener('click', () => {
       triggerHappyBlink(550);
     });
 
-    // Intro morph animation on page load / reload:
-    // 1) Show "Olá, NOME" + mascot on the right (~1.4s)
-    // 2) Happy blink (~350ms)
-    // 3) Fade out greeting & shrink black pill to 44px while mascot slides left (~520ms)
-    // 4) Pin mascot on the left, expand black pill to the right, and type "Finora"
-    setTimeout(() => {
-      triggerHappyBlink(360);
-      setTimeout(() => {
-        greetPill.dataset.introDone = '1';
-        if (greetIntro) greetIntro.style.opacity = '0';
-        greetPill.style.width = '44px';
-
-        setTimeout(() => {
-          if (greetIntro) greetIntro.style.display = 'none';
-          greetOrb.style.right = 'auto';
-          greetOrb.style.left = '4px';
-
-          requestAnimationFrame(() => {
-            greetPill.style.width = '100%';
-            if (greetBrand) greetBrand.style.opacity = '1';
-            if (greetCursor) greetCursor.style.display = 'inline';
-
-            const word = 'Finora';
-            let idx = 0;
-            const typeNext = () => {
-              idx += 1;
-              if (greetBrandText) greetBrandText.textContent = word.slice(0, idx);
-              if (idx < word.length) {
-                setTimeout(typeNext, 75);
-              } else {
-                setTimeout(() => {
-                  if (greetCursor) greetCursor.style.display = 'none';
-                }, 420);
-              }
-            };
-            setTimeout(typeNext, 160);
-          });
-        }, 540);
-      }, 360);
-    }, 1400);
+    startIntroIfReady();
 
     let targetLx = 0;
     let targetLy = 0;
