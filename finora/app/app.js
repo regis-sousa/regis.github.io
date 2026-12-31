@@ -2782,7 +2782,7 @@
 
     const openBillsBtn = document.getElementById('btn-open-fixed-bills-modal');
     if (openBillsBtn) {
-      const openFixedBillsDialog = (expandedBillId = null, expandedBillTab = null) => {
+      const openFixedBillsDialog = (expandedBillId = null, expandedBillTab = null, showAllSlots = false) => {
         const rawStart = String((state.user && state.user.startMonth) || '').trim();
         const startIso = rawStart.length === 10 ? rawStart : rawStart.length === 7 ? `${rawStart}-01` : '';
         const viewedYm = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
@@ -2799,13 +2799,15 @@
         const buildMonthSlots = (b) => {
           const slots = [];
           const skipped = Array.isArray(b.skippedMonths) ? b.skippedMonths : [];
-          for (let off = -2; off <= 2; off++) {
+          for (let off = -12; off <= 24; off++) {
             const d = new Date(txYear, txMonth + off, 1);
             const y = d.getFullYear();
             const m = d.getMonth();
             const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
             const daysInM = new Date(y, m + 1, 0).getDate();
             const dueDay = Math.max(1, Math.min(daysInM, Number(b.dueDay) || 10));
+            const dueIso = `${ym}-${String(dueDay).padStart(2, '0')}`;
+            if (startIso && dueIso < startIso) continue;
             const isPaid = Boolean(received[`bill_paid_${b.id}_${ym}`] || received[`bill_${b.id}_${ym}`]);
             const isSkipped = skipped.includes(ym);
             slots.push({
@@ -2866,6 +2868,8 @@
                     const paidSlots = slots.filter((s) => s.isPaid);
                     const showPending = expandedBillTab === 'pending';
                     const showPaid = expandedBillTab === 'paid';
+                    const visPending = showAllSlots ? pendingSlots : pendingSlots.slice(0, 10);
+                    const visPaid = showAllSlots ? paidSlots : paidSlots.slice(0, 10);
                     return `
                       <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px">
                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -2880,7 +2884,7 @@
                         </div>
                         ${showPending ? `
                           <div style="display:flex;flex-direction:column;padding:4px 2px">
-                            ${pendingSlots.length ? pendingSlots.map((s) => `
+                            ${visPending.length ? visPending.map((s) => `
                               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border-subtle);font-size:12.5px">
                                 <div style="display:flex;align-items:center;gap:8px;min-width:0">
                                   <strong style="color:${s.isSkipped ? 'var(--text-muted)' : 'var(--foreground)'};text-decoration:${s.isSkipped ? 'line-through' : 'none'}">${s.label}</strong>
@@ -2890,11 +2894,16 @@
                                 <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:24px;font-size:11px;padding:0 8px">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>
                               </div>
                             `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela pendente.</div>'}
+                            ${pendingSlots.length > 10 ? `
+                              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-more-slots" data-bill-id="${esc(b.id)}" data-col="pending" style="margin-top:6px;align-self:center;font-size:11.5px">
+                                ${showAllSlots ? 'Mostrar menos ▴' : `Visualizar mais (+${pendingSlots.length - 10}) ▾`}
+                              </button>
+                            ` : ''}
                           </div>
                         ` : ''}
                         ${showPaid ? `
                           <div style="display:flex;flex-direction:column;padding:4px 2px">
-                            ${paidSlots.length ? paidSlots.map((s) => `
+                            ${visPaid.length ? visPaid.map((s) => `
                               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border-subtle);font-size:12.5px">
                                 <div style="display:flex;align-items:center;gap:8px;min-width:0">
                                   <strong>${s.label}</strong>
@@ -2903,6 +2912,11 @@
                                 <span style="font-size:11.5px;font-weight:600;color:var(--success)">Pago</span>
                               </div>
                             `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela paga registrada.</div>'}
+                            ${paidSlots.length > 10 ? `
+                              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-more-slots" data-bill-id="${esc(b.id)}" data-col="paid" style="margin-top:6px;align-self:center;font-size:11.5px">
+                                ${showAllSlots ? 'Mostrar menos ▴' : `Visualizar mais (+${paidSlots.length - 10}) ▾`}
+                              </button>
+                            ` : ''}
                           </div>
                         ` : ''}
                       </div>
@@ -2921,7 +2935,7 @@
         document.querySelectorAll('.js-bill-toggle-detail').forEach((btn) => {
           btn.addEventListener('click', () => {
             const bid = btn.dataset.billId;
-            openFixedBillsDialog(expandedBillId === bid ? null : bid, null);
+            openFixedBillsDialog(expandedBillId === bid ? null : bid, null, false);
           });
         });
 
@@ -2929,7 +2943,13 @@
           btn.addEventListener('click', () => {
             const bid = btn.dataset.billId;
             const col = btn.dataset.col;
-            openFixedBillsDialog(bid, expandedBillTab === col ? null : col);
+            openFixedBillsDialog(bid, expandedBillTab === col ? null : col, false);
+          });
+        });
+
+        document.querySelectorAll('.js-bill-more-slots').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            openFixedBillsDialog(btn.dataset.billId, btn.dataset.col, !showAllSlots);
           });
         });
 
@@ -2949,7 +2969,7 @@
               UI.toast(`Conta removida dos lançamentos de ${targetYm.slice(5, 7)}/${targetYm.slice(0, 4)}.`, 'success');
             }
             saveAndRender();
-            openFixedBillsDialog(expandedBillId, expandedBillTab);
+            openFixedBillsDialog(expandedBillId, expandedBillTab, showAllSlots);
           });
         });
 
@@ -2961,7 +2981,7 @@
         }
       };
 
-      openBillsBtn.addEventListener('click', () => openFixedBillsDialog(null, null));
+      openBillsBtn.addEventListener('click', () => openFixedBillsDialog(null, null, false));
     }
   }
 
