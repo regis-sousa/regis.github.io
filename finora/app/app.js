@@ -11583,11 +11583,11 @@
           ` : ''}
           ${isSub ? `
             <div class="arc-field">
-              <label class="arc-label">Valor guardado / aplicado (R$)</label>
+              <label class="arc-label">Saldo bruto no banco (R$)</label>
               <input class="arc-input mono arc-money" id="m-acc-invested" type="text" inputmode="numeric" value="${existing.investedAmount !== undefined && existing.investedAmount !== null ? existing.investedAmount : existing.balance}" placeholder="R$ 0,00" />
             </div>
             <div class="arc-field">
-              <label class="arc-label">Disponível para retirar hoje (R$)</label>
+              <label class="arc-label">Disponível para resgate / saldo atual (R$)</label>
               <input class="arc-input mono arc-money" id="m-acc-bal" type="text" inputmode="numeric" value="${existing.balance}" placeholder="R$ 0,00" />
             </div>
             <div class="cal-hint form-span-2" id="m-acc-yield-preview"></div>
@@ -11630,15 +11630,15 @@
         const balEl = document.getElementById('m-acc-bal');
         const yieldPreview = document.getElementById('m-acc-yield-preview');
         const syncYieldPreview = () => {
-          const inv = UI.parseMoney(invEl.value) || 0;
-          const bal = UI.parseMoney(balEl.value) || 0;
-          const diff = Store.round2(bal - inv);
-          if (diff > 0) {
-            yieldPreview.innerHTML = `Juros / Rendimento líquido acumulado: <strong class="amount-pos tabular">+ ${fmt(diff)}</strong>`;
-          } else if (diff < 0) {
-            yieldPreview.innerHTML = `Diferença em relação ao valor guardado: <strong class="amount-neg tabular">${fmt(diff)}</strong>`;
+          const gross = UI.parseMoney(invEl.value) || 0;
+          const avail = UI.parseMoney(balEl.value) || 0;
+          const taxDiff = Store.round2(gross - avail);
+          if (taxDiff > 0) {
+            yieldPreview.innerHTML = `Juros / taxas descontados no resgate: <strong class="amount-neg tabular">${fmt(taxDiff)}</strong> (somem automaticamente ao resgatar, sem gerar lançamento).`;
+          } else if (taxDiff < 0) {
+            yieldPreview.innerHTML = `Rendimento líquido disponível para resgate: <strong class="amount-pos tabular">+ ${fmt(Math.abs(taxDiff))}</strong>`;
           } else {
-            yieldPreview.textContent = 'Disponível para retirar igual ao valor guardado (sem juros registrados ainda).';
+            yieldPreview.textContent = 'Saldo disponível para resgate igual ao saldo bruto (sem taxas retidas).';
           }
         };
         invEl.addEventListener('input', syncYieldPreview);
