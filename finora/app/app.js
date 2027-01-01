@@ -2838,19 +2838,21 @@
               const isExpanded = expandedBillId === b.id;
               const slots = buildMonthSlots(b);
               const nextPending = slots.find((s) => !s.isPaid && !s.isSkipped && s.ym >= viewedYm);
+              const isIncomeBill = b.txType === 'income';
               return `
                 <div style="border:1px solid var(--border-subtle);border-radius:12px;padding:12px 14px;background:${isSkippedNow ? 'var(--surface-subtle)' : 'var(--surface)'};opacity:${isSkippedNow ? '0.78' : '1'}">
                   <div style="display:flex;flex-direction:column;gap:8px">
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">
                         <span style="font-size:14px;font-weight:600;color:var(--foreground)">${esc(b.name)}</span>
+                        ${isIncomeBill ? '<span class="arc-badge arc-badge-info" style="height:20px;font-size:10.5px">Entrada</span>' : ''}
                         ${isPaidNow
-                          ? '<span class="arc-badge arc-badge-success" style="height:20px;font-size:10.5px">Pago</span>'
+                          ? `<span class="arc-badge arc-badge-success" style="height:20px;font-size:10.5px">${isIncomeBill ? 'Recebido' : 'Pago'}</span>`
                           : isSkippedNow
-                            ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Não pagar este mês</span>'
+                            ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Pulado este mês</span>'
                             : '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Pendente</span>'}
                       </div>
-                      <span class="tabular" style="font-weight:700;font-size:14.5px;white-space:nowrap">${fmt(b.amount)}</span>
+                      <span class="tabular ${isIncomeBill ? 'amount-pos' : ''}" style="font-weight:700;font-size:14.5px;white-space:nowrap">${isIncomeBill ? '+ ' : ''}${fmt(b.amount)}</span>
                     </div>
                     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
                       <div style="font-size:12px;color:var(--text-secondary)">
@@ -2860,7 +2862,7 @@
                         <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-toggle-detail" data-bill-id="${esc(b.id)}">${isExpanded ? 'Ocultar' : 'Detalhes'}</button>
                         ${!isPaidNow ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${viewedYm}">${isSkippedNow ? 'Reativar mês' : 'Não pagar este mês'}</button>` : ''}
                         <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
-                        ${!isPaidNow && !isSkippedNow ? `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">Pagar</button>` : ''}
+                        ${!isPaidNow && !isSkippedNow ? `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">${isIncomeBill ? 'Receber' : 'Pagar'}</button>` : ''}
                       </div>
                     </div>
                   </div>
@@ -9779,12 +9781,21 @@
     // CREATE OR EDIT FIXED BILL
     else if (type === 'bill' || type === 'editBill') {
       const existing = type === 'editBill' ? state.recurringBills.find((b) => b.id === targetId) : null;
+      const initialTxType = existing?.txType === 'income' ? 'income' : 'expense';
       showModal(`
         <div class="arc-dialog-head">
           <div><h3 class="arc-dialog-title">${existing ? 'Editar conta fixa' : 'Nova conta fixa / recorrente'}</h3></div>
           <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
         </div>
         <form id="m-bill-form" class="form-grid">
+          <div class="arc-field form-span-2">
+            <label class="arc-label">Tipo</label>
+            <input type="hidden" id="m-bill-type" value="${initialTxType}" />
+            <div class="arc-tabs" id="m-bill-type-toggle" style="width:100%">
+              <button type="button" class="arc-tab ${initialTxType === 'expense' ? 'is-active' : ''}" data-val="expense" style="flex:1">Saída (Despesa)</button>
+              <button type="button" class="arc-tab ${initialTxType === 'income' ? 'is-active' : ''}" data-val="income" style="flex:1">Entrada (Receita)</button>
+            </div>
+          </div>
           <div class="arc-field form-span-2">
             <label class="arc-label">Nome da conta</label>
             <input class="arc-input" id="m-bill-name" value="${esc(existing?.name || '')}" placeholder="Ex: Aluguel, Internet..." required />
@@ -9843,6 +9854,12 @@
           </div>
         </form>
       `);
+      document.querySelectorAll('#m-bill-type-toggle .arc-tab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.getElementById('m-bill-type').value = btn.dataset.val;
+          document.querySelectorAll('#m-bill-type-toggle .arc-tab').forEach((b) => b.classList.toggle('is-active', b === btn));
+        });
+      });
       const billMethodEl = document.getElementById('m-bill-method');
       const billSubEl = document.getElementById('m-bill-sub-acc');
       const billAccEl = document.getElementById('m-bill-acc');
@@ -9884,6 +9901,7 @@
         const needsSub = paymentMethod === 'redeem_direct' || paymentMethod === 'redeem_transfer_cash';
         const needsCash = paymentMethod === 'transfer_cash' || paymentMethod === 'redeem_transfer_cash';
         const data = {
+          txType: document.getElementById('m-bill-type').value === 'income' ? 'income' : 'expense',
           name: document.getElementById('m-bill-name').value.trim(),
           category: document.getElementById('m-bill-cat').value.trim(),
           amount: UI.parseMoney(document.getElementById('m-bill-val').value),

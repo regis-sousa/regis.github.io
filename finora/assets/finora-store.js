@@ -677,7 +677,7 @@
               kind: 'fixed_bill',
               billId: b.id,
               billMonthKey,
-              type: 'expense',
+              type: b.txType === 'income' ? 'income' : 'expense',
               description: b.name,
               category: billAdj.shifted ? `${b.category} · Conta Fixa (dia útil, ant. dia ${billAdj.originalDay})` : `${b.category} · Conta Fixa`,
               amount: Number(b.amount) || 0,
