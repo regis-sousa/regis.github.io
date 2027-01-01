@@ -1134,9 +1134,30 @@
     );
   }
 
-  function renderBankLogo(bankIdOrName, size = 32) {
+  let customBankLogosMap = {};
+  function syncCustomBankLogos(accounts) {
+    const next = {};
+    (accounts || []).forEach((a) => {
+      if (a && a.customLogo) {
+        const k1 = String(a.bankId || '').trim().toLowerCase();
+        const k2 = String(a.bank || '').trim().toLowerCase();
+        const k3 = String(a.name || '').trim().toLowerCase();
+        if (k1) next[k1] = a.customLogo;
+        if (k2) next[k2] = a.customLogo;
+        if (k3) next[k3] = a.customLogo;
+      }
+    });
+    customBankLogosMap = next;
+  }
+
+  function renderBankLogo(bankIdOrName, size = 32, customLogoUrl = null) {
     const b = getBankMeta(bankIdOrName);
     const radius = Math.round(size * 0.3);
+    const rawKey = String(bankIdOrName || '').trim().toLowerCase();
+    const customSrc = customLogoUrl || customBankLogosMap[rawKey] || customBankLogosMap[String(b.id || '').toLowerCase()] || customBankLogosMap[String(b.name || '').toLowerCase()] || '';
+    if (customSrc) {
+      return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:#FFFFFF;border:1px solid rgba(15,16,18,0.1);display:inline-flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0" aria-hidden="true"><img src="${customSrc}" alt="" style="width:100%;height:100%;object-fit:cover;display:block" /></span>`;
+    }
     if (b.svg) {
       const iconSize = Math.round(size * 0.68);
       return `<span class="bank-logo-badge" style="width:${size}px;height:${size}px;border-radius:${radius}px;background:${b.bg};color:${b.fg};display:inline-flex;align-items:center;justify-content:center;flex-shrink:0" aria-hidden="true"><span style="width:${iconSize}px;height:${iconSize}px;display:inline-flex;align-items:center;justify-content:center">${b.svg}</span></span>`;
@@ -1268,5 +1289,6 @@
     formatBRL,
     round2,
     uid,
+    syncCustomBankLogos,
   };
 })();

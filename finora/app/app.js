@@ -964,6 +964,7 @@
   // =========================================================================
   function render() {
     if (!state) return;
+    if (Store.syncCustomBankLogos) Store.syncCustomBankLogos(state.accounts);
     syncOwnerAdminButton(state.user.email);
     const displayName = state.user.preferredName || 'Usuário';
     const firstName = firstNameOf(displayName);
@@ -1088,7 +1089,9 @@
     contentEl.innerHTML = `
       <div class="view-head" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:16px">
         <div style="display:flex;align-items:center;gap:10px">
-          ${Store.renderBankLogo(acc.bankId || acc.bank || (parentAcc && (parentAcc.bankId || parentAcc.bank)), 34)}
+          <button type="button" class="js-upload-bank-logo" data-acc-id="${esc(acc.id)}" title="Clique para alterar a logo deste banco" style="border:none;background:transparent;padding:0;cursor:pointer;display:inline-flex;border-radius:10px;position:relative">
+            ${Store.renderBankLogo(acc.bankId || acc.bank || (parentAcc && (parentAcc.bankId || parentAcc.bank)), 34, acc.customLogo)}
+          </button>
           <div>
             <h1 class="view-title" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0">
               <span>${esc(acc.name)}</span>
@@ -1097,8 +1100,8 @@
             <p class="view-sub" style="margin:2px 0 0">Extrato mensal detalhado · Saldo atual: <strong class="tabular" style="color:var(--foreground)">${fmt(acc.balance)}</strong></p>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <select class="arc-select" id="stmt-account-select" aria-label="Selecionar conta para extrato" style="height:36px;border-radius:999px;font-size:13px;font-weight:500;padding:0 32px 0 14px;min-width:175px;width:auto">
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-left:auto">
+          <select class="arc-select" id="stmt-account-select" aria-label="Selecionar conta para extrato" style="height:36px;border-radius:999px;font-size:13px;font-weight:500;padding:0 32px 0 14px;width:auto;min-width:170px;max-width:230px;flex:0 0 auto">
             ${(state.accounts || []).filter((a) => !a.isSubaccount).map((mainA) => {
               const subs = (state.accounts || []).filter((s) => s.isSubaccount && s.parentId === mainA.id);
               return `
@@ -1107,16 +1110,16 @@
               `;
             }).join('')}
           </select>
-          <div style="display:inline-flex;align-items:center;height:36px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 4px;gap:4px">
+          <div style="display:inline-flex;align-items:center;height:36px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 4px;gap:4px;flex:0 0 auto">
             <button type="button" id="btn-stmt-prev" aria-label="Mês anterior" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
-            <span style="min-width:140px;text-align:center;font-size:13px;font-weight:700;color:var(--foreground)">${esc(MONTH_NAMES[statementMonth])} ${statementYear}</span>
+            <span style="min-width:128px;text-align:center;font-size:13px;font-weight:700;color:var(--foreground)">${esc(MONTH_NAMES[statementMonth])} ${statementYear}</span>
             <button type="button" id="btn-stmt-next" aria-label="Próximo mês" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="9 18 15 12 9 6"/></svg>
             </button>
           </div>
-          <button type="button" id="btn-stmt-back" class="arc-btn arc-btn-secondary arc-btn-sm" style="border-radius:999px;height:36px">‹ Voltar</button>
+          <button type="button" id="btn-stmt-back" class="arc-btn arc-btn-secondary arc-btn-sm" style="border-radius:999px;height:36px;flex:0 0 auto">‹ Voltar</button>
         </div>
       </div>
 
@@ -1298,7 +1301,7 @@
           <h1 class="view-title">Linha do Tempo Financeira</h1>
           <p class="view-sub">Visão cronológica de salários, compras, dívidas, quitações e transferências</p>
         </div>
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;width:100%">
           <div class="arc-tabs" id="tl-filter-tabs" style="width:fit-content">
             <button type="button" class="arc-tab ${timelineFilter === 'all' ? 'is-active' : ''}" data-tl-filter="all">Tudo (${events.length})</button>
             <button type="button" class="arc-tab ${timelineFilter === 'salary' ? 'is-active' : ''}" data-tl-filter="salary">Entradas &amp; Salários</button>
@@ -1306,7 +1309,7 @@
             <button type="button" class="arc-tab ${timelineFilter === 'debt' ? 'is-active' : ''}" data-tl-filter="debt">Dívidas &amp; Quitações</button>
             <button type="button" class="arc-tab ${timelineFilter === 'transfer' ? 'is-active' : ''}" data-tl-filter="transfer">Transferências</button>
           </div>
-          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" style="border-radius:999px;height:36px" onclick="window.FinoraApp.navigate('transactions')">‹ Voltar para Lançamentos</button>
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" style="border-radius:999px;height:36px;margin-left:auto" onclick="window.FinoraApp.navigate('transactions')">‹ Voltar para Lançamentos</button>
         </div>
       </div>
 
@@ -1906,9 +1909,15 @@
     };
 
     const shouldFollowMouse = () => {
-      const val = !(state && state.user && state.user.mascotFollowMouse === false);
-      try { localStorage.setItem('finora_mascot_follow_mouse', val ? 'true' : 'false'); } catch (_) {}
-      return val;
+      if (state && state.user && typeof state.user.mascotFollowMouse === 'boolean') {
+        try { localStorage.setItem('finora_mascot_follow_mouse', state.user.mascotFollowMouse ? 'true' : 'false'); } catch (_) {}
+        return state.user.mascotFollowMouse;
+      }
+      try {
+        return localStorage.getItem('finora_mascot_follow_mouse') !== 'false';
+      } catch (_) {
+        return true;
+      }
     };
 
     window.addEventListener('mousemove', (ev) => {
@@ -2083,10 +2092,6 @@
             ${ovTagsRow}
           </div>
           <p style="font-size:13px;color:var(--text-secondary);margin-top:2px">Tudo interligado em tempo real</p>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Fonte de Renda</button>
-          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
         </div>
       </div>
 
@@ -2457,8 +2462,6 @@
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-fixed-bills-modal" type="button">Contas fixas</button>
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('transfer')">Transferência</button>
-          <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('tx')">+ Lançamento</button>
         </div>
       </div>
 
@@ -3212,7 +3215,6 @@
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
           <button class="arc-btn arc-btn-secondary arc-btn-sm" type="button" onclick="window.FinoraApp.openModal('vacation')" ${state.incomes.length === 0 ? 'disabled' : ''}>🌴 Férias</button>
-          <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('absence')" ${state.incomes.length === 0 ? 'disabled' : ''}>Registrar Falta (DSR)</button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('holerite')">Interpretar Holerite</button>
           <button class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Nova Renda</button>
         </div>
@@ -4041,7 +4043,9 @@
               <article class="arc-card">
                 <div class="card-head" style="margin-bottom:8px">
                   <div style="display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer" title="Clique para ver o extrato desta conta" onclick="window.FinoraApp.openModal('accountStatement', '${acc.id}')">
-                    ${Store.renderBankLogo(acc.bankId || acc.bank, 34)}
+                    <button type="button" class="js-upload-bank-logo" data-acc-id="${esc(acc.id)}" title="Clique para anexar/alterar a logo deste banco" onclick="event.stopPropagation()" style="border:none;background:transparent;padding:0;cursor:pointer;display:inline-flex;border-radius:10px;flex-shrink:0">
+                      ${Store.renderBankLogo(acc.bankId || acc.bank, 34, acc.customLogo)}
+                    </button>
                     <div style="min-width:0">
                       <h3 class="card-title">${esc(acc.name)}</h3>
                       <p class="card-sub">${esc(formatAccountSub(acc))}</p>
@@ -13841,5 +13845,219 @@
         `;
       }
     });
+  });
+
+  // Global Search (Lançamentos, Contas, Cartões e Categorias)
+  function openGlobalSearch() {
+    if (!state) return;
+    showModal(`
+      <div class="arc-dialog-head" style="padding-bottom:10px">
+        <div style="display:flex;align-items:center;gap:8px;flex:1">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--text-muted);flex-shrink:0"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" id="finora-global-search-input" class="arc-input" placeholder="Buscar lançamentos, contas, cartões ou categorias..." style="border:none;box-shadow:none;padding:4px 0;font-size:14.5px;background:transparent" autocomplete="off" />
+        </div>
+        <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
+      </div>
+      <div id="finora-global-search-results" style="max-height:56vh;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-top:4px"></div>
+    `);
+
+    const inputEl = document.getElementById('finora-global-search-input');
+    const resultsEl = document.getElementById('finora-global-search-results');
+    if (!inputEl || !resultsEl) return;
+
+    const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+    const renderResults = (rawQ) => {
+      const q = norm(rawQ.trim());
+      const accounts = (state.accounts || []).filter((a) => !q || norm(a.name).includes(q) || norm(a.bank).includes(q));
+      const cards = (state.cards || []).filter((c) => !q || norm(c.name).includes(q) || norm(c.bank).includes(q) || String(c.last4 || '').includes(q));
+      const allCats = Array.from(new Set([...getCategoriesForType('expense'), ...getCategoriesForType('income')]));
+      const cats = allCats.filter((c) => !q || norm(c).includes(q));
+      const txs = (state.transactions || [])
+        .filter((t) => !q || norm(t.description).includes(q) || norm(t.category).includes(q) || String(t.amount || '').includes(q) || String(t.date || '').includes(q))
+        .slice(0, q ? 20 : 8);
+
+      const sections = [];
+
+      if (accounts.length > 0) {
+        sections.push(`
+          <div>
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:6px">Contas (${accounts.length})</div>
+            <div style="display:flex;flex-direction:column;gap:4px">
+              ${accounts.slice(0, 6).map((a) => `
+                <button type="button" class="js-gs-acc" data-acc-id="${esc(a.id)}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface);cursor:pointer;text-align:left;width:100%">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                    ${Store.renderBankLogo(a.bankId || a.bank, 24, a.customLogo)}
+                    <span style="font-size:13px;font-weight:600;color:var(--foreground)">${esc(a.name)}</span>
+                  </div>
+                  <span class="tabular" style="font-size:12.5px;font-weight:600;color:var(--text-secondary)">${fmt(a.balance)}</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `);
+      }
+
+      if (cards.length > 0) {
+        sections.push(`
+          <div>
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:6px">Cartões (${cards.length})</div>
+            <div style="display:flex;flex-direction:column;gap:4px">
+              ${cards.slice(0, 6).map((c) => `
+                <button type="button" class="js-gs-card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface);cursor:pointer;text-align:left;width:100%">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                    ${Store.renderBankLogo(c.bankId || c.bank, 24)}
+                    <span style="font-size:13px;font-weight:600;color:var(--foreground)">${esc(c.name)} ${c.last4 ? `(•••• ${esc(c.last4)})` : ''}</span>
+                  </div>
+                  <span style="font-size:11.5px;color:var(--text-muted)">Ver cartões ›</span>
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        `);
+      }
+
+      if (txs.length > 0) {
+        sections.push(`
+          <div>
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:6px">Lançamentos (${txs.length}${q ? '' : ' recentes'})</div>
+            <div style="display:flex;flex-direction:column;gap:4px">
+              ${txs.map((t) => {
+                const isInc = t.type === 'income';
+                return `
+                  <button type="button" class="js-gs-tx" data-tx-id="${esc(t.id)}" data-tx-date="${esc(t.date || '')}" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface);cursor:pointer;text-align:left;width:100%">
+                    <div style="min-width:0">
+                      <div style="font-size:13px;font-weight:600;color:var(--foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(t.description)}</div>
+                      <div style="font-size:11.5px;color:var(--text-muted)">${esc(fmtIsoDateBr(t.date) || t.date || '')} · ${esc(t.category || 'Sem categoria')}</div>
+                    </div>
+                    <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}" style="font-size:12.5px;font-weight:600;white-space:nowrap">${isInc ? '+' : '-'} ${fmt(t.amount)}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `);
+      }
+
+      if (q && cats.length > 0) {
+        sections.push(`
+          <div>
+            <div style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.04em;color:var(--text-muted);margin-bottom:6px">Categorias (${cats.length})</div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px">
+              ${cats.slice(0, 12).map((c) => `
+                <button type="button" class="arc-badge js-gs-cat" style="cursor:pointer;height:26px;font-size:12px">${esc(c)}</button>
+              `).join('')}
+            </div>
+          </div>
+        `);
+      }
+
+      resultsEl.innerHTML = sections.length > 0
+        ? sections.join('')
+        : '<div style="padding:24px 12px;text-align:center;font-size:13px;color:var(--text-muted)">Nenhum resultado encontrado para essa busca.</div>';
+
+      resultsEl.querySelectorAll('.js-gs-acc').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          closeModal();
+          openAccountStatement(btn.dataset.accId);
+        });
+      });
+      resultsEl.querySelectorAll('.js-gs-card').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          closeModal();
+          navigate('cards');
+        });
+      });
+      resultsEl.querySelectorAll('.js-gs-cat').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          closeModal();
+          navigate('categories');
+        });
+      });
+      resultsEl.querySelectorAll('.js-gs-tx').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const dt = btn.dataset.txDate || '';
+          if (dt.length >= 7) {
+            const [y, m] = dt.slice(0, 7).split('-').map(Number);
+            if (y && m) {
+              txYear = y;
+              txMonth = m - 1;
+            }
+          }
+          closeModal();
+          navigate('transactions');
+          setTimeout(() => openModal('editTx', btn.dataset.txId), 60);
+        });
+      });
+    };
+
+    inputEl.addEventListener('input', () => renderResults(inputEl.value));
+    renderResults('');
+    setTimeout(() => inputEl.focus(), 40);
+  }
+
+  const globalSearchBtn = document.getElementById('btn-global-search');
+  if (globalSearchBtn) {
+    globalSearchBtn.addEventListener('click', openGlobalSearch);
+  }
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+      e.preventDefault();
+      openGlobalSearch();
+    }
+  });
+
+  // Click any bank logo (.js-upload-bank-logo) to upload a custom image logo
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.js-upload-bank-logo');
+    if (!btn || !state) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const accId = btn.dataset.accId;
+    const acc = (state.accounts || []).find((a) => a.id === accId);
+    if (!acc) return;
+
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/png,image/jpeg,image/webp,image/svg+xml,image/*';
+    inp.addEventListener('change', () => {
+      const file = inp.files && inp.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        if (!dataUrl) return;
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const canvas = document.createElement('canvas');
+            const size = 128;
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillRect(0, 0, size, size);
+            const scale = Math.min(size / img.width, size / img.height);
+            const w = img.width * scale;
+            const h = img.height * scale;
+            ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+            acc.customLogo = canvas.toDataURL('image/png', 0.9);
+          } catch (_) {
+            acc.customLogo = dataUrl.length <= 60000 ? dataUrl : '';
+          }
+          if (!acc.customLogo) {
+            UI.toast('Imagem muito grande. Tente um arquivo menor.', 'warning');
+            return;
+          }
+          if (Store.syncCustomBankLogos) Store.syncCustomBankLogos(state.accounts);
+          saveAndRender();
+          UI.toast(`Logo de ${acc.name} atualizada!`, 'success');
+        };
+        img.onerror = () => UI.toast('Não foi possível ler essa imagem.', 'warning');
+        img.src = dataUrl;
+      };
+      reader.readAsDataURL(file);
+    });
+    inp.click();
   });
 })();
