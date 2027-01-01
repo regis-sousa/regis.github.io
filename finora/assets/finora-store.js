@@ -698,6 +698,19 @@
         if (instVal <= 0 || dueDay <= 0) return;
         const debtKey = `debt_pred_${d.id}_${ym}`;
         if (received[debtKey]) return;
+
+        let instNum = null;
+        if (d.isInstallmentDebt && d.firstInstallmentDate && Number(d.totalInstallments) > 0) {
+          const [fy, fm] = String(d.firstInstallmentDate).slice(0, 7).split('-').map(Number);
+          const [cy, cm] = String(ym).split('-').map(Number);
+          if (fy && fm && cy && cm) {
+            instNum = (cy - fy) * 12 + (cm - fm) + 1;
+            if (instNum < 1 || instNum > Number(d.totalInstallments)) return;
+            const paidNums = Array.isArray(d.paidInstallmentNumbers) ? d.paidInstallmentNumbers : [];
+            if (paidNums.includes(instNum)) return;
+          }
+        }
+
         const debtAdj = adjustToBusinessDay(ym, dueDay, Boolean(d.businessDaysOnly));
         const debtBeforeStart = Boolean(startDate && debtAdj.date < startDate);
         if (debtBeforeStart) return;
@@ -706,12 +719,14 @@
         if (amt <= 0) return;
         const isTransfer = d.paymentMethod === 'transfer_pay';
         const baseCat = isTransfer ? 'Dívida · Transferência prevista' : 'Dívida · Parcela prevista';
+        const descPrefix = instNum ? `(${instNum}/${d.totalInstallments}) - ` : 'Parcela dívida: ';
         items.push({
           id: debtKey,
           kind: 'debt_installment',
           debtId: d.id,
+          debtInstallment: instNum,
           type: 'expense',
-          description: `Parcela dívida: ${d.name}${d.creditor ? ` (${d.creditor})` : ''}`,
+          description: `${descPrefix}${d.name}${d.creditor ? ` (${d.creditor})` : ''}`,
           category: debtAdj.shifted ? `${baseCat} (dia útil, ant. dia ${debtAdj.originalDay})` : baseCat,
           amount: amt,
           day: debtAdj.day,
