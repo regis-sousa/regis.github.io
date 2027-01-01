@@ -2782,7 +2782,7 @@
 
     const openBillsBtn = document.getElementById('btn-open-fixed-bills-modal');
     if (openBillsBtn) {
-      const openFixedBillsDialog = (expandedBillId = null, expandedBillTab = null, showAllSlots = false) => {
+      const openFixedBillsDialog = (expandedBillId = null, expandedBillTab = null, showAllSlots = false, typeFilter = 'all') => {
         const rawStart = String((state.user && state.user.startMonth) || '').trim();
         const startIso = rawStart.length === 10 ? rawStart : rawStart.length === 7 ? `${rawStart}-01` : '';
         const viewedYm = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
@@ -2794,6 +2794,13 @@
           const dueD = Math.max(1, Math.min(daysInM, Number(b.dueDay) || 10));
           const billIso = `${viewedYm}-${String(dueD).padStart(2, '0')}`;
           return billIso >= startIso;
+        });
+        const expenseBillsCount = visibleBills.filter((b) => b.txType !== 'income').length;
+        const incomeBillsCount = visibleBills.filter((b) => b.txType === 'income').length;
+        const filteredBills = visibleBills.filter((b) => {
+          if (typeFilter === 'expense') return b.txType !== 'income';
+          if (typeFilter === 'income') return b.txType === 'income';
+          return true;
         });
 
         const buildMonthSlots = (b) => {
@@ -2826,12 +2833,17 @@
           <div class="arc-dialog-head">
             <div>
               <h3 class="arc-dialog-title">Contas fixas &amp; recorrentes</h3>
-              <p class="arc-dialog-desc">${MONTH_NAMES[txMonth]} ${txYear} · Veja detalhes, histórico ou marque meses em que não vai pagar</p>
+              <p class="arc-dialog-desc">${MONTH_NAMES[txMonth]} ${txYear} · Veja detalhes, histórico ou gerencie suas recorrências</p>
             </div>
             <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
           </div>
-          <div class="data-list" style="max-height:58vh;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column;gap:8px">
-            ${visibleBills.map((b) => {
+          <div class="arc-tabs" style="margin-bottom:12px;width:fit-content">
+            <button type="button" class="arc-tab js-bill-type-tab ${typeFilter === 'all' ? 'is-active' : ''}" data-bill-type="all">Todas (${visibleBills.length})</button>
+            <button type="button" class="arc-tab js-bill-type-tab ${typeFilter === 'expense' ? 'is-active' : ''}" data-bill-type="expense">Saídas (${expenseBillsCount})</button>
+            <button type="button" class="arc-tab js-bill-type-tab ${typeFilter === 'income' ? 'is-active' : ''}" data-bill-type="income">Entradas (${incomeBillsCount})</button>
+          </div>
+          <div class="data-list" style="max-height:55vh;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column;gap:8px">
+            ${filteredBills.map((b) => {
               const skipped = Array.isArray(b.skippedMonths) ? b.skippedMonths : [];
               const isSkippedNow = skipped.includes(viewedYm);
               const isPaidNow = Boolean(received[`bill_paid_${b.id}_${viewedYm}`] || received[`bill_${b.id}_${viewedYm}`]);
@@ -2860,7 +2872,7 @@
                       </div>
                       <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto">
                         <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-toggle-detail" data-bill-id="${esc(b.id)}">${isExpanded ? 'Ocultar' : 'Detalhes'}</button>
-                        ${!isPaidNow ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${viewedYm}">${isSkippedNow ? 'Reativar mês' : 'Não pagar este mês'}</button>` : ''}
+                        ${!isPaidNow && !isIncomeBill ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${viewedYm}">${isSkippedNow ? 'Reativar mês' : 'Não pagar este mês'}</button>` : ''}
                         <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
                         ${!isPaidNow && !isSkippedNow ? `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">${isIncomeBill ? 'Receber' : 'Pagar'}</button>` : ''}
                       </div>
@@ -2881,7 +2893,7 @@
                             <span>${showPending ? '▴' : '▾'}</span>
                           </button>
                           <button type="button" class="js-bill-col-toggle" data-bill-id="${esc(b.id)}" data-col="paid" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;border:1px solid ${showPaid ? '#0F1012' : 'var(--border)'};background:${showPaid ? '#0F1012' : 'var(--surface-subtle)'};color:${showPaid ? '#FFFFFF' : 'var(--foreground)'};font-size:12px;font-weight:600;cursor:pointer">
-                            <span>Pagas (${paidSlots.length})</span>
+                            <span>${isIncomeBill ? 'Recebidas' : 'Pagas'} (${paidSlots.length})</span>
                             <span>${showPaid ? '▴' : '▾'}</span>
                           </button>
                         </div>
@@ -2894,7 +2906,7 @@
                                   <span style="font-size:11.5px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
                                   ${s.isSkipped ? '<span style="font-size:11px;color:var(--text-muted)">(Pulado)</span>' : ''}
                                 </div>
-                                <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:24px;font-size:11px;padding:0 8px">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>
+                                ${!isIncomeBill ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:24px;font-size:11px;padding:0 8px">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>` : ''}
                               </div>
                             `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela pendente.</div>'}
                             ${pendingSlots.length > 10 ? `
@@ -2912,9 +2924,9 @@
                                   <strong>${s.label}</strong>
                                   <span style="font-size:11.5px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
                                 </div>
-                                <span style="font-size:11.5px;font-weight:600;color:var(--success)">Pago</span>
+                                <span style="font-size:11.5px;font-weight:600;color:var(--success)">${isIncomeBill ? 'Recebido' : 'Pago'}</span>
                               </div>
-                            `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela paga registrada.</div>'}
+                            `).join('') : `<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela ${isIncomeBill ? 'recebida' : 'paga'} registrada.</div>`}
                             ${paidSlots.length > 10 ? `
                               <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-more-slots" data-bill-id="${esc(b.id)}" data-col="paid" style="margin-top:6px;align-self:center;font-size:11.5px">
                                 ${showAllSlots ? 'Mostrar menos ▴' : `Visualizar mais (+${paidSlots.length - 10}) ▾`}
@@ -2927,7 +2939,7 @@
                   })() : ''}
                 </div>
               `;
-            }).join('') || '<p style="font-size:13px;color:var(--text-muted);padding:12px 0">Nenhuma conta fixa prevista para este período.</p>'}
+            }).join('') || '<p style="font-size:13px;color:var(--text-muted);padding:12px 0">Nenhuma conta fixa neste filtro.</p>'}
           </div>
           <div class="arc-dialog-foot">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Fechar</button>
@@ -2935,10 +2947,16 @@
           </div>
         `);
 
+        document.querySelectorAll('.js-bill-type-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            openFixedBillsDialog(null, null, false, btn.dataset.billType || 'all');
+          });
+        });
+
         document.querySelectorAll('.js-bill-toggle-detail').forEach((btn) => {
           btn.addEventListener('click', () => {
             const bid = btn.dataset.billId;
-            openFixedBillsDialog(expandedBillId === bid ? null : bid, null, false);
+            openFixedBillsDialog(expandedBillId === bid ? null : bid, null, false, typeFilter);
           });
         });
 
@@ -2946,13 +2964,13 @@
           btn.addEventListener('click', () => {
             const bid = btn.dataset.billId;
             const col = btn.dataset.col;
-            openFixedBillsDialog(bid, expandedBillTab === col ? null : col, false);
+            openFixedBillsDialog(bid, expandedBillTab === col ? null : col, false, typeFilter);
           });
         });
 
         document.querySelectorAll('.js-bill-more-slots').forEach((btn) => {
           btn.addEventListener('click', () => {
-            openFixedBillsDialog(btn.dataset.billId, btn.dataset.col, !showAllSlots);
+            openFixedBillsDialog(btn.dataset.billId, btn.dataset.col, !showAllSlots, typeFilter);
           });
         });
 
@@ -2972,7 +2990,7 @@
               UI.toast(`Conta removida dos lançamentos de ${targetYm.slice(5, 7)}/${targetYm.slice(0, 4)}.`, 'success');
             }
             saveAndRender();
-            openFixedBillsDialog(expandedBillId, expandedBillTab, showAllSlots);
+            openFixedBillsDialog(expandedBillId, expandedBillTab, showAllSlots, typeFilter);
           });
         });
 
@@ -2984,7 +3002,7 @@
         }
       };
 
-      openBillsBtn.addEventListener('click', () => openFixedBillsDialog(null, null, false));
+      openBillsBtn.addEventListener('click', () => openFixedBillsDialog(null, null, false, 'all'));
     }
   }
 
