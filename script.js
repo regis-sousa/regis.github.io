@@ -404,7 +404,11 @@ function initSpotify() {
 
         if (tocando) {
             const sp = data.spotify;
-            if (capaEl) capaEl.src = sp.album_art_url || '';
+            const capaUrl = sp.album_art_url || '';
+            if (capaEl) capaEl.src = capaUrl;
+            if (playerEl) {
+                playerEl.style.setProperty('--spotify-cover', capaUrl ? `url("${capaUrl}")` : 'none');
+            }
             if (faixaEl) faixaEl.textContent = sp.song || '';
             if (artistaEl) artistaEl.textContent = sp.artist ? sp.artist.replace(/;\s*/g, ', ') : '';
             if (linkFaixaEl) {
