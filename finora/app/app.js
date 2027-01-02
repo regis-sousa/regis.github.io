@@ -633,9 +633,7 @@
       (state.transactions || []).forEach((t) => {
         if (t.type !== 'expense') return;
         if (catChartPeriod !== 'all') {
-          const d = Store.parseDate(t.date);
-          if (!d) return;
-          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const k = String(t.date || '').slice(0, 7);
           if (k !== activeMonthKey) return;
         }
         addCat(t.category || 'A identificar', t.amount);
@@ -762,10 +760,10 @@
     };
 
     if (mode === 'all' || mode === 'realized') {
+      const curKey = `${curY}-${String(curM + 1).padStart(2, '0')}`;
       (state.transactions || []).forEach((t) => {
         if (t.type === 'transfer') return;
-        const d = Store.parseDate(t.date);
-        if (!d || d.getFullYear() !== curY || d.getMonth() !== curM) return;
+        if (String(t.date || '').slice(0, 7) !== curKey) return;
         const cat = t.category || 'A identificar';
         const key = `cat_${cat}_${t.type}`;
         addItem(

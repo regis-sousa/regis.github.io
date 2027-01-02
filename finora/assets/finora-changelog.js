@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.3',
+      date: '02/01/2027',
+      title: 'Correção da Visão Geral e Tag de Versão Minimalista',
+      tag: 'Atual',
+      items: [
+        'Corrigido erro de data (`Store.parseDate`) na Visão Geral que impedia a renderização da tela inicial.',
+        'Tag de versão no rodapé da barra lateral redesenhada com visual mais moderno e minimalista.',
+      ],
+    },
+    {
       version: 'v1.36.2',
       date: '02/01/2027',
       title: 'Contas Teste sem Tag de Pioneiro',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Contas marcadas como Conta Teste não exibem mais o selo/tag de Pioneiro (#Nº) no menu do usuário nem na aba Meu Perfil.',
       ],
