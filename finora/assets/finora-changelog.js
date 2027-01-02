@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.11',
+      date: '02/01/2027',
+      title: 'Toggle de Exibição na Visão Geral em Contas',
+      tag: 'Atual',
+      items: [
+        'Contas: adicionado um toggle minimalista ao lado do nome de cada banco para escolher se aquela conta aparece ou fica oculta na tela de Visão Geral.',
+        'Visão Geral: contas exibidas também passam a respeitar a logo personalizada configurada pelo usuário.',
+      ],
+    },
+    {
       version: 'v1.36.10',
       date: '02/01/2027',
       title: 'Modal Explicativo do Bot do Telegram em Lançamentos',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Ao clicar no ícone do Telegram na aba Lançamentos, abre um modal explicando como usar o bot (lançamentos, cartão parcelado, transferências e comandos), com botão para copiar @finora_regis_bot ou abrir direto no Telegram.',
       ],

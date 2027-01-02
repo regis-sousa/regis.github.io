@@ -2448,21 +2448,27 @@
             <span style="color:var(--text-secondary)">Reservado (subcontas): <strong class="tabular" style="color:var(--foreground)">${fmt(m.subBalance || 0)}</strong></span>
           </div>
         </div>
-        ${m.mainAccounts.length === 0 ? `
-          <div style="font-size:12.5px;color:var(--text-muted)">Nenhuma conta cadastrada ainda.</div>
-        ` : `
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">
-            ${m.mainAccounts.map((acc) => {
-              const subs = m.subAccounts.filter((s) => s.parentId === acc.id);
-              const subsTotal = Store.round2(subs.reduce((s, x) => s + (Number(x.balance) || 0), 0));
-              const bal = Number(acc.balance) || 0;
-              return `
-                <button type="button" onclick="window.FinoraApp.openModal('accountStatement', '${acc.id}')" style="text-align:left;padding:11px 13px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-subtle);cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color 0.15s ease">
-                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%">
-                    <div style="display:flex;align-items:center;gap:8px;min-width:0">
-                      ${Store.renderBankLogo(acc.bankId || acc.bank, 22)}
-                      <span style="font-size:13px;font-weight:600;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(acc.name)}</span>
-                    </div>
+        ${(() => {
+          const ovAccounts = m.mainAccounts.filter((a) => !a.hideFromOverview);
+          if (m.mainAccounts.length === 0) {
+            return '<div style="font-size:12.5px;color:var(--text-muted)">Nenhuma conta cadastrada ainda.</div>';
+          }
+          if (ovAccounts.length === 0) {
+            return '<div style="font-size:12.5px;color:var(--text-muted)">Todas as contas estão ocultas na Visão Geral. Ative o toggle na aba Contas para exibir.</div>';
+          }
+          return `
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px">
+              ${ovAccounts.map((acc) => {
+                const subs = m.subAccounts.filter((s) => s.parentId === acc.id);
+                const subsTotal = Store.round2(subs.reduce((s, x) => s + (Number(x.balance) || 0), 0));
+                const bal = Number(acc.balance) || 0;
+                return `
+                  <button type="button" onclick="window.FinoraApp.openModal('accountStatement', '${acc.id}')" style="text-align:left;padding:11px 13px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface-subtle);cursor:pointer;display:flex;flex-direction:column;gap:6px;transition:border-color 0.15s ease">
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%">
+                      <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                        ${Store.renderBankLogo(acc.bankId || acc.bank, 22, acc.customLogo)}
+                        <span style="font-size:13px;font-weight:600;color:var(--foreground);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(acc.name)}</span>
+                      </div>
                     <span class="tabular ${bal < 0 ? 'amount-neg' : ''}" style="font-size:13px;font-weight:700;color:var(--foreground);white-space:nowrap">${fmt(bal)}</span>
                   </div>
                   ${subs.length > 0 ? `
@@ -2473,9 +2479,10 @@
                   ` : ''}
                 </button>
               `;
-            }).join('')}
-          </div>
-        `}
+              }).join('')}
+            </div>
+          `;
+        })()}
       </section>
 
       ${renderCashflowForecastCard(overviewForecastDays)}
@@ -4266,7 +4273,12 @@
                       ${Store.renderBankLogo(acc.bankId || acc.bank, 34, acc.customLogo)}
                     </button>
                     <div style="min-width:0">
-                      <h3 class="card-title">${esc(acc.name)}</h3>
+                      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                        <h3 class="card-title" style="margin:0">${esc(acc.name)}</h3>
+                        <button type="button" role="switch" aria-checked="${!acc.hideFromOverview}" onclick="event.stopPropagation(); window.FinoraApp.toggleAccountOverview('${esc(acc.id)}')" title="${acc.hideFromOverview ? 'Oculto na Visão Geral (clique para exibir)' : 'Visível na Visão Geral (clique para ocultar)'}" aria-label="Exibir na Visão Geral" style="position:relative;width:30px;height:17px;border-radius:999px;border:none;padding:0;cursor:pointer;background:${acc.hideFromOverview ? 'var(--border-default, #d1d5db)' : '#10b981'};transition:background 0.18s ease;flex-shrink:0;display:inline-flex;align-items:center">
+                          <span style="width:13px;height:13px;border-radius:999px;background:#ffffff;box-shadow:0 1px 2px rgba(0,0,0,0.2);transform:translateX(${acc.hideFromOverview ? '2px' : '15px'});transition:transform 0.18s ease;display:block"></span>
+                        </button>
+                      </div>
                       <p class="card-sub">${esc(formatAccountSub(acc))}</p>
                     </div>
                   </div>
@@ -13861,6 +13873,18 @@
 
   // Expose actions
   window.FinoraApp = {
+    toggleAccountOverview(accId) {
+      const acc = (state.accounts || []).find((a) => a.id === accId);
+      if (!acc) return;
+      acc.hideFromOverview = !acc.hideFromOverview;
+      saveAndRender();
+      UI.toast(
+        acc.hideFromOverview
+          ? `${acc.name} ocultada da Visão Geral.`
+          : `${acc.name} visível na Visão Geral.`,
+        'info'
+      );
+    },
     openTelegramBotModal,
     openBulkCategorizeModal,
     navigate,
