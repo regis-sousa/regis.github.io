@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.10',
+      date: '02/01/2027',
+      title: 'Modal Explicativo do Bot do Telegram em Lançamentos',
+      tag: 'Atual',
+      items: [
+        'Ao clicar no ícone do Telegram na aba Lançamentos, abre um modal explicando como usar o bot (lançamentos, cartão parcelado, transferências e comandos), com botão para copiar @finora_regis_bot ou abrir direto no Telegram.',
+      ],
+    },
+    {
       version: 'v1.36.9',
       date: '02/01/2027',
       title: 'Upload de Logo na Aba Contas e no Modal de Editar Conta',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Corrigido o clique direto na logo do banco na aba Contas para anexar/trocar a imagem sem abrir o extrato.',
         'Adicionado campo "Logo personalizada (opcional)" com pré-visualização, botão Anexar imagem e Remover dentro do modal de Criar/Editar Conta.',

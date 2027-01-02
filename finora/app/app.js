@@ -2668,9 +2668,9 @@
           <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(1)" aria-label="Próximo mês">›</button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-          <a href="https://t.me/finora_regis_bot" target="_blank" rel="noopener noreferrer" class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" title="Abrir Bot do Finora no Telegram (@finora_regis_bot)" aria-label="Abrir Bot do Finora no Telegram" style="width:34px;height:34px;padding:0;justify-content:center;color:#229ED9">
+          <button type="button" onclick="window.FinoraApp.openTelegramBotModal()" class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" title="Bot do Finora no Telegram (@finora_regis_bot)" aria-label="Bot do Finora no Telegram" style="width:34px;height:34px;padding:0;justify-content:center;color:#229ED9">
             <svg viewBox="0 0 24 24" fill="currentColor" style="width:17px;height:17px" aria-hidden="true"><path d="M21.94 4.66a1.15 1.15 0 0 0-1.22-.2L2.84 11.46a1.1 1.1 0 0 0 .08 2.07l4.47 1.48 1.72 5.47a1 1 0 0 0 1.66.41l2.5-2.43 4.86 3.57a1.15 1.15 0 0 0 1.8-.68l2.55-15.44a1.15 1.15 0 0 0-.54-1.25zM9.74 14.37l8.2-6.1-6.52 7.36-.34 3.06-1.34-4.32z"/></svg>
-          </a>
+          </button>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-fixed-bills-modal" type="button">Contas fixas</button>
         </div>
       </div>
@@ -6197,6 +6197,82 @@
       opts.push(`<option value="${esc(c)}" ${isSel ? 'selected' : ''}>${esc(c)}</option>`);
     });
     return opts.join('');
+  }
+
+  function openTelegramBotModal() {
+    const existing = document.getElementById('finora-tg-bot-backdrop');
+    if (existing) existing.remove();
+    const botHandle = '@finora_regis_bot';
+    const botUrl = 'https://t.me/finora_regis_bot';
+    const backdrop = document.createElement('div');
+    backdrop.id = 'finora-tg-bot-backdrop';
+    backdrop.className = 'arc-dialog-backdrop is-open';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.style.zIndex = '9990';
+    backdrop.innerHTML = `
+      <div class="arc-dialog" style="max-width:480px;width:92vw">
+        <div class="arc-dialog-head">
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="width:36px;height:36px;border-radius:12px;background:rgba(34,158,217,0.12);color:#229ED9;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">
+              <svg viewBox="0 0 24 24" fill="currentColor" style="width:19px;height:19px"><path d="M21.94 4.66a1.15 1.15 0 0 0-1.22-.2L2.84 11.46a1.1 1.1 0 0 0 .08 2.07l4.47 1.48 1.72 5.47a1 1 0 0 0 1.66.41l2.5-2.43 4.86 3.57a1.15 1.15 0 0 0 1.8-.68l2.55-15.44a1.15 1.15 0 0 0-.54-1.25zM9.74 14.37l8.2-6.1-6.52 7.36-.34 3.06-1.34-4.32z"/></svg>
+            </span>
+            <div>
+              <h3 class="arc-dialog-title">Bot do Finora no Telegram</h3>
+              <p class="arc-dialog-sub">Registre lançamentos e consulte saldos por mensagem</p>
+            </div>
+          </div>
+          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="tg-bot-close" style="width:32px;height:32px;padding:0;justify-content:center">✕</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;font-size:12.5px;color:var(--text-secondary)">
+          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            <strong style="color:var(--text-primary);display:block;margin-bottom:3px">1. Lançamentos rápidos</strong>
+            Envie frases naturais como <code style="font-size:11.5px">"gastei 35,90 almoço itau"</code> ou <code style="font-size:11.5px">"recebi 250 freela nubank"</code>.
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            <strong style="color:var(--text-primary);display:block;margin-bottom:3px">2. Cartão parcelado e transferências</strong>
+            Ex.: <code style="font-size:11.5px">"passei 300 em 3x no nubank mercado livre"</code> ou <code style="font-size:11.5px">"transferi 100 do inter pro 99pay"</code>.
+          </div>
+          <div style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+            <strong style="color:var(--text-primary);display:block;margin-bottom:3px">3. Saldos, contas pendentes e check-in</strong>
+            Use <code style="font-size:11.5px">saldo</code>, <code style="font-size:11.5px">/pendentes</code> para dar baixa em contas fixas e <code style="font-size:11.5px">/checkin</code> para o resumo do dia.
+          </div>
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-subtle);margin-bottom:14px">
+          <div>
+            <div style="font-size:11px;color:var(--text-muted)">Usuário no Telegram</div>
+            <div class="mono" style="font-size:13.5px;font-weight:700;color:var(--text-primary)">${botHandle}</div>
+          </div>
+          <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="tg-bot-copy">Copiar usuário</button>
+        </div>
+
+        <div class="arc-dialog-foot" style="display:flex;gap:8px;justify-content:flex-end">
+          <button type="button" class="arc-btn arc-btn-secondary" id="tg-bot-cancel">Fechar</button>
+          <a href="${botUrl}" target="_blank" rel="noopener noreferrer" class="arc-btn arc-btn-primary" style="text-decoration:none">Abrir no Telegram</a>
+        </div>
+      </div>
+    `;
+    const close = () => backdrop.remove();
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+    backdrop.querySelector('#tg-bot-close')?.addEventListener('click', close);
+    backdrop.querySelector('#tg-bot-cancel')?.addEventListener('click', close);
+    backdrop.querySelector('#tg-bot-copy')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(botHandle);
+        UI.toast(`Usuário ${botHandle} copiado!`, 'success');
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = botHandle;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        UI.toast(`Usuário ${botHandle} copiado!`, 'success');
+      }
+    });
+    document.body.appendChild(backdrop);
   }
 
   function openBulkCategorizeModal() {
@@ -13785,6 +13861,7 @@
 
   // Expose actions
   window.FinoraApp = {
+    openTelegramBotModal,
     openBulkCategorizeModal,
     navigate,
     openModal,
