@@ -1685,16 +1685,46 @@
   function buildSmoothSvgPath(pts) {
     if (!pts || !pts.length) return '';
     if (pts.length === 1) return `M${pts[0].x},${pts[0].y}`;
+    const n = pts.length;
+    const slopes = new Array(n).fill(0);
+    const secants = [];
+    for (let i = 0; i < n - 1; i++) {
+      const dx = pts[i + 1].x - pts[i].x;
+      secants.push(dx ? (pts[i + 1].y - pts[i].y) / dx : 0);
+    }
+    slopes[0] = secants[0];
+    slopes[n - 1] = secants[n - 2];
+    for (let i = 1; i < n - 1; i++) {
+      if (secants[i - 1] * secants[i] <= 0) {
+        slopes[i] = 0;
+      } else {
+        slopes[i] = (secants[i - 1] + secants[i]) / 2;
+      }
+    }
+    for (let i = 0; i < n - 1; i++) {
+      if (secants[i] === 0) {
+        slopes[i] = 0;
+        slopes[i + 1] = 0;
+      } else {
+        const a = slopes[i] / secants[i];
+        const b = slopes[i + 1] / secants[i];
+        const h = Math.hypot(a, b);
+        if (h > 3) {
+          const t = 3 / h;
+          slopes[i] = t * a * secants[i];
+          slopes[i + 1] = t * b * secants[i];
+        }
+      }
+    }
     let d = `M${pts[0].x},${pts[0].y}`;
-    for (let i = 0; i < pts.length - 1; i++) {
-      const p0 = pts[Math.max(0, i - 1)];
+    for (let i = 0; i < n - 1; i++) {
       const p1 = pts[i];
       const p2 = pts[i + 1];
-      const p3 = pts[Math.min(pts.length - 1, i + 2)];
-      const cp1x = Number((p1.x + (p2.x - p0.x) / 6).toFixed(1));
-      const cp1y = Number((p1.y + (p2.y - p0.y) / 6).toFixed(1));
-      const cp2x = Number((p2.x - (p3.x - p1.x) / 6).toFixed(1));
-      const cp2y = Number((p2.y - (p3.y - p1.y) / 6).toFixed(1));
+      const dx = (p2.x - p1.x) / 3;
+      const cp1x = Number((p1.x + dx).toFixed(1));
+      const cp1y = Number((p1.y + slopes[i] * dx).toFixed(1));
+      const cp2x = Number((p2.x - dx).toFixed(1));
+      const cp2y = Number((p2.y - slopes[i + 1] * dx).toFixed(1));
       d += ` C${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
     }
     return d;
@@ -1724,11 +1754,12 @@
     lastForecastChartMeta = { coords, W, H, padL, padR, padT, padB, innerW, innerH };
 
     const linePath = buildSmoothSvgPath(coords);
-    const areaPath = coords.length > 1
-      ? `${linePath} L${coords[coords.length - 1].x},${padT + innerH} L${coords[0].x},${padT + innerH} Z`
-      : '';
     const zeroInRange = yMin < 0 && yMax > 0;
     const zeroY = zeroInRange ? Number((padT + innerH - ((0 - yMin) / ySpan) * innerH).toFixed(1)) : null;
+    const baseY = zeroY !== null ? zeroY : (padT + innerH);
+    const areaPath = coords.length > 1
+      ? `${linePath} L${coords[coords.length - 1].x},${baseY} L${coords[0].x},${baseY} Z`
+      : '';
     const endPt = coords[coords.length - 1];
     const startPt = coords[0];
     const isNegEnd = proj.endBalance < 0;
@@ -1736,10 +1767,14 @@
     const strokeCol = isNegEnd ? '#ef4444' : '#10b981';
     const zeroPct = zeroY !== null ? `${Math.max(0, Math.min(100, ((zeroY - padT) / innerH) * 100)).toFixed(2)}%` : null;
     const lineStrokeAttr = zeroY !== null ? 'url(#finoraCfStrokeGrad)' : (allNeg ? '#ef4444' : '#10b981');
+    const areaFillAttr = zeroY !== null ? 'url(#finoraCfSplitAreaGrad)' : 'url(#finoraCfGrad)';
     const midIdx = Math.floor((coords.length - 1) / 2);
 
-    // 3 horizontal reference ticks
-    const yTicks = [yMax - ySpan * 0.08, (yMax + yMin) / 2, yMin + ySpan * 0.08].map((val) => ({
+    // 3 horizontal reference ticks (align middle tick to exact R$ 0 when zero is in range)
+    const tickVals = zeroY !== null
+      ? [yMax - ySpan * 0.08, 0, yMin + ySpan * 0.08]
+      : [yMax - ySpan * 0.08, (yMax + yMin) / 2, yMin + ySpan * 0.08];
+    const yTicks = tickVals.map((val) => ({
       val,
       y: Number((padT + innerH - ((val - yMin) / ySpan) * innerH).toFixed(1)),
       label: fmtCompactBRL(val),
@@ -1797,6 +1832,12 @@
                   <stop offset="${zeroPct}" stop-color="#ef4444"/>
                   <stop offset="100%" stop-color="#ef4444"/>
                 </linearGradient>
+                <linearGradient id="finoraCfSplitAreaGrad" gradientUnits="userSpaceOnUse" x1="0" y1="${padT}" x2="0" y2="${padT + innerH}">
+                  <stop offset="0%" stop-color="#10b981" stop-opacity="0.22"/>
+                  <stop offset="${zeroPct}" stop-color="#10b981" stop-opacity="0.02"/>
+                  <stop offset="${zeroPct}" stop-color="#ef4444" stop-opacity="0.02"/>
+                  <stop offset="100%" stop-color="#ef4444" stop-opacity="0.22"/>
+                </linearGradient>
               ` : ''}
             </defs>
             ${yTicks.map((t) => `
@@ -1804,7 +1845,7 @@
               <text x="${padL - 8}" y="${t.y + 3.5}" font-size="10" fill="var(--text-muted)" text-anchor="end" class="tabular">${esc(t.label)}</text>
             `).join('')}
             ${zeroY !== null ? `<line x1="${padL}" y1="${zeroY}" x2="${W - padR}" y2="${zeroY}" stroke="var(--danger)" stroke-opacity="0.45" stroke-dasharray="4 3" stroke-width="1.2"/>` : ''}
-            ${areaPath ? `<path d="${areaPath}" fill="url(#finoraCfGrad)"/>` : ''}
+            ${areaPath ? `<path d="${areaPath}" fill="${areaFillAttr}"/>` : ''}
             <path d="${linePath}" fill="none" stroke="${lineStrokeAttr}" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"/>
             ${startPt ? `<circle cx="${startPt.x}" cy="${startPt.y}" r="3.5" fill="var(--bg-surface)" stroke="${startPt.value < 0 ? '#ef4444' : '#10b981'}" stroke-width="2"/>` : ''}
             ${endPt ? `<circle cx="${endPt.x}" cy="${endPt.y}" r="4" fill="${endPt.value < 0 ? '#ef4444' : '#10b981'}"/>` : ''}
@@ -1911,10 +1952,12 @@
 
   function fmtCompactBRL(val) {
     if (hideValues) return 'R$ •••';
-    const n = Math.abs(Number(val) || 0);
-    if (n >= 1000000) return `R$ ${(n / 1000000).toFixed(1).replace('.', ',')}M`;
-    if (n >= 1000) return `R$ ${(n / 1000).toFixed(1).replace('.', ',')}k`;
-    return `R$ ${Math.round(n)}`;
+    const raw = Number(val) || 0;
+    const sign = raw < 0 ? '-' : '';
+    const n = Math.abs(raw);
+    if (n >= 1000000) return `${sign}R$ ${(n / 1000000).toFixed(1).replace('.', ',')}M`;
+    if (n >= 1000) return `${sign}R$ ${(n / 1000).toFixed(1).replace('.', ',')}k`;
+    return `${sign}R$ ${Math.round(n)}`;
   }
 
   // 1. OVERVIEW

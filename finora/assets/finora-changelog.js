@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.5',
+      date: '02/01/2027',
+      title: 'Refino Visual do Gráfico de Previsão Financeira',
+      tag: 'Atual',
+      items: [
+        'Gráfico de Previsão Financeira: sombreamento agora fica verde acima do zero e vermelho abaixo do zero, ancorado na linha de R$ 0.',
+        'Corrigido o sinal negativo nos valores do eixo Y (-R$ ...), alinhado o rótulo de R$ 0 à linha tracejada e aplicada interpolação monótona para eliminar ondulações artificiais na curva.',
+      ],
+    },
+    {
       version: 'v1.36.4',
       date: '02/01/2027',
       title: 'Previsão Financeira Detalhada no Hover e Cards Simétricos na Visão Geral',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Gráfico de Previsão Financeira: ao passar o mouse em qualquer dia, o tooltip agora detalha Saldo previsto, Entradas previstas, Saídas previstas e Líquido do dia.',
         'Visão Geral: removidos os botões Pago/Recebido da lista Previstos & Realizados e ajustados os cards Previstos & Realizados e Análise por categoria para terem exatamente o mesmo tamanho.',
