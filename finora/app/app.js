@@ -13987,8 +13987,7 @@
       const srcMap = state.receivedSchedules || {};
       const curSrc = srcMap[`src_${predId}`] || '';
       const mainAccs = (state.accounts || []).filter((a) => !a.isSubaccount);
-      const subAccs = (state.accounts || []).filter((a) => a.isSubaccount);
-      const allAccs = [...mainAccs, ...subAccs];
+      const allAccs = mainAccs;
       const rect = btnEl.getBoundingClientRect();
 
       const pop = document.createElement('div');

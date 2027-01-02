@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.21',
+      date: '02/01/2027',
+      title: 'Apenas Contas Principais no Seletor de Origem Prevista',
+      tag: 'Atual',
+      items: [
+        'Lançamentos (Por dia): o mini card de Origem prevista agora exibe apenas contas principais, ocultando subcontas/caixinhas.',
+      ],
+    },
+    {
       version: 'v1.36.20',
       date: '02/01/2027',
       title: 'Popover Flutuante de Origem Prevista (Por Dia)',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Lançamentos (Por dia): mini card de ícones de bancos agora renderiza como popover flutuante fixo acima de todos os elementos, eliminando conflitos de clique e cortes de overflow.',
       ],
