@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.14',
+      date: '02/01/2027',
+      title: 'Parcelas Pendentes/Pagas sem Perder o Scroll em Contas Fixas',
+      tag: 'Atual',
+      items: [
+        'Contas Fixas: ao clicar em Parcelas (ou alternar entre Pendentes e Pagas / pular mês), a posição da rolagem agora é preservada sem pular para o topo.',
+        'A lista de parcelas abre direto em Pendentes dentro de um painel interno compacto com rolagem própria.',
+      ],
+    },
+    {
       version: 'v1.36.13',
       date: '02/01/2027',
       title: 'Otimização de Logos Personalizadas na Nuvem',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Logos personalizadas de bancos agora são compactadas automaticamente (72x72 WebP/JPEG, ~2 KB), evitando atingir o limite de tamanho do documento no Firestore e garantindo que permaneçam salvas após recarregar.',
       ],
