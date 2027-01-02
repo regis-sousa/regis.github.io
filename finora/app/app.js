@@ -884,11 +884,7 @@
               <span class="lb-meta">${esc(r.meta)}</span>
             </div>
             <span class="lb-score" data-score="${r.score}">${fmt(r.score)}</span>
-            ${r.confirmId ? `
-              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" style="height:26px;padding:0 9px;font-size:11.5px;margin-left:6px" onclick="window.FinoraApp.confirmPredicted('${esc(r.confirmId)}')">
-                ${r.kind === 'income' ? 'Recebido' : 'Pago'}
-              </button>
-            ` : `<span class="lb-delta ${deltaCls}">${deltaGlyph}</span>`}
+            <span class="lb-delta ${deltaCls}">${deltaGlyph}</span>
           </li>
         `;
       })
@@ -1593,14 +1589,18 @@
     let estIncomeTotal = 0;
     let estExpenseTotal = 0;
     let hasEstimatedIncome = false;
+    const dailyIn = new Map();
+    const dailyOut = new Map();
 
     const addDelta = (iso, amt, isEstInc) => {
       if (!iso || iso < todayIso || iso > endIso) return;
       dailyDelta.set(iso, Store.round2((dailyDelta.get(iso) || 0) + amt));
       if (amt > 0) {
+        dailyIn.set(iso, Store.round2((dailyIn.get(iso) || 0) + amt));
         estIncomeTotal = Store.round2(estIncomeTotal + amt);
         if (isEstInc) hasEstimatedIncome = true;
       } else if (amt < 0) {
+        dailyOut.set(iso, Store.round2((dailyOut.get(iso) || 0) + Math.abs(amt)));
         estExpenseTotal = Store.round2(estExpenseTotal + Math.abs(amt));
       }
     };
@@ -1642,6 +1642,8 @@
       d.setDate(d.getDate() + i);
       const iso = toIso(d);
       const dayDelta = dailyDelta.has(iso) ? Store.round2(dailyDelta.get(iso)) : 0;
+      const dayInVal = dailyIn.has(iso) ? Store.round2(dailyIn.get(iso)) : 0;
+      const dayOutVal = dailyOut.has(iso) ? Store.round2(dailyOut.get(iso)) : 0;
       if (dayDelta !== 0) {
         running = Store.round2(running + dayDelta);
       }
@@ -1658,6 +1660,8 @@
         fullLabel: `${wk}, ${pad2(d.getDate())} ${mo}`,
         value: running,
         delta: dayDelta,
+        dayIn: dayInVal,
+        dayOut: dayOutVal,
       });
     }
 
@@ -1860,19 +1864,25 @@
       hoverDot.setAttribute('stroke', ptCol);
       hoverDot.style.display = 'block';
 
-      const deltaHtml = nearest.delta > 0
-        ? `<div style="font-size:11.5px;color:#10b981;font-weight:500;margin-top:3px">+ ${fmt(nearest.delta)} no dia</div>`
-        : nearest.delta < 0
-          ? `<div style="font-size:11.5px;color:#ef4444;font-weight:500;margin-top:3px">- ${fmt(Math.abs(nearest.delta))} no dia</div>`
-          : `<div style="font-size:11px;color:var(--text-muted);margin-top:3px">Sem movimentação prevista</div>`;
+      const dIn = Number(nearest.dayIn) || 0;
+      const dOut = Number(nearest.dayOut) || 0;
+      const hasMov = dIn > 0 || dOut > 0;
+      const breakdownHtml = hasMov ? `
+        <div style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:3px;font-size:11.5px">
+          <div style="display:flex;justify-content:space-between;gap:12px"><span style="color:var(--text-muted)">Entradas</span><span class="tabular" style="color:#10b981;font-weight:600">+ ${fmt(dIn)}</span></div>
+          <div style="display:flex;justify-content:space-between;gap:12px"><span style="color:var(--text-muted)">Saídas</span><span class="tabular" style="color:#ef4444;font-weight:600">- ${fmt(dOut)}</span></div>
+          <div style="display:flex;justify-content:space-between;gap:12px"><span style="color:var(--text-muted)">Líquido do dia</span><span class="tabular" style="color:${nearest.delta >= 0 ? '#10b981' : '#ef4444'};font-weight:600">${nearest.delta >= 0 ? '+' : '-'} ${fmt(Math.abs(nearest.delta))}</span></div>
+        </div>
+      ` : `<div style="font-size:11px;color:var(--text-muted);margin-top:4px">Sem movimentação prevista</div>`;
 
       tooltip.innerHTML = `
         <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
           <span style="font-size:11.5px;font-weight:600;color:var(--text-secondary)">${esc(nearest.fullLabel)}</span>
           <span style="font-size:10px;padding:1px 6px;border-radius:999px;background:var(--surface-subtle);color:var(--text-muted)">${nearest.idx === 0 ? 'Hoje' : 'Previsto'}</span>
         </div>
+        <div style="font-size:10.5px;color:var(--text-muted)">Saldo previsto</div>
         <div class="tabular" style="font-size:15px;font-weight:700;color:${nearest.value < 0 ? '#ef4444' : 'var(--text-primary)'}">${fmt(nearest.value)}</div>
-        ${deltaHtml}
+        ${breakdownHtml}
       `;
       tooltip.style.display = 'block';
 
@@ -2402,7 +2412,7 @@
 
       ${renderCashflowForecastCard(overviewForecastDays)}
 
-      <div class="grid-2-1">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:stretch">
         <!-- Movimentações do mês (Estilo Ranking) -->
         <section class="lb-card" id="finora-leaderboard">
           <div class="lb-header">

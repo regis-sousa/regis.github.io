@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.4',
+      date: '02/01/2027',
+      title: 'Previsão Financeira Detalhada no Hover e Cards Simétricos na Visão Geral',
+      tag: 'Atual',
+      items: [
+        'Gráfico de Previsão Financeira: ao passar o mouse em qualquer dia, o tooltip agora detalha Saldo previsto, Entradas previstas, Saídas previstas e Líquido do dia.',
+        'Visão Geral: removidos os botões Pago/Recebido da lista Previstos & Realizados e ajustados os cards Previstos & Realizados e Análise por categoria para terem exatamente o mesmo tamanho.',
+      ],
+    },
+    {
       version: 'v1.36.3',
       date: '02/01/2027',
       title: 'Correção da Visão Geral e Tag de Versão Minimalista',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Corrigido erro de data (`Store.parseDate`) na Visão Geral que impedia a renderização da tela inicial.',
         'Tag de versão no rodapé da barra lateral redesenhada com visual mais moderno e minimalista.',
