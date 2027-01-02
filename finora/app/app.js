@@ -6209,7 +6209,7 @@
                   </div>
                 </div>
                 <div class="tabular" style="font-size:13px;font-weight:600;color:${r.type === 'income' ? '#10b981' : 'var(--text-primary)'};white-space:nowrap">
-                  ${r.type === 'income' ? '+' : '-'} ${formatBRL(r.amount)}
+                  ${r.type === 'income' ? '+' : '-'} ${fmt(r.amount)}
                 </div>
               </label>
             `).join('')}
@@ -6267,10 +6267,9 @@
           }
         });
         selectedIds.clear();
-        saveState();
-        renderAll();
-        if (typeof showToast === 'function') {
-          showToast(`${updated} lançamento(s) movido(s) para "${targetCat}".`);
+        saveAndRender();
+        if (typeof UI !== 'undefined' && typeof UI.toast === 'function') {
+          UI.toast(`${updated} lançamento(s) movido(s) para "${targetCat}".`, 'success');
         }
         render();
       });
@@ -14034,35 +14033,37 @@
       }
       try {
         state = await Cloud.loadOrCreateWorkspace(fbUser);
-        (function trackUserAccess() {
-          if (!state || !state.user) return;
-          const uidKey = `finora_access_logged_${fbUser.uid}`;
-          const nowIso = new Date().toISOString();
-          const lastAt = state.user.lastLoginAt ? new Date(state.user.lastLoginAt).getTime() : 0;
-          const elapsedMin = (Date.now() - lastAt) / 60000;
-          const alreadyLoggedSession = (() => {
-            try { return sessionStorage.getItem(uidKey) === '1'; } catch (_) { return false; }
-          })();
-          if (alreadyLoggedSession && elapsedMin < 15) return;
-          const ua = navigator.userAgent || '';
-          const browser = /Edg\//.test(ua) ? 'Edge'
-            : /Chrome\//.test(ua) && !/Chromium/.test(ua) ? 'Chrome'
-            : /Firefox\//.test(ua) ? 'Firefox'
-            : /Safari\//.test(ua) && !/Chrome\//.test(ua) ? 'Safari'
-            : 'Navegador';
-          const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS'
-            : /Android/.test(ua) ? 'Android'
-            : /Windows/.test(ua) ? 'Windows'
-            : /Mac OS X/.test(ua) ? 'macOS'
-            : /Linux/.test(ua) ? 'Linux'
-            : 'Dispositivo';
-          const history = Array.isArray(state.user.loginHistory) ? state.user.loginHistory.slice(0, 24) : [];
-          history.unshift({ at: nowIso, device: `${browser} · ${os}` });
-          state.user.lastLoginAt = nowIso;
-          state.user.loginHistory = history;
-          try { sessionStorage.setItem(uidKey, '1'); } catch (_) {}
-          saveState();
-        })();
+        try {
+          if (state && state.user) {
+            const uidKey = `finora_access_logged_${fbUser.uid}`;
+            const nowIso = new Date().toISOString();
+            const lastAt = state.user.lastLoginAt ? new Date(state.user.lastLoginAt).getTime() : 0;
+            const elapsedMin = (Date.now() - lastAt) / 60000;
+            const alreadyLoggedSession = (() => {
+              try { return sessionStorage.getItem(uidKey) === '1'; } catch (_) { return false; }
+            })();
+            if (!alreadyLoggedSession || elapsedMin >= 15) {
+              const ua = navigator.userAgent || '';
+              const browser = /Edg\//.test(ua) ? 'Edge'
+                : /Chrome\//.test(ua) && !/Chromium/.test(ua) ? 'Chrome'
+                : /Firefox\//.test(ua) ? 'Firefox'
+                : /Safari\//.test(ua) && !/Chrome\//.test(ua) ? 'Safari'
+                : 'Navegador';
+              const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS'
+                : /Android/.test(ua) ? 'Android'
+                : /Windows/.test(ua) ? 'Windows'
+                : /Mac OS X/.test(ua) ? 'macOS'
+                : /Linux/.test(ua) ? 'Linux'
+                : 'Dispositivo';
+              const history = Array.isArray(state.user.loginHistory) ? state.user.loginHistory.slice(0, 24) : [];
+              history.unshift({ at: nowIso, device: `${browser} · ${os}` });
+              state.user.lastLoginAt = nowIso;
+              state.user.loginHistory = history;
+              try { sessionStorage.setItem(uidKey, '1'); } catch (_) {}
+              Cloud.saveWorkspace(state).catch(() => {});
+            }
+          }
+        } catch (_) {}
         syncOwnerAdminButton(fbUser.email);
         function checkMandatoryPasswordChange() {
           if (!state || !state.user || !state.user.mustChangePassword) return;

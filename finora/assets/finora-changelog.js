@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.1',
+      date: '02/01/2027',
+      title: 'Correção de Carregamento na Nuvem, Mascote e Registro de Login',
+      tag: 'Atual',
+      items: [
+        'Corrigido erro crítico na inicialização da conta na nuvem que impedia o carregamento do painel e travava o Mascote.',
+        'Corrigida a persistência automática do histórico de login e último acesso (exibido no Painel Admin) e do modal Categorizar em massa.',
+      ],
+    },
+    {
       version: 'v1.36.0',
       date: '02/01/2027',
       title: 'Previstos & Realizados do Mês, Gráfico de Categorias e Categorização em Massa',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Visão Geral: painel esquerdo reformulado para Previstos & Realizados do mês atual (agrupado por categoria, sem transferências internas, com abas Tudo / Realizado / Previsto e botão rápido Pago/Recebido).',
         'Visão Geral: novo gráfico Análise por categoria (donut + barras proporcionais) com seletor de período (Mês atual, Todos os meses ou mês específico) e filtro Tudo / Realizado / Previsto.',
