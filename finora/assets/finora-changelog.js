@@ -6,10 +6,21 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.17',
+      date: '02/01/2027',
+      title: 'Busca por Palavra/Valor em Lançamentos, Lápis nos Previstos e Dias Úteis Desativado por Padrão',
+      tag: 'Atual',
+      items: [
+        'Lançamentos: botão Compacto substituído por campo de busca com lupa para filtrar lançamentos e previstos por palavra ou valor.',
+        'Lançamentos previstos: adicionado botão de lápis (editar) ao lado esquerdo de Marcar pago / Marcar recebido.',
+        'Contas Fixas e Fontes de Renda: opção "Considerar apenas dias úteis" agora vem desativada (Não) por padrão ao criar novos registros.',
+      ],
+    },
+    {
       version: 'v1.36.16',
       date: '02/01/2027',
       title: 'Mascote Sempre Visível com Efeito após Carga na Nuvem',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Mascote Finora agora fica visível desde o início na barra lateral e inicia a animação letra por letra de "Olá, Nome" assim que todos os dados da nuvem terminam de carregar.',
       ],

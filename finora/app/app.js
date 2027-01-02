@@ -2634,10 +2634,24 @@
     });
   }
 
+  let txSearchQuery = '';
+
   // 2. TRANSACTIONS & RECURRING BILLS (Interconnected with Predicted items & Month Selector!)
   function renderTransactions() {
     const txYM = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
     const monthPredicted = Store.getPredictedItems(state, txYM);
+    const qNorm = String(txSearchQuery || '').trim().toLowerCase();
+    const qNum = qNorm.replace(/r\$\s*/g, '').replace(/\./g, '').replace(',', '.');
+    const matchesTxSearch = (desc, cat, accLabel, dateStr, amount) => {
+      if (!qNorm) return true;
+      const hay = `${desc || ''} ${cat || ''} ${accLabel || ''} ${dateStr || ''}`.toLowerCase();
+      if (hay.includes(qNorm)) return true;
+      const amt = Number(amount) || 0;
+      const brStr = amt.toFixed(2).replace('.', ',');
+      const dotStr = amt.toFixed(2);
+      if (brStr.includes(qNorm) || dotStr.includes(qNorm) || (qNum && (dotStr.includes(qNum) || String(Math.round(amt)).includes(qNum)))) return true;
+      return false;
+    };
     const matchesTxAccount = (accId, toAccId = null, cardId = null) => {
       if (!txAccountFilter || txAccountFilter === 'all') return true;
       if (txAccountFilter.startsWith('card:')) {
@@ -2653,6 +2667,7 @@
     const predictedFiltered = monthPredicted.filter((p) => {
       const srcId = (state.receivedSchedules && state.receivedSchedules[`src_${p.id}`]) || p.accountId || null;
       if (!matchesTxAccount(srcId, null, p.cardId || null)) return false;
+      if (!matchesTxSearch(p.description, p.category, accountName(srcId), p.date, p.amount)) return false;
       if (txFilter === 'all' || txFilter === 'predicted') return true;
       return p.type === txFilter;
     });
@@ -2661,6 +2676,7 @@
       const inMonth = !t.date || t.date.startsWith(txYM);
       if (!inMonth) return false;
       if (!matchesTxAccount(t.accountId, t.toAccountId, t.cardId || null)) return false;
+      if (!matchesTxSearch(t.description, t.category, accountName(t.accountId), t.date, t.amount)) return false;
       return txFilter === 'all' || t.type === txFilter;
     });
 
@@ -2707,10 +2723,11 @@
         </div>
 
         <div class="morph-toolbar">
-          <button class="arc-btn arc-btn-secondary arc-btn-sm density-btn ${txSpacious ? 'is-spacious' : ''}" id="tx-density-btn" type="button" onclick="window.FinoraApp.toggleTxDensity()" title="Alternar espaçamento">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
-            <span>${txSpacious ? 'Confortável' : 'Compacto'}</span>
-          </button>
+          <div style="position:relative;display:inline-flex;align-items:center">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;left:10px;width:14px;height:14px;color:var(--text-muted);pointer-events:none"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="tx-search-input" class="arc-input" value="${esc(txSearchQuery)}" placeholder="Buscar palavra ou valor..." aria-label="Filtrar lançamentos por palavra ou valor" style="height:32px;padding:0 26px 0 30px;font-size:12.5px;width:210px;border-radius:999px" />
+            ${txSearchQuery ? `<button type="button" id="tx-search-clear" aria-label="Limpar busca" style="position:absolute;right:8px;border:none;background:transparent;color:var(--text-muted);cursor:pointer;font-size:13px;padding:0 2px">×</button>` : ''}
+          </div>
           <div class="arc-tabs" id="tx-view-tabs" role="tablist" aria-label="Modo de visualização">
             <button class="arc-tab ${txViewMode === 'list' ? 'is-active' : ''}" data-tx-mode="list" type="button" onclick="window.FinoraApp.setTxViewMode('list')">Lista</button>
             <button class="arc-tab ${txViewMode === 'cards' ? 'is-active' : ''}" data-tx-mode="cards" type="button" onclick="window.FinoraApp.setTxViewMode('cards')">Cards</button>
@@ -2932,6 +2949,9 @@
                           <span>${esc(p.category || 'Geral')}</span>
                         </div>
                         <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" style="width:28px;height:26px;padding:0;justify-content:center" onclick="window.FinoraApp.editPredicted('${esc(p.id)}')" title="Editar este lançamento previsto" aria-label="Editar">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="width:13.5px;height:13.5px"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                          </button>
                           <button class="arc-btn arc-btn-secondary arc-btn-sm" style="height:26px;font-size:11.5px" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}', '${txYM}')">
                             ${isInc ? 'Marcar recebido' : 'Marcar pago'}
                           </button>
@@ -2991,6 +3011,28 @@
       txAccFilterEl.addEventListener('change', () => {
         txAccountFilter = txAccFilterEl.value || 'all';
         renderTransactions();
+      });
+    }
+
+    const txSearchEl = document.getElementById('tx-search-input');
+    if (txSearchEl) {
+      txSearchEl.addEventListener('input', (e) => {
+        txSearchQuery = e.target.value;
+        const pos = e.target.selectionStart || txSearchQuery.length;
+        renderTransactions();
+        const nextInput = document.getElementById('tx-search-input');
+        if (nextInput) {
+          nextInput.focus();
+          try { nextInput.setSelectionRange(pos, pos); } catch (_) {}
+        }
+      });
+    }
+    const txSearchClearEl = document.getElementById('tx-search-clear');
+    if (txSearchClearEl) {
+      txSearchClearEl.addEventListener('click', () => {
+        txSearchQuery = '';
+        renderTransactions();
+        document.getElementById('tx-search-input')?.focus();
       });
     }
 
@@ -10399,10 +10441,10 @@
           </div>
           <div class="arc-field form-span-2">
             <label class="arc-label">Considerar apenas dias úteis? (antecipa para o dia útil anterior se cair no fim de semana)</label>
-            <input type="hidden" id="m-bill-bdays" value="${existing && existing.businessDaysOnly === false ? 'no' : 'yes'}" />
+            <input type="hidden" id="m-bill-bdays" value="${existing && existing.businessDaysOnly === true ? 'yes' : 'no'}" />
             <div class="arc-tabs" id="m-bill-bdays-toggle" style="width:fit-content">
-              <button type="button" class="arc-tab ${!existing || existing.businessDaysOnly !== false ? 'is-active' : ''}" data-val="yes">Sim</button>
-              <button type="button" class="arc-tab ${existing && existing.businessDaysOnly === false ? 'is-active' : ''}" data-val="no">Não</button>
+              <button type="button" class="arc-tab ${existing && existing.businessDaysOnly === true ? 'is-active' : ''}" data-val="yes">Sim</button>
+              <button type="button" class="arc-tab ${!existing || existing.businessDaysOnly !== true ? 'is-active' : ''}" data-val="no">Não</button>
             </div>
           </div>
           <div class="arc-dialog-foot form-span-2">
@@ -10539,10 +10581,10 @@
           </div>
           <div class="arc-field form-span-2">
             <label class="arc-label">Antecipar recebimento para dia útil anterior se cair no fim de semana?</label>
-            <input type="hidden" id="m-inc-bdays" value="${existing && existing.businessDaysOnly === false ? 'no' : 'yes'}" />
+            <input type="hidden" id="m-inc-bdays" value="${existing && existing.businessDaysOnly === true ? 'yes' : 'no'}" />
             <div class="arc-tabs" id="m-inc-bdays-toggle" style="width:fit-content">
-              <button type="button" class="arc-tab ${!existing || existing.businessDaysOnly !== false ? 'is-active' : ''}" data-val="yes">Sim</button>
-              <button type="button" class="arc-tab ${existing && existing.businessDaysOnly === false ? 'is-active' : ''}" data-val="no">Não</button>
+              <button type="button" class="arc-tab ${existing && existing.businessDaysOnly === true ? 'is-active' : ''}" data-val="yes">Sim</button>
+              <button type="button" class="arc-tab ${!existing || existing.businessDaysOnly !== true ? 'is-active' : ''}" data-val="no">Não</button>
             </div>
           </div>
           <div class="arc-field m-clt-only" id="m-inc-vt-wrap" style="${existing && existing.type !== 'CLT' ? 'display:none' : ''}">
@@ -13939,6 +13981,25 @@
 
   // Expose actions
   window.FinoraApp = {
+    editPredicted(predId) {
+      const txYM = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
+      const preds = Store.getPredictedItems(state, txYM) || [];
+      const p = preds.find((x) => x.id === predId);
+      if (!p) return;
+      if (p.kind === 'bill' && p.billId) {
+        openModal('editBill', p.billId);
+      } else if ((p.kind === 'income' || p.kind === 'advance' || p.kind === 'salary') && p.incomeId) {
+        openModal('editIncome', p.incomeId);
+      } else if (p.kind === 'card' || String(predId).startsWith('card_')) {
+        navigate('cards');
+      } else if (p.kind === 'debt' || String(predId).startsWith('debt_')) {
+        navigate('debts');
+      } else {
+        const billMatch = (state.recurringBills || []).find((b) => String(predId).includes(b.id));
+        if (billMatch) openModal('editBill', billMatch.id);
+        else UI.toast('Edite este item na seção correspondente (Renda, Cartões ou Dívidas).', 'info');
+      }
+    },
     toggleAccountOverview(accId) {
       const acc = (state.accounts || []).find((a) => a.id === accId);
       if (!acc) return;
