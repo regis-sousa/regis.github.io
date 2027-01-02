@@ -1616,8 +1616,6 @@
           const founderBadgeHtml = '<span class="arc-badge" style="background:linear-gradient(135deg,#fffbeb 0%,#fef3c7 100%);border:1px solid #e5c158;color:#92400e;gap:4px;font-weight:600"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" style="width:11px;height:11px"><path d="M6 3h12l4 6-10 13L2 9z"/><path d="M2 9h20"/></svg>Founder</span>';
           const allTagsHtml = `${renderPlanTag(u.plan)}${isOwner ? founderBadgeHtml : ''}${renderAdminRoleBadges(adminTags, u.pronoun)}${testBadge}`;
           const created = formatShortUserDate(u.createdAt);
-          const lastAccessRaw = u.lastLoginAt || '';
-          const lastAccessShort = lastAccessRaw ? formatRelativeAccess(lastAccessRaw) : 'Sem registro';
           const openUp = filteredUsers.length > 2 && idx >= filteredUsers.length - 2 ? 'open-up' : '';
           return `
             <div class="usr-row">
@@ -1631,18 +1629,12 @@
               <div style="font-size:12.5px;color:var(--text-secondary);min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(u.email)}</div>
               <div class="mono" style="font-size:12px;color:var(--text-secondary)">${esc(u.phone || 'Sem telefone')}</div>
               <div class="usr-tags-grid">${allTagsHtml}</div>
-              <div class="usr-date-cell tabular" style="flex-direction:column;align-items:flex-start;gap:2px">
-                <div style="display:inline-flex;align-items:center;gap:5px">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
-                  <span>${created}</span>
-                </div>
-                <button type="button" onclick="openUserAccessModal('${u.uid}')" title="Ver histórico de login e último acesso" style="background:none;border:none;padding:0;margin:0;font-size:11px;color:${lastAccessRaw ? 'var(--text-muted)' : 'var(--text-muted)'};cursor:pointer;display:inline-flex;align-items:center;gap:4px;text-align:left">
-                  <span style="width:6px;height:6px;border-radius:999px;background:${lastAccessRaw ? '#10b981' : '#9ca3af'};display:inline-block;flex-shrink:0"></span>
-                  <span>Acesso: ${esc(lastAccessShort)}</span>
-                </button>
+              <div class="usr-date-cell tabular">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                <span>${created}</span>
               </div>
               <div class="lic-cell-actions" style="display:flex;align-items:center;justify-content:flex-end;gap:6px">
-                <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="openUserAccessModal('${u.uid}')" title="Histórico de login e último acesso" aria-label="Histórico de login" style="width:32px;height:32px;padding:0;justify-content:center;border-radius:10px;border:1px solid var(--border-subtle);color:var(--text-secondary)">
+                <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="openUserAccessModal('${u.uid}')" title="Histórico de login e último acesso" aria-label="Histórico de login" style="width:32px;height:32px;padding:0;justify-content:center;border-radius:10px;border:1px solid var(--border-subtle);color:${u.lastLoginAt ? '#10b981' : 'var(--text-secondary)'}">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:15px;height:15px"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
                 </button>
                 <button class="arc-btn arc-btn-ghost arc-btn-sm" type="button" onclick="openUserSecurityModal('${u.uid}')" title="Segurança da conta (resetar senha, credenciais)" aria-label="Segurança da conta" style="width:32px;height:32px;padding:0;justify-content:center;border-radius:10px;border:1px solid var(--border-subtle);color:${u.mustChangePassword ? '#d97706' : 'var(--text-secondary)'}">

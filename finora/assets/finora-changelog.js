@@ -6,10 +6,23 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.0',
+      date: '02/01/2027',
+      title: 'Previstos & Realizados do Mês, Gráfico de Categorias e Categorização em Massa',
+      tag: 'Atual',
+      items: [
+        'Visão Geral: painel esquerdo reformulado para Previstos & Realizados do mês atual (agrupado por categoria, sem transferências internas, com abas Tudo / Realizado / Previsto e botão rápido Pago/Recebido).',
+        'Visão Geral: novo gráfico Análise por categoria (donut + barras proporcionais) com seletor de período (Mês atual, Todos os meses ou mês específico) e filtro Tudo / Realizado / Previsto.',
+        'Categorias: ordenação alfabética automática em todos os menus suspensos, categoria padrão "A identificar" em novos lançamentos e pacote completo de categorias CLT.',
+        'Lançamentos: novo modal Categorizar em massa com busca, seleção múltipla e aplicação em lote para organizar rapidamente lançamentos "A identificar".',
+        'Painel Admin (Usuários): exibição limpa apenas com o ícone de histórico de acesso alinhado aos botões de ação.',
+      ],
+    },
+    {
       version: 'v1.35.0',
       date: '01/01/2027',
       title: 'Conciliação 2 Colunas, Busca Global, Dívida Parcelada e Logos Personalizadas',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Tela de Conciliação repaginada em 2 colunas (bancos na vertical à esquerda e lançamentos limpos à direita com menu compacto de ações).',
         'Busca Global no cabeçalho para pesquisar Lançamentos, Contas, Cartões e Categorias em um único campo.',

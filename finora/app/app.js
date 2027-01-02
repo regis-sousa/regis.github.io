@@ -602,30 +602,177 @@
     });
   }
 
+  let catChartPeriod = 'current'; // 'current' | 'all' | 'YYYY-MM'
+  let catChartScope = 'all'; // 'all' | 'realized' | 'predicted'
+
+  function renderCategoryAnalysisCard() {
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth();
+    const curKey = `${curY}-${String(curM + 1).padStart(2, '0')}`;
+
+    // Build month options (last 12 months)
+    const monthOpts = [];
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(curY, curM - i, 1);
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      const label = i === 0 ? `Mês atual (${MONTH_NAMES[d.getMonth()].slice(0, 3)})` : `${MONTH_NAMES[d.getMonth()].slice(0, 3)} ${d.getFullYear()}`;
+      monthOpts.push({ value: i === 0 ? 'current' : k, key: k, label });
+    }
+
+    const activeMonthKey = catChartPeriod === 'current' ? curKey : catChartPeriod;
+    const catMap = new Map();
+    const addCat = (name, val) => {
+      const v = Number(val) || 0;
+      if (v <= 0) return;
+      const clean = String(name || 'A identificar').trim() || 'A identificar';
+      catMap.set(clean, Store.round2((catMap.get(clean) || 0) + v));
+    };
+
+    if (catChartScope === 'all' || catChartScope === 'realized') {
+      (state.transactions || []).forEach((t) => {
+        if (t.type !== 'expense') return;
+        if (catChartPeriod !== 'all') {
+          const d = Store.parseDate(t.date);
+          if (!d) return;
+          const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          if (k !== activeMonthKey) return;
+        }
+        addCat(t.category || 'A identificar', t.amount);
+      });
+    }
+
+    if (catChartScope === 'all' || catChartScope === 'predicted') {
+      const m = getMetrics();
+      const predList = catChartPeriod === 'current' || catChartPeriod === 'all'
+        ? (m.predictedItems || [])
+        : [];
+      predList.forEach((p) => {
+        if (p.type !== 'expense') return;
+        addCat(p.category || (p.kind === 'card' ? 'Cartão de Crédito' : 'A identificar'), p.amount);
+      });
+    }
+
+    const sorted = Array.from(catMap.entries())
+      .map(([name, value]) => ({ name, value }))
+      .sort((a, b) => b.value - a.value);
+    const total = sorted.reduce((s, x) => s + x.value, 0);
+
+    const palette = ['#0F1012', '#10b981', '#3b82f6', '#f59e0b', '#8b5cf6', '#ef4444', '#64748b'];
+    const topSlices = sorted.slice(0, 6);
+    if (sorted.length > 6) {
+      const rest = sorted.slice(6).reduce((s, x) => s + x.value, 0);
+      topSlices.push({ name: 'Outras', value: Store.round2(rest) });
+    }
+
+    const R = 52;
+    const C = 2 * Math.PI * R;
+    let offset = 0;
+    const arcsHtml = total > 0
+      ? topSlices.map((s, idx) => {
+          const pct = s.value / total;
+          const dash = Math.max(0, pct * C - 2);
+          const color = palette[idx % palette.length];
+          const el = `<circle cx="66" cy="66" r="${R}" fill="none" stroke="${color}" stroke-width="14" stroke-dasharray="${dash.toFixed(2)} ${(C - dash).toFixed(2)}" stroke-dashoffset="${(-offset).toFixed(2)}" stroke-linecap="butt" transform="rotate(-90 66 66)"><title>${esc(s.name)}: ${fmt(s.value)} (${(pct * 100).toFixed(1)}%)</title></circle>`;
+          offset += pct * C;
+          return el;
+        }).join('')
+      : `<circle cx="66" cy="66" r="${R}" fill="none" stroke="var(--border-subtle)" stroke-width="14" />`;
+
+    return `
+      <section class="arc-card" id="finora-cat-chart-card" style="display:flex;flex-direction:column;gap:14px">
+        <div class="card-head" style="align-items:flex-start;gap:10px;flex-wrap:wrap">
+          <div>
+            <h3 class="card-title">Análise por categoria</h3>
+            <p class="card-sub">Saídas distribuídas por categoria</p>
+          </div>
+          <select class="arc-select" id="cat-chart-period" aria-label="Período do gráfico" style="height:30px;font-size:12px;width:auto;min-width:130px;padding:0 24px 0 10px">
+            <option value="all" ${catChartPeriod === 'all' ? 'selected' : ''}>Todos os meses</option>
+            ${monthOpts.map((o) => `<option value="${esc(o.value)}" ${catChartPeriod === o.value ? 'selected' : ''}>${esc(o.label)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="arc-tabs" id="cat-chart-scope-tabs" style="width:100%;display:grid;grid-template-columns:repeat(3,1fr)">
+          <button type="button" class="arc-tab ${catChartScope === 'all' ? 'is-active' : ''}" data-cscope="all">Tudo</button>
+          <button type="button" class="arc-tab ${catChartScope === 'realized' ? 'is-active' : ''}" data-cscope="realized">Realizado</button>
+          <button type="button" class="arc-tab ${catChartScope === 'predicted' ? 'is-active' : ''}" data-cscope="predicted">Previsto</button>
+        </div>
+
+        ${total > 0 ? `
+          <div style="display:flex;align-items:center;justify-content:center;padding:4px 0">
+            <div style="position:relative;width:132px;height:132px">
+              <svg viewBox="0 0 132 132" width="132" height="132" aria-label="Gráfico de categorias">
+                ${arcsHtml}
+              </svg>
+              <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none;padding:12px">
+                <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);font-weight:600">Total</span>
+                <strong class="tabular" style="font-size:13px;color:var(--text-primary);margin-top:2px">${fmt(total)}</strong>
+                <span style="font-size:10.5px;color:var(--text-muted)">${sorted.length} cat.</span>
+              </div>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:8px">
+            ${topSlices.map((s, idx) => {
+              const pct = total > 0 ? (s.value / total) * 100 : 0;
+              const color = palette[idx % palette.length];
+              return `
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px">
+                    <span style="display:inline-flex;align-items:center;gap:7px;min-width:0;color:var(--text-primary);font-weight:500">
+                      <span style="width:8px;height:8px;border-radius:999px;background:${color};flex-shrink:0"></span>
+                      <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.name)}</span>
+                    </span>
+                    <span class="tabular" style="font-weight:600;color:var(--text-primary);white-space:nowrap">${fmt(s.value)} <span style="font-weight:400;color:var(--text-muted);font-size:11px">(${pct.toFixed(0)}%)</span></span>
+                  </div>
+                  <div style="height:5px;border-radius:999px;background:var(--border-subtle);overflow:hidden">
+                    <div style="height:100%;width:${Math.max(2, pct).toFixed(1)}%;background:${color};border-radius:999px"></div>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="empty-state" style="padding:26px 14px">
+            <h3>Sem saídas neste filtro</h3>
+            <p>Alterne o período ou filtro acima para visualizar a distribuição por categoria.</p>
+          </div>
+        `}
+      </section>
+    `;
+  }
+
   // =========================================================================
   // UISTACKS LEADERBOARD ENGINE (FLIP Glide + Static Ranks + Rolling Numbers)
   // =========================================================================
   function buildLeaderboardData(mode) {
     const m = getMetrics();
+    const now = new Date();
+    const curY = now.getFullYear();
+    const curM = now.getMonth();
     const map = new Map();
 
-    const addItem = (id, name, meta, tag, amount, kind) => {
+    const addItem = (id, name, meta, tag, amount, kind, confirmId = null) => {
       if (amount <= 0) return;
       if (map.has(id)) {
         map.get(id).score = Store.round2(map.get(id).score + amount);
       } else {
-        map.set(id, { id, name, meta, tag, score: Store.round2(amount), kind });
+        map.set(id, { id, name, meta, tag, score: Store.round2(amount), kind, confirmId });
       }
     };
 
     if (mode === 'all' || mode === 'realized') {
-      state.transactions.forEach((t) => {
-        const key = `cat_${t.category}_${t.type}`;
+      (state.transactions || []).forEach((t) => {
+        if (t.type === 'transfer') return;
+        const d = Store.parseDate(t.date);
+        if (!d || d.getFullYear() !== curY || d.getMonth() !== curM) return;
+        const cat = t.category || 'A identificar';
+        const key = `cat_${cat}_${t.type}`;
         addItem(
           key,
-          t.category || 'Geral',
-          t.type === 'income' ? 'Entrada confirmada' : t.type === 'expense' ? 'Saída confirmada' : 'Transferência',
-          t.type === 'income' ? 'Entrada' : t.type === 'expense' ? 'Saída' : 'Transf.',
+          cat,
+          t.type === 'income' ? 'Realizado no mês' : 'Realizado no mês',
+          t.type === 'income' ? 'Entrada' : 'Saída',
           Number(t.amount) || 0,
           t.type
         );
@@ -633,28 +780,23 @@
     }
 
     if (mode === 'all' || mode === 'predicted') {
-      m.predictedItems.forEach((p) => {
+      (m.predictedItems || []).forEach((p) => {
         const key = `pred_${p.kind}_${p.id}`;
         addItem(
           key,
           p.description,
-          `Previsto · dia ${p.day}`,
-          'Previsto',
+          `Previsto · Dia ${p.day}`,
+          p.type === 'income' ? 'Previsto' : 'Previsto',
           Number(p.amount) || 0,
-          p.type
+          p.type,
+          p.id
         );
-      });
-    }
-
-    if (mode === 'all') {
-      m.subAccounts.forEach((s) => {
-        addItem(`sub_${s.id}`, s.name, `${s.type} · ${s.bank}`, 'Subconta', Number(s.balance) || 0, 'sub');
       });
     }
 
     return Array.from(map.values())
       .sort((a, b) => b.score - a.score)
-      .slice(0, 8);
+      .slice(0, 12);
   }
 
   function animateRollingScore(el, fromVal, toVal) {
@@ -744,7 +886,11 @@
               <span class="lb-meta">${esc(r.meta)}</span>
             </div>
             <span class="lb-score" data-score="${r.score}">${fmt(r.score)}</span>
-            <span class="lb-delta ${deltaCls}">${deltaGlyph}</span>
+            ${r.confirmId ? `
+              <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" style="height:26px;padding:0 9px;font-size:11.5px;margin-left:6px" onclick="window.FinoraApp.confirmPredicted('${esc(r.confirmId)}')">
+                ${r.kind === 'income' ? 'Recebido' : 'Pago'}
+              </button>
+            ` : `<span class="lb-delta ${deltaCls}">${deltaGlyph}</span>`}
           </li>
         `;
       })
@@ -2258,14 +2404,14 @@
       ${renderCashflowForecastCard(overviewForecastDays)}
 
       <div class="grid-2-1">
-        <!-- UIStacks Leaderboard -->
+        <!-- Movimentações do mês (Estilo Ranking) -->
         <section class="lb-card" id="finora-leaderboard">
           <div class="lb-header">
             <div>
-              <h3 class="lb-title">Ranking Financeiro</h3>
-              <p class="lb-desc">Maiores movimentações, previsões e reservas</p>
+              <h3 class="lb-title">Previstos &amp; Realizados</h3>
+              <p class="lb-desc">${MONTH_NAMES[new Date().getMonth()]} ${new Date().getFullYear()} · Agrupado por categoria e previsões do mês</p>
             </div>
-            <div class="lb-pills" role="radiogroup" aria-label="Filtro do ranking">
+            <div class="lb-pills" role="radiogroup" aria-label="Filtro do mês">
               <span class="lb-pill-indicator" aria-hidden="true"></span>
               <button class="lb-pill ${lbMode === 'all' ? 'is-active' : ''}" data-lb="all" type="button" role="radio">Tudo</button>
               <button class="lb-pill ${lbMode === 'realized' ? 'is-active' : ''}" data-lb="realized" type="button" role="radio">Realizado</button>
@@ -2273,47 +2419,14 @@
             </div>
           </div>
           <div class="lb-viewport">
-            <div class="lb-scroll" role="region" aria-label="Lista ranqueada">
+            <div class="lb-scroll" role="region" aria-label="Lista do mês">
               <ol class="lb-list"></ol>
             </div>
           </div>
         </section>
 
-        <!-- Interconnected Predicted Entries -->
-        <section class="arc-card">
-          <div class="card-head">
-            <div>
-              <h3 class="card-title">Previstos do mês</h3>
-              <p class="card-sub">Adiantamentos, salários, fixas e faturas</p>
-            </div>
-            <button class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.navigate('transactions')">Lançamentos</button>
-          </div>
-          <div class="data-list">
-            ${m.predictedItems.slice(0, 6).map((p) => {
-              const isInc = p.type === 'income';
-              return `
-                <div class="data-row is-predicted">
-                  <div class="data-row-main">
-                    <span class="data-row-title">${fmtDescWithLogo(p.description)}</span>
-                    <span class="data-row-meta"><span class="arc-badge" style="height:18px;font-size:10.5px">Previsto</span> · Dia ${p.day}</span>
-                  </div>
-                  <div class="data-row-right">
-                    <span class="tabular ${isInc ? 'amount-pos' : 'amount-neg'}">${isInc ? '+' : '-'} ${fmt(p.amount)}</span>
-                    <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.confirmPredicted('${esc(p.id)}')">
-                      ${isInc ? 'Recebido' : 'Pago'}
-                    </button>
-                  </div>
-                </div>
-              `;
-            }).join('') || `
-              <div class="empty-state" style="padding:24px 14px">
-                <h3>Nenhum lançamento previsto</h3>
-                <p>Ao cadastrar seu salário (com ou sem adiantamento) ou contas fixas, eles aparecem aqui automaticamente como previstos.</p>
-                <button class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openModal('income')">+ Cadastrar salário</button>
-              </div>
-            `}
-          </div>
-        </section>
+        <!-- Análise por Categoria (Gráfico Finora) -->
+        ${renderCategoryAnalysisCard()}
       </div>
     `;
 
@@ -2328,6 +2441,23 @@
       });
     }
     bindCashflowForecastHover();
+
+    const catPeriodEl = document.getElementById('cat-chart-period');
+    if (catPeriodEl) {
+      catPeriodEl.addEventListener('change', (e) => {
+        catChartPeriod = e.target.value || 'current';
+        renderOverview();
+      });
+    }
+    const catScopeTabs = document.getElementById('cat-chart-scope-tabs');
+    if (catScopeTabs) {
+      catScopeTabs.querySelectorAll('[data-cscope]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          catChartScope = btn.dataset.cscope || 'all';
+          renderOverview();
+        });
+      });
+    }
 
     syncSidebarGreetingPill();
 
@@ -2504,11 +2634,20 @@
 
       <div>
         <section class="arc-card">
-          <div class="card-head">
+          <div class="card-head" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
             <div>
               <h3 class="card-title">${txViewMode === 'daily' ? `Detalhamento por dia (${MONTH_NAMES[txMonth]} ${txYear})` : `Extrato &amp; Previsões (${MONTH_NAMES[txMonth]} ${txYear})`}</h3>
               <p class="card-sub">${txViewMode === 'daily' ? 'Previsão de saldo dia a dia e origem de pagamento (conta corrente ou caixinha)' : 'Itens claros são previstos automaticamente de salários, fixas e cartões'}</p>
             </div>
+            ${(() => {
+              const pendingCatCount = (state.transactions || []).filter((t) => t.type !== 'transfer' && (!t.category || String(t.category).trim().toLowerCase() === 'a identificar')).length;
+              return `
+                <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" onclick="window.FinoraApp.openBulkCategorizeModal()" title="Selecionar vários lançamentos e aplicar categoria em lote">
+                  <span>Categorizar em massa</span>
+                  ${pendingCatCount > 0 ? `<span class="arc-badge" style="margin-left:4px;height:18px;font-size:10.5px;padding:0 6px">${pendingCatCount}</span>` : ''}
+                </button>
+              `;
+            })()}
           </div>
 
           ${(() => {
@@ -5908,25 +6047,25 @@
   const DEFAULT_CATEGORIES = {
     expense: [
       'A identificar',
-      'Alimentação', 'Mercado', 'Transporte', 'Moradia', 'Contas & Serviços',
-      'Saúde', 'Educação', 'Lazer', 'Assinaturas', 'Compras',
-      'Cartão de Crédito', 'Dívidas', 'Transferência', 'Geral',
+      'Alimentação', 'Assinaturas & Serviços', 'Cartão de Crédito', 'Compras & Vestuário',
+      'Cuidados Pessoais', 'Dívidas & Empréstimos', 'Educação', 'Impostos & Taxas',
+      'Investimentos & Reservas', 'Lazer & Entretenimento', 'Mercado', 'Moradia',
+      'Outros', 'Presentes & Doações', 'Saúde & Farmácia', 'Telefone & Internet', 'Transporte',
     ],
     income: [
-      'A identificar',
-      'Salário', 'Adiantamento', 'Freelance', 'Estágio',
-      'Rendimentos', 'Reembolso', 'Presente', 'Outros',
+      '13º Salário & Férias', 'A identificar', 'Adiantamento (Salário)', 'Benefícios (VR / VA)',
+      'Bônus & PLR', 'Cashback & Rendimentos', 'Freelance & Renda Extra', 'Outras Entradas',
+      'Reembolso', 'Resgate de Investimentos', 'Salário',
     ],
   };
 
   function getCategoriesForType(type) {
     const key = type === 'income' ? 'income' : 'expense';
     const custom = state && state.categories && Array.isArray(state.categories[key]) ? state.categories[key] : null;
-    if (custom && custom.length > 0) {
-      const hasReview = custom.some((c) => String(c || '').trim().toLowerCase() === 'a identificar');
-      return hasReview ? custom : ['A identificar', ...custom];
-    }
-    return DEFAULT_CATEGORIES[key].slice();
+    const base = custom && custom.length > 0 ? custom.slice() : DEFAULT_CATEGORIES[key].slice();
+    const hasReview = base.some((c) => String(c || '').trim().toLowerCase() === 'a identificar');
+    if (!hasReview) base.push('A identificar');
+    return base.sort((a, b) => String(a || '').localeCompare(String(b || ''), 'pt-BR'));
   }
 
   function ensureCategoryExists(type, rawName) {
@@ -5978,6 +6117,170 @@
       opts.push(`<option value="${esc(c)}" ${isSel ? 'selected' : ''}>${esc(c)}</option>`);
     });
     return opts.join('');
+  }
+
+  function openBulkCategorizeModal() {
+    const existing = document.getElementById('finora-bulk-cat-backdrop');
+    if (existing) existing.remove();
+    let filterStatus = 'pending'; // 'pending' | 'all'
+    let filterType = 'expense'; // 'expense' | 'income'
+    let query = '';
+    const selectedIds = new Set();
+
+    const backdrop = document.createElement('div');
+    backdrop.id = 'finora-bulk-cat-backdrop';
+    backdrop.className = 'arc-dialog-backdrop is-open';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.style.zIndex = '9990';
+
+    const getFiltered = () => {
+      const q = query.trim().toLowerCase();
+      return (state.transactions || [])
+        .filter((t) => t.type === filterType)
+        .filter((t) => {
+          if (filterStatus === 'pending') {
+            return !t.category || String(t.category).trim().toLowerCase() === 'a identificar';
+          }
+          return true;
+        })
+        .filter((t) => {
+          if (!q) return true;
+          return (
+            String(t.description || '').toLowerCase().includes(q) ||
+            String(t.category || '').toLowerCase().includes(q) ||
+            String(t.date || '').includes(q)
+          );
+        })
+        .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+    };
+
+    const render = () => {
+      const rows = getFiltered();
+      const visibleIds = rows.slice(0, 150).map((r) => r.id);
+      const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+      const cats = getCategoriesForType(filterType);
+      backdrop.innerHTML = `
+        <div class="arc-dialog" style="max-width:680px;width:94vw;max-height:88vh;display:flex;flex-direction:column">
+          <div class="arc-dialog-head">
+            <div>
+              <h3 class="arc-dialog-title">Categorizar lançamentos em massa</h3>
+              <p class="arc-dialog-sub">Filtre, marque vários lançamentos e aplique a categoria correta de uma vez.</p>
+            </div>
+            <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="bulk-cat-close" style="width:32px;height:32px;padding:0;justify-content:center">✕</button>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
+            <div class="arc-tabs">
+              <button type="button" class="arc-tab ${filterType === 'expense' ? 'is-active' : ''}" data-btype="expense">Saídas</button>
+              <button type="button" class="arc-tab ${filterType === 'income' ? 'is-active' : ''}" data-btype="income">Entradas</button>
+            </div>
+            <div class="arc-tabs">
+              <button type="button" class="arc-tab ${filterStatus === 'pending' ? 'is-active' : ''}" data-bstatus="pending">A identificar</button>
+              <button type="button" class="arc-tab ${filterStatus === 'all' ? 'is-active' : ''}" data-bstatus="all">Todos</button>
+            </div>
+            <input class="arc-input" id="bulk-cat-search" type="text" value="${esc(query)}" placeholder="Buscar descrição (ex: Uber, Aluguel, Mercado)..." style="flex:1;min-width:180px;height:34px;font-size:12.5px" />
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle);margin-bottom:10px;flex-wrap:wrap">
+            <label style="display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;cursor:pointer">
+              <input type="checkbox" id="bulk-cat-select-all" ${allVisibleSelected ? 'checked' : ''} />
+              <span>Selecionar visíveis (${visibleIds.length} de ${rows.length})</span>
+            </label>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <select class="arc-select" id="bulk-cat-target" style="height:34px;font-size:12.5px;min-width:180px">
+                ${cats.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}
+              </select>
+              <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="bulk-cat-apply" ${selectedIds.size === 0 ? 'disabled' : ''}>
+                Aplicar (${selectedIds.size})
+              </button>
+            </div>
+          </div>
+          <div style="flex:1;overflow-y:auto;border:1px solid var(--border-subtle);border-radius:12px;min-height:220px">
+            ${rows.length === 0 ? `
+              <div style="padding:28px 16px;text-align:center;font-size:13px;color:var(--text-muted)">
+                Nenhum lançamento encontrado com este filtro.
+              </div>
+            ` : rows.slice(0, 150).map((r, i) => `
+              <label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;cursor:pointer;${i > 0 ? 'border-top:1px solid var(--border-subtle);' : ''}background:${selectedIds.has(r.id) ? 'rgba(16,185,129,0.06)' : 'transparent'}">
+                <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1">
+                  <input type="checkbox" class="bulk-cat-chk" data-id="${esc(r.id)}" ${selectedIds.has(r.id) ? 'checked' : ''} />
+                  <div style="min-width:0">
+                    <div style="font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(r.description || 'Sem descrição')}</div>
+                    <div style="font-size:11.5px;color:var(--text-muted)">${esc(r.date || '')} · ${esc(r.category || 'A identificar')}</div>
+                  </div>
+                </div>
+                <div class="tabular" style="font-size:13px;font-weight:600;color:${r.type === 'income' ? '#10b981' : 'var(--text-primary)'};white-space:nowrap">
+                  ${r.type === 'income' ? '+' : '-'} ${formatBRL(r.amount)}
+                </div>
+              </label>
+            `).join('')}
+          </div>
+          ${rows.length > 150 ? `<div style="font-size:11.5px;color:var(--text-muted);margin-top:6px;text-align:center">Mostrando os 150 mais recentes de ${rows.length}. Use a busca para filtrar grupos específicos.</div>` : ''}
+        </div>
+      `;
+
+      const close = () => backdrop.remove();
+      backdrop.querySelector('#bulk-cat-close')?.addEventListener('click', close);
+      backdrop.querySelectorAll('[data-btype]').forEach((b) => {
+        b.addEventListener('click', () => {
+          filterType = b.dataset.btype;
+          selectedIds.clear();
+          render();
+        });
+      });
+      backdrop.querySelectorAll('[data-bstatus]').forEach((b) => {
+        b.addEventListener('click', () => {
+          filterStatus = b.dataset.bstatus;
+          selectedIds.clear();
+          render();
+        });
+      });
+      const searchEl = backdrop.querySelector('#bulk-cat-search');
+      if (searchEl) {
+        searchEl.focus();
+        searchEl.setSelectionRange(query.length, query.length);
+        searchEl.addEventListener('input', (e) => {
+          query = e.target.value;
+          render();
+        });
+      }
+      backdrop.querySelector('#bulk-cat-select-all')?.addEventListener('change', (e) => {
+        if (e.target.checked) visibleIds.forEach((id) => selectedIds.add(id));
+        else visibleIds.forEach((id) => selectedIds.delete(id));
+        render();
+      });
+      backdrop.querySelectorAll('.bulk-cat-chk').forEach((chk) => {
+        chk.addEventListener('change', (e) => {
+          const id = chk.dataset.id;
+          if (e.target.checked) selectedIds.add(id);
+          else selectedIds.delete(id);
+          render();
+        });
+      });
+      backdrop.querySelector('#bulk-cat-apply')?.addEventListener('click', () => {
+        const targetCat = backdrop.querySelector('#bulk-cat-target')?.value || 'A identificar';
+        if (selectedIds.size === 0) return;
+        let updated = 0;
+        (state.transactions || []).forEach((t) => {
+          if (selectedIds.has(t.id)) {
+            t.category = targetCat;
+            updated += 1;
+          }
+        });
+        selectedIds.clear();
+        saveState();
+        renderAll();
+        if (typeof showToast === 'function') {
+          showToast(`${updated} lançamento(s) movido(s) para "${targetCat}".`);
+        }
+        render();
+      });
+    };
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) backdrop.remove();
+    });
+    document.body.appendChild(backdrop);
+    render();
   }
 
   function openCategoriesManagerModal(initialTab = 'expense') {
@@ -9176,7 +9479,7 @@
           <div class="arc-field">
             <label class="arc-label">Categoria</label>
             <select class="arc-select" id="m-tx-cat" required>
-              ${renderCategoryOptionsHtml(existing?.category || (existing?.type === 'income' ? 'Salário' : 'Geral'), existing?.type === 'income' ? 'income' : 'expense')}
+              ${renderCategoryOptionsHtml(existing?.category || 'A identificar', existing?.type === 'income' ? 'income' : 'expense')}
             </select>
           </div>
           <div class="arc-field">
@@ -13379,6 +13682,7 @@
 
   // Expose actions
   window.FinoraApp = {
+    openBulkCategorizeModal,
     navigate,
     openModal,
     confirmPredicted,
