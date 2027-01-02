@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.18',
+      date: '02/01/2027',
+      title: 'Seletor Compacto de Origem Prevista por Ícone de Banco',
+      tag: 'Atual',
+      items: [
+        'Lançamentos (Por dia): o seletor grande de Origem prevista foi substituído por um botão compacto com a logo do banco que abre um mini card apenas com os ícones dos bancos para escolha rápida.',
+      ],
+    },
+    {
       version: 'v1.36.17',
       date: '02/01/2027',
       title: 'Busca por Palavra/Valor em Lançamentos, Lápis nos Previstos e Dias Úteis Desativado por Padrão',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Lançamentos: botão Compacto substituído por campo de busca com lupa para filtrar lançamentos e previstos por palavra ou valor.',
         'Lançamentos previstos: adicionado botão de lápis (editar) ao lado esquerdo de Marcar pago / Marcar recebido.',

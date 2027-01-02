@@ -2762,18 +2762,33 @@
             const renderSourceSelect = (p) => {
               if (p.type === 'income') return '';
               const curSrc = getEffectiveSourceId(p);
+              const curAcc = (state.accounts || []).find((a) => a.id === curSrc);
+              const curLogoKey = curAcc ? (curAcc.bankId || curAcc.bank) : '';
+              const allPickAccs = [...mainAccs, ...subAccs];
               return `
-                <select class="arc-select daily-source-select" onchange="window.FinoraApp.setPredictedSource('${esc(p.id)}', this.value)" title="Origem prevista do pagamento (conta corrente ou caixinha)">
-                  <option value="" ${!curSrc ? 'selected' : ''}>Origem: definir</option>
-                  <optgroup label="Contas correntes">
-                    ${mainAccs.map((a) => `<option value="${a.id}" ${curSrc === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
-                  </optgroup>
-                  ${subAccs.length > 0 ? `
-                    <optgroup label="Subcontas / Caixinhas">
-                      ${subAccs.map((s) => `<option value="${s.id}" ${curSrc === s.id ? 'selected' : ''}>${esc(s.name)} (${esc(s.bank)})</option>`).join('')}
-                    </optgroup>
-                  ` : ''}
-                </select>
+                <div class="arc-dropdown" style="position:relative;display:inline-flex" onclick="event.stopPropagation()">
+                  <button type="button" class="arc-dropdown-trigger" aria-haspopup="menu" aria-expanded="false" title="${curAcc ? `Origem prevista: ${esc(curAcc.name)} (clique para trocar)` : 'Definir banco de origem'}" style="height:28px;min-width:34px;padding:0 7px;border-radius:999px;border:1px solid var(--border-subtle);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer">
+                    ${curAcc
+                      ? Store.renderBankLogo(curLogoKey, 18, curAcc.customLogo)
+                      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;color:var(--text-muted)"><path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M8 14v3"/><path d="M12 14v3"/><path d="M16 14v3"/></svg>'}
+                  </button>
+                  <div class="arc-dropdown-menu" role="menu" style="min-width:168px;max-width:210px;padding:8px;border-radius:12px">
+                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);padding:0 2px 6px">Origem prevista</div>
+                    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+                      ${allPickAccs.map((a) => {
+                        const isSel = curSrc === a.id;
+                        return `
+                          <button type="button" onclick="window.FinoraApp.setPredictedSource('${esc(p.id)}', '${esc(a.id)}')" title="${esc(a.name)}${a.isSubaccount ? ` (${esc(a.bank)})` : ''}" style="width:36px;height:36px;padding:0;border-radius:10px;border:1.5px solid ${isSel ? '#0F1012' : 'var(--border-subtle)'};background:${isSel ? 'rgba(15,16,18,0.06)' : 'var(--surface)'};display:inline-flex;align-items:center;justify-content:center;cursor:pointer">
+                            ${Store.renderBankLogo(a.bankId || a.bank, 22, a.customLogo)}
+                          </button>
+                        `;
+                      }).join('')}
+                      ${curSrc ? `
+                        <button type="button" onclick="window.FinoraApp.setPredictedSource('${esc(p.id)}', '')" title="Remover origem" style="width:36px;height:36px;padding:0;border-radius:10px;border:1px dashed var(--border);background:transparent;color:var(--text-muted);font-size:14px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer">×</button>
+                      ` : ''}
+                    </div>
+                  </div>
+                </div>
               `;
             };
 
