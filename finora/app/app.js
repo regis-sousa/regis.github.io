@@ -14631,7 +14631,7 @@
             let finalUrl = '';
             try {
               const canvas = document.createElement('canvas');
-              const size = 128;
+              const size = 72;
               canvas.width = size;
               canvas.height = size;
               const ctx = canvas.getContext('2d');
@@ -14641,7 +14641,8 @@
               const w = img.width * scale;
               const h = img.height * scale;
               ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-              finalUrl = canvas.toDataURL('image/png', 0.9);
+              const webp = canvas.toDataURL('image/webp', 0.82);
+              finalUrl = webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.85);
             } catch (_) {
               finalUrl = dataUrl.length <= 60000 ? dataUrl : '';
             }
@@ -14687,7 +14688,7 @@
         img.onload = () => {
           try {
             const canvas = document.createElement('canvas');
-            const size = 128;
+            const size = 72;
             canvas.width = size;
             canvas.height = size;
             const ctx = canvas.getContext('2d');
@@ -14697,7 +14698,8 @@
             const w = img.width * scale;
             const h = img.height * scale;
             ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
-            acc.customLogo = canvas.toDataURL('image/png', 0.9);
+            const webp = canvas.toDataURL('image/webp', 0.82);
+            acc.customLogo = webp.startsWith('data:image/webp') ? webp : canvas.toDataURL('image/jpeg', 0.85);
           } catch (_) {
             acc.customLogo = dataUrl.length <= 60000 ? dataUrl : '';
           }

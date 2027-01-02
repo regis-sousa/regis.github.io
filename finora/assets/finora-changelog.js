@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.13',
+      date: '02/01/2027',
+      title: 'Otimização de Logos Personalizadas na Nuvem',
+      tag: 'Atual',
+      items: [
+        'Logos personalizadas de bancos agora são compactadas automaticamente (72x72 WebP/JPEG, ~2 KB), evitando atingir o limite de tamanho do documento no Firestore e garantindo que permaneçam salvas após recarregar.',
+      ],
+    },
+    {
       version: 'v1.36.12',
       date: '02/01/2027',
       title: 'Repaginação do Modal de Contas Fixas',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Modal de Contas Fixas ampliado (760px), com resumo de Saídas fixas, Entradas fixas e Líquido fixo no topo.',
         'Separação visual clara entre Saídas fixas e Entradas fixas, cards individuais com barra lateral colorida (vermelho/verde), espaçamento limpo e barra de rolagem oculta.',
