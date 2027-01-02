@@ -350,13 +350,34 @@ function initWhatsapp() {
 // SPOTIFY
 // =============================================
 function initSpotify() {
-    const SPOTIFY_URL = 'https://spotify-github-profile.kittinanx.com/api/view?uid=tpnafc14jlu52tv13awuftc0w&cover_image=true&theme=default&show_offline=false&background_color=121212&interchange=false&profanity=false&hide_remaster=false&bar_color=53b14f&bar_color_cover=false';
+    const SPOTIFY_UID = 'tpnafc14jlu52tv13awuftc0w';
+    const SPOTIFY_URL = `https://spotify-github-profile.kittinanx.com/api/view?uid=${SPOTIFY_UID}&cover_image=true&theme=default&show_offline=false&background_color=121212&interchange=false&profanity=false&hide_remaster=false&bar_color=53b14f&bar_color_cover=false`;
+    // Com show_offline=true no tema default, o SVG retorna height=445 quando está tocando e height=145 quando offline
+    const SPOTIFY_STATUS_URL = `https://spotify-github-profile.kittinanx.com/api/view?uid=${SPOTIFY_UID}&cover_image=true&theme=default&show_offline=true`;
 
     const overlay = document.getElementById('spotify-overlay');
     const popup = document.getElementById('spotify-popup');
     const fecharPopup = document.getElementById('fechar-popup');
     const spotifyImg = document.getElementById('spotify-img');
+    const menuFlutuante = document.getElementById('menu-flutuante');
     let intervaloSpotify = null;
+
+    function atualizarEstadoTocando(tocando) {
+        if (!menuFlutuante) return;
+        menuFlutuante.classList.toggle('tocando-musica', Boolean(tocando));
+    }
+
+    function verificarSpotifyTocando() {
+        if (document.hidden) return;
+        const probe = new Image();
+        probe.onload = () => {
+            atualizarEstadoTocando(probe.naturalHeight > 250);
+        };
+        probe.onerror = () => {
+            atualizarEstadoTocando(false);
+        };
+        probe.src = SPOTIFY_STATUS_URL + '&t=' + Date.now();
+    }
 
     function recarregarImagem() {
         spotifyImg.src = SPOTIFY_URL + '&t=' + Date.now();
@@ -364,6 +385,7 @@ function initSpotify() {
 
     function abrirPopup() {
         recarregarImagem();
+        verificarSpotifyTocando();
         overlay.classList.remove('escondido');
         popup.classList.remove('escondido');
         popup.classList.add('aparecendo');
@@ -380,6 +402,13 @@ function initSpotify() {
 
     fecharPopup.addEventListener('click', fecharPopupFn);
     overlay.addEventListener('click', fecharPopupFn);
+
+    // Verifica ao carregar, a cada 15s e quando o usuário volta pra aba
+    verificarSpotifyTocando();
+    setInterval(verificarSpotifyTocando, 15000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) verificarSpotifyTocando();
+    });
 
     // Exposto para o Menu Flutuante poder abrir o popup
     return { abrirPopup };

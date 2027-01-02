@@ -1266,4 +1266,89 @@ button, input, textarea, select {
     }
 }
 
+/* =============================================
+   NOTAS MUSICAIS DO SPOTIFY (PATINHA DIREITA)
+   ============================================= */
+#spotify-notas {
+    position: absolute;
+    bottom: 56px;
+    right: -2px;
+    width: 56px;
+    height: 76px;
+    pointer-events: none;
+    user-select: none;
+    opacity: 0;
+    transition: opacity 0.45s ease;
+    z-index: 10;
+}
+
+@media (max-width: 600px) {
+    #spotify-notas {
+        bottom: 64px;
+        right: 2px;
+    }
+}
+
+#menu-flutuante.tocando-musica:not(.aberto) #spotify-notas {
+    opacity: 1;
+}
+
+.nota-musica {
+    position: absolute;
+    bottom: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--cor-texto);
+    text-shadow: 0 2px 6px rgba(255, 255, 255, 0.45);
+    opacity: 0;
+    animation: nota-flutuar 2.55s ease-out infinite;
+    animation-play-state: paused;
+}
+
+#menu-flutuante.tocando-musica:not(.aberto) .nota-musica {
+    animation-play-state: running;
+}
+
+.nota-1 {
+    left: 10px;
+    font-size: 17px;
+    --nx: -8px;
+    --nrot: -14deg;
+    animation-delay: 0s;
+}
+
+.nota-2 {
+    left: 24px;
+    font-size: 20px;
+    --nx: 9px;
+    --nrot: 12deg;
+    animation-delay: 0.85s;
+}
+
+.nota-3 {
+    left: 16px;
+    font-size: 15px;
+    --nx: -4px;
+    --nrot: 16deg;
+    animation-delay: 1.7s;
+}
+
+@keyframes nota-flutuar {
+    0% {
+        transform: translate(0, 6px) scale(0.65) rotate(0deg);
+        opacity: 0;
+    }
+    20% {
+        opacity: 0.95;
+    }
+    75% {
+        opacity: 0.75;
+    }
+    100% {
+        transform: translate(var(--nx, 0px), -58px) scale(1.1) rotate(var(--nrot, 10deg));
+        opacity: 0;
+    }
+}
+
+
 
