@@ -2764,31 +2764,12 @@
               const curSrc = getEffectiveSourceId(p);
               const curAcc = (state.accounts || []).find((a) => a.id === curSrc);
               const curLogoKey = curAcc ? (curAcc.bankId || curAcc.bank) : '';
-              const allPickAccs = [...mainAccs, ...subAccs];
               return `
-                <div class="arc-dropdown" style="position:relative;display:inline-flex" onclick="event.stopPropagation()">
-                  <button type="button" class="arc-dropdown-trigger" aria-haspopup="menu" aria-expanded="false" onclick="const d=this.closest('.arc-dropdown'); const open=d.classList.contains('is-open'); document.querySelectorAll('.arc-dropdown.is-open').forEach(x=>x.classList.remove('is-open')); if(!open) d.classList.add('is-open');" title="${curAcc ? `Origem prevista: ${esc(curAcc.name)} (clique para trocar)` : 'Definir banco de origem'}" style="height:28px;min-width:34px;padding:0 7px;border-radius:999px;border:1px solid var(--border-subtle);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer">
-                    ${curAcc
-                      ? Store.renderBankLogo(curLogoKey, 18, curAcc.customLogo)
-                      : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;color:var(--text-muted)"><path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M8 14v3"/><path d="M12 14v3"/><path d="M16 14v3"/></svg>'}
-                  </button>
-                  <div class="arc-dropdown-menu" role="menu" style="min-width:168px;max-width:210px;padding:8px;border-radius:12px">
-                    <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);padding:0 2px 6px">Origem prevista</div>
-                    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
-                      ${allPickAccs.map((a) => {
-                        const isSel = curSrc === a.id;
-                        return `
-                          <button type="button" onclick="window.FinoraApp.setPredictedSource('${esc(p.id)}', '${esc(a.id)}')" title="${esc(a.name)}${a.isSubaccount ? ` (${esc(a.bank)})` : ''}" style="width:36px;height:36px;padding:0;border-radius:10px;border:1.5px solid ${isSel ? '#0F1012' : 'var(--border-subtle)'};background:${isSel ? 'rgba(15,16,18,0.06)' : 'var(--surface)'};display:inline-flex;align-items:center;justify-content:center;cursor:pointer">
-                            ${Store.renderBankLogo(a.bankId || a.bank, 22, a.customLogo)}
-                          </button>
-                        `;
-                      }).join('')}
-                      ${curSrc ? `
-                        <button type="button" onclick="window.FinoraApp.setPredictedSource('${esc(p.id)}', '')" title="Remover origem" style="width:36px;height:36px;padding:0;border-radius:10px;border:1px dashed var(--border);background:transparent;color:var(--text-muted);font-size:14px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer">×</button>
-                      ` : ''}
-                    </div>
-                  </div>
-                </div>
+                <button type="button" onclick="event.stopPropagation(); window.FinoraApp.openSourcePickerPopover(this, '${esc(p.id)}')" title="${curAcc ? `Origem prevista: ${esc(curAcc.name)} (clique para trocar)` : 'Definir banco de origem'}" aria-label="Definir banco de origem" style="height:28px;min-width:34px;padding:0 7px;border-radius:999px;border:1px solid var(--border-subtle);background:var(--surface);display:inline-flex;align-items:center;justify-content:center;gap:4px;cursor:pointer">
+                  ${curAcc
+                    ? Store.renderBankLogo(curLogoKey, 18, curAcc.customLogo)
+                    : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px;color:var(--text-muted)"><path d="M3 21h18"/><path d="M3 10h18"/><path d="M5 6l7-3 7 3"/><path d="M4 10v11"/><path d="M20 10v11"/><path d="M8 14v3"/><path d="M12 14v3"/><path d="M16 14v3"/></svg>'}
+                </button>
               `;
             };
 
@@ -13996,6 +13977,72 @@
 
   // Expose actions
   window.FinoraApp = {
+    openSourcePickerPopover(btnEl, predId) {
+      const existing = document.getElementById('finora-source-popover');
+      if (existing) {
+        const wasSame = existing.dataset.predId === predId;
+        existing.remove();
+        if (wasSame) return;
+      }
+      const srcMap = state.receivedSchedules || {};
+      const curSrc = srcMap[`src_${predId}`] || '';
+      const mainAccs = (state.accounts || []).filter((a) => !a.isSubaccount);
+      const subAccs = (state.accounts || []).filter((a) => a.isSubaccount);
+      const allAccs = [...mainAccs, ...subAccs];
+      const rect = btnEl.getBoundingClientRect();
+
+      const pop = document.createElement('div');
+      pop.id = 'finora-source-popover';
+      pop.dataset.predId = predId;
+      pop.style.cssText = 'position:fixed;z-index:9999;min-width:176px;max-width:216px;padding:10px;border-radius:14px;background:var(--bg-elevated, var(--bg-surface, #ffffff));border:1px solid var(--border-default, var(--border-subtle));box-shadow:0 12px 32px rgba(15,16,18,0.16);';
+      pop.innerHTML = `
+        <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);padding:0 2px 7px">Origem prevista</div>
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+          ${allAccs.map((a) => {
+            const isSel = curSrc === a.id;
+            return `
+              <button type="button" data-pick-acc="${esc(a.id)}" title="${esc(a.name)}${a.isSubaccount ? ` (${esc(a.bank)})` : ''}" style="width:38px;height:38px;padding:0;border-radius:10px;border:1.5px solid ${isSel ? '#0F1012' : 'var(--border-subtle)'};background:${isSel ? 'rgba(15,16,18,0.06)' : 'var(--surface)'};display:inline-flex;align-items:center;justify-content:center;cursor:pointer">
+                ${Store.renderBankLogo(a.bankId || a.bank, 22, a.customLogo)}
+              </button>
+            `;
+          }).join('')}
+          ${curSrc ? `
+            <button type="button" data-pick-acc="" title="Remover origem" style="width:38px;height:38px;padding:0;border-radius:10px;border:1px dashed var(--border);background:transparent;color:var(--text-muted);font-size:15px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer">×</button>
+          ` : ''}
+        </div>
+      `;
+      document.body.appendChild(pop);
+
+      const popW = pop.offsetWidth || 190;
+      const popH = pop.offsetHeight || 120;
+      let left = rect.right - popW;
+      if (left < 8) left = Math.max(8, rect.left);
+      if (left + popW > window.innerWidth - 8) left = window.innerWidth - popW - 8;
+      let top = rect.bottom + 6;
+      if (top + popH > window.innerHeight - 8) top = Math.max(8, rect.top - popH - 6);
+      pop.style.left = `${Math.round(left)}px`;
+      pop.style.top = `${Math.round(top)}px`;
+
+      const close = () => {
+        pop.remove();
+        document.removeEventListener('click', onDocClick, true);
+      };
+      const onDocClick = (ev) => {
+        if (!pop.contains(ev.target) && ev.target !== btnEl && !btnEl.contains(ev.target)) {
+          close();
+        }
+      };
+      setTimeout(() => document.addEventListener('click', onDocClick, true), 0);
+
+      pop.querySelectorAll('[data-pick-acc]').forEach((b) => {
+        b.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          const val = b.dataset.pickAcc;
+          close();
+          window.FinoraApp.setPredictedSource(predId, val);
+        });
+      });
+    },
     editPredicted(predId) {
       const txYM = `${txYear}-${String(txMonth + 1).padStart(2, '0')}`;
       const preds = Store.getPredictedItems(state, txYM) || [];

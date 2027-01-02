@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.20',
+      date: '02/01/2027',
+      title: 'Popover Flutuante de Origem Prevista (Por Dia)',
+      tag: 'Atual',
+      items: [
+        'Lançamentos (Por dia): mini card de ícones de bancos agora renderiza como popover flutuante fixo acima de todos os elementos, eliminando conflitos de clique e cortes de overflow.',
+      ],
+    },
+    {
       version: 'v1.36.19',
       date: '02/01/2027',
       title: 'Correção de Abertura do Mini Card de Origem Prevista',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Lançamentos (Por dia): corrigido o clique no botão de ícone de banco da Origem prevista para abrir e fechar imediatamente o mini card com os ícones dos bancos.',
       ],
