@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.9',
+      date: '02/01/2027',
+      title: 'Upload de Logo na Aba Contas e no Modal de Editar Conta',
+      tag: 'Atual',
+      items: [
+        'Corrigido o clique direto na logo do banco na aba Contas para anexar/trocar a imagem sem abrir o extrato.',
+        'Adicionado campo "Logo personalizada (opcional)" com pré-visualização, botão Anexar imagem e Remover dentro do modal de Criar/Editar Conta.',
+      ],
+    },
+    {
       version: 'v1.36.8',
       date: '02/01/2027',
       title: 'Opção de Excluir VA / VR do Saldo p/ Pagamentos',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Contas: nova opção ao criar/editar conta ("Não considerar no Saldo p/ pagamentos") para contas de VA / VR exclusivas de alimentação não entrarem no saldo livre de pagamentos nem na projeção de caixa.',
       ],

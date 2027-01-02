@@ -4262,7 +4262,7 @@
               <article class="arc-card">
                 <div class="card-head" style="margin-bottom:8px">
                   <div style="display:flex;align-items:center;gap:12px;min-width:0;cursor:pointer" title="Clique para ver o extrato desta conta" onclick="window.FinoraApp.openModal('accountStatement', '${acc.id}')">
-                    <button type="button" class="js-upload-bank-logo" data-acc-id="${esc(acc.id)}" title="Clique para anexar/alterar a logo deste banco" onclick="event.stopPropagation()" style="border:none;background:transparent;padding:0;cursor:pointer;display:inline-flex;border-radius:10px;flex-shrink:0">
+                    <button type="button" class="js-upload-bank-logo" data-acc-id="${esc(acc.id)}" title="Clique para anexar/alterar a logo deste banco" style="border:none;background:transparent;padding:0;cursor:pointer;display:inline-flex;border-radius:10px;flex-shrink:0">
                       ${Store.renderBankLogo(acc.bankId || acc.bank, 34, acc.customLogo)}
                     </button>
                     <div style="min-width:0">
@@ -11958,6 +11958,19 @@
               <label class="arc-label">Nome da instituição</label>
               <input class="arc-input" id="m-acc-bank-custom" value="${esc(existing?.bank || '')}" placeholder="Ex: Banco Original, Carteira..." />
             </div>
+            <div class="arc-field form-span-2">
+              <label class="arc-label">Logo personalizada (opcional)</label>
+              <input type="hidden" id="m-acc-custom-logo" value="${esc(existing?.customLogo || '')}" />
+              <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--border-subtle);background:var(--surface-subtle)">
+                <div id="m-acc-logo-preview" style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0">
+                  ${Store.renderBankLogo(initialBankMeta.id, 34, existing?.customLogo || '')}
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;flex:1">
+                  <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-m-acc-upload-logo">Anexar imagem</button>
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" id="btn-m-acc-clear-logo" style="${existing?.customLogo ? '' : 'display:none'}">Remover</button>
+                </div>
+              </div>
+            </div>
           ` : ''}
           <div class="arc-field ${!isSub ? 'form-span-2' : ''}">
             <label class="arc-label">${isSub ? 'Nome da subconta' : 'Apelido da conta (opcional)'}</label>
@@ -12124,6 +12137,7 @@
           type: document.getElementById('m-acc-type').value,
           balance: UI.parseMoney(document.getElementById('m-acc-bal').value) || 0,
           excludeFromPaymentBalance: !isSub && Boolean(document.getElementById('m-acc-exclude-payment')?.checked),
+          ...(!isSub ? { customLogo: document.getElementById('m-acc-custom-logo')?.value || '' } : {}),
         };
         if (existing) {
           Object.assign(existing, data);
@@ -14431,8 +14445,72 @@
     }
   });
 
-  // Click any bank logo (.js-upload-bank-logo) to upload a custom image logo
+  // Click any bank logo (.js-upload-bank-logo) or modal upload button to attach a custom logo
   document.addEventListener('click', (e) => {
+    const clearModalBtn = e.target.closest('#btn-m-acc-clear-logo');
+    if (clearModalBtn) {
+      e.preventDefault();
+      const hidden = document.getElementById('m-acc-custom-logo');
+      const prev = document.getElementById('m-acc-logo-preview');
+      const bankId = document.getElementById('m-acc-bank-id')?.value || 'outro';
+      if (hidden) hidden.value = '';
+      if (prev) prev.innerHTML = Store.renderBankLogo(bankId, 34, '');
+      clearModalBtn.style.display = 'none';
+      return;
+    }
+
+    const modalUploadBtn = e.target.closest('#btn-m-acc-upload-logo');
+    if (modalUploadBtn) {
+      e.preventDefault();
+      const inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'image/png,image/jpeg,image/webp,image/svg+xml,image/*';
+      inp.addEventListener('change', () => {
+        const file = inp.files && inp.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          if (!dataUrl) return;
+          const img = new Image();
+          img.onload = () => {
+            let finalUrl = '';
+            try {
+              const canvas = document.createElement('canvas');
+              const size = 128;
+              canvas.width = size;
+              canvas.height = size;
+              const ctx = canvas.getContext('2d');
+              ctx.fillStyle = '#FFFFFF';
+              ctx.fillRect(0, 0, size, size);
+              const scale = Math.min(size / img.width, size / img.height);
+              const w = img.width * scale;
+              const h = img.height * scale;
+              ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+              finalUrl = canvas.toDataURL('image/png', 0.9);
+            } catch (_) {
+              finalUrl = dataUrl.length <= 60000 ? dataUrl : '';
+            }
+            if (!finalUrl) {
+              UI.toast('Imagem muito grande. Tente um arquivo menor.', 'warning');
+              return;
+            }
+            const hidden = document.getElementById('m-acc-custom-logo');
+            const prev = document.getElementById('m-acc-logo-preview');
+            const clr = document.getElementById('btn-m-acc-clear-logo');
+            if (hidden) hidden.value = finalUrl;
+            if (prev) prev.innerHTML = Store.renderBankLogo('outro', 34, finalUrl);
+            if (clr) clr.style.display = '';
+          };
+          img.onerror = () => UI.toast('Não foi possível ler essa imagem.', 'warning');
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+      inp.click();
+      return;
+    }
+
     const btn = e.target.closest('.js-upload-bank-logo');
     if (!btn || !state) return;
     e.preventDefault();
@@ -14483,5 +14561,5 @@
       reader.readAsDataURL(file);
     });
     inp.click();
-  });
+  }, true);
 })();
