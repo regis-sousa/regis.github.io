@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.22',
+      date: '02/01/2027',
+      title: 'Categoria em Menu Suspenso Também em Contas Fixas',
+      tag: 'Atual',
+      items: [
+        'Contas Fixas (criar/editar): campo de categoria alterado de texto livre para menu suspenso em ordem alfabética com as categorias cadastradas na aba Categorias (padrão "A identificar").',
+      ],
+    },
+    {
       version: 'v1.36.21',
       date: '02/01/2027',
       title: 'Apenas Contas Principais no Seletor de Origem Prevista',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Lançamentos (Por dia): o mini card de Origem prevista agora exibe apenas contas principais, ocultando subcontas/caixinhas.',
       ],

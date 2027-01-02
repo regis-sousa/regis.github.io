@@ -10406,7 +10406,9 @@
           </div>
           <div class="arc-field">
             <label class="arc-label">Categoria</label>
-            <input class="arc-input" id="m-bill-cat" value="${esc(existing?.category || 'Utilidades')}" required />
+            <select class="arc-select" id="m-bill-cat" required>
+              ${renderCategoryOptionsHtml(existing?.category || 'A identificar', existing?.txType === 'income' ? 'income' : 'expense')}
+            </select>
           </div>
           <div class="arc-field">
             <label class="arc-label">Conta de origem (Conta X)</label>
