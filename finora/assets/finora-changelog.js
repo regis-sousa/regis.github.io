@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.2',
+      date: '02/01/2027',
+      title: 'Contas Teste sem Tag de Pioneiro',
+      tag: 'Atual',
+      items: [
+        'Contas marcadas como Conta Teste não exibem mais o selo/tag de Pioneiro (#Nº) no menu do usuário nem na aba Meu Perfil.',
+      ],
+    },
+    {
       version: 'v1.36.1',
       date: '02/01/2027',
       title: 'Correção de Carregamento na Nuvem, Mascote e Registro de Login',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Corrigido erro crítico na inicialização da conta na nuvem que impedia o carregamento do painel e travava o Mascote.',
         'Corrigida a persistência automática do histórico de login e último acesso (exibido no Painel Admin) e do modal Categorizar em massa.',

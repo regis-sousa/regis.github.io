@@ -1001,8 +1001,8 @@
     const planLow = String(u.plan || '').trim().toLowerCase();
     const adminTags = Array.isArray(u.adminTags) ? u.adminTags.map((t) => String(t || '').toLowerCase()) : [];
     const fn = Number(u.founderNumber);
-    const hasPioneer = fn >= 1 && fn <= 100;
     const isTestAcc = String(u.testAccountStatus || '').toLowerCase() === 'accepted';
+    const hasPioneer = !isTestAcc && fn >= 1 && fn <= 100;
     const pioneerLabel = u.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
     const socioLabel = u.pronoun === 'ela/dela' ? 'Sócia' : 'Sócio';
     const licMeta = getLicenseMeta(u.plan);
@@ -1119,9 +1119,10 @@
     if (menuNameEl) menuNameEl.textContent = firstName;
     const menuLicEl = document.getElementById('user-menu-license');
     const fn = Number(state.user.founderNumber);
+    const isTestAcc = String(state.user.testAccountStatus || '').toLowerCase() === 'accepted';
     const pioneerLabel = state.user.pronoun === 'ela/dela' ? 'Pioneira' : 'Pioneiro';
     const tagPrefs = getUserTagPrefs();
-    const pioneerPill = (fn >= 1 && fn <= 100 && tagPrefs.menu.pioneer)
+    const pioneerPill = (!isTestAcc && fn >= 1 && fn <= 100 && tagPrefs.menu.pioneer)
       ? `<span class="finora-pioneer-badge${fn <= 5 ? ' is-gold' : ''}" title="${pioneerLabel} Finora #${fn}º de 100">#${fn}º</span>`
       : '';
     const licensePill = tagPrefs.menu.license ? renderLicenseTag(state.user.plan) : '';
