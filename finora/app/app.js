@@ -2870,7 +2870,7 @@
                             const bankLogoKey = getAccountOrCardLogo(t.accountId);
                             const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
                             return `
-                              <div class="data-row" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px">
+                              <div class="data-row" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px;cursor:pointer" title="Clique para editar este lançamento" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">
                                 <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%">
                                   <span class="data-row-title" style="min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(t.description)}">${fmtDescWithLogo(t.description)}</span>
                                   <span class="${cls} tabular" style="font-weight:600;font-size:14px;white-space:nowrap;flex-shrink:0">${sign} ${fmt(t.amount)}</span>
@@ -2882,10 +2882,10 @@
                                       <span>${esc(accLabel)}</span>
                                     </span>
                                     <span style="opacity:0.45">·</span>
-                                    <span>${esc(t.category || 'Geral')}</span>
+                                    <span>${esc(t.category || 'A identificar')}</span>
                                     ${renderRecBadges(t.reconciledSources)}
                                   </div>
-                                  <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                                  <div style="display:flex;align-items:center;gap:4px;flex-shrink:0" onclick="event.stopPropagation()">
                                     <button class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;padding:0 8px;font-size:11.5px" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>
                                     <button class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;padding:0 6px;font-size:12px" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
                                   </div>
@@ -2947,7 +2947,7 @@
                   const bankLogoKey = getAccountOrCardLogo(t.accountId);
                   const accLabel = t.type === 'transfer' ? `${accountName(t.accountId)} → ${accountName(t.toAccountId)}` : accountName(t.accountId);
                   return `
-                    <div class="data-row" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px" data-flip-id="tx_${esc(t.id)}">
+                    <div class="data-row" style="display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:11px 12px;cursor:pointer" title="Clique para editar este lançamento" onclick="window.FinoraApp.openModal('editTx', '${t.id}')" data-flip-id="tx_${esc(t.id)}">
                       <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%">
                         <span class="data-row-title" style="min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(t.description)}">${fmtDescWithLogo(t.description)}</span>
                         <span class="${cls} tabular" style="font-weight:600;font-size:14px;white-space:nowrap;flex-shrink:0">${sign} ${fmt(t.amount)}</span>
@@ -2961,10 +2961,10 @@
                           <span style="opacity:0.45">·</span>
                           <span class="mono" style="font-size:11.5px">${esc(fmtIsoDateBr(t.date) || t.date)}</span>
                           <span style="opacity:0.45">·</span>
-                          <span>${esc(t.category || 'Geral')}</span>
+                          <span>${esc(t.category || 'A identificar')}</span>
                           ${renderRecBadges(t.reconciledSources)}
                         </div>
-                        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0" onclick="event.stopPropagation()">
                           <button class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;padding:0 8px;font-size:11.5px" onclick="window.FinoraApp.openModal('editTx', '${t.id}')">Editar</button>
                           <button class="arc-btn arc-btn-ghost arc-btn-sm" style="height:24px;padding:0 6px;font-size:12px" onclick="window.FinoraApp.deleteTx('${t.id}')" title="Remover">×</button>
                         </div>

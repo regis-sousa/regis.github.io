@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.15',
+      date: '02/01/2027',
+      title: 'Edição Rápida de Lançamentos ao Clicar no Item',
+      tag: 'Atual',
+      items: [
+        'Lançamentos (Lista, Cards e Por dia): agora basta clicar em qualquer lançamento para abrir direto o modal de edição.',
+      ],
+    },
+    {
       version: 'v1.36.14',
       date: '02/01/2027',
       title: 'Parcelas Pendentes/Pagas sem Perder o Scroll em Contas Fixas',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Contas Fixas: ao clicar em Parcelas (ou alternar entre Pendentes e Pagas / pular mês), a posição da rolagem agora é preservada sem pular para o topo.',
         'A lista de parcelas abre direto em Pendentes dentro de um painel interno compacto com rolagem própria.',
