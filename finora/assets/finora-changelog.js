@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.19',
+      date: '02/01/2027',
+      title: 'Correção de Abertura do Mini Card de Origem Prevista',
+      tag: 'Atual',
+      items: [
+        'Lançamentos (Por dia): corrigido o clique no botão de ícone de banco da Origem prevista para abrir e fechar imediatamente o mini card com os ícones dos bancos.',
+      ],
+    },
+    {
       version: 'v1.36.18',
       date: '02/01/2027',
       title: 'Seletor Compacto de Origem Prevista por Ícone de Banco',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Lançamentos (Por dia): o seletor grande de Origem prevista foi substituído por um botão compacto com a logo do banco que abre um mini card apenas com os ícones dos bancos para escolha rápida.',
       ],
