@@ -347,18 +347,31 @@ function initWhatsapp() {
 
 
 // =============================================
-// SPOTIFY (tempo real via Lanyard / Discord)
+// SPOTIFY & APPLE MUSIC (tempo real via Lanyard / Discord)
+// ---------------------------------------------
+// COMO CONFIGURAR (caso esqueça um dia):
+// 1. Entre no servidor do Lanyard: https://discord.gg/lanyard
+//    (só entrar e deixar silenciado; o bot lê seu status público).
+// 2. SPOTIFY: no Discord -> Configurações -> Conexões -> Spotify
+//    -> ative "Exibir Spotify como seu status".
+// 3. APPLE MUSIC (PC/Mac): instale um app de Rich Presence para Discord:
+//    - Windows: AMWin-RP (github.com/PKBeam/AMWin-RP) ou Cider
+//    - Mac: Apple Music Discord RPC (ou Cider)
+//    Basta abrir o app enquanto ouve Apple Music com o Discord aberto.
+//    O Lanyard envia a atividade ("Apple Music" ou "Cider") automaticamente
+//    no mesmo WebSocket e o card na opção Apple Music atualiza em tempo real.
 // =============================================
 function initSpotify() {
     const DISCORD_USER_ID = '391317172338688001';
     const LANYARD_REST = `https://api.lanyard.rest/v1/users/${DISCORD_USER_ID}`;
     const LANYARD_WS = 'wss://api.lanyard.rest/socket';
 
+    const menuFlutuante = document.getElementById('menu-flutuante');
+
+    // Elementos do popup Spotify
     const overlay = document.getElementById('spotify-overlay');
     const popup = document.getElementById('spotify-popup');
     const fecharPopup = document.getElementById('fechar-popup');
-    const menuFlutuante = document.getElementById('menu-flutuante');
-
     const playerEl = document.getElementById('spotify-player');
     const offlineEl = document.getElementById('spotify-offline');
     const linkFaixaEl = document.getElementById('spotify-link-faixa');
@@ -366,48 +379,85 @@ function initSpotify() {
     const faixaEl = document.getElementById('spotify-faixa');
     const artistaEl = document.getElementById('spotify-artista');
     const barraEl = document.getElementById('spotify-progresso-barra');
-    const tempoAtualEl = document.getElementById('spotify-tempo-atual');
-    const tempoTotalEl = document.getElementById('spotify-tempo-total');
+
+    // Elementos do popup Apple Music
+    const appleOverlay = document.getElementById('apple-overlay');
+    const applePopup = document.getElementById('apple-popup');
+    const fecharApple = document.getElementById('fechar-apple');
+    const applePlayerEl = document.getElementById('apple-player');
+    const appleOfflineEl = document.getElementById('apple-offline');
+    const appleCapaEl = document.getElementById('apple-capa');
+    const appleFaixaEl = document.getElementById('apple-faixa');
+    const appleArtistaEl = document.getElementById('apple-artista');
+    const appleBarraEl = document.getElementById('apple-progresso-barra');
+    const appleProgressoWrap = document.getElementById('apple-progresso-wrap');
 
     let spotifyAtual = null;
+    let appleAtual = null;
     let progressoTimer = null;
     let ws = null;
     let heartbeatTimer = null;
     let reconnectTimer = null;
 
-    function formatarTempo(ms) {
-        const totalSeg = Math.max(0, Math.floor(ms / 1000));
-        const min = Math.floor(totalSeg / 60);
-        const seg = String(totalSeg % 60).padStart(2, '0');
-        return `${min}:${seg}`;
+    function resolverImagemAtividade(activity) {
+        const img = activity?.assets?.large_image;
+        if (!img) return '';
+        if (img.startsWith('mp:external/')) {
+            return `https://media.discordapp.net/external/${img.slice('mp:external/'.length)}`;
+        }
+        if (img.startsWith('http://') || img.startsWith('https://')) {
+            return img;
+        }
+        if (activity.application_id) {
+            return `https://cdn.discordapp.com/app-assets/${activity.application_id}/${img}.png`;
+        }
+        return '';
     }
 
-    function atualizarProgresso() {
-        if (!spotifyAtual || !spotifyAtual.timestamps) return;
-        const { start, end } = spotifyAtual.timestamps;
-        const duracao = Math.max(1, end - start);
-        const decorrido = Math.max(0, Math.min(duracao, Date.now() - start));
-        const pct = (decorrido / duracao) * 100;
+    function calcularProgressoPct(timestamps) {
+        if (!timestamps || !timestamps.start || !timestamps.end) return null;
+        const duracao = Math.max(1, timestamps.end - timestamps.start);
+        const decorrido = Math.max(0, Math.min(duracao, Date.now() - timestamps.start));
+        return (decorrido / duracao) * 100;
+    }
 
-        if (barraEl) barraEl.style.width = `${pct.toFixed(1)}%`;
-        if (tempoAtualEl) tempoAtualEl.textContent = formatarTempo(decorrido);
-        if (tempoTotalEl) tempoTotalEl.textContent = formatarTempo(duracao);
+    function atualizarBarrasProgresso() {
+        if (spotifyAtual && barraEl) {
+            const pct = calcularProgressoPct(spotifyAtual.timestamps);
+            if (pct !== null) barraEl.style.width = `${pct.toFixed(1)}%`;
+        }
+        if (appleAtual && appleBarraEl) {
+            const pct = calcularProgressoPct(appleAtual.timestamps);
+            if (pct !== null) {
+                appleBarraEl.style.width = `${pct.toFixed(1)}%`;
+                if (appleProgressoWrap) appleProgressoWrap.style.display = '';
+            } else if (appleProgressoWrap) {
+                appleProgressoWrap.style.display = 'none';
+            }
+        }
     }
 
     function renderizarEstado(data) {
-        const tocando = Boolean(data && data.listening_to_spotify && data.spotify);
-        spotifyAtual = tocando ? data.spotify : null;
+        const tocandoSpotify = Boolean(data && data.listening_to_spotify && data.spotify);
+        spotifyAtual = tocandoSpotify ? data.spotify : null;
+
+        const atividadeApple = Array.isArray(data?.activities)
+            ? data.activities.find(a => /apple\s*music|cider/i.test(a.name || ''))
+            : null;
+        const tocandoApple = Boolean(atividadeApple);
+        appleAtual = tocandoApple ? atividadeApple : null;
 
         if (menuFlutuante) {
-            menuFlutuante.classList.toggle('tocando-musica', tocando);
+            menuFlutuante.classList.toggle('tocando-musica', tocandoSpotify || tocandoApple);
         }
 
-        if (tocando) {
+        // Renderiza card do Spotify
+        if (tocandoSpotify) {
             const sp = data.spotify;
             const capaUrl = sp.album_art_url || '';
             if (capaEl) capaEl.src = capaUrl;
             if (playerEl) {
-                playerEl.style.setProperty('--spotify-cover', capaUrl ? `url("${capaUrl}")` : 'none');
+                playerEl.style.setProperty('--music-cover', capaUrl ? `url("${capaUrl}")` : 'none');
             }
             if (faixaEl) faixaEl.textContent = sp.song || '';
             if (artistaEl) artistaEl.textContent = sp.artist ? sp.artist.replace(/;\s*/g, ', ') : '';
@@ -418,11 +468,28 @@ function initSpotify() {
             }
             if (playerEl) playerEl.classList.remove('escondido');
             if (offlineEl) offlineEl.classList.add('escondido');
-            atualizarProgresso();
         } else {
             if (playerEl) playerEl.classList.add('escondido');
             if (offlineEl) offlineEl.classList.remove('escondido');
         }
+
+        // Renderiza card do Apple Music
+        if (tocandoApple) {
+            const capaUrl = resolverImagemAtividade(atividadeApple);
+            if (appleCapaEl) appleCapaEl.src = capaUrl;
+            if (applePlayerEl) {
+                applePlayerEl.style.setProperty('--music-cover', capaUrl ? `url("${capaUrl}")` : 'none');
+            }
+            if (appleFaixaEl) appleFaixaEl.textContent = atividadeApple.details || atividadeApple.name || '';
+            if (appleArtistaEl) appleArtistaEl.textContent = atividadeApple.state || '';
+            if (applePlayerEl) applePlayerEl.classList.remove('escondido');
+            if (appleOfflineEl) appleOfflineEl.classList.add('escondido');
+        } else {
+            if (applePlayerEl) applePlayerEl.classList.add('escondido');
+            if (appleOfflineEl) appleOfflineEl.classList.remove('escondido');
+        }
+
+        atualizarBarrasProgresso();
     }
 
     async function buscarViaRest() {
@@ -474,31 +541,63 @@ function initSpotify() {
         });
     }
 
+    function iniciarTimerProgresso() {
+        clearInterval(progressoTimer);
+        progressoTimer = setInterval(atualizarBarrasProgresso, 1000);
+    }
+
+    function pararTimerSeFechados() {
+        const spotifyFechado = !popup || popup.classList.contains('escondido');
+        const appleFechado = !applePopup || applePopup.classList.contains('escondido');
+        if (spotifyFechado && appleFechado) {
+            clearInterval(progressoTimer);
+        }
+    }
+
     function abrirPopup() {
         buscarViaRest();
-        atualizarProgresso();
+        atualizarBarrasProgresso();
         overlay.classList.remove('escondido');
         popup.classList.remove('escondido');
         popup.classList.add('aparecendo');
-        clearInterval(progressoTimer);
-        progressoTimer = setInterval(atualizarProgresso, 1000);
+        iniciarTimerProgresso();
     }
 
     function fecharPopupFn() {
         overlay.classList.add('escondido');
         popup.classList.remove('aparecendo');
         popup.classList.add('escondido');
-        clearInterval(progressoTimer);
+        pararTimerSeFechados();
+    }
+
+    function abrirApplePopup() {
+        if (!appleOverlay || !applePopup) return;
+        buscarViaRest();
+        atualizarBarrasProgresso();
+        appleOverlay.classList.remove('escondido');
+        applePopup.classList.remove('escondido');
+        applePopup.classList.add('aparecendo');
+        iniciarTimerProgresso();
+    }
+
+    function fecharApplePopupFn() {
+        if (!appleOverlay || !applePopup) return;
+        appleOverlay.classList.add('escondido');
+        applePopup.classList.remove('aparecendo');
+        applePopup.classList.add('escondido');
+        pararTimerSeFechados();
     }
 
     fecharPopup.addEventListener('click', fecharPopupFn);
     overlay.addEventListener('click', fecharPopupFn);
+    if (fecharApple) fecharApple.addEventListener('click', fecharApplePopupFn);
+    if (appleOverlay) appleOverlay.addEventListener('click', fecharApplePopupFn);
 
     buscarViaRest();
     conectarWebSocket();
 
-    // Exposto para o Menu Flutuante poder abrir o popup
-    return { abrirPopup };
+    // Exposto para o Menu Flutuante poder abrir os popups
+    return { abrirPopup, abrirApplePopup };
 }
 
 
@@ -715,12 +814,13 @@ function initTicTacToe(speechBubble) {
 // =============================================
 // MENU FLUTUANTE
 // =============================================
-function initFloatingMenu({ abrirSpotify, abrirVelha, alternarRelax } = {}) {
+function initFloatingMenu({ abrirSpotify, abrirApple, abrirVelha, alternarRelax } = {}) {
     const wrapper = document.getElementById('menu-flutuante');
     const toggle = document.getElementById('menu-toggle');
     const painel = document.getElementById('menu-painel');
     const itens = painel.querySelectorAll('.menu-item');
     const btnSpotify = document.getElementById('menu-btn-spotify');
+    const btnApple = document.getElementById('menu-btn-apple');
     const btnVelha = document.getElementById('menu-btn-velha');
     const btnRelax = document.getElementById('menu-btn-relax');
 
@@ -787,6 +887,12 @@ function initFloatingMenu({ abrirSpotify, abrirVelha, alternarRelax } = {}) {
     if (btnSpotify && typeof abrirSpotify === 'function') {
         btnSpotify.addEventListener('click', () => {
             abrirSpotify();
+            fecharMenu();
+        });
+    }
+    if (btnApple && typeof abrirApple === 'function') {
+        btnApple.addEventListener('click', () => {
+            abrirApple();
             fecharMenu();
         });
     }
@@ -1433,6 +1539,7 @@ const modoRelax = initModoRelax(speechBubble);
 
 initFloatingMenu({
     abrirSpotify: spotify.abrirPopup,
+    abrirApple: spotify.abrirApplePopup,
     abrirVelha: ticTacToe.abrirVelha,
     alternarRelax: modoRelax.alternarRelax
 });
