@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.8',
+      date: '02/01/2027',
+      title: 'Opção de Excluir VA / VR do Saldo p/ Pagamentos',
+      tag: 'Atual',
+      items: [
+        'Contas: nova opção ao criar/editar conta ("Não considerar no Saldo p/ pagamentos") para contas de VA / VR exclusivas de alimentação não entrarem no saldo livre de pagamentos nem na projeção de caixa.',
+      ],
+    },
+    {
       version: 'v1.36.7',
       date: '02/01/2027',
       title: 'Mascote Letra por Letra após Carregamento e Atalho do Bot Telegram em Lançamentos',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Mascote Finora e saudação "Olá, Nome" agora só aparecem após o carregamento completo da página e dos dados na nuvem, digitando lentamente letra por letra.',
         'Adicionado ícone de acesso direto ao Bot do Telegram (@finora_regis_bot) na barra de Lançamentos.',

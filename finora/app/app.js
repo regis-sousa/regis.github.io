@@ -177,7 +177,11 @@
   function getMetrics() {
     const mainAccounts = state.accounts.filter((a) => !a.isSubaccount);
     const subAccounts = state.accounts.filter((a) => a.isSubaccount);
-    const availableBalance = Store.round2(mainAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0));
+    const availableBalance = Store.round2(
+      mainAccounts
+        .filter((a) => !a.excludeFromPaymentBalance)
+        .reduce((s, a) => s + (Number(a.balance) || 0), 0)
+    );
     const subBalance = Store.round2(subAccounts.reduce((s, a) => s + (Number(a.balance) || 0), 0));
 
     const payrolls = state.incomes.map((inc) => ({
@@ -11929,6 +11933,15 @@
                   .map((t) => `<option ${existing?.type === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}
               </select>
             </div>
+            <div class="arc-field form-span-2" id="m-acc-exclude-payment-wrap" style="padding:10px 12px;border-radius:10px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              <label style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;font-size:12.5px;color:var(--text-primary);line-height:1.35">
+                <input type="checkbox" id="m-acc-exclude-payment" ${existing?.excludeFromPaymentBalance ? 'checked' : ''} style="margin-top:2px" />
+                <span>
+                  <strong>Não considerar no Saldo p/ pagamentos</strong>
+                  <span style="display:block;font-size:11.5px;color:var(--text-muted);margin-top:2px">Ideal para contas de VA / VR exclusivas para alimentação.</span>
+                </span>
+              </label>
+            </div>
             <div class="arc-field form-span-2">
               <label class="arc-label" id="m-acc-picker-label">Escolha o banco</label>
               <input type="hidden" id="m-acc-bank-id" value="${esc(initialBankMeta.id)}" />
@@ -12110,6 +12123,7 @@
           bankId,
           type: document.getElementById('m-acc-type').value,
           balance: UI.parseMoney(document.getElementById('m-acc-bal').value) || 0,
+          excludeFromPaymentBalance: !isSub && Boolean(document.getElementById('m-acc-exclude-payment')?.checked),
         };
         if (existing) {
           Object.assign(existing, data);
