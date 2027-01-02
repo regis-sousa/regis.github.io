@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.6',
+      date: '02/01/2027',
+      title: 'Alinhamento dos Controles no Extrato da Conta',
+      tag: 'Atual',
+      items: [
+        'Extrato da Conta: seletor de conta, seletor de mês e botão Voltar agora ficam alinhados lado a lado em uma única linha limpa à direita.',
+      ],
+    },
+    {
       version: 'v1.36.5',
       date: '02/01/2027',
       title: 'Refino Visual do Gráfico de Previsão Financeira',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Gráfico de Previsão Financeira: sombreamento agora fica verde acima do zero e vermelho abaixo do zero, ancorado na linha de R$ 0.',
         'Corrigido o sinal negativo nos valores do eixo Y (-R$ ...), alinhado o rótulo de R$ 0 à linha tracejada e aplicada interpolação monótona para eliminar ondulações artificiais na curva.',

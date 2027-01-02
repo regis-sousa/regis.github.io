@@ -1242,15 +1242,17 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-left:auto">
-          <select class="arc-select" id="stmt-account-select" aria-label="Selecionar conta para extrato" style="height:36px;border-radius:999px;font-size:13px;font-weight:500;padding:0 32px 0 14px;width:auto;min-width:170px;max-width:230px;flex:0 0 auto">
-            ${(state.accounts || []).filter((a) => !a.isSubaccount).map((mainA) => {
-              const subs = (state.accounts || []).filter((s) => s.isSubaccount && s.parentId === mainA.id);
-              return `
-                <option value="${esc(mainA.id)}" ${mainA.id === acc.id ? 'selected' : ''}>${esc(mainA.name)}</option>
-                ${subs.map((sub) => `<option value="${esc(sub.id)}" ${sub.id === acc.id ? 'selected' : ''}>↳ ${esc(sub.name)} (${esc(mainA.name)})</option>`).join('')}
-              `;
-            }).join('')}
-          </select>
+          <div style="width:210px;flex:0 0 auto">
+            <select class="arc-select" id="stmt-account-select" aria-label="Selecionar conta para extrato" style="height:36px;border-radius:999px;font-size:13px;font-weight:500;padding:0 32px 0 14px">
+              ${(state.accounts || []).filter((a) => !a.isSubaccount).map((mainA) => {
+                const subs = (state.accounts || []).filter((s) => s.isSubaccount && s.parentId === mainA.id);
+                return `
+                  <option value="${esc(mainA.id)}" ${mainA.id === acc.id ? 'selected' : ''}>${esc(mainA.name)}</option>
+                  ${subs.map((sub) => `<option value="${esc(sub.id)}" ${sub.id === acc.id ? 'selected' : ''}>↳ ${esc(sub.name)} (${esc(mainA.name)})</option>`).join('')}
+                `;
+              }).join('')}
+            </select>
+          </div>
           <div style="display:inline-flex;align-items:center;height:36px;border-radius:999px;border:1px solid var(--border-default, var(--border-subtle));background:var(--surface-subtle);padding:0 4px;gap:4px;flex:0 0 auto">
             <button type="button" id="btn-stmt-prev" aria-label="Mês anterior" style="width:28px;height:28px;border-radius:999px;border:none;background:transparent;color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="width:14px;height:14px"><polyline points="15 18 9 12 15 6"/></svg>
