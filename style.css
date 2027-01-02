@@ -1400,7 +1400,6 @@ button, input, textarea, select {
     align-items: center;
     gap: 14px;
     width: 100%;
-    text-decoration: none;
     color: var(--cor-popup-texto);
 }
 
@@ -1411,11 +1410,6 @@ button, input, textarea, select {
     overflow: hidden;
     box-shadow: 0 16px 36px rgba(0, 0, 0, 0.55);
     border: 1px solid rgba(255, 255, 255, 0.18);
-    transition: transform 0.25s ease;
-}
-
-#spotify-link-faixa:hover #spotify-capa-wrap {
-    transform: scale(1.03);
 }
 
 #spotify-capa {

@@ -366,7 +366,6 @@ function initSpotify() {
     const fecharPopup = document.getElementById('fechar-popup');
     const playerEl = document.getElementById('spotify-player');
     const offlineEl = document.getElementById('spotify-offline');
-    const linkFaixaEl = document.getElementById('spotify-link-faixa');
     const capaEl = document.getElementById('spotify-capa');
     const faixaEl = document.getElementById('spotify-faixa');
     const artistaEl = document.getElementById('spotify-artista');
@@ -405,11 +404,6 @@ function initSpotify() {
             }
             if (faixaEl) faixaEl.textContent = sp.song || '';
             if (artistaEl) artistaEl.textContent = sp.artist ? sp.artist.replace(/;\s*/g, ', ') : '';
-            if (linkFaixaEl) {
-                linkFaixaEl.href = sp.track_id
-                    ? `https://open.spotify.com/track/${sp.track_id}`
-                    : 'https://open.spotify.com/user/tpnafc14jlu52tv13awuftc0w';
-            }
             if (playerEl) playerEl.classList.remove('escondido');
             if (offlineEl) offlineEl.classList.add('escondido');
             atualizarBarraProgresso();
