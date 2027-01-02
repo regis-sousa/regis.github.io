@@ -347,68 +347,151 @@ function initWhatsapp() {
 
 
 // =============================================
-// SPOTIFY
+// SPOTIFY (tempo real via Lanyard / Discord)
 // =============================================
 function initSpotify() {
-    const SPOTIFY_UID = 'tpnafc14jlu52tv13awuftc0w';
-    const SPOTIFY_URL = `https://spotify-github-profile.kittinanx.com/api/view?uid=${SPOTIFY_UID}&cover_image=true&theme=default&show_offline=false&background_color=121212&interchange=false&profanity=false&hide_remaster=false&bar_color=53b14f&bar_color_cover=false`;
-    // Com show_offline=true no tema default, o SVG retorna height=445 quando está tocando e height=145 quando offline
-    const SPOTIFY_STATUS_URL = `https://spotify-github-profile.kittinanx.com/api/view?uid=${SPOTIFY_UID}&cover_image=true&theme=default&show_offline=true`;
+    const DISCORD_USER_ID = '391317172338688001';
+    const LANYARD_REST = `https://api.lanyard.rest/v1/users/${DISCORD_USER_ID}`;
+    const LANYARD_WS = 'wss://api.lanyard.rest/socket';
 
     const overlay = document.getElementById('spotify-overlay');
     const popup = document.getElementById('spotify-popup');
     const fecharPopup = document.getElementById('fechar-popup');
-    const spotifyImg = document.getElementById('spotify-img');
     const menuFlutuante = document.getElementById('menu-flutuante');
-    let intervaloSpotify = null;
 
-    function atualizarEstadoTocando(tocando) {
-        if (!menuFlutuante) return;
-        menuFlutuante.classList.toggle('tocando-musica', Boolean(tocando));
+    const playerEl = document.getElementById('spotify-player');
+    const offlineEl = document.getElementById('spotify-offline');
+    const linkFaixaEl = document.getElementById('spotify-link-faixa');
+    const capaEl = document.getElementById('spotify-capa');
+    const faixaEl = document.getElementById('spotify-faixa');
+    const artistaEl = document.getElementById('spotify-artista');
+    const barraEl = document.getElementById('spotify-progresso-barra');
+    const tempoAtualEl = document.getElementById('spotify-tempo-atual');
+    const tempoTotalEl = document.getElementById('spotify-tempo-total');
+
+    let spotifyAtual = null;
+    let progressoTimer = null;
+    let ws = null;
+    let heartbeatTimer = null;
+    let reconnectTimer = null;
+
+    function formatarTempo(ms) {
+        const totalSeg = Math.max(0, Math.floor(ms / 1000));
+        const min = Math.floor(totalSeg / 60);
+        const seg = String(totalSeg % 60).padStart(2, '0');
+        return `${min}:${seg}`;
     }
 
-    function verificarSpotifyTocando() {
-        if (document.hidden) return;
-        const probe = new Image();
-        probe.onload = () => {
-            atualizarEstadoTocando(probe.naturalHeight > 250);
-        };
-        probe.onerror = () => {
-            atualizarEstadoTocando(false);
-        };
-        probe.src = SPOTIFY_STATUS_URL + '&t=' + Date.now();
+    function atualizarProgresso() {
+        if (!spotifyAtual || !spotifyAtual.timestamps) return;
+        const { start, end } = spotifyAtual.timestamps;
+        const duracao = Math.max(1, end - start);
+        const decorrido = Math.max(0, Math.min(duracao, Date.now() - start));
+        const pct = (decorrido / duracao) * 100;
+
+        if (barraEl) barraEl.style.width = `${pct.toFixed(1)}%`;
+        if (tempoAtualEl) tempoAtualEl.textContent = formatarTempo(decorrido);
+        if (tempoTotalEl) tempoTotalEl.textContent = formatarTempo(duracao);
     }
 
-    function recarregarImagem() {
-        spotifyImg.src = SPOTIFY_URL + '&t=' + Date.now();
+    function renderizarEstado(data) {
+        const tocando = Boolean(data && data.listening_to_spotify && data.spotify);
+        spotifyAtual = tocando ? data.spotify : null;
+
+        if (menuFlutuante) {
+            menuFlutuante.classList.toggle('tocando-musica', tocando);
+        }
+
+        if (tocando) {
+            const sp = data.spotify;
+            if (capaEl) capaEl.src = sp.album_art_url || '';
+            if (faixaEl) faixaEl.textContent = sp.song || '';
+            if (artistaEl) artistaEl.textContent = sp.artist ? sp.artist.replace(/;\s*/g, ', ') : '';
+            if (linkFaixaEl) {
+                linkFaixaEl.href = sp.track_id
+                    ? `https://open.spotify.com/track/${sp.track_id}`
+                    : 'https://open.spotify.com/user/tpnafc14jlu52tv13awuftc0w';
+            }
+            if (playerEl) playerEl.classList.remove('escondido');
+            if (offlineEl) offlineEl.classList.add('escondido');
+            atualizarProgresso();
+        } else {
+            if (playerEl) playerEl.classList.add('escondido');
+            if (offlineEl) offlineEl.classList.remove('escondido');
+        }
+    }
+
+    async function buscarViaRest() {
+        try {
+            const res = await fetch(LANYARD_REST, { cache: 'no-store' });
+            if (!res.ok) return;
+            const json = await res.json();
+            if (json && json.success) renderizarEstado(json.data);
+        } catch (err) {
+            // falha silenciosa se offline ou ainda não conectado ao Lanyard
+        }
+    }
+
+    function conectarWebSocket() {
+        try {
+            ws = new WebSocket(LANYARD_WS);
+        } catch (err) {
+            return;
+        }
+
+        ws.addEventListener('message', event => {
+            let msg;
+            try { msg = JSON.parse(event.data); } catch { return; }
+
+            if (msg.op === 1 && msg.d && msg.d.heartbeat_interval) {
+                ws.send(JSON.stringify({
+                    op: 2,
+                    d: { subscribe_to_id: DISCORD_USER_ID }
+                }));
+                clearInterval(heartbeatTimer);
+                heartbeatTimer = setInterval(() => {
+                    if (ws && ws.readyState === WebSocket.OPEN) {
+                        ws.send(JSON.stringify({ op: 3 }));
+                    }
+                }, msg.d.heartbeat_interval);
+            } else if (msg.op === 0 && (msg.t === 'INIT_STATE' || msg.t === 'PRESENCE_UPDATE')) {
+                renderizarEstado(msg.d);
+            }
+        });
+
+        ws.addEventListener('close', () => {
+            clearInterval(heartbeatTimer);
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(conectarWebSocket, 5000);
+        });
+
+        ws.addEventListener('error', () => {
+            if (ws) ws.close();
+        });
     }
 
     function abrirPopup() {
-        recarregarImagem();
-        verificarSpotifyTocando();
+        buscarViaRest();
+        atualizarProgresso();
         overlay.classList.remove('escondido');
         popup.classList.remove('escondido');
         popup.classList.add('aparecendo');
-        intervaloSpotify = setInterval(recarregarImagem, 10000);
+        clearInterval(progressoTimer);
+        progressoTimer = setInterval(atualizarProgresso, 1000);
     }
 
     function fecharPopupFn() {
         overlay.classList.add('escondido');
         popup.classList.remove('aparecendo');
         popup.classList.add('escondido');
-        clearInterval(intervaloSpotify);
-        spotifyImg.src = '';
+        clearInterval(progressoTimer);
     }
 
     fecharPopup.addEventListener('click', fecharPopupFn);
     overlay.addEventListener('click', fecharPopupFn);
 
-    // Verifica ao carregar, a cada 15s e quando o usuário volta pra aba
-    verificarSpotifyTocando();
-    setInterval(verificarSpotifyTocando, 15000);
-    document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) verificarSpotifyTocando();
-    });
+    buscarViaRest();
+    conectarWebSocket();
 
     // Exposto para o Menu Flutuante poder abrir o popup
     return { abrirPopup };
