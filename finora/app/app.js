@@ -3058,123 +3058,176 @@
           return slots;
         };
 
+        const expenseBills = visibleBills.filter((b) => b.txType !== 'income');
+        const incomeBills = visibleBills.filter((b) => b.txType === 'income');
+        const totalExpFixed = Store.round2(expenseBills.reduce((s, b) => s + (Number(b.amount) || 0), 0));
+        const totalIncFixed = Store.round2(incomeBills.reduce((s, b) => s + (Number(b.amount) || 0), 0));
+        const netFixed = Store.round2(totalIncFixed - totalExpFixed);
+
+        const renderBillCard = (b) => {
+          const skipped = Array.isArray(b.skippedMonths) ? b.skippedMonths : [];
+          const isSkippedNow = skipped.includes(viewedYm);
+          const isPaidNow = Boolean(received[`bill_paid_${b.id}_${viewedYm}`] || received[`bill_${b.id}_${viewedYm}`]);
+          const isExpanded = expandedBillId === b.id;
+          const slots = buildMonthSlots(b);
+          const nextPending = slots.find((s) => !s.isPaid && !s.isSkipped && s.ym >= viewedYm);
+          const isIncomeBill = b.txType === 'income';
+          const accentColor = isIncomeBill ? '#10b981' : '#ef4444';
+          return `
+            <div style="border:1px solid var(--border);border-left:3.5px solid ${accentColor};border-radius:14px;padding:14px 16px;background:${isSkippedNow ? 'var(--surface-subtle)' : 'var(--bg-surface, var(--surface))'};box-shadow:0 2px 8px rgba(15,16,18,0.04);opacity:${isSkippedNow ? '0.72' : '1'};transition:border-color 0.15s ease">
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px">
+                  <div style="display:flex;flex-direction:column;gap:4px;min-width:0">
+                    <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+                      <span style="font-size:14.5px;font-weight:700;color:var(--foreground)">${esc(b.name)}</span>
+                      <span class="arc-badge ${isIncomeBill ? 'arc-badge-success' : ''}" style="height:20px;font-size:10.5px">${isIncomeBill ? 'Entrada' : 'Saída'}</span>
+                      ${isPaidNow
+                        ? `<span class="arc-badge arc-badge-success" style="height:20px;font-size:10.5px">${isIncomeBill ? 'Recebido' : 'Pago'}</span>`
+                        : isSkippedNow
+                          ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Pulado este mês</span>'
+                          : '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Pendente</span>'}
+                    </div>
+                    <div style="font-size:12px;color:var(--text-secondary)">
+                      Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}${nextPending ? ` · Próx.: ${nextPending.dueStr}` : ''}
+                    </div>
+                  </div>
+                  <span class="tabular ${isIncomeBill ? 'amount-pos' : ''}" style="font-weight:700;font-size:15.5px;white-space:nowrap;color:${isIncomeBill ? '#10b981' : 'var(--foreground)'}">${isIncomeBill ? '+ ' : '- '}${fmt(b.amount)}</span>
+                </div>
+                <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap;padding-top:8px;border-top:1px solid var(--border-subtle)">
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-toggle-detail" data-bill-id="${esc(b.id)}">${isExpanded ? 'Ocultar histórico' : 'Detalhes'}</button>
+                  ${!isPaidNow && !isIncomeBill ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${viewedYm}">${isSkippedNow ? 'Reativar mês' : 'Não pagar este mês'}</button>` : ''}
+                  <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
+                  ${!isPaidNow && !isSkippedNow ? `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">${isIncomeBill ? 'Receber' : 'Pagar'}</button>` : ''}
+                </div>
+              </div>
+              ${isExpanded ? (() => {
+                const pendingSlots = slots.filter((s) => !s.isPaid);
+                const paidSlots = slots.filter((s) => s.isPaid);
+                const showPending = expandedBillTab === 'pending';
+                const showPaid = expandedBillTab === 'paid';
+                const visPending = showAllSlots ? pendingSlots : pendingSlots.slice(0, 10);
+                const visPaid = showAllSlots ? paidSlots : paidSlots.slice(0, 10);
+                return `
+                  <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px">
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+                      <button type="button" class="js-bill-col-toggle" data-bill-id="${esc(b.id)}" data-col="pending" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;border:1px solid ${showPending ? '#0F1012' : 'var(--border)'};background:${showPending ? '#0F1012' : 'var(--surface-subtle)'};color:${showPending ? '#FFFFFF' : 'var(--foreground)'};font-size:12px;font-weight:600;cursor:pointer">
+                        <span>Pendentes (${pendingSlots.length})</span>
+                        <span>${showPending ? '▴' : '▾'}</span>
+                      </button>
+                      <button type="button" class="js-bill-col-toggle" data-bill-id="${esc(b.id)}" data-col="paid" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;border:1px solid ${showPaid ? '#0F1012' : 'var(--border)'};background:${showPaid ? '#0F1012' : 'var(--surface-subtle)'};color:${showPaid ? '#FFFFFF' : 'var(--foreground)'};font-size:12px;font-weight:600;cursor:pointer">
+                        <span>${isIncomeBill ? 'Recebidas' : 'Pagas'} (${paidSlots.length})</span>
+                        <span>${showPaid ? '▴' : '▾'}</span>
+                      </button>
+                    </div>
+                    ${showPending ? `
+                      <div style="display:flex;flex-direction:column;padding:4px 2px">
+                        ${visPending.length ? visPending.map((s) => `
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border-subtle);font-size:12.5px">
+                            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                              <strong style="color:${s.isSkipped ? 'var(--text-muted)' : 'var(--foreground)'};text-decoration:${s.isSkipped ? 'line-through' : 'none'}">${s.label}</strong>
+                              <span style="font-size:11.5px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
+                              ${s.isSkipped ? '<span style="font-size:11px;color:var(--text-muted)">(Pulado)</span>' : ''}
+                            </div>
+                            ${!isIncomeBill ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:24px;font-size:11px;padding:0 8px">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>` : ''}
+                          </div>
+                        `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela pendente.</div>'}
+                        ${pendingSlots.length > 10 ? `
+                          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-more-slots" data-bill-id="${esc(b.id)}" data-col="pending" style="margin-top:6px;align-self:center;font-size:11.5px">
+                            ${showAllSlots ? 'Mostrar menos ▴' : `Visualizar mais (+${pendingSlots.length - 10}) ▾`}
+                          </button>
+                        ` : ''}
+                      </div>
+                    ` : ''}
+                    ${showPaid ? `
+                      <div style="display:flex;flex-direction:column;padding:4px 2px">
+                        ${visPaid.length ? visPaid.map((s) => `
+                          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border-subtle);font-size:12.5px">
+                            <div style="display:flex;align-items:center;gap:8px;min-width:0">
+                              <strong>${s.label}</strong>
+                              <span style="font-size:11.5px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
+                            </div>
+                            <span style="font-size:11.5px;font-weight:600;color:var(--success)">${isIncomeBill ? 'Recebido' : 'Pago'}</span>
+                          </div>
+                        `).join('') : `<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela ${isIncomeBill ? 'recebida' : 'paga'} registrada.</div>`}
+                        ${paidSlots.length > 10 ? `
+                          <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-more-slots" data-bill-id="${esc(b.id)}" data-col="paid" style="margin-top:6px;align-self:center;font-size:11.5px">
+                            ${showAllSlots ? 'Mostrar menos ▴' : `Visualizar mais (+${paidSlots.length - 10}) ▾`}
+                          </button>
+                        ` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              })() : ''}
+            </div>
+          `;
+        };
+
+        const billsContentHtml = typeFilter === 'all'
+          ? `
+            ${expenseBills.length > 0 ? `
+              <div style="display:flex;flex-direction:column;gap:10px">
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--text-muted);padding:2px 2px 0">Saídas fixas (${expenseBills.length})</div>
+                ${expenseBills.map(renderBillCard).join('')}
+              </div>
+            ` : ''}
+            ${incomeBills.length > 0 ? `
+              <div style="display:flex;flex-direction:column;gap:10px;${expenseBills.length > 0 ? 'margin-top:8px;padding-top:14px;border-top:1px dashed var(--border)' : ''}">
+                <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#10b981;padding:2px 2px 0">Entradas fixas (${incomeBills.length})</div>
+                ${incomeBills.map(renderBillCard).join('')}
+              </div>
+            ` : ''}
+          `
+          : filteredBills.map(renderBillCard).join('');
+
         showModal(`
           <div class="arc-dialog-head">
             <div>
               <h3 class="arc-dialog-title">Contas fixas &amp; recorrentes</h3>
-              <p class="arc-dialog-desc">${MONTH_NAMES[txMonth]} ${txYear} · Veja detalhes, histórico ou gerencie suas recorrências</p>
+              <p class="arc-dialog-desc">${MONTH_NAMES[txMonth]} ${txYear} · Gerencie suas entradas e saídas recorrentes</p>
             </div>
             <button class="arc-btn arc-btn-ghost arc-btn-sm" data-close-modal>✕</button>
           </div>
-          <div class="arc-tabs" style="margin-bottom:12px;width:fit-content">
-            <button type="button" class="arc-tab js-bill-type-tab ${typeFilter === 'all' ? 'is-active' : ''}" data-bill-type="all">Todas (${visibleBills.length})</button>
-            <button type="button" class="arc-tab js-bill-type-tab ${typeFilter === 'expense' ? 'is-active' : ''}" data-bill-type="expense">Saídas (${expenseBillsCount})</button>
-            <button type="button" class="arc-tab js-bill-type-tab ${typeFilter === 'income' ? 'is-active' : ''}" data-bill-type="income">Entradas (${incomeBillsCount})</button>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px">
+            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              <div style="font-size:11px;color:var(--text-muted)">Saídas fixas</div>
+              <div class="tabular amount-neg" style="font-size:14.5px;font-weight:700;margin-top:2px">- ${fmt(totalExpFixed)}</div>
+            </div>
+            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              <div style="font-size:11px;color:var(--text-muted)">Entradas fixas</div>
+              <div class="tabular amount-pos" style="font-size:14.5px;font-weight:700;margin-top:2px">+ ${fmt(totalIncFixed)}</div>
+            </div>
+            <div style="padding:10px 12px;border-radius:12px;background:var(--surface-subtle);border:1px solid var(--border-subtle)">
+              <div style="font-size:11px;color:var(--text-muted)">Líquido fixo</div>
+              <div class="tabular" style="font-size:14.5px;font-weight:700;margin-top:2px;color:${netFixed >= 0 ? '#10b981' : '#ef4444'}">${netFixed >= 0 ? '+' : '-'} ${fmt(Math.abs(netFixed))}</div>
+            </div>
           </div>
-          <div class="data-list" style="max-height:55vh;overflow-y:auto;margin-bottom:12px;display:flex;flex-direction:column;gap:8px">
-            ${filteredBills.map((b) => {
-              const skipped = Array.isArray(b.skippedMonths) ? b.skippedMonths : [];
-              const isSkippedNow = skipped.includes(viewedYm);
-              const isPaidNow = Boolean(received[`bill_paid_${b.id}_${viewedYm}`] || received[`bill_${b.id}_${viewedYm}`]);
-              const isExpanded = expandedBillId === b.id;
-              const slots = buildMonthSlots(b);
-              const nextPending = slots.find((s) => !s.isPaid && !s.isSkipped && s.ym >= viewedYm);
-              const isIncomeBill = b.txType === 'income';
-              return `
-                <div style="border:1px solid var(--border-subtle);border-radius:12px;padding:12px 14px;background:${isSkippedNow ? 'var(--surface-subtle)' : 'var(--surface)'};opacity:${isSkippedNow ? '0.78' : '1'}">
-                  <div style="display:flex;flex-direction:column;gap:8px">
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0">
-                        <span style="font-size:14px;font-weight:600;color:var(--foreground)">${esc(b.name)}</span>
-                        ${isIncomeBill ? '<span class="arc-badge arc-badge-info" style="height:20px;font-size:10.5px">Entrada</span>' : ''}
-                        ${isPaidNow
-                          ? `<span class="arc-badge arc-badge-success" style="height:20px;font-size:10.5px">${isIncomeBill ? 'Recebido' : 'Pago'}</span>`
-                          : isSkippedNow
-                            ? '<span class="arc-badge" style="height:20px;font-size:10.5px">Pulado este mês</span>'
-                            : '<span class="arc-badge arc-badge-warning" style="height:20px;font-size:10.5px">Pendente</span>'}
-                      </div>
-                      <span class="tabular ${isIncomeBill ? 'amount-pos' : ''}" style="font-weight:700;font-size:14.5px;white-space:nowrap">${isIncomeBill ? '+ ' : ''}${fmt(b.amount)}</span>
-                    </div>
-                    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-                      <div style="font-size:12px;color:var(--text-secondary)">
-                        Dia ${b.dueDay}${b.businessDaysOnly !== false ? ' (dia útil)' : ''} · ${esc(b.category)} · ${esc(accountName(b.accountId))}${nextPending ? ` · Próx.: ${nextPending.dueStr}` : ''}
-                      </div>
-                      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto">
-                        <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-toggle-detail" data-bill-id="${esc(b.id)}">${isExpanded ? 'Ocultar' : 'Detalhes'}</button>
-                        ${!isPaidNow && !isIncomeBill ? `<button type="button" class="arc-btn arc-btn-secondary arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${viewedYm}">${isSkippedNow ? 'Reativar mês' : 'Não pagar este mês'}</button>` : ''}
-                        <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm" onclick="window.FinoraApp.openModal('editBill', '${b.id}')">Editar</button>
-                        ${!isPaidNow && !isSkippedNow ? `<button type="button" class="arc-btn arc-btn-primary arc-btn-sm" onclick="window.FinoraApp.payBill('${b.id}')">${isIncomeBill ? 'Receber' : 'Pagar'}</button>` : ''}
-                      </div>
-                    </div>
-                  </div>
-                  ${isExpanded ? (() => {
-                    const pendingSlots = slots.filter((s) => !s.isPaid);
-                    const paidSlots = slots.filter((s) => s.isPaid);
-                    const showPending = expandedBillTab === 'pending';
-                    const showPaid = expandedBillTab === 'paid';
-                    const visPending = showAllSlots ? pendingSlots : pendingSlots.slice(0, 10);
-                    const visPaid = showAllSlots ? paidSlots : paidSlots.slice(0, 10);
-                    return `
-                      <div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-subtle);display:flex;flex-direction:column;gap:8px">
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-                          <button type="button" class="js-bill-col-toggle" data-bill-id="${esc(b.id)}" data-col="pending" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;border:1px solid ${showPending ? '#0F1012' : 'var(--border)'};background:${showPending ? '#0F1012' : 'var(--surface-subtle)'};color:${showPending ? '#FFFFFF' : 'var(--foreground)'};font-size:12px;font-weight:600;cursor:pointer">
-                            <span>Pendentes (${pendingSlots.length})</span>
-                            <span>${showPending ? '▴' : '▾'}</span>
-                          </button>
-                          <button type="button" class="js-bill-col-toggle" data-bill-id="${esc(b.id)}" data-col="paid" style="display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-radius:10px;border:1px solid ${showPaid ? '#0F1012' : 'var(--border)'};background:${showPaid ? '#0F1012' : 'var(--surface-subtle)'};color:${showPaid ? '#FFFFFF' : 'var(--foreground)'};font-size:12px;font-weight:600;cursor:pointer">
-                            <span>${isIncomeBill ? 'Recebidas' : 'Pagas'} (${paidSlots.length})</span>
-                            <span>${showPaid ? '▴' : '▾'}</span>
-                          </button>
-                        </div>
-                        ${showPending ? `
-                          <div style="display:flex;flex-direction:column;padding:4px 2px">
-                            ${visPending.length ? visPending.map((s) => `
-                              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border-subtle);font-size:12.5px">
-                                <div style="display:flex;align-items:center;gap:8px;min-width:0">
-                                  <strong style="color:${s.isSkipped ? 'var(--text-muted)' : 'var(--foreground)'};text-decoration:${s.isSkipped ? 'line-through' : 'none'}">${s.label}</strong>
-                                  <span style="font-size:11.5px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
-                                  ${s.isSkipped ? '<span style="font-size:11px;color:var(--text-muted)">(Pulado)</span>' : ''}
-                                </div>
-                                ${!isIncomeBill ? `<button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-skip-month" data-bill-id="${esc(b.id)}" data-ym="${s.ym}" style="height:24px;font-size:11px;padding:0 8px">${s.isSkipped ? 'Reativar' : 'Não pagar'}</button>` : ''}
-                              </div>
-                            `).join('') : '<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela pendente.</div>'}
-                            ${pendingSlots.length > 10 ? `
-                              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-more-slots" data-bill-id="${esc(b.id)}" data-col="pending" style="margin-top:6px;align-self:center;font-size:11.5px">
-                                ${showAllSlots ? 'Mostrar menos ▴' : `Visualizar mais (+${pendingSlots.length - 10}) ▾`}
-                              </button>
-                            ` : ''}
-                          </div>
-                        ` : ''}
-                        ${showPaid ? `
-                          <div style="display:flex;flex-direction:column;padding:4px 2px">
-                            ${visPaid.length ? visPaid.map((s) => `
-                              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 4px;border-bottom:1px solid var(--border-subtle);font-size:12.5px">
-                                <div style="display:flex;align-items:center;gap:8px;min-width:0">
-                                  <strong>${s.label}</strong>
-                                  <span style="font-size:11.5px;color:var(--text-muted)">Venc.: ${s.dueStr}</span>
-                                </div>
-                                <span style="font-size:11.5px;font-weight:600;color:var(--success)">${isIncomeBill ? 'Recebido' : 'Pago'}</span>
-                              </div>
-                            `).join('') : `<div style="font-size:12px;color:var(--text-muted);padding:6px 4px">Nenhuma parcela ${isIncomeBill ? 'recebida' : 'paga'} registrada.</div>`}
-                            ${paidSlots.length > 10 ? `
-                              <button type="button" class="arc-btn arc-btn-ghost arc-btn-sm js-bill-more-slots" data-bill-id="${esc(b.id)}" data-col="paid" style="margin-top:6px;align-self:center;font-size:11.5px">
-                                ${showAllSlots ? 'Mostrar menos ▴' : `Visualizar mais (+${paidSlots.length - 10}) ▾`}
-                              </button>
-                            ` : ''}
-                          </div>
-                        ` : ''}
-                      </div>
-                    `;
-                  })() : ''}
-                </div>
-              `;
-            }).join('') || '<p style="font-size:13px;color:var(--text-muted);padding:12px 0">Nenhuma conta fixa neste filtro.</p>'}
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+            <div class="arc-tabs" style="width:fit-content">
+              <button type="button" class="arc-tab js-bill-type-tab ${typeFilter === 'all' ? 'is-active' : ''}" data-bill-type="all">Todas (${visibleBills.length})</button>
+              <button type="button" class="arc-tab js-bill-type-tab ${typeFilter === 'expense' ? 'is-active' : ''}" data-bill-type="expense">Saídas (${expenseBillsCount})</button>
+              <button type="button" class="arc-tab js-bill-type-tab ${typeFilter === 'income' ? 'is-active' : ''}" data-bill-type="income">Entradas (${incomeBillsCount})</button>
+            </div>
+          </div>
+          <div style="max-height:58vh;overflow-y:auto;scrollbar-width:none;margin-bottom:12px;display:flex;flex-direction:column;gap:12px">
+            ${filteredBills.length ? billsContentHtml : `
+              <div class="empty-state" style="padding:28px 16px">
+                <h3>Nenhuma conta fixa neste filtro</h3>
+                <p>Cadastre aluguel, internet, assinaturas ou entradas recorrentes para acompanhar automaticamente todo mês.</p>
+              </div>
+            `}
           </div>
           <div class="arc-dialog-foot">
             <button type="button" class="arc-btn arc-btn-secondary arc-btn-sm" data-close-modal>Fechar</button>
             <button type="button" class="arc-btn arc-btn-primary arc-btn-sm" id="btn-modal-new-bill">+ Nova conta fixa</button>
           </div>
         `);
+
+        const fbDialog = document.querySelector('#modal-root .arc-dialog');
+        if (fbDialog) {
+          fbDialog.style.maxWidth = '760px';
+          fbDialog.style.width = '94vw';
+        }
 
         document.querySelectorAll('.js-bill-type-tab').forEach((btn) => {
           btn.addEventListener('click', () => {

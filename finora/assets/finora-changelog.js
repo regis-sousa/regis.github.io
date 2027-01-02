@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.12',
+      date: '02/01/2027',
+      title: 'Repaginação do Modal de Contas Fixas',
+      tag: 'Atual',
+      items: [
+        'Modal de Contas Fixas ampliado (760px), com resumo de Saídas fixas, Entradas fixas e Líquido fixo no topo.',
+        'Separação visual clara entre Saídas fixas e Entradas fixas, cards individuais com barra lateral colorida (vermelho/verde), espaçamento limpo e barra de rolagem oculta.',
+      ],
+    },
+    {
       version: 'v1.36.11',
       date: '02/01/2027',
       title: 'Toggle de Exibição na Visão Geral em Contas',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Contas: adicionado um toggle minimalista ao lado do nome de cada banco para escolher se aquela conta aparece ou fica oculta na tela de Visão Geral.',
         'Visão Geral: contas exibidas também passam a respeitar a logo personalizada configurada pelo usuário.',
