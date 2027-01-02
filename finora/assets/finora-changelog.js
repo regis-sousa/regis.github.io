@@ -6,10 +6,19 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.16',
+      date: '02/01/2027',
+      title: 'Mascote Sempre Visível com Efeito após Carga na Nuvem',
+      tag: 'Atual',
+      items: [
+        'Mascote Finora agora fica visível desde o início na barra lateral e inicia a animação letra por letra de "Olá, Nome" assim que todos os dados da nuvem terminam de carregar.',
+      ],
+    },
+    {
       version: 'v1.36.15',
       date: '02/01/2027',
       title: 'Edição Rápida de Lançamentos ao Clicar no Item',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Lançamentos (Lista, Cards e Por dia): agora basta clicar em qualquer lançamento para abrir direto o modal de edição.',
       ],
