@@ -347,18 +347,13 @@ function initWhatsapp() {
 
 
 // =============================================
-// SPOTIFY (tempo real via Lanyard / Discord)
+// SPOTIFY (tempo real via Cloudflare Worker)
 // ---------------------------------------------
-// COMO CONFIGURAR (caso esqueça um dia):
-// 1. Entre no servidor do Lanyard: https://discord.gg/lanyard
-//    (só entrar e deixar silenciado; o bot lê seu status público).
-// 2. No Discord -> Configurações -> Conexões -> Spotify
-//    -> ative "Exibir Spotify como seu status".
+// Endpoint: https://spotify-regiss.regiss-contato.workers.dev/
+// Lê o status do Spotify na nuvem (sem precisar de Discord aberto nem Last.fm).
 // =============================================
 function initSpotify() {
-    const DISCORD_USER_ID = '391317172338688001';
-    const LANYARD_REST = `https://api.lanyard.rest/v1/users/${DISCORD_USER_ID}`;
-    const LANYARD_WS = 'wss://api.lanyard.rest/socket';
+    const SPOTIFY_WORKER_URL = 'https://spotify-regiss.regiss-contato.workers.dev/';
 
     const menuFlutuante = document.getElementById('menu-flutuante');
     const overlay = document.getElementById('spotify-overlay');
@@ -369,121 +364,69 @@ function initSpotify() {
     const capaEl = document.getElementById('spotify-capa');
     const faixaEl = document.getElementById('spotify-faixa');
     const artistaEl = document.getElementById('spotify-artista');
-    const barraEl = document.getElementById('spotify-progresso-barra');
 
-    let spotifyAtual = null;
-    let progressoTimer = null;
-    let ws = null;
-    let heartbeatTimer = null;
-    let reconnectTimer = null;
-
-    function atualizarBarraProgresso() {
-        if (!spotifyAtual || !spotifyAtual.timestamps || !barraEl) return;
-        const { start, end } = spotifyAtual.timestamps;
-        if (!start || !end) return;
-        const duracao = Math.max(1, end - start);
-        const decorrido = Math.max(0, Math.min(duracao, Date.now() - start));
-        const pct = (decorrido / duracao) * 100;
-        barraEl.style.width = `${pct.toFixed(1)}%`;
-    }
+    let popupInterval = null;
 
     function renderizarEstado(data) {
-        const tocando = Boolean(data && data.listening_to_spotify && data.spotify);
-        spotifyAtual = tocando ? data.spotify : null;
+        const tocando = Boolean(data && data.isPlaying && data.song);
 
         if (menuFlutuante) {
             menuFlutuante.classList.toggle('tocando-musica', tocando);
         }
 
         if (tocando) {
-            const sp = data.spotify;
-            const capaUrl = sp.album_art_url || '';
+            const capaUrl = data.albumArt || '';
             if (capaEl) capaEl.src = capaUrl;
             if (playerEl) {
                 playerEl.style.setProperty('--music-cover', capaUrl ? `url("${capaUrl}")` : 'none');
             }
-            if (faixaEl) faixaEl.textContent = sp.song || '';
-            if (artistaEl) artistaEl.textContent = sp.artist ? sp.artist.replace(/;\s*/g, ', ') : '';
+            if (faixaEl) faixaEl.textContent = data.song || '';
+            if (artistaEl) artistaEl.textContent = data.artist || '';
             if (playerEl) playerEl.classList.remove('escondido');
             if (offlineEl) offlineEl.classList.add('escondido');
-            atualizarBarraProgresso();
         } else {
             if (playerEl) playerEl.classList.add('escondido');
             if (offlineEl) offlineEl.classList.remove('escondido');
         }
     }
 
-    async function buscarViaRest() {
+    async function atualizarSpotify() {
+        if (document.hidden) return;
         try {
-            const res = await fetch(LANYARD_REST, { cache: 'no-store' });
+            const res = await fetch(`${SPOTIFY_WORKER_URL}?t=${Date.now()}`, { cache: 'no-store' });
             if (!res.ok) return;
-            const json = await res.json();
-            if (json && json.success) renderizarEstado(json.data);
+            const data = await res.json();
+            renderizarEstado(data);
         } catch (err) {
             // falha silenciosa se offline
         }
     }
 
-    function conectarWebSocket() {
-        try {
-            ws = new WebSocket(LANYARD_WS);
-        } catch (err) {
-            return;
-        }
-
-        ws.addEventListener('message', event => {
-            let msg;
-            try { msg = JSON.parse(event.data); } catch { return; }
-
-            if (msg.op === 1 && msg.d && msg.d.heartbeat_interval) {
-                ws.send(JSON.stringify({
-                    op: 2,
-                    d: { subscribe_to_id: DISCORD_USER_ID }
-                }));
-                clearInterval(heartbeatTimer);
-                heartbeatTimer = setInterval(() => {
-                    if (ws && ws.readyState === WebSocket.OPEN) {
-                        ws.send(JSON.stringify({ op: 3 }));
-                    }
-                }, msg.d.heartbeat_interval);
-            } else if (msg.op === 0 && (msg.t === 'INIT_STATE' || msg.t === 'PRESENCE_UPDATE')) {
-                renderizarEstado(msg.d);
-            }
-        });
-
-        ws.addEventListener('close', () => {
-            clearInterval(heartbeatTimer);
-            clearTimeout(reconnectTimer);
-            reconnectTimer = setTimeout(conectarWebSocket, 5000);
-        });
-
-        ws.addEventListener('error', () => {
-            if (ws) ws.close();
-        });
-    }
-
     function abrirPopup() {
-        buscarViaRest();
-        atualizarBarraProgresso();
+        atualizarSpotify();
         overlay.classList.remove('escondido');
         popup.classList.remove('escondido');
         popup.classList.add('aparecendo');
-        clearInterval(progressoTimer);
-        progressoTimer = setInterval(atualizarBarraProgresso, 1000);
+        clearInterval(popupInterval);
+        popupInterval = setInterval(atualizarSpotify, 10000);
     }
 
     function fecharPopupFn() {
         overlay.classList.add('escondido');
         popup.classList.remove('aparecendo');
         popup.classList.add('escondido');
-        clearInterval(progressoTimer);
+        clearInterval(popupInterval);
     }
 
     fecharPopup.addEventListener('click', fecharPopupFn);
     overlay.addEventListener('click', fecharPopupFn);
 
-    buscarViaRest();
-    conectarWebSocket();
+    // Atualiza ao abrir a página, a cada 12s e ao voltar para a aba
+    atualizarSpotify();
+    setInterval(atualizarSpotify, 12000);
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) atualizarSpotify();
+    });
 
     // Exposto para o Menu Flutuante poder abrir o popup
     return { abrirPopup };
