@@ -6,10 +6,20 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.36.7',
+      date: '02/01/2027',
+      title: 'Mascote Letra por Letra após Carregamento e Atalho do Bot Telegram em Lançamentos',
+      tag: 'Atual',
+      items: [
+        'Mascote Finora e saudação "Olá, Nome" agora só aparecem após o carregamento completo da página e dos dados na nuvem, digitando lentamente letra por letra.',
+        'Adicionado ícone de acesso direto ao Bot do Telegram (@finora_regis_bot) na barra de Lançamentos.',
+      ],
+    },
+    {
       version: 'v1.36.6',
       date: '02/01/2027',
       title: 'Alinhamento dos Controles no Extrato da Conta',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Extrato da Conta: seletor de conta, seletor de mês e botão Voltar agora ficam alinhados lado a lado em uma única linha limpa à direita.',
       ],

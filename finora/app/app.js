@@ -1979,49 +1979,68 @@
     const firstName = String((state && state.user && state.user.preferredName) || '').trim().split(/\s+/)[0];
 
     const startIntroIfReady = () => {
-      if (!isBooted || greetPill.dataset.introStarted === '1') return;
-      greetPill.dataset.introStarted = '1';
-      if (greetIntro) {
-        greetIntro.textContent = firstName ? `Olá, ${firstName}` : 'Olá';
-        requestAnimationFrame(() => {
+      if (!isBooted || !state || !state.user || greetPill.dataset.introStarted === '1') return;
+      const runIntro = () => {
+        if (greetPill.dataset.introStarted === '1') return;
+        greetPill.dataset.introStarted = '1';
+        greetPill.style.opacity = '1';
+        const fullGreeting = firstName ? `Olá, ${firstName}` : 'Olá';
+        if (greetIntro) {
+          greetIntro.textContent = '';
           greetIntro.style.opacity = '1';
-        });
+        }
+        let gIdx = 0;
+        const typeGreetingNext = () => {
+          gIdx += 1;
+          if (greetIntro) greetIntro.textContent = fullGreeting.slice(0, gIdx);
+          if (gIdx < fullGreeting.length) {
+            setTimeout(typeGreetingNext, 115);
+          } else {
+            setTimeout(() => {
+              if (typeof greetPill._triggerHappyBlink === 'function') greetPill._triggerHappyBlink(380);
+              setTimeout(() => {
+                greetPill.dataset.introDone = '1';
+                if (greetIntro) greetIntro.style.opacity = '0';
+                greetPill.style.width = '44px';
+
+                setTimeout(() => {
+                  if (greetIntro) greetIntro.style.display = 'none';
+                  greetOrb.style.right = 'auto';
+                  greetOrb.style.left = '4px';
+
+                  requestAnimationFrame(() => {
+                    greetPill.style.width = '100%';
+                    if (greetBrand) greetBrand.style.opacity = '1';
+                    if (greetCursor) greetCursor.style.display = 'inline';
+
+                    const word = 'Finora';
+                    let idx = 0;
+                    const typeNext = () => {
+                      idx += 1;
+                      if (greetBrandText) greetBrandText.textContent = word.slice(0, idx);
+                      if (idx < word.length) {
+                        setTimeout(typeNext, 165);
+                      } else {
+                        setTimeout(() => {
+                          if (greetCursor) greetCursor.style.display = 'none';
+                        }, 520);
+                      }
+                    };
+                    setTimeout(typeNext, 260);
+                  });
+                }, 540);
+              }, 380);
+            }, 950);
+          }
+        };
+        setTimeout(typeGreetingNext, 240);
+      };
+
+      if (document.readyState === 'complete') {
+        requestAnimationFrame(() => setTimeout(runIntro, 180));
+      } else {
+        window.addEventListener('load', () => setTimeout(runIntro, 180), { once: true });
       }
-      setTimeout(() => {
-        if (typeof greetPill._triggerHappyBlink === 'function') greetPill._triggerHappyBlink(380);
-        setTimeout(() => {
-          greetPill.dataset.introDone = '1';
-          if (greetIntro) greetIntro.style.opacity = '0';
-          greetPill.style.width = '44px';
-
-          setTimeout(() => {
-            if (greetIntro) greetIntro.style.display = 'none';
-            greetOrb.style.right = 'auto';
-            greetOrb.style.left = '4px';
-
-            requestAnimationFrame(() => {
-              greetPill.style.width = '100%';
-              if (greetBrand) greetBrand.style.opacity = '1';
-              if (greetCursor) greetCursor.style.display = 'inline';
-
-              const word = 'Finora';
-              let idx = 0;
-              const typeNext = () => {
-                idx += 1;
-                if (greetBrandText) greetBrandText.textContent = word.slice(0, idx);
-                if (idx < word.length) {
-                  setTimeout(typeNext, 165);
-                } else {
-                  setTimeout(() => {
-                    if (greetCursor) greetCursor.style.display = 'none';
-                  }, 520);
-                }
-              };
-              setTimeout(typeNext, 260);
-            });
-          }, 540);
-        }, 380);
-      }, 1500);
     };
 
     if (greetPill.dataset.bound === '1') {
@@ -2644,7 +2663,10 @@
           <div class="cal-month-label">${MONTH_NAMES[txMonth]} ${txYear}</div>
           <button class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" type="button" onclick="window.FinoraApp.shiftTxMonth(1)" aria-label="Próximo mês">›</button>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <a href="https://t.me/finora_regis_bot" target="_blank" rel="noopener noreferrer" class="arc-btn arc-btn-secondary arc-btn-sm arc-btn-icon" title="Abrir Bot do Finora no Telegram (@finora_regis_bot)" aria-label="Abrir Bot do Finora no Telegram" style="width:34px;height:34px;padding:0;justify-content:center;color:#229ED9">
+            <svg viewBox="0 0 24 24" fill="currentColor" style="width:17px;height:17px" aria-hidden="true"><path d="M21.94 4.66a1.15 1.15 0 0 0-1.22-.2L2.84 11.46a1.1 1.1 0 0 0 .08 2.07l4.47 1.48 1.72 5.47a1 1 0 0 0 1.66.41l2.5-2.43 4.86 3.57a1.15 1.15 0 0 0 1.8-.68l2.55-15.44a1.15 1.15 0 0 0-.54-1.25zM9.74 14.37l8.2-6.1-6.52 7.36-.34 3.06-1.34-4.32z"/></svg>
+          </a>
           <button class="arc-btn arc-btn-secondary arc-btn-sm" id="btn-open-fixed-bills-modal" type="button">Contas fixas</button>
         </div>
       </div>
