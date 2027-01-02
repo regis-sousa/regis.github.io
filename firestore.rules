@@ -80,7 +80,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'email', 'preferredName', 'phone', 'pronoun', 'plan', 'role', 'adminTags', 'tagPrefs', 'btnLoadingEffect', 'mascotFollowMouse', 'testAccountStatus', 'mustChangePassword', 'passwordResetAt', 'founderNumber', 'startMonth',
+          'uid', 'email', 'preferredName', 'phone', 'pronoun', 'plan', 'role', 'adminTags', 'tagPrefs', 'btnLoadingEffect', 'mascotFollowMouse', 'testAccountStatus', 'mustChangePassword', 'passwordResetAt', 'founderNumber', 'startMonth', 'lastLoginAt', 'loginHistory',
           'accounts', 'incomes', 'holerites', 'absences', 'recurringBills',
           'transactions', 'confirmedPredictions', 'receivedSchedules', 'cards', 'debts',
           'categories', 'openFinance', 'createdAt', 'updatedAt'
@@ -99,6 +99,8 @@ service cloud.firestore {
         && (!('passwordResetAt' in data) || data.passwordResetAt == null || (data.passwordResetAt is string && data.passwordResetAt.size() <= 40))
         && (!('founderNumber' in data) || data.founderNumber == null || (data.founderNumber is int && data.founderNumber >= 1 && data.founderNumber <= 100))
         && (!('startMonth' in data) || (data.startMonth is string && data.startMonth.size() <= 10))
+        && (!('lastLoginAt' in data) || data.lastLoginAt == null || (data.lastLoginAt is string && data.lastLoginAt.size() <= 40))
+        && (!('loginHistory' in data) || (data.loginHistory is list && data.loginHistory.size() <= 30))
         && data.plan is string && data.plan.size() > 0 && data.plan.size() <= 40
         && data.role is string && (data.role == 'member' || data.role == 'owner')
         && data.accounts is list && data.accounts.size() <= 100

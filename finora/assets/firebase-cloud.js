@@ -177,6 +177,8 @@ function docToAppState(data) {
       passwordResetAt: data.passwordResetAt || null,
       founderNumber: fn,
       startMonth: data.startMonth || '',
+      lastLoginAt: data.lastLoginAt || null,
+      loginHistory: Array.isArray(data.loginHistory) ? data.loginHistory : [],
       createdAt: data.createdAt,
     },
     accounts: Array.isArray(data.accounts) ? data.accounts : [],
@@ -217,6 +219,8 @@ function appStateToDoc(state, uid) {
     ...(u.passwordResetAt ? { passwordResetAt: String(u.passwordResetAt).slice(0, 40) } : {}),
     founderNumber: fn,
     startMonth: String(u.startMonth || '').trim().slice(0, 10),
+    ...(u.lastLoginAt ? { lastLoginAt: String(u.lastLoginAt).slice(0, 40) } : {}),
+    ...(Array.isArray(u.loginHistory) && u.loginHistory.length > 0 ? { loginHistory: sanitizeForFirestore(u.loginHistory.slice(0, 25)) } : {}),
     accounts: Array.isArray(state.accounts) ? sanitizeForFirestore(state.accounts.slice(0, 100)) : [],
     incomes: Array.isArray(state.incomes) ? sanitizeForFirestore(state.incomes.slice(0, 50)) : [],
     holerites: Array.isArray(state.holerites) ? sanitizeForFirestore(state.holerites.slice(0, 100)) : [],
@@ -481,6 +485,8 @@ async function loadAdminUsers() {
       founderNumber: typeof data.founderNumber === 'number' && data.founderNumber >= 1 && data.founderNumber <= 100
         ? Math.floor(data.founderNumber)
         : (isOwnerEmail(data.email) ? 1 : null),
+      lastLoginAt: data.lastLoginAt || '',
+      loginHistory: Array.isArray(data.loginHistory) ? data.loginHistory : [],
       createdAt: data.createdAt || '',
       updatedAt: data.updatedAt || '',
     });

@@ -6,10 +6,26 @@
 (function () {
   const RELEASES = [
     {
+      version: 'v1.35.0',
+      date: '01/01/2027',
+      title: 'Conciliação 2 Colunas, Busca Global, Dívida Parcelada e Logos Personalizadas',
+      tag: 'Atual',
+      items: [
+        'Tela de Conciliação repaginada em 2 colunas (bancos na vertical à esquerda e lançamentos limpos à direita com menu compacto de ações).',
+        'Busca Global no cabeçalho para pesquisar Lançamentos, Contas, Cartões e Categorias em um único campo.',
+        'Cadastro de Dívida parcelada com cálculo automático, lista interativa de parcelas pagas, conciliação automática e proteção de saldo histórico.',
+        'Contas Fixas com edição de tipo (Saída / Entrada), abas de filtro (Todas / Saídas / Entradas) e ocultação de "Não pagar este mês" em entradas.',
+        'Upload de logo personalizada clicando diretamente no ícone de qualquer banco em Contas ou Extrato.',
+        'Subcontas com distinção clara entre Saldo bruto no banco e Disponível para resgate (taxas/juros absorvidos automaticamente sem gerar lançamento).',
+        'Limpeza geral de botões redundantes, correção de alinhamentos no Extrato e Linha do Tempo, persistência do Mascote no login e exibição da versão no rodapé da barra lateral.',
+        'Painel Admin (Usuários): monitoramento de último acesso e modal com histórico de login (data, hora e dispositivo/navegador).',
+      ],
+    },
+    {
       version: 'v1.34.5',
       date: '31/12/2026',
       title: 'Submenus em Lançamentos (Extrato & Linha do Tempo) + Pular Mês em Contas Fixas',
-      tag: 'Atual',
+      tag: 'Melhoria',
       items: [
         'Extrato e Linha do Tempo movidos para submenus retráteis de Lançamentos na barra lateral (acessíveis clicando na setinha à direita).',
         'Barra de Lançamentos limpa mantendo apenas Contas fixas, Transferência e + Lançamento.',
